@@ -162,13 +162,26 @@ def arrange_system_tray(text: str, preferred: tuple[str,...]=TRAY_PREFERRED) -> 
         if hidden2: section=_set(section,'hiddenItems',','.join(hidden2))
         else: section=_set(section,'hiddenItems','')
         changed=True
-    if _get(section,'scaleIconsToFit')!='true':
-        section=_set(section,'scaleIconsToFit','true');changed=True
     if _get(section,'reverseIconOrder')!='false':
         section=_set(section,'reverseIconOrder','false');changed=True
     _put_group(sections,groups,header,section)
     notes=[]
     if changed:
         notes.append('Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.')
-        notes.append('System tray icons set to scale-to-fit and left-to-right ordering.')
+        notes.append('Tray icon sizes were preserved.')
     return ''.join(sections),notes
+
+
+def normal_tray_size(text: str) -> tuple[str,list[str]]:
+    """Only turn off full-height scaling; keep order, applets and other settings."""
+    sections,groups=_split_sections(text)
+    trays=[m.group(1) for h,i in groups.items() if (m:=re.fullmatch(r'\[Containments\]\[(\d+)\]',h)) and _get(sections[i],'plugin')==TRAY_CONTAINMENT]
+    if not trays:raise PatchError('No KDE system tray containment found.')
+    count=0
+    for ident in trays:
+        header=f'[Containments][{ident}][General]'
+        if header in groups:
+            i=groups[header]
+            if (_get(sections[i],'scaleIconsToFit') or '').lower()=='true':
+                sections[i]=_set(sections[i],'scaleIconsToFit','false');count+=1
+    return ''.join(sections),[f'Normal KDE tray sizing restored for {count} tray(s); other panel settings preserved.']

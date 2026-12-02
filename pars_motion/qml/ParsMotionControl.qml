@@ -5,6 +5,7 @@ Item {
     id: art
     property bool opened: false
     property bool ready: true
+    readonly property bool motionEnabled: prefs.featureEnabled("control")
     property real progress: opened ? 1 : 0
     ParsMotionPrefs {id:prefs}
     Behavior on progress {NumberAnimation{duration:prefs.duration(400);easing.type:Easing.InOutCubic}}

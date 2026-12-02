@@ -15,7 +15,7 @@ import time
 import uuid
 from . import __version__
 from . import patches
-from .panel import pin_settings, arrange_system_tray
+from .panel import pin_settings, arrange_system_tray, normal_tray_size
 
 SERVICE='plasma-plasmashell.service'
 SUPPORTED='6.3.6'
@@ -57,6 +57,9 @@ class Plan:
     bases:dict[str,bytes|None]
     google:bool=False
     notes:list[str]=field(default_factory=list)
+    active:set[str]|None=None
+    live_google:bool=False
+    preserve_runtime:bool=False
     @property
     def changed(self): return {k:v for k,v in self.desired.items() if v!=self.before[k]}
 
@@ -70,6 +73,7 @@ class Engine:
         self.compact=compact or Path('/usr/share/plasma/shells/org.kde.plasma.desktop/contents/applet/DefaultCompactRepresentation.qml')
         self.panel=self.config_dir/'plasma-org.kde.plasma.desktop-appletsrc'
         self.manifest=self.state/'manifest.json';self.pending=self.state/'pending.json'
+        self.live_config=self.config_dir/'pars-motion-live.rc'
     def target(self,key:str)->Path:
         if key not in patches.allowed_keys(): raise MotionError('Unexpected target path: '+key)
         scope,rel=key.split('/',1);root=self.system if scope=='system' else self.local
@@ -194,6 +198,46 @@ class Engine:
             unused=[k for k in self.legacy_sources() if k not in desired]
             if unused:notes.append('Unselected legacy components remain as before: '+', '.join(unused))
         return Plan(selected,desired,before,bases,use_google,notes)
+    def runtime_value(self):
+        if self.live_config.is_symlink():raise MotionError('Symlinked live settings are unsupported.')
+        if not self.live_config.exists():return None
+        raw=self.live_config.read_text()
+        match=re.fullmatch(r'\[Runtime\]\nEnabled=([a-z,]+)\n',raw)
+        if not match or not set(match[1].split(','))<=set(patches.FEATURES)|{'none','all','clockfont'}:
+            raise MotionError('Invalid live settings file.')
+        return match[1]
+    def write_runtime(self,value):
+        if self.live_config.is_symlink():raise MotionError('Symlinked live settings are unsupported.')
+        if value is None:self.live_config.unlink(missing_ok=True)
+        else:atomic(self.live_config,('[Runtime]\nEnabled='+value+'\n').encode())
+    def live_plan(self,selected,*,google=True,migrate=False):
+        selected=set(selected)
+        if not selected<=set(patches.FEATURES):raise MotionError('Unknown animation selection.')
+        available=self.available(); prepared=set(self.load()['features'])|selected
+        # Prepare the available native components in one privileged transaction.
+        # Control Station is third-party and is prepared only if explicitly selected.
+        if prepared:prepared|={key for key in patches.FEATURES if key!='control' and available.get(key)}
+        plan=self.plan(prepared,google=True,migrate=migrate)
+        plan.active=selected;plan.live_google=bool(google and plan.google and 'clock' in selected)
+        plan.notes.append('Prepared components: '+', '.join(sorted(prepared)))
+        plan.notes.append('Enabled animations: '+(', '.join(sorted(selected)) or '(none)'))
+        return plan
+    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False):
+        self.check_session()
+        with self.lock():
+            plan=self.live_plan(selected,google=google,migrate=migrate)
+            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate)
+    def normalize_tray(self):
+        self.check_session()
+        with self.lock():
+            if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')
+            data=self.load();before={};bases={}
+            for key,rec in data['files'].items():
+                before[key]=self.read_target(key)
+                if sha(before[key])!=rec['installed_sha']:raise MotionError('A managed file changed outside Pars Motion: '+key)
+                bases[key]=self.base_bytes(key,rec)
+            plan=Plan(set(data['features']),before.copy(),before,bases,data.get('google',False),active=set(data['active']) if 'active' in data else None,live_google=data.get('live_google',False),preserve_runtime=True)
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False,normal_size=True)
     def status(self):
         try:
             data=self.load();drift=[]
@@ -206,7 +250,7 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data['features'],'managed':self.manifest.is_file(),'installed_version':data.get('version'),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('google',False),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
         except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'pending':self.pending.exists()}
     def palette(self):
         try:
@@ -243,9 +287,12 @@ class Engine:
         if sha(self.read_target(key))!=sha(data):raise MotionError('Write verification failed: '+key)
     def service(self,action):run(['systemctl','--user',action,SERVICE],capture=True,timeout=30)
     def auth(self,keys):
-        if any(k.startswith('system/') for k in keys):run(['sudo','-v'],capture=False,timeout=180)
-    def panel_plan(self,migrate,*,pin=False,arrange_tray=False):
-        if not pin and not arrange_tray:return None,b'',[]
+        if any(k.startswith('system/') for k in keys):
+            if os.environ.get('PARS_MOTION_GUI_AUTH')=='1':
+                run(['sudo','-A','-v'],capture=True,timeout=180)
+            else:run(['sudo','-v'],capture=False,timeout=180)
+    def panel_plan(self,migrate,*,pin=False,arrange_tray=False,normal_size=False):
+        if not pin and not arrange_tray and not normal_size:return None,b'',[]
         if not self.panel.is_file() or self.panel.is_symlink():raise MotionError('Panel configuration not found or is symlinked.')
         default=None
         if pin:
@@ -268,6 +315,8 @@ class Engine:
             if arrange_tray:
                 current,tray_notes=arrange_system_tray(current)
                 notes.extend(tray_notes)
+            if normal_size:
+                current,size_notes=normal_tray_size(current);notes.extend(size_notes)
         except patches.PatchError as e:raise MotionError(str(e)) from e
         return before,current.encode(),notes
     def layout_plan(self,migrate):
@@ -283,17 +332,21 @@ class Engine:
         with self.lock():
             plan=self.plan(set(),google=False)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
-    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool):
+    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False):
         changes=plan.changed
-        # Validate panel edits while the shell is still up; re-read after it is stopped.
-        panel_edit=pin or arrange_tray
-        if panel_edit:self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray)
-        if not changes and not panel_edit:return 'No file changes needed.'
-        self.auth(changes)
+        old_runtime=self.runtime_value()
+        new_runtime=old_runtime if plan.preserve_runtime else None if plan.active is None else ','.join(sorted(plan.active|({'clockfont'} if plan.live_google else set()))) or 'none'
+        panel_edit=pin or arrange_tray or normal_size
+        if panel_edit:
+            old_panel,new_panel,_=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray,normal_size=normal_size)
+            panel_edit=old_panel!=new_panel
+        if not changes and not panel_edit and old_runtime==new_runtime:return 'No changes needed.'
+        restart=bool(changes or panel_edit)
+        if changes:self.auth(changes)
         tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
         old_manifest=self.manifest.read_bytes() if self.manifest.exists() else None
         if old_manifest is not None:atomic(tx/'manifest.before.json',old_manifest)
-        journal={'schema':1,'transaction':tx.name,'files':{},'panel':False,'manifest_existed':old_manifest is not None}
+        journal={'schema':1,'transaction':tx.name,'files':{},'panel':False,'manifest_existed':old_manifest is not None,'runtime_before':old_runtime,'runtime_after':new_runtime}
         for key,after in changes.items():
             before=plan.before[key]
             if before is not None:atomic(tx/'before'/key,before)
@@ -307,10 +360,10 @@ class Engine:
         print('Backup / transaction:',tx,flush=True)
         stopped=False
         try:
-            self.service('stop');stopped=True
+            if restart:self.service('stop');stopped=True
             if panel_edit:
                 # Plasma may flush changed settings during shutdown. Never apply stale data.
-                before,new,notes=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray)
+                before,new,notes=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray,normal_size=normal_size)
                 if before!=new:
                     atomic(tx/'panel.before',before);atomic(tx/'panel.after',new)
                     journal['panel']=True
@@ -320,14 +373,18 @@ class Engine:
                 if self.read_target(key)!=plan.before[key]:raise MotionError('File changed since preflight: '+key)
                 self.write_target(key,after,tx/'after'/key)
             if journal['panel']:atomic(self.panel,(tx/'panel.after').read_bytes())
-            self.service('start');stopped=False
-            time.sleep(3)
-            if run(['systemctl','--user','is-active',SERVICE],check=False).returncode:raise MotionError('Plasma did not remain active.')
-            require_gear = any('Legacy Animated System Settings applet' in n for n in plan.notes)
-            self.verify_logs(changes, require_gear=require_gear)
+            if old_runtime!=new_runtime:self.write_runtime(new_runtime)
+            if restart:
+                self.service('start');stopped=False
+                time.sleep(3)
+                if run(['systemctl','--user','is-active',SERVICE],check=False).returncode:raise MotionError('Plasma did not remain active.')
+                require_gear = any('Legacy Animated System Settings applet' in n for n in plan.notes)
+                self.verify_logs(changes, require_gear=require_gear)
+            else:print('User preferences saved. No administrator authentication or Plasma restart needed.',flush=True)
             # A managed record only exists for paths that differ from the clean baseline.
             records={k:{'base_sha':sha(plan.bases[k]),'installed_sha':sha(v)} for k,v in plan.desired.items() if v!=plan.bases[k]}
             new={'schema':1,'version':__version__,'features':sorted(plan.selected),'google':plan.google,'files':records,'last_transaction':tx.name}
+            if plan.active is not None:new.update(active=sorted(plan.active),live_google=plan.live_google)
             atomic(self.manifest,json.dumps(new,indent=2).encode())
             self.pending.unlink(missing_ok=True)
         except BaseException as e:
@@ -369,17 +426,22 @@ class Engine:
             current=sha(self.read_target(key))
             if current not in (rec['before'],rec['after']):raise MotionError('Recovery refused to overwrite a third-party change: '+key)
             if rec['before'] is not None and sha((tx/'before'/key).read_bytes())!=rec['before']:raise MotionError('Recovery backup checksum mismatch: '+key)
+        if 'runtime_before' in data and self.runtime_value() not in (data['runtime_before'],data['runtime_after']):
+            raise MotionError('Live settings changed outside the saved transaction.')
         if data.get('panel') and not allow_panel:
             raise MotionError('Interrupted operation included panel layout. Run recover --restore-panel to explicitly restore the backed-up layout.')
-        if not already_stopped:self.service('stop')
+        restart=bool(files or data.get('panel') or already_stopped)
+        if restart and not already_stopped:self.service('stop')
         try:
             for key,rec in reversed(list(files.items())):
                 val=(tx/'before'/key).read_bytes() if rec['before'] is not None else None
                 if self.read_target(key)!=val:self.write_target(key,val,tx/'before'/key)
             if data.get('panel'):atomic(self.panel,(tx/'panel.before').read_bytes())
+            if 'runtime_before' in data and self.runtime_value()!=data['runtime_before']:self.write_runtime(data['runtime_before'])
             if data.get('manifest_existed'):atomic(self.manifest,(tx/'manifest.before.json').read_bytes())
             else:self.manifest.unlink(missing_ok=True)
-        finally:self.service('start')
+        finally:
+            if restart:self.service('start')
         self.pending.unlink(missing_ok=True)
         return 'Previous snapshot restored.'
     def recover(self,restore_panel=False):

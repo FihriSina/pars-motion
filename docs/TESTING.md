@@ -1,6 +1,6 @@
 # Test status and live validation checklist
 
-Automated test suite: **39 passing** headless tests and **3 skipped** optional PyQt6 smoke tests as built. No real KDE session, Qt GUI runtime or privileged QML installation was available in the build environment. The individual earlier manual scripts were exercised on a Plasma 6.3.6 desktop, which is not a substitute for validating the combined application.
+Automated test suite: **46 passing** headless tests and **3 skipped** optional PyQt6 smoke tests as built. No real KDE session, Qt GUI runtime or privileged QML installation was available in the build environment. The individual earlier manual scripts were exercised on a Plasma 6.3.6 desktop, which is not a substitute for validating the combined application.
 
 Run:
 
@@ -13,10 +13,10 @@ Coverage includes source anchor matching, duplicate/missing anchors, click/wheel
 
 ## Before public stable release — real KDE 6.3.6 test account/VM
 
-- [ ] All five GUI sections open in Turkish and English, including native light and dark themes, 100% and fractional display scaling. Verify selection/status labels, previews, completion reporting before terminal close, and backup buttons.
+- [ ] All five GUI sections open in Turkish and English, including native light and dark themes, 100% and fractional display scaling. Verify selection/status labels, previews, in-app completion reporting without opening a terminal, and backup buttons.
 - [ ] Optional preferred tray configuration: inspect final visibility and order on the actual Plasma model. It does not guarantee a visual order.
 - [ ] Dry run lists only selected components and writes nothing. Test fresh and earlier manual installations separately.
-- [ ] Apply a subset, then all available modules; Konsole sudo prompt and panel restart succeed.
+- [ ] Apply a subset, then all available modules; graphical sudo prompt and panel restart succeed.
 - [ ] Verify Dolphin, Konsole, Soft Gear on first open, last close, minimize, multiple windows and rapid open/close. No duplicate System Settings icon.
 - [ ] Confirm custom task manager hover behavior; click, drag, tooltips and native context menu still work.
 - [ ] Test Control Station popup and custom icon preference; skip if not installed.
@@ -37,3 +37,11 @@ pars-motion status --json
 ```
 
 Absence of fatal errors or presence of a READY marker alone does not prove correct visual behavior.
+
+## Live preferences and authorization (v0.1.4)
+
+- [ ] Install the new manager over a prior managed v0.1.3 installation. Apply once: only a graphical password dialog may appear; no Konsole window. Cancel it and verify no files change.
+- [ ] Disable/re-enable each prepared module independently, including all disabled at once. Native icon fallback works; no privileged commands or shell restart; changes appear within a few seconds.
+- [ ] Turn Google Sans on/off and verify actual font and digit rolling. Change folder palette.
+- [ ] Use Restore normal tray size after previous full-height scaling; ensure order, visibility, pinned apps, task height, other settings and active animation choices remain.
+- [ ] Undo a preference-only change (no restart), undo the explicit size repair, and restore originals. Verify no unexpected authorization after cancellation.

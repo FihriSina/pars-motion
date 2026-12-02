@@ -9,6 +9,10 @@ Item {
     property bool terminalEnabled: true
     property bool settingsEnabled: true
     property bool hoverEnabled: true
+    readonly property bool folderActive: folderEnabled && prefs.featureEnabled("folder")
+    readonly property bool terminalActive: terminalEnabled && prefs.featureEnabled("terminal")
+    readonly property bool settingsActive: settingsEnabled && prefs.featureEnabled("settings")
+    readonly property bool hoverActive: hoverEnabled && prefs.featureEnabled("hover")
     property bool initialized: false
     property bool folderOpen: false
     property bool terminalOpen: false

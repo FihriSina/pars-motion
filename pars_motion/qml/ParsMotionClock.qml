@@ -7,8 +7,9 @@ Item {
     property font clockFont
     property color ink: Kirigami.Theme.textColor
     property bool horizontalPanel: true
+    property bool motionEnabled: true
     // Fall back to the original clock for other formats or insufficient space.
-    visible: horizontalPanel && /^\d{1,2}:\d{2}$/.test(value) && width >= fullMeasure.advanceWidth-1 && height >= metrics.height
+    visible: motionEnabled && horizontalPanel && /^\d{1,2}:\d{2}$/.test(value) && width >= fullMeasure.advanceWidth-1 && height >= metrics.height
     FontMetrics {id:metrics;font:clock.clockFont}
     TextMetrics {id:fullMeasure;font:clock.clockFont;text:clock.value.replace(/\d/g,"0")}
     Row {

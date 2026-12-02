@@ -1,4 +1,4 @@
-"""Terminal entry point: report the actual command result to the GUI atomically."""
+"""Worker entry point: report the actual command result to the GUI atomically."""
 from __future__ import annotations
 import json
 from pathlib import Path

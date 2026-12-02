@@ -6,6 +6,11 @@ import org.kde.plasma.plasma5support as Plasma5Support
 Item {
     id: prefs
     property bool readPalette: false
+    property string runtimeFeatures: "all"
+    readonly property string runtimeCommand: "kreadconfig6 --file pars-motion-live.rc --group Runtime --key Enabled --default all"
+    function featureEnabled(key) {
+        return runtimeFeatures === "all" || runtimeFeatures.split(",").indexOf(key) >= 0
+    }
     property string palette: "auto"
     property color customAccent: "transparent"
     property bool customValid: false
@@ -30,6 +35,8 @@ Item {
     property color folderColor: chooseColor(accent, palette)
     Behavior on folderColor { ColorAnimation { duration: prefs.duration(320); easing.type: Easing.InOutCubic } }
     function refresh() {
+        if (!reader.connectedSources.includes(runtimeCommand)) reader.connectSource(runtimeCommand)
+        if (!prefs.visible) return
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
         if (readPalette && !reader.connectedSources.includes(paletteCommand)) reader.connectSource(paletteCommand)
     }
@@ -39,7 +46,10 @@ Item {
         connectedSources: []
         onNewData: function(sourceName, data) {
             var output = String(data.stdout || "").trim()
-            if (sourceName === prefs.paletteCommand) {
+            if (sourceName === prefs.runtimeCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0)
+                    prefs.runtimeFeatures = output || "all"
+            } else if (sourceName === prefs.paletteCommand) {
                 prefs.palette = output.toLowerCase()
             } else if (sourceName === prefs.accentCommand) {
                 var rgb = output.split(",")
@@ -55,5 +65,5 @@ Item {
             disconnectSource(sourceName)
         }
     }
-    Timer { interval: 2500; running: prefs.visible; repeat: true; triggeredOnStart: true; onTriggered: prefs.refresh() }
+    Timer { interval: 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: prefs.refresh() }
 }

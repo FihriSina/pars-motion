@@ -86,7 +86,7 @@ def tray_patch(text: str, mode: str) -> str:
             anchors.fill: parent
             source: plasmoid.icon
             active: parent.containsMouse
-            visible: !parsSound.ready
+            visible: !parsSound.useCustom || !parsSound.ready
         }
         ParsMotionTray {
             id: parsSound
@@ -106,6 +106,7 @@ def tray_patch(text: str, mode: str) -> str:
     return replace_once(text,marker,marker+f'\n    // PARS_MOTION_PATCH\n    compactRepresentation: ParsMotionCompact {{\n        plasmoidItem: {root}\n        parsMode: "{name}"\n{extra}    }}\n',mode)
 
 def clock_patch(text: str, use_google: bool) -> str:
+    text=replace_once(text,'    id: main\n','    id: main\n    ParsMotionPrefs { id: parsClockPrefs }\n','Clock root')
     if use_google:
         start=text.index('        id: fontHelper\n') if '        id: fontHelper\n' in text else -1
         if start < 0: raise PatchError('Clock font helper not found.')
@@ -113,7 +114,9 @@ def clock_patch(text: str, use_google: bool) -> str:
         if end<0: raise PatchError('Clock font helper incomplete.')
         helper=text[start:end]
         for prop,val in [('family','"Google Sans"'),('weight','Font.Normal'),('italic','false'),('pixelSize','main.pointToPixel(11)')]:
-            helper=replace_pattern(helper,rf'^        font\.{prop}: .*$',f'        font.{prop}: {val}','Clock '+prop)
+            match=re.findall(rf'^        font\.{prop}: (.*)$',helper,re.M)
+            if len(match)!=1:raise PatchError('Clock '+prop+': incompatible source layout.')
+            helper=replace_pattern(helper,rf'^        font\.{prop}: .*$',f'        font.{prop}: parsClockPrefs.featureEnabled("clockfont") ? ({val}) : ({match[0]})','Clock '+prop)
         text=text[:start]+helper+text[end:]
     marker='                id: timeLabel\n'
     if text.count(marker)!=1: raise PatchError('Clock time label not found.')
@@ -127,7 +130,8 @@ def clock_patch(text: str, use_google: bool) -> str:
                     id: parsClockRoll
                     anchors.fill: parent
                     value: timeLabel.text
-                    clockFont: fontHelper.font
+                    clockFont: parsClockPrefs.featureEnabled("clockfont") ? fontHelper.font : timeLabel.font
+                    motionEnabled: parsClockPrefs.featureEnabled("clock")
                     ink: Kirigami.Theme.textColor
                     horizontalPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                 }
@@ -153,12 +157,13 @@ def control_patch(text: str) -> str:
             Kirigami.Icon {
                 anchors.fill: parent
                 source: compactRep.useCustomButtonImage ? Plasmoid.configuration.customButtonImage : Plasmoid.configuration.icon
-                visible: compactRep.useCustomButtonImage
+                visible: compactRep.useCustomButtonImage || !parsControlArt.motionEnabled
             }
             ParsMotionControl {
+                id: parsControlArt
                 anchors.fill: parent
                 opened: root.expanded
-                visible: !compactRep.useCustomButtonImage
+                visible: !compactRep.useCustomButtonImage && motionEnabled
             }'''
     return replace_once(text,old,new,'Control Station compact representation')
 
@@ -185,7 +190,7 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
     if 'clock' in selected:
         p='system/'+CLOCK
         put(p+'DigitalClock.qml',clock_patch(read(p+'DigitalClock.qml'),use_google))
-        add(p,['ParsMotionClock.qml'])
+        add(p,['ParsMotionClock.qml','ParsMotionPrefs.qml'])
     if 'control' in selected:
         p='user/'+CONTROL
         put(p+'CompactRepresentation.qml',control_patch(read(p+'CompactRepresentation.qml')))
@@ -197,6 +202,6 @@ def allowed_keys() -> set[str]:
     keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml']}
     for mode,p in TRAY.items():
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
-    keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml'])
+    keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
     return keys

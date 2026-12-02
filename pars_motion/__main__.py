@@ -30,16 +30,19 @@ def parser():
         a.add_argument('--no-google',action='store_true',help='Retain existing clock font')
         a.add_argument('--migrate-legacy',action='store_true',help='Use known backups from earlier manual scripts')
         a.add_argument('--pin-settings',action='store_true',help='Pin System Settings to a single identifiable existing task manager')
-        a.add_argument('--arrange-tray',action='store_true',help='Experimental preferred tray configuration and scale-to-fit; Plasma controls final order')
+        a.add_argument('--arrange-tray',action='store_true',help='Experimental preferred tray configuration; sizes are preserved')
+        a.add_argument('--live',action='store_true',help='Prepare native animation components once, then change user settings without root')
         if name=='apply':a.add_argument('--yes',action='store_true')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
+    size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES))
     return p
 
 def show_plan(engine,args):
-    plan=engine.plan(args.features,google=not args.no_google,migrate=args.migrate_legacy)
+    planner=engine.live_plan if args.live else engine.plan
+    plan=planner(args.features,google=not args.no_google,migrate=args.migrate_legacy)
     print('Plasma:',engine.version(),'| supported:', '6.3.6')
     print('Selected:',', '.join(sorted(plan.selected)) or '(none)')
     for key,value in sorted(plan.changed.items()):print(('Remove' if value is None else 'Create' if plan.before[key] is None else 'Modify')+': '+key)
@@ -69,7 +72,11 @@ def main(argv=None):
         elif args.command=='apply':
             show_plan(engine,args)
             if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
-            print('Completed:',engine.apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray))
+            apply=engine.apply_live if args.live else engine.apply
+            print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray))
+        elif args.command=='normal-tray-size':
+            if not confirm(args,'Restore normal KDE system tray sizing?'):return 0
+            print('Completed:',engine.normalize_tray())
         elif args.command=='restore':
             if not confirm(args,'Restore managed QML files? Existing panel layout and pinned apps will be retained.'):return 0
             print('Completed:',engine.restore())

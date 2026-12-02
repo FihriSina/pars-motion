@@ -15,7 +15,8 @@ Item {
     property bool ready: false
     property real wifiSignal: -1
     readonly property bool wifiAvailable: /^network-wireless-\d+(-symbolic)?$/.test(networkIcon)
-    readonly property bool useCustom: mode !== "wifi" || (wifiAvailable && wifiSignal >= 0)
+    readonly property string featureKey: mode === "bt" ? "bluetooth" : mode === "copy" ? "clipboard" : mode
+    readonly property bool useCustom: prefs.featureEnabled(featureKey) && (mode !== "wifi" || (wifiAvailable && wifiSignal >= 0))
     property real wifiLevel: Math.max(0,Math.min(4,Math.ceil(wifiSignal/25)))
     property real soundLevel: muted ? 0 : Math.min(3,Math.ceil(Math.max(0,volume)/34))
     property real muteProgress: muted || volume <= 0 ? 1 : 0

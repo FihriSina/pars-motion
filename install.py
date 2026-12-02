@@ -19,6 +19,7 @@ if app.is_symlink():raise SystemExit('Refusing a symlinked app installation path
 with tempfile.TemporaryDirectory(dir=app.parent,prefix='install-') as tmp:
     stage=Path(tmp)/'app';stage.mkdir()
     shutil.copytree(root/'pars_motion',stage/'pars_motion',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+    (stage/'pars_motion/askpass').chmod(0o755)
     shutil.copytree(root/'assets',stage/'assets');shutil.copy2(root/'launch.py',stage/'launch.py')
     previous=Path(tmp)/'previous'
     if app.exists():app.rename(previous)
@@ -35,4 +36,4 @@ def desktop_quote(path):
     return '"'+s+'"'
 (desktop/'pars-motion.desktop').write_text('[Desktop Entry]\nType=Application\nName=Pars Motion\nGenericName=Plasma animation manager\nGenericName[tr]=Plasma animasyon yoneticisi\nComment=Manage state-aware KDE panel animations\nComment[tr]=KDE panel animasyonlarini yonet\nExec='+desktop_quote(wrapper)+' gui\nIcon=pars-motion\nTerminal=false\nCategories=Settings;DesktopSettings;Qt;\nStartupNotify=true\n')
 print('Pars Motion installed for your account. Open it from the application menu.\nCommand:',wrapper)
-if not importlib.util.find_spec('PyQt6'):print('GUI dependency missing: sudo apt install python3-pyqt6 konsole\nThe command-line interface is available without PyQt6.')
+if not importlib.util.find_spec('PyQt6'):print('GUI dependency missing: sudo apt install python3-pyqt6 sudo\nThe command-line interface is available without PyQt6.')

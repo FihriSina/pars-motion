@@ -4,7 +4,7 @@
 
 **State-aware animations for your existing KDE Plasma panel.**
 
-`v0.1.3` · Experimental preview · Plasma 6.3.6 · Linux
+`v0.1.4` · Experimental preview · Plasma 6.3.6 · Linux
 
 [ Türkçe kullanım kılavuzu ](README.tr.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing checklist](docs/TESTING.md) · [Credits](NOTICE.md)
 
@@ -32,7 +32,7 @@ Dolphin supports five palettes: **Turquoise** `#00BFAE`, **Nord Blue** `#81A1C1`
 ## Requirements
 
 - KDE Plasma **6.3.6**, with the standard system applet paths under `/usr/share/plasma/plasmoids` and `plasma-plasmashell.service` available in the user systemd session.
-- Python 3.10+, PyQt6 for the GUI, Konsole for interactive administrator authorization.
+- Python 3.10+, PyQt6 for the GUI, sudo for first-time system file preparation.
 - `sudo`, `kreadconfig6`, `kwriteconfig6`; NetworkManager's `nmcli` for Wi-Fi; Fontconfig for detecting Google Sans.
 - The relevant KDE applet must already be installed and used in your panel/tray. Control Station is optional and only compatible with the recognized Plasma 6 compact representation. Its custom-image preference is preserved.
 - Other versions and locally overridden applets are deliberately refused. A version number alone is insufficient: source anchors are checked too.
@@ -42,7 +42,7 @@ Dolphin supports five palettes: **Turquoise** `#00BFAE`, **Nord Blue** `#81A1C1`
 On Pardus / Debian-family systems, install dependencies if needed (package names can vary):
 
 ```bash
-sudo apt install python3-pyqt6 konsole fontconfig
+sudo apt install python3-pyqt6 fontconfig sudo
 ```
 
 Download and extract the source ZIP from Releases, or clone this repository. Open a terminal in the extracted project directory:
@@ -57,7 +57,13 @@ Open **Pars Motion** in the application menu. Alternatively:
 ~/.local/bin/pars-motion gui
 ```
 
-The installer only copies the manager to your user account. It does not modify Plasma. The optional Debian package installs the manager system-wide instead; choose **one** installation method. If a `.deb` release is supplied, open it with your package manager or run `sudo apt install ./pars-motion_0.1.3_all.deb` in its directory. Neither method activates animations until you apply them in the GUI.
+The installer only copies the manager to your user account. It does not modify Plasma. The optional Debian package installs the manager system-wide instead; choose **one** installation method. If a `.deb` release is supplied, open it with your package manager or run `sudo apt install ./pars-motion_0.1.4_all.deb` in its directory. Neither method activates animations until you apply them in the GUI.
+
+## v0.1.4: update and fix oversized tray icons
+
+Install the newer package over the old one, reopen Pars Motion, and choose **System tray > Restore normal tray size** if the previous release enlarged the icons. This changes only KDE's full-height tray scaling and restarts Plasma, without sudo. It is separate from Apply and from experimental ordering.
+
+Select your animations and Apply once to prepare the compatible native modules (optional Control Station is prepared only when selected). A graphical password request can appear for the initial setup, updating the QML, or fully restoring original system files. Prepared modules can subsequently be enabled or disabled by per-user preferences (about 2.5 seconds to refresh); no terminal, password or Plasma restart is needed. Sudo's security policy is not changed. No permanent passwordless sudo rule is installed. Full restoration still requires administrator authorization. Undo restores the prior preferences or files. The system QML edits can affect other users; test on a non-production Plasma 6.3.6 session first.
 
 ## Quick start — redesigned interface in v0.1.3
 
@@ -74,10 +80,10 @@ The Turkish/English desktop manager has five sections, with a persistent **Apply
 1. Select the features you want. Available features are suggested on the first launch; a selection is **not** an installation. On later launches the managed selection is retained, even if empty.
 2. Use the individual preview buttons or sliders. They are illustrative and safe to try on an unsupported Plasma version.
 3. Use **Review changes**. The summary lists features to enable, remove or keep/update. Technical file details are separate.
-4. Select **Apply changes**, confirm and enter your administrator password in Konsole if asked. The manager refreshes as soon as the command writes its result; you do not need to close the terminal first.
+4. Select **Apply changes**, confirm. On first-time system-file preparation a graphical administrator password dialog may appear. Routine toggles on prepared modules do not need sudo or a Plasma restart. The result appears inside the application.
 5. To update a previous manager release, keep your existing selection and apply again. Deselecting a managed feature and applying restores that component's original QML.
 
-Automatic System Settings pinning and the experimental tray layout are optional. The tray option requests larger icons and visibility for known core entries in a preferred configuration (Wi-Fi, volume, Bluetooth, clipboard); the KDE model may still sort them by its own rules. It cannot guarantee the final visual order or the position of Pardus Updater and other background apps. These layout changes are off by default, except pinning may be suggested when a legacy installation is detected. The existing panel stays intact unless you explicitly choose a layout change.
+Automatic System Settings pinning and the experimental tray layout are optional. The tray option requests visibility for known core entries in a preferred configuration (Wi-Fi, volume, Bluetooth, clipboard); the KDE model may still sort them by its own rules. It cannot guarantee the final visual order or the position of Pardus Updater and other background apps. These layout changes are off by default, except pinning may be suggested when a legacy installation is detected. The existing panel stays intact unless you explicitly choose a layout change. Icon sizes are not modified by ordering. Use System tray > Restore normal tray size to undo prior full-height scaling.
 
 Clipboard motion now follows `main.expanded` in the existing Plasma clipboard applet. Opening the history popup does not copy anything. No new widgets are added and the launcher and Panel Colorizer are not modified.
 
@@ -104,7 +110,7 @@ Use `--migrate-legacy` on `plan` and `apply` if appropriate. Add `control` only 
 ## Safety and recovery
 
 - No network services, telemetry, background daemon, or clipboard-content access. QML reads local KDE state and uses local configuration commands. Wi-Fi status uses `nmcli ... --rescan no`, not an active scan.
-- The GUI never runs as root. Only the fixed, allowlisted system QML targets are written through `sudo` in a terminal. All file changes are staged, hashed and backed up before use; user-level configuration changes are written without root.
+- The GUI never runs as root. Only the fixed, allowlisted system QML targets are written through `sudo` after graphical askpass authorization (or in a terminal for CLI use). All file changes are staged, hashed and backed up before use; user-level configuration changes are written without root.
 - If a file has changed since the previous installation (e.g. a package upgrade), the manager refuses to overwrite it. Restore **before** upgrading KDE. Do not restore an old QML backup over a newer Plasma version.
 - **Restore original icons** restores managed QML files, leaving your current layout and pinned apps intact. Backups remain under `${XDG_STATE_HOME:-$HOME/.local/state}/pars-motion`.
 - `pars-motion undo` undoes the most recent successful transaction, including a migration back to the earlier files. If the transaction also changed the panel layout, `--restore-panel` explicitly permits restoring the saved complete layout; this can discard later panel changes.
@@ -133,4 +139,4 @@ This is an independent GPL-3.0-or-later project; it is not affiliated with KDE o
 - In-app undo and recovery, and result reporting from the terminal while its output remains open.
 - Clipboard popup open/close animation, independent of copying or history mutation.
 - Preserve the user's current panel configuration by rereading it after the shell stops. Preferred tray layout remains experimental and opt-in.
-- Build verification: 39 headless tests passed; 3 optional Qt smoke tests were skipped because PyQt6 was unavailable. A live KDE test is still required.
+- Build verification: 46 headless tests passed; 3 optional Qt smoke tests were skipped because PyQt6 was unavailable. A live KDE test is still required.

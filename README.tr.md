@@ -1,17 +1,23 @@
 # Pars Motion
 
-**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.3 · Deneysel ön sürüm
+**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.4 · Deneysel ön sürüm
 
 [English README](README.md)
 
 Dolphin'in katmanlı klasör animasyonu, Konsole imleci, Soft Gear, genel uygulama hareketleri, Control Station, Wi-Fi, ses, Bluetooth, pano ve saat animasyonlarını tek bir Qt6 masaüstü uygulamasında toplar. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni widget veya ikinci dock eklemez.
+
+## v0.1.4: parola ve boyut düzeltmesi
+
+Yeni paketi eski sürümün üzerine kur. Pars Motion'u yeniden aç. **Sistem tepsisi > Normal simge boyutuna dön** düğmesi önceki sürümün tam yüksekliğe göre ölçeklendirmesini kapatır. Bu işlem animasyonları, sabit uygulamaları ve sıralamayı değiştirmez. Plasma yeniden başlar, yönetici parolası gerekmez.
+
+Mevcut animasyonları seçip bir kez **Uygula**. Uygun yerleşik KDE modülleri birlikte hazırlanır. Control Station yalnızca seçilirse hazırlanır. Sistem dosyaları ilk kez veya yeni sürümde değişecekse grafiksel parola penceresi açılabilir; Konsole açılmaz. Hazır modüllerde sonraki aç/kapat ve renk seçimleri yalnızca kullanıcı ayarlarına yazılır ve yaklaşık 2,5 saniyede yansır. Yönetici parolası saklanmaz, sudo güvenlik ayarları değiştirilmez. Orijinal sistem dosyalarına tam dönüş veya yeni QML güncellemesi yine izin gerektirebilir.
 
 ## Kurulum
 
 Bu sürüm yalnızca **Plasma 6.3.6** için hazırlanmıştır. Pardus/Debian üzerinde gerekli paketler eksikse:
 
 ```bash
-sudo apt install python3-pyqt6 konsole fontconfig
+sudo apt install python3-pyqt6 fontconfig sudo
 ```
 
 ZIP dosyasını çıkart, proje klasöründe terminal aç:
@@ -28,7 +34,7 @@ Kurulum betiği animasyonları etkinleştirmez. Uygulamayı kullanıcı hesabın
 
 1. **Seç:** Soldaki kategorilerden istediğin animasyonları işaretle. İlk açılışta kullanılabilir animasyonlar önerilir; seçili olmak kurulu olmak değildir. Önceden yönetilen seçimlerin korunur.
 2. **Dene:** Her animasyonun kendi önizlemesi vardır. Wi-Fi ve ses kaydırıcıları sadece örnek seviyeleri değiştirir; gerçek bağlantıya veya ses ayarına dokunmaz.
-3. **Uygula:** Alt bölümdeki **Değişiklikleri incele** ile kurulacak, kaldırılacak ve korunacak animasyonları gör. **Değişiklikleri uygula** seçeneğini onayla. Konsole'da gerektiğinde yönetici parolanı gir. İşlem bittiğinde uygulama durumunu otomatik yeniler; sonuç terminali açık kalabilir.
+3. **Uygula:** Alt bölümdeki **Değişiklikleri incele** ile kurulacak, kaldırılacak ve korunacak animasyonları gör. **Değişiklikleri uygula** seçeneğini onayla. Sistem dosyaları ilk kez hazırlanırken grafiksel yönetici izni istenebilir. Sonraki aç/kapat ve renk değişiklikleri parola veya Plasma yeniden başlatması gerektirmez. Sonuç uygulamada gösterilir.
 
 | Bölüm | İçerik |
 |---|---|
@@ -40,7 +46,7 @@ Kurulum betiği animasyonları etkinleştirmez. Uygulamayı kullanıcı hesabın
 
 Pano animasyonu artık pano geçmişi penceresinin açılıp kapanmasını takip eder. Pencere açıldığında belge katmanları ayrılır; kapanınca toparlanır. Kopyalama gerçekleştirmez veya pano içeriğini okumaz.
 
-**Tepsi yerleşimi:** Wi-Fi → Ses → Bluetooth → Pano → diğer uygulamalar hedefi deneysel bir yapılandırma seçeneğidir. Mevcut uygun temel simgeleri görünür yapar ve panele göre büyütür, ancak KDE'nin kendi sıralaması nedeniyle bu kesin dizilimi veya Pardus Güncelleyici'nin konumunu garanti etmez. Mevcut düzenini korumak için bu seçeneği kapalı bırakabilirsin. Otomatik Sistem Ayarları sabitleme de isteğe bağlıdır; eski betik algılandığında önerilebilir.
+**Tepsi yerleşimi:** Wi-Fi → Ses → Bluetooth → Pano → diğer uygulamalar hedefi deneysel bir yapılandırma seçeneğidir. Mevcut uygun temel simgeleri görünür yapar; boyutları değiştirmez, ancak KDE'nin kendi sıralaması nedeniyle bu kesin dizilimi veya Pardus Güncelleyici'nin konumunu garanti etmez. Mevcut düzenini korumak için bu seçeneği kapalı bırakabilirsin. Otomatik Sistem Ayarları sabitleme de isteğe bağlıdır; eski betik algılandığında önerilebilir.
 
 Renkler ve saat bölümündeki **Yalnızca rengi kaydet** düğmesi, uygulamanın yönettiği Dolphin animasyonu varsa yeniden başlatmadan paleti değiştirir. Google Sans yoksa mevcut saat fontu korunur.
 
@@ -58,7 +64,7 @@ Otomatik renk modu: HSV tonu 65–155° yeşil; 155–190° turkuaz; 190–260°
 - `pars-motion palette nord` ve `pars-motion palette auto`: Terminalden renk seçimi.
 - `pars-motion status`: Durum ve uyumluluk bilgileri.
 
-**Önemli:** Sistem dosyaları üzerinde çalıştığı için sudo gereklidir ve değişiklikler bilgisayardaki diğer Plasma kullanıcılarını da etkileyebilir. Uygulama yalnızca bilinen QML dosyalarını yazar, yedek alır ve özetleri doğrular. Plasma'yı yükseltmeden önce orijinalleri geri yükle. Dışarıdan değişmiş dosya tespit edilirse program yazmayı reddeder. Önceki betikler gerçek bilgisayarda çalıştırılmış olsa da bu birleştirilmiş uygulama henüz canlı KDE oturumunda denenmemiştir. 39 otomatik test başarılıdır. PyQt6 bulunmadığı için 3 ek grafik arayüz testi atlanmıştır; gerçek KDE oturumunda görsel doğrulama yapılmamıştır. [Canlı test listesi](docs/TESTING.md).
+**Önemli:** Sistem dosyaları üzerinde çalıştığı için sudo gereklidir ve değişiklikler bilgisayardaki diğer Plasma kullanıcılarını da etkileyebilir. Uygulama yalnızca bilinen QML dosyalarını yazar, yedek alır ve özetleri doğrular. Plasma'yı yükseltmeden önce orijinalleri geri yükle. Dışarıdan değişmiş dosya tespit edilirse program yazmayı reddeder. Önceki betikler gerçek bilgisayarda çalıştırılmış olsa da bu birleştirilmiş uygulama henüz canlı KDE oturumunda denenmemiştir. 46 otomatik test başarılıdır. PyQt6 bulunmadığı için 3 ek grafik arayüz testi atlanmıştır; gerçek KDE oturumunda görsel doğrulama yapılmamıştır. [Canlı test listesi](docs/TESTING.md).
 
 Kaldırmadan önce orijinalleri geri yükle; sonra `bash uninstall.sh` ya da `.deb` kullandıysan paket yöneticisini kullan. Yedekler ve tercihler silinmez.
 

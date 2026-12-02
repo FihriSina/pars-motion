@@ -17,7 +17,7 @@ Qt6 GUI / CLI
 | `pars_motion/gui.py` | Five-page QtWidgets frontend, Turkish/English controls, staged selection, review, recovery |
 | `pars_motion/ui_model.py` | Pure presentation status and feature metadata |
 | `pars_motion/preview.py` | Independent non-system Qt animation previews |
-| `pars_motion/gui_runner.py` | Atomic completion result from the actual terminal command |
+| `pars_motion/gui_runner.py` | Atomic completion result from the hidden worker; GUI logs and graphical askpass |
 | `pars_motion/__main__.py` | CLI commands and explicit confirmation |
 | `pars_motion/patches.py` | Pure, version-specific QML transformations; selected modules and fixed target allowlist |
 | `pars_motion/engine.py` | Baselines, SHA-256 drift detection, transaction snapshots, pending recovery, restore and undo |

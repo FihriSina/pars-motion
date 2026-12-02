@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from pars_motion import patches
 from pars_motion.engine import Engine, MotionError, atomic, sha
-from pars_motion.panel import pin_settings, arrange_system_tray
+from pars_motion.panel import pin_settings, arrange_system_tray, normal_tray_size
 
 TASK = '''import QtQuick
 Item {
@@ -181,7 +181,7 @@ class PatchTests(unittest.TestCase):
     def test_existing_custom_representation_refused(self):
         with self.assertRaises(patches.PatchError):patches.tray_patch('Item {\n    id: root\n    compactRepresentation: Item {}\n}','bluetooth')
     def test_clock_font_optional(self):
-        self.assertIn('font.family: "Google Sans"',patches.clock_patch(CLOCK,True))
+        self.assertIn('parsClockPrefs.featureEnabled("clockfont") ? ("Google Sans") : ("Original")',patches.clock_patch(CLOCK,True))
         self.assertIn('font.family: "Original"',patches.clock_patch(CLOCK,False))
     def test_control_retains_click_and_custom_image(self):
         t=patches.control_patch(CONTROL);self.assertIn('root.expanded = !root.expanded',t);self.assertIn('visible: compactRep.useCustomButtonImage',t)
@@ -197,9 +197,32 @@ class PatchTests(unittest.TestCase):
         self.assertIn('extraItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard',out)
         self.assertIn('shownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard,pardus-updater',out)
         self.assertIn('hiddenItems=',out)
-        self.assertIn('scaleIconsToFit=true',out)
+        self.assertNotIn('scaleIconsToFit=',out)
         self.assertIn('reverseIconOrder=false',out)
         self.assertTrue(notes)
+    def test_normal_size_preserves_all_other_settings(self):
+        original=PANEL.replace('[Containments][7][General]\n','[Containments][7][General]\nscaleIconsToFit=true\niconSpacing=4\n')
+        result,notes=normal_tray_size(original)
+        self.assertEqual(result,original.replace('scaleIconsToFit=true','scaleIconsToFit=false'))
+        self.assertEqual(normal_tray_size(result)[0],result)
+        self.assertEqual(normal_tray_size(PANEL)[0],PANEL)
+        arranged,_=arrange_system_tray(original)
+        self.assertIn('scaleIconsToFit=true',arranged)
+        self.assertIn('iconSpacing=4',arranged)
+    def test_live_components_keep_native_fallback(self):
+        prefs=patches.qml('ParsMotionPrefs.qml').decode()
+        self.assertIn('pars-motion-live.rc',prefs)
+        self.assertIn('function featureEnabled(key)',prefs)
+        self.assertIn('prefs.featureEnabled(featureKey)',patches.qml('ParsMotionTray.qml').decode())
+        self.assertIn('visible: !parsSound.useCustom || !parsSound.ready',patches.tray_patch(SOUND,'sound'))
+        self.assertIn('!parsControlArt.motionEnabled',patches.control_patch(CONTROL))
+        self.assertIn('motionEnabled: parsClockPrefs.featureEnabled("clock")',patches.clock_patch(CLOCK,True))
+    def test_graphical_auth_does_not_run_a_terminal(self):
+        import os
+        with patch.dict(os.environ,{'PARS_MOTION_GUI_AUTH':'1'}), patch('pars_motion.engine.run') as run:
+            e=Engine();e.auth(['system/'+patches.TASK+'Task.qml'])
+            run.assert_called_once_with(['sudo','-A','-v'],capture=True,timeout=180)
+            run.reset_mock();e.auth(['user/'+patches.CONTROL+'CompactRepresentation.qml']);run.assert_not_called()
     def test_multiple_panels_without_target_refused(self):
         text=PANEL.replace('plugin=local.animated.systemsettings','plugin=some.other.widget')+'\n[Containments][2]\nplugin=org.kde.panel\n[Containments][2][Applets][20]\nplugin=org.kde.plasma.icontasks\n'
         with self.assertRaises(patches.PatchError):pin_settings(text)
@@ -214,7 +237,7 @@ class TransactionTests(unittest.TestCase):
     def test_dry_run_all_does_not_write(self):
         key='system/'+patches.TASK+'Task.qml';before=self.e.read_target(key)
         plan=self.e.plan(set(patches.FEATURES))
-        self.assertEqual(len(plan.changed),27);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
+        self.assertEqual(len(plan.changed),28);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
     def test_apply_and_restore(self):
         source={k:self.e.read_target(k) for k in self.e.source_keys()}
@@ -228,7 +251,7 @@ class TransactionTests(unittest.TestCase):
         self.e.apply({'wifi','sound','bluetooth','clipboard'},arrange_tray=True)
         panel=self.e.panel.read_text()
         self.assertIn('shownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard,pardus-updater',panel)
-        self.assertIn('scaleIconsToFit=true',panel)
+        self.assertNotIn('scaleIconsToFit=',panel)
     def test_status_tracks_managed_empty_and_undo(self):
         before=self.e.status();self.assertFalse(before['managed']);self.assertFalse(before['undo_available'])
         self.e.apply({'folder'});info=self.e.status();self.assertTrue(info['managed']);self.assertTrue(info['undo_available']);self.assertFalse(info['last_panel_changed'])
@@ -247,6 +270,49 @@ class TransactionTests(unittest.TestCase):
     def test_missing_launcher_defaults_refused(self):
         (self.e.system/'org.kde.plasma.taskmanager/contents/config/main.xml').unlink()
         with self.assertRaisesRegex(MotionError,'Cannot verify'):self.e.layout_plan(False)
+    def test_live_apply_prepares_native_then_toggles_without_sudo_or_restart(self):
+        initial={'folder','clipboard','clock'}
+        self.e.apply_live(initial,google=True)
+        info=self.e.status();self.assertEqual(set(info['features']),initial)
+        self.assertEqual(set(info['prepared']),set(patches.FEATURES)-{'control'})
+        self.assertEqual(self.e.runtime_value(),'clipboard,clock,clockfont,folder')
+        files={key:self.e.read_target(key) for key in self.e.load()['files']}
+        panel=self.e.panel.read_bytes()
+        with patch.object(self.e,'auth') as auth, patch.object(self.e,'service') as service, patch.object(self.e,'write_target') as write:
+            self.e.apply_live({'wifi','sound','clock'},google=False)
+            self.assertEqual(self.e.runtime_value(),'clock,sound,wifi')
+            self.assertEqual(set(self.e.status()['features']),{'wifi','sound','clock'})
+            auth.assert_not_called();service.assert_not_called();write.assert_not_called()
+            self.assertEqual(self.e.panel.read_bytes(),panel)
+        self.assertEqual({k:self.e.read_target(k) for k in files},files)
+        self.e.undo();self.assertEqual(set(self.e.status()['features']),initial)
+        self.assertEqual(self.e.runtime_value(),'clipboard,clock,clockfont,folder')
+        with patch.object(self.e,'auth') as auth,patch.object(self.e,'service') as service:
+            self.e.apply_live(set());auth.assert_not_called();service.assert_not_called()
+        self.assertEqual(self.e.runtime_value(),'none');self.assertEqual(self.e.status()['features'],[])
+        self.assertTrue(self.e.status()['prepared']);self.e.restore();self.assertIsNone(self.e.runtime_value());self.assertEqual(self.e.load()['files'],{})
+    def test_normalize_tray_only_user_layout_no_auth(self):
+        self.e.apply_live({'folder','clipboard'})
+        original=self.e.panel.read_text().replace('[Containments][7][General]\n','[Containments][7][General]\nscaleIconsToFit=true\n')
+        atomic(self.e.panel,original.encode());runtime=self.e.runtime_value();features=self.e.status()['features']
+        with patch.object(self.e,'auth') as auth,patch.object(self.e,'write_target') as write:
+            self.e.normalize_tray();auth.assert_not_called();write.assert_not_called()
+        self.assertEqual(self.e.panel.read_text(),original.replace('scaleIconsToFit=true','scaleIconsToFit=false'))
+        self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.status()['features'],features)
+        self.e.undo(restore_panel=True);self.assertEqual(self.e.panel.read_text(),original)
+    def test_live_install_failure_restores_runtime_and_manifest(self):
+        self.e.apply_live({'folder'})
+        runtime=self.e.runtime_value();before=self.e.manifest.read_bytes()
+        self.e.fail_on='user/'+patches.CONTROL+'CompactRepresentation.qml'
+        with self.assertRaisesRegex(MotionError,'Injected write failure'):
+            self.e.apply_live({'control','clipboard'})
+        self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.manifest.read_bytes(),before)
+    def test_live_dry_run_and_auth_failure_do_not_write(self):
+        plan=self.e.live_plan({'clipboard'})
+        self.assertEqual(plan.active,{'clipboard'});self.assertFalse(self.e.live_config.exists());self.assertFalse(self.e.manifest.exists())
+        with patch.object(self.e,'auth',side_effect=MotionError('cancelled')):
+            with self.assertRaisesRegex(MotionError,'cancelled'):self.e.apply_live({'clipboard'})
+        self.assertFalse(self.e.live_config.exists());self.assertFalse(self.e.pending.exists())
     def test_reapply_subset_restores_disabled(self):
         self.e.apply({'folder','sound'})
         self.e.apply({'folder'})

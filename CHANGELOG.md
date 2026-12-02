@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — Live preferences and panel sizing (alpha)
+
+- The GUI runs a hidden worker and uses a graphical, unprivileged sudo askpass dialog only for privileged file changes. Passwords are not retained; sudo policy remains unchanged.
+- The first Apply prepares available native components together (optional Control Station only when selected). Subsequent changes to prepared features and Google Sans (when available) write per-user settings, without root or restarting Plasma. QML reads these settings every 2.5 seconds.
+- Existing native icon/clock appearance is restored when a feature is disabled, while its patch remains prepared. Restore originals removes the prepared patches. Undo includes live preference changes.
+- Ordering no longer changes tray icon sizing. A separate normal-size action disables full-height scaling in existing KDE system trays without replacing applet groups, icon visibility, or order. The panel restarts for this explicit repair.
+- Compatibility remains Plasma 6.3.6 only; live KDE verification is still needed. Existing legacy migration requires clean backups.
+
 ## 0.1.3 — Usability update (alpha)
 
 - Reorganized the manager into Overview, App icons, System tray, Colors & clock, and Backup & help.

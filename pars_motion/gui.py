@@ -1,4 +1,4 @@
-"""Accessible, staged Qt6 settings UI. Privileged work stays in Konsole."""
+"""Accessible Qt6 settings UI with graphical authorization and a hidden worker."""
 from __future__ import annotations
 import json
 import locale
@@ -26,7 +26,7 @@ class Window(QMainWindow):
     def __init__(self, language=None, engine=None):
         super().__init__()
         self.engine=engine or Engine()
-        self.process=None; self.result_dir=None; self.info={}; self.rows={}; self.checks={}
+        self.process=None; self.result_dir=None; self.last_log=""; self.info={}; self.rows={}; self.checks={}
         self._refreshing=True
         self.turkish=language=='tr' or (language is None and (locale.getlocale()[0] or '').startswith('tr'))
         self.T=lambda en,tr: tr if self.turkish else en
@@ -105,11 +105,11 @@ class Window(QMainWindow):
     def build_home(self):
         T=self.T; v=self.page(T('Make your panel yours','Panelini özelleştir'),T('Choose an animation, try it, then apply it to your existing KDE panel.','Animasyonu seç, önizlemesini dene, ardından mevcut KDE paneline uygula.'))
         stats=QHBoxLayout(); stats.setSpacing(10); self.stats={}
-        for key,title in [('available',T('Available','Kullanılabilir')),('installed',T('Installed','Kurulu')),('selected',T('Selected','Seçili'))]:
+        for key,title in [('available',T('Available','Kullanılabilir')),('installed',T('Enabled','Etkin')),('selected',T('Selected','Seçili'))]:
             f,col=self.frame(); col.addWidget(self.label(title,small=True)); val=self.label('–',25,True); col.addWidget(val); self.stats[key]=val; stats.addWidget(f,1)
         v.addLayout(stats)
         card,c=self.frame(); c.addWidget(self.label(T('Get started in three steps','3 adımda başla'),14,True))
-        for title,desc in [(T('1. Choose','1. Seç'),T('Enable the features you want in the categories on the left.','Soldaki kategorilerden istediğin animasyonları işaretle.')),(T('2. Try','2. Dene'),T('Each preview works without changing your actual panel.','Her animasyonu panelini değiştirmeden kendi kartında deneyebilirsin.')),(T('3. Apply','3. Uygula'),T('Review the changes, confirm, and enter your administrator password in the terminal. Backups are automatic.','Değişiklikleri incele, onayla ve açılan terminalde yönetici parolanı gir. Yedekler otomatik alınır.'))]:
+        for title,desc in [(T('1. Choose','1. Seç'),T('Enable the features you want in the categories on the left.','Soldaki kategorilerden istediğin animasyonları işaretle.')),(T('2. Try','2. Dene'),T('Each preview works without changing your actual panel.','Her animasyonu panelini değiştirmeden kendi kartında deneyebilirsin.')),(T('3. Apply','3. Uygula'),T('Review and apply. First-time system setup may request a password in a graphical dialog; routine changes do not.','İncele ve uygula. İlk sistem kurulumu grafiksel parola penceresi açabilir; normal ayar değişiklikleri parola istemez.'))]:
             r=QHBoxLayout(); a=self.label(title,bold=True); a.setMinimumWidth(100); r.addWidget(a); r.addWidget(self.label(desc),1); c.addLayout(r)
         v.addWidget(card)
         for key,title,desc in [('apps',T('App icons','Uygulama simgeleri'),T('Dolphin, Konsole, System Settings and task motion','Dolphin, Konsole, Sistem Ayarları ve uygulama hareketleri')),('tray',T('System tray','Sistem tepsisi'),T('Wi-Fi, sound, Bluetooth and clipboard history','Wi-Fi, ses, Bluetooth ve pano geçmişi')),('appearance',T('Colors & clock','Renkler ve saat'),T('Five folder palettes, Google Sans and clock animation','Beş klasör paleti, Google Sans ve saat animasyonu'))]:
@@ -151,7 +151,8 @@ class Window(QMainWindow):
         f,c=self.frame(); c.addWidget(self.label(T('Tray layout (optional)','Tepsi yerleşimi (isteğe bağlı)'),13,True))
         self.arrangeTray=QCheckBox(T('Try the preferred tray layout','Tercih edilen tepsi düzenini dene')); c.addWidget(self.arrangeTray)
         c.addWidget(self.label(T('Wi-Fi → Volume → Bluetooth → Clipboard → other apps','Wi-Fi → Ses → Bluetooth → Pano → diğer uygulamalar'),bold=True))
-        c.addWidget(self.label(T('Experimental. Makes the available core icons visible and requests larger icons. Plasma 6.3.6 controls final ordering; the exact position of Pardus Updater and background apps is not guaranteed. Leave unchecked to keep your existing layout.','Deneysel. Uygun temel simgeleri görünür yapar ve simgeleri panele göre büyütür. Son sıralamayı Plasma 6.3.6 belirler; Pardus Güncelleyici ve arka plan uygulamalarının kesin yeri garanti edilmez. Mevcut düzeni korumak için işaretleme.'),small=True)); v.addWidget(f); v.addStretch()
+        c.addWidget(self.label(T('Experimental ordering request. Icon sizes are never changed by this option. Plasma determines final order.','Deneysel sıralama isteği. Bu seçenek simge boyutlarını değiştirmez. Son sırayı Plasma belirler.'),small=True)); v.addWidget(f)
+        f,c=self.frame(); c.addWidget(self.label(T('Tray icon size','Tepsi simge boyutu'),13,True)); c.addWidget(self.label(T('Restore KDE normal size if an earlier version enlarged every tray icon. Keeps all animations, layout and visibility.','Önceki sürüm tepsi simgelerini büyüttüyse KDE normal boyutuna dön. Animasyonlar, sıralama ve görünürlük korunur.'),small=True)); self.normalSize=QPushButton(T('Restore normal tray size','Normal simge boyutuna dön')); self.normalSize.clicked.connect(self.normalize_tray); c.addWidget(self.normalSize); v.addWidget(f); v.addStretch()
 
     def build_appearance(self):
         T=self.T; v=self.page(T('Colors and clock','Renkler ve saat'),T('Choose a folder palette. Other active icons continue to follow the KDE accent color.','Klasörün rengini seç. Diğer aktif simgeler KDE vurgu rengini takip etmeye devam eder.'))
@@ -196,10 +197,12 @@ class Window(QMainWindow):
         if self._refreshing:return
         T=self.T; selected=self.selected(); installed=set(self.info.get('features',[])); added,removed,_=ui_model.changes(self.info,selected)
         labels={'unavailable':T('Unavailable','Bileşen yok'),'installed':T('Installed','Kurulu'),'remove':T('Will be removed','Kaldırılacak'),'selected':T('Will be enabled','Kurulacak'),'off':T('Not installed','Kapalı'),'legacy_selected':T('Legacy · selected','Eski betik · seçili'),'legacy':T('Legacy detected','Eski betik var')}
+        if self.info.get('live'):
+            labels.update(installed=T('Enabled','Etkin'),remove=T('Will be disabled','Devre dışı kalacak'),selected=T('Will be enabled','Etkinleştirilecek'),off=T('Disabled','Kapalı'))
         for key,data in self.rows.items():
             state=ui_model.feature_status(key,self.info,selected); data['status'].setText(labels[state]); data['status'].setToolTip(T('Installed status is based on the managed files, not the preview.','Kurulu bilgisi önizlemeye değil, yönetilen dosyalara dayanır.'))
         self.stats['available'].setText(str(sum(bool(x) for x in self.info.get('available',{}).values()))); self.stats['installed'].setText(str(len(installed))); self.stats['selected'].setText(str(len(selected)))
-        self.footerText.setText(T(f'{len(selected)} selected · {len(added)} to enable · {len(removed)} to remove',f'{len(selected)} seçili · {len(added)} kurulacak · {len(removed)} kaldırılacak'))
+        self.footerText.setText(T(f'{len(selected)} selected · {len(added)} to enable · {len(removed)} to disable',f'{len(selected)} seçili · {len(added)} etkinleşecek · {len(removed)} kapanacak'))
         for group,keys in ui_model.GROUPS.items():
             b=self.nav_buttons[group]; title={'apps':T('App icons','Uygulama simgeleri'),'tray':T('System tray','Sistem tepsisi'),'appearance':T('Colors & clock','Renkler ve saat')}[group]; b.setText(f'{title}  {len(selected.intersection(keys))}')
         busy=self.process is not None; info=self.info
@@ -222,7 +225,7 @@ class Window(QMainWindow):
             if not info.get('managed') and not info.get('features') and info.get('legacy'):self.pin.setChecked(bool(info.get('available',{}).get('settings')))
         self.palette_changed()
         version=str(info.get('version','?')); self.sidebarSystem.setText('Plasma '+version+'\n'+str(info.get('session','unknown'))+' · '+T('Experimental','Deneysel'))
-        if busy:title,detail=T('Operation running','İşlem devam ediyor'),T('Follow the Konsole window. Status will refresh when the command finishes.','Açılan Konsole penceresindeki işlemi takip et. İşlem sonuçlandığında durum otomatik yenilenir.')
+        if busy:title,detail=T('Operation running','İşlem devam ediyor'),T('Please respond to the graphical authorization dialog if shown. The result will appear here.','Grafiksel izin penceresi açılırsa onayla. İşlem sonucu burada görünecek.')
         elif info.get('pending'):title,detail=T('Recovery needed','Kurtarma gerekli'),T('Go to Backup & help to recover the interrupted operation before applying more changes.','Yeni işlem yapmadan önce Yedekleme ve yardım bölümünden yarım kalan işlemi kurtar.')
         elif info.get('drift'):title,detail=T('System files changed','Sistem dosyaları değişmiş'),T('Applying is blocked to protect external edits or a newer KDE version. See technical information.','KDE güncellemesini veya dış değişiklikleri korumak için uygulama engellendi. Teknik bilgileri incele.')
         elif info.get('error'):title,detail=T('Status could not be read','Durum okunamadı'),str(info['error'])
@@ -234,9 +237,9 @@ class Window(QMainWindow):
         self.fontStatus.setText(T('Google Sans Regular is available.','Google Sans Regular kurulu.') if info.get('google_available') else T('Google Sans not found — current font will be kept.','Google Sans bulunamadı — mevcut font korunacak.'))
         self.legacyStatus.setText(T('Earlier manual QML changes detected.','Önceki manuel QML değişiklikleri algılandı.') if info.get('legacy') else T('No known legacy patches detected.','Bilinen eski betik değişikliği algılanmadı.'))
         self.backupPath.setText(T('Backups: ','Yedekler: ')+str(self.engine.state))
-        self.migrate.setEnabled(bool(info.get('legacy')) and not busy); self.arrangeTray.setEnabled(not busy); self.paletteBox.setEnabled(not busy); self.saveColor.setEnabled(not busy and version==SUPPORTED)
+        self.migrate.setEnabled(bool(info.get('legacy')) and not busy); self.arrangeTray.setEnabled(not busy); self.normalSize.setEnabled(not busy and version==SUPPORTED and not any(info.get(k) for k in ('pending','drift','error'))); self.paletteBox.setEnabled(not busy); self.saveColor.setEnabled(not busy and version==SUPPORTED)
         self.selectAll.setEnabled(not busy); self.clearAll.setEnabled(not busy); self.refreshButton.setEnabled(not busy)
-        self.restoreButton.setEnabled(not busy and bool(info.get('features')) and not any(info.get(k) for k in ('drift','pending','error')))
+        self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features'))) and not any(info.get(k) for k in ('drift','pending','error')))
         self.undoButton.setEnabled(not busy and bool(info.get('undo_available')) and not any(info.get(k) for k in ('drift','pending','error')))
         self.recoverButton.setEnabled(not busy and bool(info.get('pending'))); self.openBackup.setEnabled(self.engine.state.is_dir())
         self._refreshing=False; self.selection_changed()
@@ -248,7 +251,7 @@ class Window(QMainWindow):
         except (MotionError,OSError) as e:self.error(e)
 
     def args(self):
-        opts=['--features',','.join(sorted(self.selected()))]
+        opts=['--live','--features',','.join(sorted(self.selected()))]
         if not self.google.isChecked():opts+=['--no-google']
         if self.migrate.isChecked() and self.info.get('legacy'):opts+=['--migrate-legacy']
         if self.pin.isChecked() and 'settings' in self.selected():opts+=['--pin-settings']
@@ -257,14 +260,18 @@ class Window(QMainWindow):
 
     def plan_details(self):
         sel=self.selected(); migrate=self.migrate.isChecked() and bool(self.info.get('legacy'))
-        plan=self.engine.plan(sel,google=self.google.isChecked(),migrate=migrate)
+        plan=self.engine.live_plan(sel,google=self.google.isChecked(),migrate=migrate)
         notes=plan.notes.copy(); layout=False
         pin=self.pin.isChecked() and 'settings' in sel; tray=self.arrangeTray.isChecked()
         if pin or tray:
             before,after,layout_notes=self.engine.panel_plan(migrate,pin=pin,arrange_tray=tray); layout=before!=after; notes+=layout_notes
         T=self.T; added,removed,retained=ui_model.changes(self.info,sel)
         def names(keys):return ', '.join(T(*ui_model.FEATURES[k][:2]) for k in patches.FEATURES if k in keys) or '—'
-        summary='\n'.join([T('Enable: ','Kurulacak: ')+names(added),T('Remove: ','Kaldırılacak: ')+names(removed),T('Keep / update: ','Korunacak / güncellenecek: ')+names(retained),T('QML file changes: ','Değişecek QML dosyası: ')+str(len(plan.changed)),T('Panel layout change: ','Panel yerleşimi değişikliği: ')+(T('Yes','Evet') if layout else T('No','Hayır'))])
+        summary='\n'.join([T('Enable: ','Etkinleştirilecek: ')+names(added),T('Disable: ','Devre dışı kalacak: ')+names(removed),T('Keep / update: ','Korunacak / güncellenecek: ')+names(retained),T('QML file changes: ','Değişecek QML dosyası: ')+str(len(plan.changed)),T('Panel layout change: ','Panel yerleşimi değişikliği: ')+(T('Yes','Evet') if layout else T('No','Hayır'))])
+        privileged=any(k.startswith('system/') for k in plan.changed)
+        self._review_needs_confirmation=bool(plan.changed or layout)
+        summary+='\n'+T('Administrator authorization: ','Yönetici izni: ')+(T('May be requested','Gerekebilir') if privileged else T('Not needed','Gerekmiyor'))
+        summary+='\n'+T('Plasma restart: ','Plasma yeniden başlatma: ')+(T('Yes','Evet') if self._review_needs_confirmation else T('No','Hayır'))
         details='\n'.join(notes+['']+[(('DELETE ' if val is None else 'CREATE ' if plan.before[k] is None else 'MODIFY ')+k) for k,val in sorted(plan.changed.items())])
         return summary,details
 
@@ -286,10 +293,15 @@ class Window(QMainWindow):
         T=self.T
         try:summary,details=self.plan_details()
         except (MotionError,OSError,ValueError) as e:self.error(e);return
-        if not self.ask(T('Apply animations?','Animasyonlar uygulansın mı?'),summary+'\n\n'+T('The panel will restart. Konsole may ask for your administrator password. Files are backed up automatically.','Panel yeniden başlatılacak. Konsole yönetici parolanı isteyebilir. Dosyalar otomatik yedeklenecek.'),details):return
+        if self._review_needs_confirmation and not self.ask(T('Apply animations?','Animasyonlar uygulansın mı?'),summary+'\n\n'+T('The first application prepares available native animation modules together. Only system-file changes require graphical administrator authorization; routine toggles and colors use your own settings without restarting Plasma.','İlk uygulamada uygun KDE animasyon modülleri birlikte hazırlanır. Yalnızca sistem dosyası değişikliği grafiksel yönetici izni gerektirir; normal aç/kapat ve renk seçimleri Plasma yeniden başlatılmadan uygulanır.'),details):return
         try:self.engine.set_palette(self.paletteBox.currentData())
         except (MotionError,OSError) as e:self.error(e);return
         self.launch(['apply',*self.args(),'--yes'])
+
+    def normalize_tray(self):
+        T=self.T
+        if self.ask(T('Restore normal tray sizing?','Normal tepsi boyutuna dönülsün mü?'),T('Only full-height tray scaling will be disabled. Animations, panel layout and pinned apps stay in place. Plasma restarts; no administrator password is needed.','Yalnızca tepsi simgelerinin panel yüksekliğine göre büyütülmesi kapatılacak. Animasyonlar, panel düzeni ve sabit uygulamalar korunur. Plasma yeniden başlar; yönetici parolası gerekmez.')):
+            self.launch(['normal-tray-size','--yes'])
 
     def restore(self):
         T=self.T
@@ -309,7 +321,7 @@ class Window(QMainWindow):
     def open_backups(self):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.engine.state))):self.error(self.T('Could not open the backup folder.','Yedek klasörü açılamadı.'))
 
-    def diagnostics(self):self.dialog_text(self.T('Technical information','Teknik bilgiler'),self.T('Local status, compatibility and file checks.','Yerel durum, uyumluluk ve dosya kontrolleri.'),json.dumps(self.engine.status(),ensure_ascii=False,indent=2))
+    def diagnostics(self):self.dialog_text(self.T('Technical information','Teknik bilgiler'),self.T('Local status, compatibility and file checks.','Yerel durum, uyumluluk ve dosya kontrolleri.'),json.dumps(self.engine.status(),ensure_ascii=False,indent=2)+'\n\n'+self.last_log)
 
     def error(self,e):
         T=self.T; raw=str(e); lower=raw.lower()
@@ -319,35 +331,37 @@ class Window(QMainWindow):
 
     def launch(self,argv):
         if self.process is not None:return
-        konsole=shutil.which('konsole')
-        if not konsole:self.error(self.T('Konsole is required for interactive administrator authorization.','Yönetici parolasını girmek için Konsole gerekli.'));return
         self.result_dir=tempfile.TemporaryDirectory(prefix='pars-motion-result-')
         result=Path(self.result_dir.name)/'result.json'
+        log=Path(self.result_dir.name)/'operation.log'
+        env=os.environ.copy(); env['PARS_MOTION_GUI_AUTH']='1'; env['PARS_MOTION_LANG']='tr' if self.turkish else 'en'
+        helper=Path(__file__).resolve().parent/'askpass'
+        env['SUDO_ASKPASS']=str(helper)
         try:
-            self.process=subprocess.Popen([konsole,'--separate','--noclose','-e',sys.executable,'-m','pars_motion.gui_runner',str(result),*argv],cwd=str(Path(__file__).parent.parent))
+            with log.open('wb') as output:
+                self.process=subprocess.Popen([sys.executable,'-m','pars_motion.gui_runner',str(result),*argv],cwd=str(Path(__file__).parent.parent),env=env,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,start_new_session=True)
             self.timer.start(); self.refresh(False)
         except OSError as e:
             self.result_dir.cleanup(); self.result_dir=None; self.process=None; self.error(e)
 
     def poll_process(self):
-        if self.process is None:return
-        path=Path(self.result_dir.name)/'result.json'; finished=self.process.poll() is not None
-        if not path.is_file() and not finished:return
-        code=None
-        if path.is_file():
-            try:code=json.loads(path.read_text()).get('exit_code')
-            except (ValueError,OSError):pass
+        if self.process is None or self.process.poll() is None:return
+        path=Path(self.result_dir.name)/'result.json';code=None
+        try:code=json.loads(path.read_text()).get('exit_code')
+        except (ValueError,OSError):pass
+        self.last_log=(Path(self.result_dir.name)/'operation.log').read_text(errors='replace')
         self.process=None; self.timer.stop(); self.result_dir.cleanup(); self.result_dir=None; self.refresh(code==0)
         T=self.T
         if code==0:
-            self.bannerTitle.setText(T('Operation completed','İşlem tamamlandı')); self.bannerText.setText(T('Managed status refreshed. Check the actual panel; the terminal can now be closed.','Kurulu durumları yenilendi. Gerçek paneli kontrol et; sonuç terminalini kapatabilirsin.'))
+            self.bannerTitle.setText(T('Operation completed','İşlem tamamlandı')); self.bannerText.setText(T('Settings saved. Changes to prepared animations appear within a few seconds.','Ayarlar kaydedildi. Hazırlanmış animasyonlardaki değişiklikler birkaç saniye içinde görünür.'))
             self.pin.setChecked(False); self.arrangeTray.setChecked(False)
         else:
-            self.bannerTitle.setText(T('Check the operation result','İşlem sonucunu kontrol et')); self.bannerText.setText(T('The command failed or its result was not verified. See the terminal output; if recovery is required, open Backup & help.','Komut başarısız oldu veya sonucu doğrulanamadı. Terminal çıktısını incele; kurtarma gerekiyorsa Yedekleme ve yardım bölümünü aç.'))
+            self.bannerTitle.setText(T('Operation failed or cancelled','İşlem başarısız veya iptal edildi')); self.bannerText.setText(T('See technical details under Backup & help.','Yedekleme ve yardım bölümünden teknik ayrıntıları incele.'))
+            self.error(self.last_log or 'No operation result received.')
 
     def closeEvent(self,event):
         if self.process is not None:
-            QMessageBox.information(self,'Pars Motion',self.T('An operation is still running. Finish or cancel it in Konsole first.','İşlem sürüyor. Önce Konsole penceresindeki işlemi tamamla veya iptal et.')); event.ignore()
+            QMessageBox.information(self,'Pars Motion',self.T('An operation is still running. Complete or cancel the authorization dialog first.','İşlem sürüyor. Önce varsa izin penceresini tamamla veya iptal et.')); event.ignore()
         else:event.accept()
 
 
