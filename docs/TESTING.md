@@ -1,0 +1,68 @@
+# Test status and live validation checklist
+
+Automated test suite: **81 passing** headless tests and **7 skipped** optional PyQt6 smoke tests as built. No real KDE session, Qt GUI runtime or privileged QML installation was available in the build environment. The individual earlier manual scripts were exercised on a Plasma 6.3.6 desktop, which is not a substitute for validating the combined application.
+
+Run:
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 -m compileall -q pars_motion
+```
+
+Coverage includes source anchor matching, duplicate/missing anchors, click/wheel preservation at the source level, optional font fallback, panel pinning and legacy removal, dry-run purity, applying/restoring all modules, reapplying a subset, migration backups, SHA-256 drift protection, symlink/target allowlist, rollback on an injected write error, undo, clipboard popup-state source wiring, and upgrading a clipboard component without changing the other selected features.
+
+## Before public stable release — real KDE 6.3.6 test account/VM
+
+- [ ] All five GUI sections open in Turkish and English, including native light and dark themes, 100% and fractional display scaling. Verify selection/status labels, previews, in-app completion reporting without opening a terminal, and backup buttons.
+- [ ] Optional preferred tray configuration: inspect final visibility and order on the actual Plasma model. It does not guarantee a visual order.
+- [ ] Dry run lists only selected components and writes nothing. Test fresh and earlier manual installations separately.
+- [ ] Apply a subset, then all available modules; graphical sudo prompt and panel restart succeed.
+- [ ] Verify Dolphin, Konsole, Soft Gear on first open, last close, minimize, multiple windows and rapid open/close. No duplicate System Settings icon.
+- [ ] Confirm custom task manager hover behavior; click, drag, tooltips and native context menu still work.
+- [ ] Test Control Station popup and custom icon preference; skip if not installed.
+- [ ] Wi-Fi signal steps, disconnected/airplane/VPN/Ethernet fallback; no new scans. Test audio at 0, 1, 34, 35, 68, 69, 100% and above 100%, mute and wheel/secondary click.
+- [ ] Bluetooth enabled/disabled/connected/disconnected; native tray interaction works.
+- [ ] Clipboard history popup open/close, rapid popup toggles, item selection and normal clipboard behavior, hidden/visible tray states, and reduced-motion settings. No copy action is triggered by opening, and no clipboard content is read by the animation.
+- [ ] Clock minute rollover, 23:59 -> 00:00, date display, horizontal vs vertical, seconds/12-hour fallback; Google Sans 11 pt if available.
+- [ ] Five palette presets, HSV auto ranges, KDE accent and global reduced-motion settings.
+- [ ] Panel Colorizer and the existing application launcher unaffected.
+- [ ] Restore originals, undo, and failure recovery. Verify checksums and current panel layout. Simulate unsupported version and external file edits.
+- [ ] Debian package and user-level installer launch correctly; restore before removing.
+
+Useful local logs (redact paths, usernames and other private information before posting):
+
+```bash
+journalctl --user -u plasma-plasmashell.service -n 160 --no-pager | grep -E 'PARS_MOTION|ParsMotion|QML|Error'
+pars-motion status --json
+```
+
+Absence of fatal errors or presence of a READY marker alone does not prove correct visual behavior.
+
+## Live preferences and authorization (v0.1.4)
+
+- [ ] Install the new manager over a prior managed v0.1.3 installation. Apply once: only a graphical password dialog may appear; no Konsole window. Cancel it and verify no files change.
+- [ ] Disable/re-enable each prepared module independently, including all disabled at once. Native icon fallback works; no privileged commands or shell restart; changes appear within a few seconds.
+- [ ] Turn Google Sans on/off and verify actual font and digit rolling. Change folder palette.
+- [ ] Use Restore normal tray size after previous full-height scaling; ensure order, visibility, pinned apps, task height, other settings and active animation choices remain.
+- [ ] Undo a preference-only change (no restart), undo the explicit size repair, and restore originals. Verify no unexpected authorization after cancellation.
+
+## v0.1.6 appearance manager checklist
+
+- [ ] Scan and select installed icon, cursor, Aurorae decoration, Plasma style, Qt style and GTK theme choices.
+- [ ] Open KDE Store links for Material Cursors, user-selected decoration #2132516 and Ant-Dark Plasma Style #1464321; install them through KDE Store and refresh the list.
+- [ ] Install Tela, Tela Circle and Graphite GTK to user directories only; verify pre-existing GTK4/libadwaita CSS/assets are backed up and can be restored.
+- [ ] Apply Tela icons and confirm original Dolphin/Konsole/System Settings application artwork remains visible with Pars Motion motion overlays.
+- [ ] Apply Darkly only when the Qt style plugin is installed; verify existing applications may need restart.
+- [ ] Apply Graphite-Blue-Light-Compact to GTK3/GTK4 settings and verify libadwaita apps after optional link.
+- [ ] Change custom accent and KDE color scheme; verify all animation overlays update while the folder palette can remain independently fixed.
+- [ ] On a real KWin 6.3.6 Wayland desktop with Smooth Morph already installed, open Appearance, verify the actual loaded state, toggle Off/On without restarting Plasma, test scroll in multiple applications, opt in to login activation, then turn Off and confirm both runtime and startup are disabled. Check missing/unsupported and optional fresh compile paths.
+- [ ] Verify Pars Motion app icon appears in the application menu/task manager; if previously pinned, unpin/re-pin after cache refresh.
+
+## v0.1.5 interface checklist
+
+- Test opening the gallery in all five languages and at both 720px and wide window sizes; no clipped titles or controls.
+- Change language while selections and color are unsaved; verify choices and active tab persist. Close/reopen to verify the saved language.
+- Select a prepared toggle; Save must not show a password dialog, terminal, or restart the panel. Verify the saved state changes within a few seconds.
+- Save a color only; Undo should restore the previous color without touching QML files or restarting Plasma.
+- Select a missing optional component; installation must not be allowed. Search, filter, and clear selection without changing the actual panel until Save.
+- Test Cancel in the graphical authorization dialog and verify the user preferences and backups remain intact.

@@ -576,11 +576,7 @@ void CapsuleScrollEffect::paintScreen(const RenderTarget &renderTarget,
 
     auto shader = ShaderManager::instance()->pushShader(
         ShaderTrait::MapTexture | ShaderTrait::TransformColorspace);
-    shader->setColorspaceUniforms(
-        ColorDescription::sRGB,
-        renderTarget.colorDescription(),
-        RenderingIntent::Perceptual
-    );
+    shader->setColorspaceUniforms(ColorDescription::sRGB, renderTarget.colorDescription(), RenderingIntent::Perceptual);
 
     const QRectF geometry = cursorGeometry();
     QMatrix4x4 mvp = viewport.projectionMatrix();

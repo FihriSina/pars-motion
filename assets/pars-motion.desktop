@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Pars Motion
+GenericName=KDE Plasma customization manager
+GenericName[tr]=KDE Plasma özelleştirme yöneticisi
+GenericName[de]=KDE-Plasma-Anpassungsverwaltung
+GenericName[fr]=Gestionnaire de personnalisation KDE Plasma
+GenericName[es]=Gestor de personalización de KDE Plasma
+Comment=Customize KDE panel animations and desktop appearance
+Comment[tr]=KDE panel animasyonlarını ve masaüstü görünümünü özelleştir
+Comment[de]=KDE-Leistenanimationen und Desktop-Erscheinungsbild anpassen
+Comment[fr]=Personnaliser les animations du panneau et l’apparence du bureau KDE
+Comment[es]=Personaliza las animaciones del panel y la apariencia del escritorio KDE
+Exec=pars-motion gui
+Icon=pars-motion
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;
+StartupNotify=true
+X-KDE-StartupNotify=true
+StartupWMClass=pars-motion
+DBusActivatable=false
