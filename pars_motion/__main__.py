@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 from . import __version__
-from . import patches
+from . import patches, i18n
 from .engine import Engine,MotionError
 
 
@@ -22,7 +22,7 @@ def parser():
     p=argparse.ArgumentParser(prog='pars-motion',description='Pars Motion — KDE Plasma 6.3.6 animation manager')
     p.add_argument('--version',action='version',version=__version__)
     sub=p.add_subparsers(dest='command')
-    gui=sub.add_parser('gui',help='Launch the graphical manager');gui.add_argument('--lang',choices=['tr','en'])
+    gui=sub.add_parser('gui',help='Launch the graphical manager');gui.add_argument('--lang',choices=i18n.MODES)
     status=sub.add_parser('status',help='Read installed components and checksums');status.add_argument('--json',action='store_true')
     for name in ('plan','apply'):
         a=sub.add_parser(name,help='Preview source changes' if name=='plan' else 'Apply selected animations')
@@ -32,12 +32,14 @@ def parser():
         a.add_argument('--pin-settings',action='store_true',help='Pin System Settings to a single identifiable existing task manager')
         a.add_argument('--arrange-tray',action='store_true',help='Experimental preferred tray configuration; sizes are preserved')
         a.add_argument('--live',action='store_true',help='Prepare native animation components once, then change user settings without root')
-        if name=='apply':a.add_argument('--yes',action='store_true')
+        if name=='apply':
+            a.add_argument('--yes',action='store_true')
+            a.add_argument('--palette',choices=list(patches.PALETTES),help='Save the folder palette in the same reversible transaction (requires --live)')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
-    pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES))
+    pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
     return p
 
 def show_plan(engine,args):
@@ -66,14 +68,18 @@ def main(argv=None):
             info=engine.status()
             print(json.dumps(info,indent=2,ensure_ascii=False) if args.json else '\n'.join(f'{k}: {v}' for k,v in info.items()))
         elif args.command=='palette':
-            if args.value:engine.set_palette(args.value)
+            if args.value:
+                if args.transaction:engine.apply_palette(args.value)
+                else:engine.set_palette(args.value)
             print('Folder palette:',engine.palette())
         elif args.command=='plan':show_plan(engine,args)
         elif args.command=='apply':
             show_plan(engine,args)
             if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
+            if args.palette is not None and not args.live:raise MotionError('--palette requires --live.')
             apply=engine.apply_live if args.live else engine.apply
-            print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray))
+            extra={'palette':args.palette} if args.live else {}
+            print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray,**extra))
         elif args.command=='normal-tray-size':
             if not confirm(args,'Restore normal KDE system tray sizing?'):return 0
             print('Completed:',engine.normalize_tray())

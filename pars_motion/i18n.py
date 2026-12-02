@@ -1,0 +1,202 @@
+"""Small dependency-free UI translation catalog and persistent locale choice.
+
+Technical logs deliberately retain their original text for issue reporting.
+Translations are authored together so all locales have identical message keys.
+"""
+from __future__ import annotations
+import locale
+import json
+import os
+from pathlib import Path
+import tempfile
+
+LANGUAGES = {'en':'English', 'tr':'Türkçe', 'de':'Deutsch', 'fr':'Français', 'es':'Español'}
+MODES = ('auto', *LANGUAGES)
+
+# English | Turkish | German | French | Spanish
+MESSAGES = {
+    'language': ('Language','Dil','Sprache','Langue','Idioma'),
+    'auto_language': ('System language','Sistem dili','Systemsprache','Langue du système','Idioma del sistema'),
+    'subtitle': ('Make your KDE panel feel more alive.','KDE paneline hareket kat.','Mehr Leben für deine KDE-Leiste.','Animez votre panneau KDE.','Da vida a tu panel KDE.'),
+    'animations': ('Animations','Animasyonlar','Animationen','Animations','Animaciones'),
+    'appearance': ('Appearance','Görünüm','Darstellung','Apparence','Apariencia'),
+    'maintenance': ('Maintenance','Bakım','Wartung','Maintenance','Mantenimiento'),
+    'apps': ('Application icons','Uygulama simgeleri','Anwendungssymbole','Icônes des applications','Iconos de aplicaciones'),
+    'tray': ('System tray','Sistem tepsisi','Systemabschnitt','Zone de notification','Bandeja del sistema'),
+    'clock_section': ('Clock','Saat','Uhr','Horloge','Reloj'),
+    'choose_intro': ('Choose what moves. Try any preview without changing your real panel.','Hareket etmesini istediğin simgeleri seç. Önizlemeler gerçek paneli değiştirmez.','Wähle die gewünschten Animationen. Vorschauen ändern deine Leiste nicht.','Choisissez les animations. Les aperçus ne modifient pas votre panneau.','Elige qué animar. Las vistas previas no cambian tu panel.'),
+    'search': ('Find an animation…','Animasyon ara…','Animation suchen…','Rechercher une animation…','Buscar animación…'),
+    'empty_search': ('No matching animations.','Eşleşen animasyon yok.','Keine passenden Animationen.','Aucune animation correspondante.','No hay animaciones coincidentes.'),
+    'all_on': ('Select all','Tümünü seç','Alle auswählen','Tout sélectionner','Seleccionar todo'),
+    'all_off': ('Turn all off','Tümünü kapat','Alle ausschalten','Tout désactiver','Desactivar todo'),
+    'on': ('On','Açık','An','Activé','Activado'),
+    'off': ('Off','Kapalı','Aus','Désactivé','Desactivado'),
+    'unavailable': ('Component missing','Bileşen bulunamadı','Komponente fehlt','Composant absent','Falta el componente'),
+    'enabled': ('Active on panel','Panelde etkin','In der Leiste aktiv','Actif sur le panneau','Activo en el panel'),
+    'disabled': ('Inactive on panel','Panelde kapalı','In der Leiste inaktiv','Inactif sur le panneau','Inactivo en el panel'),
+    'will_enable': ('Will turn on','Etkinleştirilecek','Wird aktiviert','Sera activé','Se activará'),
+    'will_disable': ('Will turn off','Kapatılacak','Wird deaktiviert','Sera désactivé','Se desactivará'),
+    'legacy': ('Earlier script detected','Eski betik algılandı','Früheres Skript erkannt','Ancien script détecté','Script anterior detectado'),
+    'legacy_selected': ('Selected for migration','Geçiş için seçili','Für Übernahme gewählt','Sélectionné pour la migration','Seleccionado para migrar'),
+    'try': ('Try','Dene','Testen','Essayer','Probar'),
+    'next_minute': ('Next minute','Sonraki dakika','Nächste Minute','Minute suivante','Minuto siguiente'),
+    'demo_level': ('Demo level','Örnek seviye','Testpegel','Niveau de démo','Nivel de prueba'),
+    'demo_only': ('Preview only; does not change your panel or system settings.','Yalnızca önizleme; panelini veya sistem ayarlarını değiştirmez.','Nur Vorschau; ändert weder Leiste noch Systemeinstellungen.','Aperçu uniquement ; ne modifie pas le panneau ni les réglages système.','Solo vista previa; no cambia el panel ni los ajustes del sistema.'),
+    'setup': ('Set up animations','Animasyonları kur','Animationen einrichten','Installer les animations','Instalar animaciones'),
+    'save': ('Save changes','Değişiklikleri kaydet','Änderungen speichern','Enregistrer','Guardar cambios'),
+    'review': ('Review','İncele','Prüfen','Vérifier','Revisar'),
+    'discard': ('Discard changes','Değişiklikleri bırak','Änderungen verwerfen','Annuler les modifications','Descartar cambios'),
+    'refresh': ('Refresh status','Durumu yenile','Status aktualisieren','Actualiser le statut','Actualizar estado'),
+    'ready_title': ('Ready to customize','Özelleştirmeye hazır','Bereit zum Anpassen','Prêt à personnaliser','Listo para personalizar'),
+    'ready_text': ('Ordinary changes are saved without a password or a Plasma restart once modules are prepared.','Modüller hazır olduğunda günlük ayarlar parola ve Plasma yeniden başlatması olmadan kaydedilir.','Nach der Einrichtung brauchen normale Änderungen weder Passwort noch Plasma-Neustart.','Une fois les modules préparés, les réglages courants ne nécessitent ni mot de passe ni redémarrage.','Con los módulos preparados, los cambios normales no requieren contraseña ni reiniciar Plasma.'),
+    'first_title': ('One-time setup','İlk kurulum','Einmalige Einrichtung','Installation initiale','Configuración inicial'),
+    'first_text': ('Pick animations, then set them up. System files are backed up; a graphical password dialog and panel restart may be needed once.','Animasyonları seçip kur. Sistem dosyaları yedeklenir; ilk seferde grafiksel parola penceresi ve panel yeniden başlatması gerekebilir.','Wähle Animationen und richte sie ein. Systemdateien werden gesichert; einmalig sind eventuell Passwort und Leistenneustart nötig.','Choisissez les animations, puis installez-les. Les fichiers sont sauvegardés ; une autorisation graphique et un redémarrage peuvent être nécessaires.','Elige las animaciones e instálalas. Se guardan copias de los archivos; puede requerirse una autorización gráfica y reiniciar el panel.'),
+    'migration_title': ('Previous installation found','Önceki kurulum bulundu','Frühere Installation gefunden','Installation précédente détectée','Instalación anterior detectada'),
+    'migration_text': ('Keep your original backups. Migration can reuse them. Review the migration option in Maintenance.','Orijinal yedeklerini sakla. Geçiş bunları kullanabilir. Bakım bölümündeki geçiş seçeneğini incele.','Bewahre die Originalsicherungen auf. Prüfe die Übernahme unter Wartung.','Conservez vos sauvegardes originales. Vérifiez la migration dans Maintenance.','Conserva las copias originales. Revisa la migración en Mantenimiento.'),
+    'busy_title': ('Applying changes…','Değişiklikler uygulanıyor…','Änderungen werden angewendet…','Application des modifications…','Aplicando cambios…'),
+    'busy_text': ('Respond to the graphical authorization dialog if it appears. The result will be shown here.','Grafiksel izin penceresi açılırsa onayla. İşlem sonucu burada gösterilecek.','Bestätige gegebenenfalls den grafischen Berechtigungsdialog. Das Ergebnis erscheint hier.','Répondez à la demande d’autorisation graphique si elle apparaît. Le résultat sera affiché ici.','Responde al diálogo gráfico de autorización si aparece. El resultado se mostrará aquí.'),
+    'incompatible_title': ('Preview mode','Önizleme modu','Vorschaumodus','Mode aperçu','Modo de vista previa'),
+    'incompatible_text': ('Plasma {version} detected. Installation requires {supported}; previews still work.','Plasma {version} algılandı. Kurulum için {supported} gerekli; önizlemeleri kullanabilirsin.','Plasma {version} erkannt. Installation erfordert {supported}; Vorschauen funktionieren weiterhin.','Plasma {version} détecté. L’installation nécessite {supported} ; les aperçus restent disponibles.','Se detectó Plasma {version}. La instalación requiere {supported}; puedes probar las vistas previas.'),
+    'recovery_title': ('Recovery required','Kurtarma gerekli','Wiederherstellung erforderlich','Récupération requise','Recuperación necesaria'),
+    'recovery_text': ('Recover the interrupted operation in Maintenance before applying more changes.','Yeni değişiklik yapmadan önce Bakım bölümünden yarım kalan işlemi kurtar.','Stelle den unterbrochenen Vorgang unter Wartung wieder her, bevor du fortfährst.','Récupérez l’opération interrompue dans Maintenance avant de poursuivre.','Recupera la operación interrumpida en Mantenimiento antes de continuar.'),
+    'drift_title': ('System files have changed','Sistem dosyaları değişmiş','Systemdateien wurden geändert','Fichiers système modifiés','Archivos del sistema modificados'),
+    'drift_text': ('Changes are blocked to protect KDE updates or external edits. See Maintenance for technical details.','KDE güncellemesini veya dış değişiklikleri korumak için işlem engellendi. Teknik ayrıntılar Bakım bölümünde.','Zum Schutz von KDE-Updates oder externen Änderungen ist die Bearbeitung gesperrt. Details unter Wartung.','Les modifications sont bloquées pour protéger les mises à jour KDE ou les modifications externes. Voir Maintenance.','Se bloquean los cambios para proteger actualizaciones de KDE o ediciones externas. Consulta Mantenimiento.'),
+    'error_title': ('Could not read status','Durum okunamadı','Status nicht lesbar','Statut illisible','No se pudo leer el estado'),
+    'error_text': ('See Maintenance for technical details.','Teknik ayrıntıları Bakım bölümünde incele.','Technische Details unter Wartung.','Consultez les détails dans Maintenance.','Consulta los detalles técnicos en Mantenimiento.'),
+    'saved_title': ('Changes saved','Değişiklikler kaydedildi','Änderungen gespeichert','Modifications enregistrées','Cambios guardados'),
+    'saved_text': ('Prepared animations update within a few seconds.','Hazır animasyonlar birkaç saniye içinde güncellenir.','Eingerichtete Animationen werden in wenigen Sekunden aktualisiert.','Les animations préparées sont mises à jour en quelques secondes.','Las animaciones preparadas se actualizan en unos segundos.'),
+    'failed_title': ('Operation not completed','İşlem tamamlanamadı','Vorgang nicht abgeschlossen','Opération non terminée','Operación no completada'),
+    'failed_text': ('The operation failed or was cancelled. See the details in Maintenance.','İşlem başarısız oldu veya iptal edildi. Ayrıntıları Bakım bölümünde incele.','Der Vorgang ist fehlgeschlagen oder wurde abgebrochen. Details unter Wartung.','L’opération a échoué ou a été annulée. Voir les détails dans Maintenance.','La operación falló o se canceló. Consulta los detalles en Mantenimiento.'),
+    'active_count': ('{active} active · {available} available','{active} etkin · {available} kullanılabilir','{active} aktiv · {available} verfügbar','{active} actives · {available} disponibles','{active} activas · {available} disponibles'),
+    'changes_count': ('{count} unsaved changes','{count} kaydedilmemiş değişiklik','{count} ungespeicherte Änderungen','{count} modifications non enregistrées','{count} cambios sin guardar'),
+    'no_changes': ('All settings saved','Tüm ayarlar kaydedildi','Alle Einstellungen gespeichert','Tous les réglages enregistrés','Todos los ajustes guardados'),
+    'setup_hint': ('First setup may require administrator authorization.','İlk kurulum yönetici izni gerektirebilir.','Die Ersteinrichtung kann Administratorrechte erfordern.','L’installation initiale peut nécessiter une autorisation.','La instalación inicial puede requerir autorización.'),
+    'live_hint': ('Prepared modules need no password for everyday changes.','Hazır modüllerde günlük ayarlar parola istemez.','Alltagsänderungen benötigen bei eingerichteten Modulen kein Passwort.','Les modules préparés ne nécessitent pas de mot de passe pour les réglages courants.','Los módulos preparados no requieren contraseña para cambios cotidianos.'),
+    'layout_hint': ('Layout changes may restart Plasma.','Yerleşim değişiklikleri Plasma’yı yeniden başlatabilir.','Layoutänderungen können Plasma neu starten.','Le changement de disposition peut redémarrer Plasma.','Los cambios de disposición pueden reiniciar Plasma.'),
+    'appearance_intro': ('Choose folder colors and clock typography. Other active icons use KDE’s accent color.','Klasör rengini ve saat yazı tipini seç. Diğer aktif simgeler KDE vurgu rengini kullanır.','Wähle Ordnerfarben und Uhrschrift. Andere aktive Symbole nutzen die KDE-Akzentfarbe.','Choisissez la couleur du dossier et la police de l’horloge. Les autres icônes utilisent l’accent KDE.','Elige el color de carpeta y la tipografía del reloj. Los demás iconos usan el acento de KDE.'),
+    'folder_palette': ('Dolphin folder palette','Dolphin klasör rengi','Dolphin-Ordnerfarbe','Couleur du dossier Dolphin','Color de carpeta Dolphin'),
+    'palette_auto': ('Automatic','Otomatik','Automatisch','Automatique','Automático'),
+    'palette_teal': ('Turquoise','Turkuaz','Türkis','Turquoise','Turquesa'),
+    'palette_nord': ('Nord blue','Nord mavisi','Nordblau','Bleu Nord','Azul Nord'),
+    'palette_green': ('Sage green','Adaçayı yeşili','Salbeigrün','Vert sauge','Verde salvia'),
+    'palette_blue': ('Ocean blue','Okyanus mavisi','Ozeanblau','Bleu océan','Azul océano'),
+    'palette_grey': ('Soft grey','Yumuşak gri','Sanftes Grau','Gris doux','Gris suave'),
+    'palette_hint': ('Automatic picks the closest of the five palettes from the system accent.','Otomatik seçim, sistem vurgu rengine göre beş paletten birini kullanır.','Automatisch wählt eine der fünf Paletten anhand der Akzentfarbe.','Le mode automatique choisit une des cinq palettes selon l’accent système.','El modo automático elige una de las cinco paletas según el acento del sistema.'),
+    'font_title': ('Clock font','Saat yazı tipi','Uhrschrift','Police de l’horloge','Fuente del reloj'),
+    'font_choice': ('Google Sans Regular · 11 pt','Google Sans Regular · 11 pt','Google Sans Regular · 11 pt','Google Sans Regular · 11 pt','Google Sans Regular · 11 pt'),
+    'font_present': ('Font available. Your date and time format stay unchanged.','Yazı tipi kurulu. Tarih ve saat biçimin korunur.','Schrift verfügbar. Datums- und Zeitformat bleiben erhalten.','Police disponible. Les formats de date et d’heure sont conservés.','Fuente disponible. Se conservan los formatos de fecha y hora.'),
+    'font_missing': ('Google Sans is not installed; the existing clock font is kept.','Google Sans kurulu değil; mevcut saat fontu korunur.','Google Sans fehlt; die vorhandene Uhrschrift bleibt erhalten.','Google Sans est absente ; la police actuelle est conservée.','Google Sans no está instalada; se mantiene la fuente actual.'),
+    'maintenance_intro': ('Optional layout tools, backups and troubleshooting. Everyday animation settings are separate.','İsteğe bağlı panel düzeni, yedekler ve sorun giderme. Günlük animasyon ayarlarından ayrıdır.','Optionale Layoutwerkzeuge, Sicherungen und Fehlerbehebung.','Outils de disposition, sauvegardes et dépannage.','Herramientas de disposición, copias y resolución de problemas.'),
+    'layout_title': ('Panel layout','Panel düzeni','Leistenlayout','Disposition du panneau','Disposición del panel'),
+    'pin': ('Pin System Settings in the task manager','Sistem Ayarları’nı görev yöneticisine sabitle','Systemeinstellungen in der Fensterleiste anheften','Épingler Configuration du système','Anclar Preferencias del sistema'),
+    'pin_help': ('Optional. Migration can also remove the old separate settings widget.','İsteğe bağlı. Geçiş, eski bağımsız ayarlar aracını da kaldırabilir.','Optional. Die Übernahme kann auch das alte separate Miniprogramm entfernen.','Facultatif. La migration peut retirer l’ancien composant séparé.','Opcional. La migración también puede retirar el widget independiente anterior.'),
+    'arrange': ('Try preferred tray order (experimental)','Tercih edilen tepsi sırasını dene (deneysel)','Bevorzugte Reihenfolge versuchen (experimentell)','Essayer l’ordre préféré (expérimental)','Probar orden preferido (experimental)'),
+    'arrange_help': ('Wi-Fi, volume, Bluetooth, clipboard, then other apps. Plasma controls the final order. Icon sizes are not changed.','Wi-Fi, ses, Bluetooth, pano ve diğer uygulamalar. Son sırayı Plasma belirler; simge boyutları değişmez.','WLAN, Lautstärke, Bluetooth, Zwischenablage, dann andere Apps. Plasma bestimmt die Reihenfolge. Größen bleiben gleich.','Wi-Fi, volume, Bluetooth, presse-papiers, puis autres applications. Plasma décide de l’ordre final. Taille inchangée.','Wi-Fi, volumen, Bluetooth, portapapeles y demás aplicaciones. Plasma decide el orden final. No cambia el tamaño.'),
+    'normal_size': ('Restore normal tray size','Normal tepsi boyutuna dön','Normale Symbolgröße wiederherstellen','Rétablir la taille normale','Restaurar tamaño normal'),
+    'normal_size_help': ('Fix icons enlarged by full-height tray scaling. Keeps animations and other layout settings.','Tam yüksekliğe göre ölçeklenen büyük simgeleri düzelt. Animasyonlar ve diğer panel ayarları korunur.','Behebt zu große Symbole durch Skalierung auf Leistenhöhe. Animationen und andere Layoutoptionen bleiben.','Corrige les icônes agrandies par la mise à l’échelle. Conserve les animations et les autres réglages.','Corrige iconos agrandados por escalado a toda la altura. Conserva las animaciones y la disposición.'),
+    'migration': ('Import previous script installation','Eski betik kurulumundan geçiş','Frühere Skriptinstallation übernehmen','Importer une installation par script','Importar instalación anterior por script'),
+    'migration_help': ('Use the original backups. If a clean original is missing, setup stops rather than overwriting unknown files.','Orijinal yedekleri kullanır. Temiz dosya yoksa bilinmeyen dosyaların üzerine yazmak yerine durur.','Verwendet die Originalsicherungen. Fehlt eine saubere Datei, wird abgebrochen statt überschrieben.','Utilise les sauvegardes originales. Si un original manque, l’installation s’arrête au lieu d’écraser les fichiers.','Usa las copias originales. Si falta un original limpio, se detiene en vez de sobrescribir archivos.'),
+    'backups': ('Backups and recovery','Yedekler ve kurtarma','Sicherungen und Wiederherstellung','Sauvegardes et récupération','Copias y recuperación'),
+    'undo': ('Undo last operation','Son işlemi geri al','Letzten Vorgang rückgängig machen','Annuler la dernière opération','Deshacer última operación'),
+    'undo_help': ('Return to the state before the last saved operation.','Son kaydedilen işlemden önceki duruma dön.','Zum Zustand vor dem letzten gespeicherten Vorgang zurückkehren.','Revenir à l’état avant la dernière opération enregistrée.','Vuelve al estado anterior a la última operación guardada.'),
+    'restore': ('Restore original KDE icons','Orijinal KDE simgelerini geri yükle','Originale KDE-Symbole wiederherstellen','Restaurer les icônes KDE d’origine','Restaurar iconos originales de KDE'),
+    'restore_help': ('Remove all managed QML patches. Current panel layout and pinned applications stay.','Yönetilen tüm QML yamalarını kaldır. Mevcut panel yerleşimi ve sabit uygulamalar kalır.','Alle verwalteten QML-Patches entfernen. Leistenlayout und angeheftete Apps bleiben.','Retire tous les correctifs QML gérés. Conserve la disposition et les applications épinglées.','Elimina todos los parches QML gestionados. Conserva la disposición y las aplicaciones ancladas.'),
+    'recover': ('Recover interrupted operation','Yarım kalan işlemi kurtar','Unterbrochenen Vorgang wiederherstellen','Récupérer une opération interrompue','Recuperar operación interrumpida'),
+    'recover_help': ('Use the saved transaction to restore the files before the interrupted operation.','Yarım kalan işlemden önceki dosyaları kayıtlı yedekten geri yükle.','Dateien vor dem unterbrochenen Vorgang aus der Sicherung wiederherstellen.','Restaure les fichiers précédant l’opération interrompue depuis la sauvegarde.','Restaura los archivos anteriores a la operación interrumpida desde la copia.'),
+    'open_backups': ('Open backup folder','Yedek klasörünü aç','Sicherungsordner öffnen','Ouvrir le dossier de sauvegarde','Abrir carpeta de copias'),
+    'diagnostics': ('Technical details','Teknik ayrıntılar','Technische Details','Détails techniques','Detalles técnicos'),
+    'diagnostics_help': ('Experimental for Plasma 6.3.6. Restore originals before a Plasma upgrade. System patches may affect other accounts.','Plasma 6.3.6 için deneysel. Plasma’yı güncellemeden önce orijinalleri geri yükle. Sistem yamaları diğer hesapları etkileyebilir.','Experimentell für Plasma 6.3.6. Vor einem Plasma-Upgrade Originale wiederherstellen. Systempatches können andere Konten betreffen.','Expérimental pour Plasma 6.3.6. Restaurez les originaux avant une mise à niveau. Les correctifs peuvent affecter d’autres comptes.','Experimental para Plasma 6.3.6. Restaura los originales antes de actualizar Plasma. Los parches pueden afectar a otras cuentas.'),
+    'review_title': ('Review changes','Değişiklikleri incele','Änderungen prüfen','Vérifier les modifications','Revisar cambios'),
+    'review_intro': ('No files have been changed yet.','Henüz hiçbir dosya değiştirilmedi.','Noch wurden keine Dateien geändert.','Aucun fichier n’a encore été modifié.','Todavía no se ha modificado ningún archivo.'),
+    'enable_list': ('Turn on: {items}','Etkinleştir: {items}','Aktivieren: {items}','Activer : {items}','Activar: {items}'),
+    'disable_list': ('Turn off: {items}','Kapat: {items}','Deaktivieren: {items}','Désactiver : {items}','Desactivar: {items}'),
+    'keep_list': ('Keep active: {items}','Etkin kalacak: {items}','Aktiv lassen: {items}','Garder actif : {items}','Mantener activas: {items}'),
+    'file_count': ('System or widget files to change: {count}','Değişecek sistem veya araç dosyası: {count}','Zu ändernde System- oder Widget-Dateien: {count}','Fichiers système ou composants à modifier : {count}','Archivos del sistema o widgets a modificar: {count}'),
+    'layout_change': ('Panel layout change: {value}','Panel düzeni değişikliği: {value}','Leistenlayoutänderung: {value}','Modification du panneau : {value}','Cambio de disposición: {value}'),
+    'auth_need': ('Administrator authorization: {value}','Yönetici izni: {value}','Administratorberechtigung: {value}','Autorisation administrateur : {value}','Autorización de administrador: {value}'),
+    'restart_need': ('Plasma restart: {value}','Plasma yeniden başlatma: {value}','Plasma-Neustart: {value}','Redémarrage de Plasma : {value}','Reinicio de Plasma: {value}'),
+    'yes': ('Yes','Evet','Ja','Oui','Sí'),
+    'no': ('No','Hayır','Nein','Non','No'),
+    'may_need': ('May be requested','Gerekebilir','Kann erforderlich sein','Peut être demandée','Puede requerirse'),
+    'none_needed': ('Not needed','Gerekmiyor','Nicht erforderlich','Non nécessaire','No necesaria'),
+    'apply_confirm': ('Apply these changes?','Bu değişiklikler uygulansın mı?','Änderungen anwenden?','Appliquer ces modifications ?','¿Aplicar estos cambios?'),
+    'apply_note': ('Original files are backed up. No external terminal opens. Authorize only if the graphical password dialog appears.','Orijinal dosyalar yedeklenir. Terminal açılmaz. Yalnızca grafiksel parola penceresi açılırsa izin ver.','Originaldateien werden gesichert. Kein externes Terminal. Erteile nur bei Bedarf die grafische Freigabe.','Les originaux sont sauvegardés. Aucun terminal externe. Autorisez uniquement si le dialogue graphique apparaît.','Se guardan copias de los originales. No se abre terminal. Autoriza solo si aparece el diálogo gráfico.'),
+    'continue': ('Continue','Devam et','Fortfahren','Continuer','Continuar'),
+    'cancel': ('Cancel','Vazgeç','Abbrechen','Annuler','Cancelar'),
+    'close': ('Close','Kapat','Schließen','Fermer','Cerrar'),
+    'details': ('Details','Ayrıntılar','Details','Détails','Detalles'),
+    'normal_confirm': ('Only full-height tray scaling will be disabled. Plasma restarts; no administrator password is needed.','Yalnızca tam yükseklik ölçeklendirmesi kapatılır. Plasma yeniden başlar; yönetici parolası gerekmez.','Nur die Skalierung auf Leistenhöhe wird deaktiviert. Plasma startet neu; kein Administratorpasswort nötig.','Seule la mise à l’échelle sur toute la hauteur est désactivée. Plasma redémarre sans mot de passe administrateur.','Solo se desactiva el escalado a toda la altura. Plasma se reinicia sin contraseña de administrador.'),
+    'undo_layout_warning': ('This also restores the saved panel layout. Later panel edits may be lost.','Kaydedilen panel düzeni de geri yüklenir. Sonraki panel değişiklikleri kaybolabilir.','Auch das gespeicherte Leistenlayout wird wiederhergestellt. Spätere Änderungen können verloren gehen.','La disposition sauvegardée est aussi restaurée. Les modifications ultérieures peuvent être perdues.','También se restaura la disposición guardada. Podrías perder cambios posteriores.'),
+    'close_busy': ('An operation is running. Complete or cancel the authorization dialog first.','İşlem devam ediyor. Önce varsa izin penceresini tamamla veya iptal et.','Ein Vorgang läuft. Schließe oder bestätige zuerst den Berechtigungsdialog.','Une opération est en cours. Terminez ou annulez d’abord l’autorisation.','Hay una operación en curso. Completa o cancela primero el diálogo de autorización.'),
+    'close_unsaved': ('Discard unsaved choices and close?','Kaydedilmemiş seçimler bırakılsın ve uygulama kapatılsın mı?','Ungespeicherte Auswahl verwerfen und schließen?','Abandonner les choix non enregistrés et fermer ?','¿Descartar los cambios sin guardar y cerrar?'),
+    'backup_open_error': ('Could not open the backup folder.','Yedek klasörü açılamadı.','Sicherungsordner konnte nicht geöffnet werden.','Impossible d’ouvrir le dossier de sauvegarde.','No se pudo abrir la carpeta de copias.'),
+    'error_generic': ('The operation could not be completed. Details are available below.','İşlem tamamlanamadı. Ayrıntıları aşağıdan inceleyebilirsin.','Der Vorgang konnte nicht abgeschlossen werden. Details findest du unten.','L’opération n’a pas pu être terminée. Détails ci-dessous.','No se pudo completar la operación. Consulta los detalles.'),
+    'error_legacy': ('Enable migration in Maintenance and keep your original backups.','Bakım bölümünden eski kurulumdan geçişi etkinleştir ve orijinal yedeklerini sakla.','Aktiviere die Übernahme unter Wartung und bewahre die Originalsicherungen auf.','Activez la migration dans Maintenance et conservez vos sauvegardes originales.','Activa la migración en Mantenimiento y conserva las copias originales.'),
+    'error_backup': ('An original backup is missing or invalid. No unknown system file will be overwritten.','Orijinal yedek eksik veya geçersiz. Bilinmeyen sistem dosyasının üzerine yazılmayacak.','Eine Originalsicherung fehlt oder ist ungültig. Unbekannte Systemdateien werden nicht überschrieben.','Une sauvegarde originale manque ou est invalide. Aucun fichier système inconnu ne sera écrasé.','Falta una copia original o no es válida. No se sobrescribirá ningún archivo desconocido.'),
+    'error_layout': ('Turn off the optional layout changes in Maintenance and try again.','Bakım bölümündeki isteğe bağlı panel yerleşimi seçeneklerini kapatıp tekrar dene.','Deaktiviere die optionalen Layoutänderungen unter Wartung und versuche es erneut.','Désactivez les modifications facultatives de disposition dans Maintenance et réessayez.','Desactiva los cambios opcionales de disposición en Mantenimiento e inténtalo de nuevo.'),
+    'error_source': ('This KDE component is not compatible. The original files are protected.','Bu KDE bileşeni uyumlu değil. Orijinal dosyalar korunuyor.','Diese KDE-Komponente ist nicht kompatibel. Die Originaldateien werden geschützt.','Ce composant KDE n’est pas compatible. Les fichiers originaux sont protégés.','Este componente de KDE no es compatible. Se protegen los archivos originales.'),
+    'auth_title': ('Administrator authorization','Yönetici izni','Administratorberechtigung','Autorisation administrateur','Autorización de administrador'),
+    'auth_prompt': ('Enter your administrator password to update KDE animation files. Your password is not stored.','KDE animasyon dosyalarını güncellemek için yönetici parolanı gir. Parolan saklanmaz.','Gib dein Administratorpasswort ein, um KDE-Animationsdateien zu aktualisieren. Das Passwort wird nicht gespeichert.','Saisissez votre mot de passe administrateur pour mettre à jour les fichiers d’animation KDE. Il n’est pas enregistré.','Introduce tu contraseña de administrador para actualizar los archivos de animación de KDE. No se almacena.'),
+    'experimental': ('Experimental · Plasma {supported}','Deneysel · Plasma {supported}','Experimentell · Plasma {supported}','Expérimental · Plasma {supported}','Experimental · Plasma {supported}'),
+    'palette_saved': ('The folder palette will be saved with your changes.','Klasör rengi değişikliklerinle birlikte kaydedilecek.','Die Ordnerfarbe wird mit deinen Änderungen gespeichert.','La palette sera enregistrée avec vos modifications.','La paleta se guardará con tus cambios.'),
+    'select_all_help': ('Only available components are selected.','Yalnızca kullanılabilir bileşenler seçilir.','Nur verfügbare Komponenten werden ausgewählt.','Seuls les composants disponibles sont sélectionnés.','Solo se seleccionan componentes disponibles.'),
+}
+
+FEATURE_TEXT = {
+    'folder': (('Dolphin','Dolphin','Dolphin','Dolphin','Dolphin'),('Folder opens and a document rises when the app starts.','Uygulama açılınca klasör kapağı açılır ve belge yükselir.','Beim Start öffnet sich der Ordner und ein Dokument erscheint.','À l’ouverture, le dossier s’ouvre et un document monte.','Al abrir, la carpeta se abre y sube un documento.')),
+    'terminal': (('Konsole','Konsole','Konsole','Konsole','Konsole'),('An accent-colored cursor slides into the icon.','Vurgu rengindeki imleç kayarak belirir.','Ein Cursor in Akzentfarbe gleitet ins Symbol.','Un curseur à la couleur d’accent apparaît en glissant.','Un cursor del color de acento aparece deslizándose.')),
+    'settings': (('System Settings · Soft Gear','Sistem Ayarları · Soft Gear','Systemeinstellungen · Soft Gear','Configuration du système · Soft Gear','Preferencias del sistema · Soft Gear'),('The metallic gear rotates and changes color while open.','Metalik dişli döner, açıkken vurgu rengini alır.','Das metallische Zahnrad dreht sich und wechselt im geöffneten Zustand die Farbe.','L’engrenage métallique tourne et se colore à l’ouverture.','El engranaje metálico gira y cambia de color al abrir.')),
+    'hover': (('Task icon motion','Görev simgesi hareketi','Fensterleistensymbole','Mouvement des icônes','Movimiento de iconos'),('Icons lift on hover and gently shrink on click.','Simgeler fareyle üzerine gelince yükselir, tıklanınca hafif küçülür.','Symbole heben sich beim Überfahren und schrumpfen sanft beim Klicken.','Les icônes se soulèvent au survol et rétrécissent au clic.','Los iconos se elevan al pasar el ratón y se reducen al pulsar.')),
+    'control': (('Control Station','Control Station','Control Station','Control Station','Control Station'),('Switches slide when this optional widget opens or closes.','İsteğe bağlı bu araç açılıp kapanırken anahtarlar kayar.','Die Schalter gleiten beim Öffnen und Schließen dieses optionalen Widgets.','Les interrupteurs glissent à l’ouverture et à la fermeture de ce composant facultatif.','Los interruptores se deslizan al abrir y cerrar este widget opcional.')),
+    'wifi': (('Wi-Fi signal','Wi-Fi sinyali','WLAN-Signal','Signal Wi-Fi','Señal Wi-Fi'),('Waves follow the actual wireless signal strength.','Dalgalar gerçek kablosuz sinyal gücünü takip eder.','Wellen folgen der tatsächlichen WLAN-Signalstärke.','Les ondes suivent la puissance réelle du signal Wi-Fi.','Las ondas siguen la intensidad real de la señal Wi-Fi.')),
+    'sound': (('Volume','Ses seviyesi','Lautstärke','Volume','Volumen'),('Waves react to volume; muting hides the waves.','Dalgalar ses seviyesine göre değişir, sessizde kaybolur.','Wellen folgen der Lautstärke; stummgeschaltet verschwinden sie.','Les ondes suivent le volume et disparaissent en mode muet.','Las ondas siguen el volumen y desaparecen al silenciar.')),
+    'bluetooth': (('Bluetooth','Bluetooth','Bluetooth','Bluetooth','Bluetooth'),('Accent color and dots appear when a device connects.','Cihaz bağlandığında vurgu rengi ve iki nokta belirir.','Bei einer Geräteverbindung erscheinen Akzentfarbe und Punkte.','La couleur d’accent et deux points apparaissent à la connexion.','El color de acento y dos puntos aparecen al conectar un dispositivo.')),
+    'clipboard': (('Clipboard history','Pano geçmişi','Zwischenablageverlauf','Historique du presse-papiers','Historial del portapapeles'),('Documents spread when history opens and fold back when it closes. No copying.','Geçmiş açılınca belgeler ayrılır, kapanınca toparlanır. Kopyalama yapmaz.','Dokumente fächern sich beim Öffnen auf und schließen sich wieder. Kein Kopieren.','Les documents s’écartent à l’ouverture de l’historique et se replient à la fermeture. Aucune copie.','Los documentos se separan al abrir el historial y se juntan al cerrar. No copia nada.')),
+    'clock': (('Digital clock','Dijital saat','Digitaluhr','Horloge numérique','Reloj digital'),('Only changed digits roll in a horizontal hour-minute clock.','Yatay saat-dakika görünümünde yalnızca değişen rakamlar kayar.','Nur geänderte Ziffern rollen bei einer horizontalen Stunden-Minuten-Uhr.','Seuls les chiffres modifiés défilent sur l’horloge horizontale heures-minutes.','Solo giran los dígitos que cambian en el reloj horizontal de horas y minutos.')),
+}
+
+
+def detect_language(value=None):
+    if value is None:
+        value=next((os.environ[k] for k in ('LC_ALL','LC_MESSAGES','LANGUAGE','LANG') if os.environ.get(k)),None)
+        if not value:
+            try:value=locale.getlocale()[0]
+            except (ValueError,TypeError):value=None
+    code=(value or 'en').split(':')[0].replace('-','_').split('_')[0].split('.')[0].lower()
+    return code if code in LANGUAGES else 'en'
+
+
+def resolve(mode, system=None):
+    return mode if mode in LANGUAGES else detect_language(system)
+
+
+def message(lang,key,**kwargs):
+    return MESSAGES[key][list(LANGUAGES).index(resolve(lang))].format(**kwargs)
+
+
+def feature(lang,key):
+    n=list(LANGUAGES).index(resolve(lang)); title,description=FEATURE_TEXT[key]
+    return title[n],description[n]
+
+
+def preference_path(config_dir=None):
+    root=Path(config_dir) if config_dir is not None else Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))
+    return root/'pars-motion-ui.json'
+
+
+def load_mode(path):
+    try:
+        data=json.loads(Path(path).read_text(encoding='utf-8'))
+        mode=data.get('language') if isinstance(data,dict) else None
+        return mode if mode in MODES else 'auto'
+    except (OSError,ValueError):return 'auto'
+
+
+def save_mode(path,mode):
+    if mode not in MODES:raise ValueError('Unknown language mode')
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent,prefix='.pars-motion-ui-',delete=False,mode='w',encoding='utf-8') as f:
+        tmp=Path(f.name)
+        try:
+            json.dump({'language':mode},f);f.flush();os.fsync(f.fileno());os.replace(tmp,path)
+        finally:tmp.unlink(missing_ok=True)

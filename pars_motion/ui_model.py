@@ -53,3 +53,28 @@ def feature_status(key, info, selected):
 def changes(info, selected):
     installed = set(info.get('features', ()))
     return set(selected)-installed, installed-set(selected), set(selected)&installed
+
+
+def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False):
+    """Describe pending user choices independently of Qt. A staged toggle isn't active.
+
+    Setup still has to be explicitly confirmed; maintenance requests are never
+    inferred from ordinary selections.
+    """
+    selected=set(selected)
+    active=set(info.get('features', ()))
+    prepared=set(info.get('prepared', ()))
+    available={k for k,v in info.get('available', {}).items() if v}
+    selected &= available
+    google=bool(google and 'clock' in selected and info.get('google_available'))
+    palette_changed=palette!=info.get('palette','auto')
+    font_changed=google!=bool(info.get('google'))
+    layout=bool((pin and 'settings' in selected) or arrange)
+    migration=bool(migrate and info.get('legacy') and selected)
+    setup=bool(selected and (not info.get('live') or not selected<=prepared))
+    feature_changes=len(selected ^ active)
+    count=feature_changes+int(palette_changed)+int(font_changed)+int(layout)+int(migration)
+    return {'selected':selected, 'setup':setup, 'count':count,
+            'dirty':bool(count or setup), 'palette_changed':palette_changed,
+            'font_changed':font_changed, 'layout':layout, 'migration':migration,
+            'palette_only':bool(palette_changed and not (feature_changes or font_changed or layout or migration or setup))}

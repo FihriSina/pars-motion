@@ -1,75 +1,62 @@
 # Pars Motion
 
-**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.4 · Deneysel ön sürüm
+**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.5 · Deneysel ön sürüm · Plasma **6.3.6**
 
-[English README](README.md)
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
-Dolphin'in katmanlı klasör animasyonu, Konsole imleci, Soft Gear, genel uygulama hareketleri, Control Station, Wi-Fi, ses, Bluetooth, pano ve saat animasyonlarını tek bir Qt6 masaüstü uygulamasında toplar. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni widget veya ikinci dock eklemez.
+Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
 
-## v0.1.4: parola ve boyut düzeltmesi
+## v0.1.5 yenilikleri
 
-Yeni paketi eski sürümün üzerine kur. Pars Motion'u yeniden aç. **Sistem tepsisi > Normal simge boyutuna dön** düğmesi önceki sürümün tam yüksekliğe göre ölçeklendirmesini kapatır. Bu işlem animasyonları, sabit uygulamaları ve sıralamayı değiştirmez. Plasma yeniden başlar, yönetici parolası gerekmez.
+- Açılışta doğrudan animasyon kartları gösterilir. Her kartın kendi önizlemesi, kısa açıklaması, Açık/Kapalı düğmesi ve kayıtlı/bekleyen durum bilgisi vardır.
+- Arama, pencere genişliğine uyarlanan bir veya iki sütun ve üç bölüm: **Animasyonlar, Görünüm, Bakım**.
+- **Türkçe, İngilizce, Almanca, Fransızca ve İspanyolca.** Üst çubuktan dili anında değiştir; seçimin kaydedilir. Varsayılan sistem dilidir. Desteklenmeyen dillerde İngilizce kullanılır. Teknik günlükler özgün dilindedir.
+- Tek Kur/Kaydet düğmesi. Kaydedilecek değişiklik yoksa düğme pasiftir. Mevcut seçimlerin korunur; temiz kurulumda hiçbir animasyon otomatik seçilmez. İstersen Tümünü seç düğmesini kullan.
+- Klasör rengi, saat fontu ve animasyonlar tek işlemle kaydedilebilir. Renk değişikliği de geri alınabilir. Sonradan bulunan, seçilmemiş modüller günlük ayar kaydında yüklenmez.
+- Terminal açılmaz; parola kaydedilmez, sudoers düzenlenmez. Hazırlanmış animasyonlarda günlük değişiklikler parola veya Plasma yeniden başlatması gerektirmez.
 
-Mevcut animasyonları seçip bir kez **Uygula**. Uygun yerleşik KDE modülleri birlikte hazırlanır. Control Station yalnızca seçilirse hazırlanır. Sistem dosyaları ilk kez veya yeni sürümde değişecekse grafiksel parola penceresi açılabilir; Konsole açılmaz. Hazır modüllerde sonraki aç/kapat ve renk seçimleri yalnızca kullanıcı ayarlarına yazılır ve yaklaşık 2,5 saniyede yansır. Yönetici parolası saklanmaz, sudo güvenlik ayarları değiştirilmez. Orijinal sistem dosyalarına tam dönüş veya yeni QML güncellemesi yine izin gerektirebilir.
+## Kurulum / güncelleme
 
-## Kurulum
-
-Bu sürüm yalnızca **Plasma 6.3.6** için hazırlanmıştır. Pardus/Debian üzerinde gerekli paketler eksikse:
-
-```bash
-sudo apt install python3-pyqt6 fontconfig sudo
-```
-
-ZIP dosyasını çıkart, proje klasöründe terminal aç:
+Yalnızca **Plasma 6.3.6** ile uyumludur. Farklı sürümlerde kurulum engellenir; önizlemeler kullanılabilir. Pardus/Debian'da eksikse bağımlılıkları kur:
 
 ```bash
-bash install.sh
+sudo apt install python3-pyqt6 sudo fontconfig
 ```
 
-Uygulama menüsünden **Pars Motion**'ı aç veya `~/.local/bin/pars-motion gui --lang tr` komutunu kullan. Alternatif olarak sunulan `.deb` paketini paket yöneticisiyle kurabilirsin; iki kurulum yönteminden yalnızca birini seç.
+İki yöntemden birini seç:
 
-Kurulum betiği animasyonları etkinleştirmez. Uygulamayı kullanıcı hesabına kurar; sistem QML dosyaları ancak **Animasyonları uygula** onayıyla değişir.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.5_all.deb` çalıştır.
+- **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
-## Yeni arayüz: 3 adımda kullan
+Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.
 
-1. **Seç:** Soldaki kategorilerden istediğin animasyonları işaretle. İlk açılışta kullanılabilir animasyonlar önerilir; seçili olmak kurulu olmak değildir. Önceden yönetilen seçimlerin korunur.
-2. **Dene:** Her animasyonun kendi önizlemesi vardır. Wi-Fi ve ses kaydırıcıları sadece örnek seviyeleri değiştirir; gerçek bağlantıya veya ses ayarına dokunmaz.
-3. **Uygula:** Alt bölümdeki **Değişiklikleri incele** ile kurulacak, kaldırılacak ve korunacak animasyonları gör. **Değişiklikleri uygula** seçeneğini onayla. Sistem dosyaları ilk kez hazırlanırken grafiksel yönetici izni istenebilir. Sonraki aç/kapat ve renk değişiklikleri parola veya Plasma yeniden başlatması gerektirmez. Sonuç uygulamada gösterilir.
+## Nasıl kullanılır?
 
-| Bölüm | İçerik |
-|---|---|
-| Genel bakış | Kullanılabilir / kurulu / seçili sayıları, kısa başlangıç kılavuzu |
-| Uygulama simgeleri | Dolphin, Konsole, Soft Gear, genel simge hareketleri ve isteğe bağlı Control Station |
-| Sistem tepsisi | Wi-Fi, ses, Bluetooth, pano geçmişi ve isteğe bağlı tepsi düzeni |
-| Renkler ve saat | Beş Dolphin paleti ve otomatik renk; Google Sans Regular 11 pt ve kayan saat rakamları |
-| Yedekleme ve yardım | Eski betiklerden geçiş, son işlemi geri alma, orijinal simgeler, kurtarma ve teknik bilgiler |
+1. **Animasyonlar:** İstediğin simgeleri Açık konuma getir. Dene düğmeleri ve Wi-Fi/ses kaydırıcıları sadece örnek gösterir; gerçek sistem ayarlarını değiştirmez. Pano animasyonu gerçek pano geçmişi açılış/kapanışını takip eder ve kopyalama yapmaz.
+2. **Görünüm:** Beş klasör renginden birini veya Otomatik'i seç. Google Sans Regular 11 pt kuruluysa saat için seçilebilir. Diğer simgeler sistem vurgu rengini kullanır.
+3. **Animasyonları kur / Değişiklikleri kaydet:** İlk kurulumda uygun yerleşik modüller birlikte hazırlanır; grafiksel yönetici izni ve Plasma yeniden başlatması gerekebilir. Hazırlanmış modüllerde sonraki aç/kapat, renk ve font seçimleri yaklaşık 2,5 saniyede yansır; parola istemez. İncele düğmesi kesin planı gösterir. Yeni bir modül, QML güncellemesi veya açıkça seçilen panel düzeni değişikliği ayrıca izin/yeniden başlatma gerektirebilir.
 
-Pano animasyonu artık pano geçmişi penceresinin açılıp kapanmasını takip eder. Pencere açıldığında belge katmanları ayrılır; kapanınca toparlanır. Kopyalama gerçekleştirmez veya pano içeriğini okumaz.
+## Bakım
 
-**Tepsi yerleşimi:** Wi-Fi → Ses → Bluetooth → Pano → diğer uygulamalar hedefi deneysel bir yapılandırma seçeneğidir. Mevcut uygun temel simgeleri görünür yapar; boyutları değiştirmez, ancak KDE'nin kendi sıralaması nedeniyle bu kesin dizilimi veya Pardus Güncelleyici'nin konumunu garanti etmez. Mevcut düzenini korumak için bu seçeneği kapalı bırakabilirsin. Otomatik Sistem Ayarları sabitleme de isteğe bağlıdır; eski betik algılandığında önerilebilir.
+- **Normal tepsi boyutuna dön:** Tam yüksekliğe göre ölçeklendirmeyi kapatır. Animasyonları ve diğer panel ayarlarını korur. Plasma yeniden başlatılabilir; yönetici parolası gerekmez.
+- **Tercih edilen tepsi sırasını dene:** Wi-Fi, ses, Bluetooth, pano ve diğer uygulamalar için deneysel ayardır. Son sırayı Plasma belirler; Pardus Güncelleyici veya arka plan uygulamalarının kesin konumu garanti değildir. Simge boyutu değişmez.
+- **Sistem Ayarları'nı sabitle:** İsteğe bağlı panel düzeni işlemi. Eski betikten geçişle birlikte ayrı ayarlar aracı kaldırılabilir; dosyaları kurtarma için korunur.
+- **Eski betik kurulumundan geçiş:** Orijinal yedekleri kullanır. Yedekleri silme. [Geçiş kılavuzu](docs/MIGRATION.md).
+- **Son işlemi geri al:** Kaydedilen önceki işlem durumuna döner; ilgili işlemdeki renk de geri alınır. Panel düzeni işlemlerinde daha sonraki panel değişiklikleri kaybolabilir; uygulama ayrıca uyarır.
+- **Orijinal KDE simgelerini geri yükle:** Yönetilen sistem yamalarını kaldırır. Mevcut panel yerleşimi korunur. Yönetici izni gerekebilir. Plasma yükseltmesi veya uygulamayı kaldırmadan önce kullan.
+- **Yarım kalan işlemi kurtar:** İşlem öncesi dosyaları geri getirir. Teknik bilgiler yerel olarak görüntülenebilir.
 
-Renkler ve saat bölümündeki **Yalnızca rengi kaydet** düğmesi, uygulamanın yönettiği Dolphin animasyonu varsa yeniden başlatmadan paleti değiştirir. Google Sans yoksa mevcut saat fontu korunur.
+Yedekler `${XDG_STATE_HOME:-$HOME/.local/state}/pars-motion` klasöründe tutulur. Dil tercihi `${XDG_CONFIG_HOME:-$HOME/.config}/pars-motion-ui.json` dosyasındadır. Uygulama, dosya bütünlüğünü ve yedekleri kontrol eder; dışarıdan değiştirilmiş dosyaların üzerine yazmaz.
 
-Otomatik renk modu: HSV tonu 65–155° yeşil; 155–190° turkuaz; 190–260° mavi (doygunluk %52'nin altındaysa Nord Blue, değilse Ocean Blue); düşük doygunluk ve diğer renk aileleri gri. Diğer aktif simgeler sistemin gerçek vurgu rengini kullanır.
+## İsteğe bağlı terminal komutları
 
-## Daha önceki terminal betiklerinden geçiş
+```bash
+pars-motion gui --lang tr
+pars-motion status
+pars-motion palette nord --transaction
+pars-motion normal-tray-size
+pars-motion undo
+pars-motion restore
+```
 
-Önceki PARS V2–V7, Soft Gear ve Dynamic Tray kurulumları algılanırsa **Eski betikleri orijinal yedeklerden bu uygulamaya taşı** seçeneğini kullan. Uygulama bilinen yedek klasörlerinden temiz dosyaları arar. Bulamazsa değişiklik yapmaz. İlk bağımsız Animated System Settings widget'ı hedef panelde bulunuyorsa, taşıma ve otomatik sabitleme açıkken panelden kaldırılır; dosyaları ve panel yedeği kurtarma için korunur. Seçilmeyen eski bileşenler olduğu gibi kalır. [Ayrıntılı geçiş kılavuzu](docs/MIGRATION.md).
-
-## Geri alma ve sınırlar
-
-- **Orijinal simgeleri geri yükle:** Yönetilen QML dosyalarını eski durumuna getirir. Sonradan yaptığın panel yerleşimini ve sabitlenmiş uygulamaları değiştirmez.
-- `pars-motion undo`: Son başarılı işlemi geri alır. İşlem panel düzenini değiştirdiyse `--restore-panel` ayrıca gerekir; sonraki panel değişikliklerini de geri alabilir.
-- `pars-motion recover`: Yarım kalan işlemi kurtarır. Gerektiğinde `--restore-panel` ile kaydedilen panel düzeni geri yüklenir.
-- `pars-motion palette nord` ve `pars-motion palette auto`: Terminalden renk seçimi.
-- `pars-motion status`: Durum ve uyumluluk bilgileri.
-
-**Önemli:** Sistem dosyaları üzerinde çalıştığı için sudo gereklidir ve değişiklikler bilgisayardaki diğer Plasma kullanıcılarını da etkileyebilir. Uygulama yalnızca bilinen QML dosyalarını yazar, yedek alır ve özetleri doğrular. Plasma'yı yükseltmeden önce orijinalleri geri yükle. Dışarıdan değişmiş dosya tespit edilirse program yazmayı reddeder. Önceki betikler gerçek bilgisayarda çalıştırılmış olsa da bu birleştirilmiş uygulama henüz canlı KDE oturumunda denenmemiştir. 46 otomatik test başarılıdır. PyQt6 bulunmadığı için 3 ek grafik arayüz testi atlanmıştır; gerçek KDE oturumunda görsel doğrulama yapılmamıştır. [Canlı test listesi](docs/TESTING.md).
-
-Kaldırmadan önce orijinalleri geri yükle; sonra `bash uninstall.sh` ya da `.deb` kullandıysan paket yöneticisini kullan. Yedekler ve tercihler silinmez.
-
-[Kaynak kodu ve mimari](docs/ARCHITECTURE.md) · [Lisans](LICENSE) · [Upstream katkıları](NOTICE.md)
-
-### v0.1.3 sürüm notları
-
-Yeni kategorili arayüz, bağımsız önizlemeler, seçili/kurulu ayrımı, anlaşılır işlem özeti ve doğrudan son işlemi geri alma. Pano simgesi gerçek geçmiş penceresinin açılış/kapanışına bağlıdır. Güncel QML dosyalarını etkinleştirmek için mevcut animasyon seçimini yeniden uygula. Eski sürümü kaldırmadan üzerine güncelleyebilirsin (aynı kurulum yöntemiyle).
+**Test ve sınırlar:** 60 otomatik test başarılı, altı grafik arayüz testi PyQt6 eksikliği nedeniyle atlandı. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).

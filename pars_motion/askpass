@@ -1,14 +1,22 @@
 #!/usr/bin/python3
-"""A short-lived, unprivileged sudo askpass dialog; no password storage."""
+"""Unprivileged, localized sudo password prompt. No password storage."""
 import os
 import sys
-from PyQt6.QtWidgets import QApplication, QInputDialog, QLineEdit
+from pathlib import Path
+from PyQt6.QtWidgets import QApplication, QInputDialog, QLineEdit, QDialog
 if os.geteuid() == 0:
     raise SystemExit(1)
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
+from pars_motion.i18n import message, resolve
 app=QApplication([sys.argv[0]])
 app.setApplicationName('Pars Motion')
-tr=os.environ.get('PARS_MOTION_LANG')=='tr'
-label=('Sistem animasyon dosyalarını güncellemek için yönetici parolanı gir.\nParola saklanmaz.' if tr else 'Enter your administrator password to update system animation files.\nThe password is not stored.')
-password,ok=QInputDialog.getText(None,'Pars Motion - '+('Yönetici izni' if tr else 'Administrator authorization'),label,QLineEdit.EchoMode.Password)
-if not ok:raise SystemExit(1)
-sys.stdout.write(password+'\n');sys.stdout.flush()
+lang=resolve(os.environ.get('PARS_MOTION_LANG','auto'))
+dialog=QInputDialog()
+dialog.setWindowTitle('Pars Motion — '+message(lang,'auth_title'))
+dialog.setLabelText(message(lang,'auth_prompt'))
+dialog.setTextEchoMode(QLineEdit.EchoMode.Password)
+dialog.setOkButtonText(message(lang,'continue'))
+dialog.setCancelButtonText(message(lang,'cancel'))
+if dialog.exec()!=QDialog.DialogCode.Accepted:
+    raise SystemExit(1)
+sys.stdout.write(dialog.textValue()+'\n');sys.stdout.flush()

@@ -213,20 +213,32 @@ class Engine:
     def live_plan(self,selected,*,google=True,migrate=False):
         selected=set(selected)
         if not selected<=set(patches.FEATURES):raise MotionError('Unknown animation selection.')
-        available=self.available(); prepared=set(self.load()['features'])|selected
+        available=self.available(); previous=self.load(); prepared=set(previous['features'])|selected
         # Prepare the available native components in one privileged transaction.
         # Control Station is third-party and is prepared only if explicitly selected.
-        if prepared:prepared|={key for key in patches.FEATURES if key!='control' and available.get(key)}
+        if prepared and ('active' not in previous or not previous['features']):prepared|={key for key in patches.FEATURES if key!='control' and available.get(key)}
         plan=self.plan(prepared,google=True,migrate=migrate)
         plan.active=selected;plan.live_google=bool(google and plan.google and 'clock' in selected)
         plan.notes.append('Prepared components: '+', '.join(sorted(prepared)))
         plan.notes.append('Enabled animations: '+(', '.join(sorted(selected)) or '(none)'))
         return plan
-    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False):
+    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False,palette=None):
         self.check_session()
         with self.lock():
             plan=self.live_plan(selected,google=google,migrate=migrate)
-            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate)
+            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate,palette=palette)
+    def apply_palette(self,value):
+        # Palette changes are user-only transactions, not QML installations.
+        self.check_session()
+        with self.lock():
+            if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')
+            data=self.load();before={};bases={}
+            for key,rec in data['files'].items():
+                before[key]=self.read_target(key)
+                if sha(before[key])!=rec['installed_sha']:raise MotionError('A managed file changed outside Pars Motion: '+key)
+                bases[key]=self.base_bytes(key,rec)
+            plan=Plan(set(data['features']),before.copy(),before,bases,data.get('google',False),active=set(data['active']) if 'active' in data else None,live_google=data.get('live_google',False),preserve_runtime=True)
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False,palette=value)
     def normalize_tray(self):
         self.check_session()
         with self.lock():
@@ -332,7 +344,10 @@ class Engine:
         with self.lock():
             plan=self.plan(set(),google=False)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
-    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False):
+    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False,palette=None):
+        if palette is not None and palette not in patches.PALETTES:raise MotionError('Unknown palette.')
+        palette_before=self.palette() if palette is not None else None
+        palette_changed=palette is not None and palette_before!=palette
         changes=plan.changed
         old_runtime=self.runtime_value()
         new_runtime=old_runtime if plan.preserve_runtime else None if plan.active is None else ','.join(sorted(plan.active|({'clockfont'} if plan.live_google else set()))) or 'none'
@@ -340,13 +355,14 @@ class Engine:
         if panel_edit:
             old_panel,new_panel,_=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray,normal_size=normal_size)
             panel_edit=old_panel!=new_panel
-        if not changes and not panel_edit and old_runtime==new_runtime:return 'No changes needed.'
+        if not changes and not panel_edit and old_runtime==new_runtime and not palette_changed:return 'No changes needed.'
         restart=bool(changes or panel_edit)
         if changes:self.auth(changes)
         tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
         old_manifest=self.manifest.read_bytes() if self.manifest.exists() else None
         if old_manifest is not None:atomic(tx/'manifest.before.json',old_manifest)
         journal={'schema':1,'transaction':tx.name,'files':{},'panel':False,'manifest_existed':old_manifest is not None,'runtime_before':old_runtime,'runtime_after':new_runtime}
+        if palette_changed:journal.update(palette_before=palette_before,palette_after=palette)
         for key,after in changes.items():
             before=plan.before[key]
             if before is not None:atomic(tx/'before'/key,before)
@@ -374,6 +390,10 @@ class Engine:
                 self.write_target(key,after,tx/'after'/key)
             if journal['panel']:atomic(self.panel,(tx/'panel.after').read_bytes())
             if old_runtime!=new_runtime:self.write_runtime(new_runtime)
+            if palette_changed:
+                if self.palette()!=palette_before:raise MotionError('Folder palette changed outside the transaction.')
+                self.set_palette(palette)
+                if self.palette()!=palette:raise MotionError('Palette write verification failed.')
             if restart:
                 self.service('start');stopped=False
                 time.sleep(3)
@@ -428,6 +448,8 @@ class Engine:
             if rec['before'] is not None and sha((tx/'before'/key).read_bytes())!=rec['before']:raise MotionError('Recovery backup checksum mismatch: '+key)
         if 'runtime_before' in data and self.runtime_value() not in (data['runtime_before'],data['runtime_after']):
             raise MotionError('Live settings changed outside the saved transaction.')
+        if 'palette_before' in data and self.palette() not in (data['palette_before'],data['palette_after']):
+            raise MotionError('Folder palette changed outside the saved transaction.')
         if data.get('panel') and not allow_panel:
             raise MotionError('Interrupted operation included panel layout. Run recover --restore-panel to explicitly restore the backed-up layout.')
         restart=bool(files or data.get('panel') or already_stopped)
@@ -438,6 +460,9 @@ class Engine:
                 if self.read_target(key)!=val:self.write_target(key,val,tx/'before'/key)
             if data.get('panel'):atomic(self.panel,(tx/'panel.before').read_bytes())
             if 'runtime_before' in data and self.runtime_value()!=data['runtime_before']:self.write_runtime(data['runtime_before'])
+            if 'palette_before' in data and self.palette()!=data['palette_before']:
+                self.set_palette(data['palette_before'])
+                if self.palette()!=data['palette_before']:raise MotionError('Palette recovery verification failed.')
             if data.get('manifest_existed'):atomic(self.manifest,(tx/'manifest.before.json').read_bytes())
             else:self.manifest.unlink(missing_ok=True)
         finally:
@@ -459,6 +484,7 @@ class Engine:
             if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}',name):raise MotionError('No previous transaction.')
             tx=self.state/'transactions'/name
             data=json.loads((tx/'transaction.json').read_text())
+            if 'palette_after' in data and self.palette()!=data['palette_after']:raise MotionError('Folder palette changed after the last transaction.')
             if data.get('panel') and not restore_panel:raise MotionError('This transaction changed the panel layout. Use undo --restore-panel only if you want to restore the full pre-transaction layout.')
             for key,rec in data['files'].items():
                 if sha(self.read_target(key))!=rec['after']:raise MotionError('File changed after the last transaction: '+key)

@@ -300,6 +300,26 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.e.panel.read_text(),original.replace('scaleIconsToFit=true','scaleIconsToFit=false'))
         self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.status()['features'],features)
         self.e.undo(restore_panel=True);self.assertEqual(self.e.panel.read_text(),original)
+    def test_palette_transactions_are_user_only_and_undoable(self):
+        self.e.apply_live({'folder'})
+        value=['auto']
+        with patch.object(self.e,'palette',side_effect=lambda:value[0]), patch.object(self.e,'set_palette',side_effect=lambda v:value.__setitem__(0,v)), patch.object(self.e,'auth') as auth, patch.object(self.e,'service') as service:
+            self.e.apply_palette('nord')
+            self.assertEqual(value[0],'nord');self.assertEqual(self.e.status()['features'],['folder'])
+            self.e.undo();self.assertEqual(value[0],'auto');self.assertEqual(self.e.status()['features'],['folder'])
+            auth.assert_called_once_with({})  # undo sees no privileged targets
+            service.assert_not_called()
+    def test_palette_with_toggle_is_one_undoable_transaction(self):
+        self.e.apply_live({'folder'}); value=['teal']
+        with patch.object(self.e,'palette',side_effect=lambda:value[0]), patch.object(self.e,'set_palette',side_effect=lambda v:value.__setitem__(0,v)), patch.object(self.e,'service') as service:
+            self.e.apply_live({'folder','wifi'},palette='nord');self.assertEqual(value[0],'nord')
+            self.e.undo();self.assertEqual(value[0],'teal');self.assertEqual(self.e.status()['features'],['folder']);service.assert_not_called()
+    def test_new_unselected_module_does_not_cause_privileged_update(self):
+        available=dict.fromkeys(patches.FEATURES,True);available['wifi']=False
+        with patch.object(self.e,'available',return_value=available):self.e.apply_live({'folder'})
+        with patch.object(self.e,'auth') as auth,patch.object(self.e,'service') as service:
+            self.e.apply_live({'folder','sound'});auth.assert_not_called();service.assert_not_called()
+        self.assertNotIn('wifi',self.e.status()['prepared'])
     def test_live_install_failure_restores_runtime_and_manifest(self):
         self.e.apply_live({'folder'})
         runtime=self.e.runtime_value();before=self.e.manifest.read_bytes()

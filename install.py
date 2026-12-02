@@ -34,6 +34,7 @@ shutil.copy2(root/'assets/pars-motion.svg',icons/'pars-motion.svg')
 def desktop_quote(path):
     s=str(path).replace('\\','\\\\').replace('"','\\"').replace('$','\\$').replace('`','\\`').replace('%','%%')
     return '"'+s+'"'
-(desktop/'pars-motion.desktop').write_text('[Desktop Entry]\nType=Application\nName=Pars Motion\nGenericName=Plasma animation manager\nGenericName[tr]=Plasma animasyon yoneticisi\nComment=Manage state-aware KDE panel animations\nComment[tr]=KDE panel animasyonlarini yonet\nExec='+desktop_quote(wrapper)+' gui\nIcon=pars-motion\nTerminal=false\nCategories=Settings;DesktopSettings;Qt;\nStartupNotify=true\n')
+desktop_text=(root/'assets/pars-motion.desktop').read_text(encoding='utf-8')
+(desktop/'pars-motion.desktop').write_text(desktop_text.replace('Exec=pars-motion gui','Exec='+desktop_quote(wrapper)+' gui'),encoding='utf-8')
 print('Pars Motion installed for your account. Open it from the application menu.\nCommand:',wrapper)
 if not importlib.util.find_spec('PyQt6'):print('GUI dependency missing: sudo apt install python3-pyqt6 sudo\nThe command-line interface is available without PyQt6.')

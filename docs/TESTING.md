@@ -45,3 +45,12 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - [ ] Turn Google Sans on/off and verify actual font and digit rolling. Change folder palette.
 - [ ] Use Restore normal tray size after previous full-height scaling; ensure order, visibility, pinned apps, task height, other settings and active animation choices remain.
 - [ ] Undo a preference-only change (no restart), undo the explicit size repair, and restore originals. Verify no unexpected authorization after cancellation.
+
+## v0.1.5 interface checklist
+
+- Test opening the gallery in all five languages and at both 720px and wide window sizes; no clipped titles or controls.
+- Change language while selections and color are unsaved; verify choices and active tab persist. Close/reopen to verify the saved language.
+- Select a prepared toggle; Save must not show a password dialog, terminal, or restart the panel. Verify the saved state changes within a few seconds.
+- Save a color only; Undo should restore the previous color without touching QML files or restarting Plasma.
+- Select a missing optional component; installation must not be allowed. Search, filter, and clear selection without changing the actual panel until Save.
+- Test Cancel in the graphical authorization dialog and verify the user preferences and backups remain intact.

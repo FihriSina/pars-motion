@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5 — localized, direct settings experience
+
+- Three-tab gallery, search, responsive cards, explicit On/Off state, shared save/review/discard.
+- Five interface languages with a persistent in-app selector and localized graphical password dialog; existing drafts survive a language switch.
+- Fresh installation starts with no chosen effects; existing selections are retained.
+- Palette changes are reversible transactions and can be saved together with toggles. Ordinary saves do not prepare unselected modules that appear later.
+- QML artwork unchanged from 0.1.4. Normal tray repair and terminal-free authorization retained.
+- 60 automated headless tests passed; six Qt smoke tests skipped (PyQt6 unavailable). Live KDE verification remains necessary.
+
 ## 0.1.4 — Live preferences and panel sizing (alpha)
 
 - The GUI runs a hidden worker and uses a graphical, unprivileged sudo askpass dialog only for privileged file changes. Passwords are not retained; sudo policy remains unchanged.

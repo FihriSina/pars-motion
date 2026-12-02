@@ -1,142 +1,74 @@
 # Pars Motion
 
-<img src="assets/pars-motion.svg" alt="Pars Motion logo" width="96" align="right" />
+**State-aware animations for your existing KDE panel** · v0.1.5 · Alpha · Plasma **6.3.6**
 
-**State-aware animations for your existing KDE Plasma panel.**
+[![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
-`v0.1.4` · Experimental preview · Plasma 6.3.6 · Linux
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
-[ Türkçe kullanım kılavuzu ](README.tr.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing checklist](docs/TESTING.md) · [Credits](NOTICE.md)
+Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-Pars Motion is a Qt6 desktop application that manages the custom panel animations developed on Pardus/KDE Plasma 6.3.6. It retains the existing task manager and system tray rather than adding another dock or a separate launcher. Each component can be enabled independently, reviewed before installation, and restored from a verified backup.
+## What's new in v0.1.5
 
-> **Experimental software:** the individual earlier scripts were exercised on a Pardus Plasma 6.3.6 desktop, but this consolidated release has not yet been tested in a live KDE session. Automated tests use synthetic source fixtures and a simulated filesystem. System QML edits can affect all accounts on the machine. Use a test account/VM first, keep a terminal available, and restore the originals before upgrading Plasma.
+- Open directly to the animation gallery. Each card has an independent preview, a clear On/Off control, a description and the saved or pending state.
+- Search and a responsive one/two-column layout; separate Appearance and Maintenance tabs.
+- Five interface languages: English, Turkish, German, French and Spanish. Choose the language in the header, without restarting. Your selection persists. System language is the default; unsupported locales fall back to English. Technical logs remain in their original language.
+- A single setup/save button, disabled when there are no pending changes. Existing selections are retained; a clean installation starts with no selected animations. Select all is optional.
+- One Save action includes folder color, clock font and selected animations. Color-only saves are reversible user-level transactions. Newly available, unselected modules are not installed during ordinary updates.
+- No terminal, stored administrator password, or sudoers changes. Existing prepared animation changes do not require administrator authorization or a Plasma restart.
 
-## Features
+## Install / update
 
-| Component | Animation |
-|---|---|
-| Dolphin | Layered folder cover and document, animated on open/close |
-| Konsole | Sliding, accent-colored cursor and subtle movement; native icon retained |
-| System Settings | Soft Gear: rounded metallic gear with rotation and accent-color transition |
-| Task manager | Optional 10% hover enlargement, subtle lift and press response |
-| Control Station | Animated switches for an existing compatible KDE Control Station widget |
-| Wi-Fi | Four levels, read from the active NetworkManager connection; stock icon for unsupported network states |
-| Volume | Three waves driven by the default output volume, with mute transition |
-| Bluetooth | Connected/disconnected color and indicator transition |
-| Clipboard | Document layers spread as the history popup opens and fold as it closes; no clipboard content is read or copied by the animation |
-| Digital clock | Rolling changed digits in a horizontal `H:mm` / `HH:mm` clock; optional Google Sans Regular 11 pt if installed |
+**Plasma 6.3.6 only.** Other versions can use the previews, but installation is blocked. On Pardus or Debian, install missing dependencies if needed:
 
-Dolphin supports five palettes: **Turquoise** `#00BFAE`, **Nord Blue** `#81A1C1`, **Sage Green** `#A3BE8C`, **Ocean Blue** `#38A9DB`, **Soft Grey** `#9CA3AF`. Automatic mode classifies the KDE accent by HSV. Other active artwork follows the actual system accent. No changes are made to Andromeda Launcher, Panel Colorizer, window effects or GTK themes.
-
-## Requirements
-
-- KDE Plasma **6.3.6**, with the standard system applet paths under `/usr/share/plasma/plasmoids` and `plasma-plasmashell.service` available in the user systemd session.
-- Python 3.10+, PyQt6 for the GUI, sudo for first-time system file preparation.
-- `sudo`, `kreadconfig6`, `kwriteconfig6`; NetworkManager's `nmcli` for Wi-Fi; Fontconfig for detecting Google Sans.
-- The relevant KDE applet must already be installed and used in your panel/tray. Control Station is optional and only compatible with the recognized Plasma 6 compact representation. Its custom-image preference is preserved.
-- Other versions and locally overridden applets are deliberately refused. A version number alone is insufficient: source anchors are checked too.
-
-## Install the manager
-
-On Pardus / Debian-family systems, install dependencies if needed (package names can vary):
-
-```bash
-sudo apt install python3-pyqt6 fontconfig sudo
+```sh
+sudo apt install python3-pyqt6 sudo fontconfig
 ```
 
-Download and extract the source ZIP from Releases, or clone this repository. Open a terminal in the extracted project directory:
+Choose one installation method:
 
-```bash
-bash install.sh
-```
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.5_all.deb` from its directory.
+- **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
-Open **Pars Motion** in the application menu. Alternatively:
+Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
 
-```bash
-~/.local/bin/pars-motion gui
-```
+## Use the app
 
-The installer only copies the manager to your user account. It does not modify Plasma. The optional Debian package installs the manager system-wide instead; choose **one** installation method. If a `.deb` release is supplied, open it with your package manager or run `sudo apt install ./pars-motion_0.1.4_all.deb` in its directory. Neither method activates animations until you apply them in the GUI.
+1. **Animations:** turn on the effects you want. The preview button, signal slider and volume slider are demonstrations only; they never change system data. The clipboard icon opens with the real clipboard history popup; it does not copy anything or read clipboard content.
+2. **Appearance:** select one of five folder colors or Automatic, and optionally Google Sans Regular 11 pt (if installed). All other active icons follow the KDE accent color.
+3. **Set up animations / Save changes:** the first setup prepares available native modules together. A graphical authorization dialog and Plasma restart may be needed. Once modules are prepared, regular toggles and palette/font changes save without a password or restart. Settings update within approximately 2.5 seconds. Select Review to inspect the exact plan. A newly selected unprepared component, changed QML files or an explicit layout request may require additional setup.
 
-## v0.1.4: update and fix oversized tray icons
+## Maintenance (optional)
 
-Install the newer package over the old one, reopen Pars Motion, and choose **System tray > Restore normal tray size** if the previous release enlarged the icons. This changes only KDE's full-height tray scaling and restarts Plasma, without sudo. It is separate from Apply and from experimental ordering.
+- **Restore normal tray size:** disables full-height tray scaling. It does not change animations or other panel settings; Plasma may restart, without administrator authorization.
+- **Preferred tray order:** experimental configuration request (Wi-Fi, volume, Bluetooth, clipboard, then other applications). Actual ordering is controlled by Plasma; exact placement of the Pardus updater or background apps is not guaranteed. The option does not resize icons.
+- **Pin System Settings:** explicit layout edit. With migration, the old separate settings widget can be removed from the target panel, while its package is kept for recovery.
+- **Import previous script installation:** uses original backups from earlier PARS scripts. Keep those directories. If the original source is missing or incompatible, setup stops. See [migration guide](docs/MIGRATION.md).
+- **Undo last operation:** restore the previous transaction, including animation choices and palette when included. An operation that changed panel layout may restore that saved layout, so later panel edits can be lost; a warning is shown.
+- **Restore original KDE icons:** remove managed QML patches while retaining current panel layout. This may require authorization. Restore originals before upgrading Plasma or uninstalling Pars Motion.
+- **Recover interrupted operation:** restore the pre-operation snapshot. Technical details are available locally.
 
-Select your animations and Apply once to prepare the compatible native modules (optional Control Station is prepared only when selected). A graphical password request can appear for the initial setup, updating the QML, or fully restoring original system files. Prepared modules can subsequently be enabled or disabled by per-user preferences (about 2.5 seconds to refresh); no terminal, password or Plasma restart is needed. Sudo's security policy is not changed. No permanent passwordless sudo rule is installed. Full restoration still requires administrator authorization. Undo restores the prior preferences or files. The system QML edits can affect other users; test on a non-production Plasma 6.3.6 session first.
+The user-level state and backup folder is `${XDG_STATE_HOME:-$HOME/.local/state}/pars-motion`. The language choice is stored in `${XDG_CONFIG_HOME:-$HOME/.config}/pars-motion-ui.json`. Backup files, installed-file hashes and transaction journals are checked before writing. The application refuses external modifications rather than overwriting an upgraded file.
 
-## Quick start — redesigned interface in v0.1.3
+## CLI (optional)
 
-The Turkish/English desktop manager has five sections, with a persistent **Apply changes** button:
-
-| Section | What you can do |
-|---|---|
-| Overview | See the counts of available, installed and selected animations, and the three-step guide. |
-| App icons | Enable Dolphin, Konsole, Soft Gear, task icon motion and optional Control Station. Try each animation separately. |
-| System tray | Try Wi-Fi and volume with demo sliders, or preview Bluetooth and clipboard independently. The demo does not change your real system. |
-| Colors & clock | Select any of the five folder palettes or automatic accent mapping. Preview and save just the color. Enable rolling clock digits and optional Google Sans. |
-| Backup & help | Migrate earlier scripts, undo the last operation, restore original QML, recover a failed operation, open backups and inspect technical information. |
-
-1. Select the features you want. Available features are suggested on the first launch; a selection is **not** an installation. On later launches the managed selection is retained, even if empty.
-2. Use the individual preview buttons or sliders. They are illustrative and safe to try on an unsupported Plasma version.
-3. Use **Review changes**. The summary lists features to enable, remove or keep/update. Technical file details are separate.
-4. Select **Apply changes**, confirm. On first-time system-file preparation a graphical administrator password dialog may appear. Routine toggles on prepared modules do not need sudo or a Plasma restart. The result appears inside the application.
-5. To update a previous manager release, keep your existing selection and apply again. Deselecting a managed feature and applying restores that component's original QML.
-
-Automatic System Settings pinning and the experimental tray layout are optional. The tray option requests visibility for known core entries in a preferred configuration (Wi-Fi, volume, Bluetooth, clipboard); the KDE model may still sort them by its own rules. It cannot guarantee the final visual order or the position of Pardus Updater and other background apps. These layout changes are off by default, except pinning may be suggested when a legacy installation is detected. The existing panel stays intact unless you explicitly choose a layout change. Icon sizes are not modified by ordering. Use System tray > Restore normal tray size to undo prior full-height scaling.
-
-Clipboard motion now follows `main.expanded` in the existing Plasma clipboard applet. Opening the history popup does not copy anything. No new widgets are added and the launcher and Panel Colorizer are not modified.
-
-### Earlier PARS scripts
-
-If the earlier V2–V7/Soft Gear/Dynamic Tray scripts were used, select **Migrate earlier PARS scripts**. The manager recognizes their markers and searches the known backup directory patterns (`KDE-Dock-Fix-*`, `KDE-DynamicTray-Yedek-*`, `KDE-Animasyon-Yedek-*`) for clean source files. It refuses migration if a required baseline is missing. Unselected legacy components are left alone. If the old standalone Animated System Settings widget is present in the selected panel, migration + automatic pinning removes its panel entry, keeping the package files and the previous layout backup for recovery. The new gear must be observed in the journal before the transaction is committed. In a hidden panel this may require pinning manually instead.
-
-See [migration and recovery](docs/MIGRATION.md). Do not delete your old backup directories until migration has been verified.
-
-## Command-line interface
-
-```bash
+```sh
+pars-motion gui --lang tr  # auto, en, tr, de, fr, es
 pars-motion status
-pars-motion status --json
-pars-motion plan --features folder,terminal,settings,hover,wifi,sound,bluetooth,clipboard,clock
-pars-motion apply --features folder,terminal,settings,hover,wifi,sound,bluetooth,clipboard,clock --pin-settings
-pars-motion palette nord
-pars-motion palette auto
+pars-motion plan --live --features folder,wifi,sound
+pars-motion apply --live --features folder,wifi,sound --palette nord
+pars-motion palette auto --transaction
+pars-motion normal-tray-size
+pars-motion undo
 pars-motion restore
 ```
 
-Use `--migrate-legacy` on `plan` and `apply` if appropriate. Add `control` only when the compatible third-party applet is present. Use `--no-google` to retain the current clock font. Run `pars-motion --help` for all options. From the source directory, replace `pars-motion` with `python3 -m pars_motion`.
+For a transaction with panel layout changes, `undo --restore-panel` or `recover --restore-panel` explicitly permits restoring the saved entire layout. CLI diagnostics are English. See [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md) and [release guide](docs/RELEASE.md).
 
-## Safety and recovery
+## Compatibility and safety
 
-- No network services, telemetry, background daemon, or clipboard-content access. QML reads local KDE state and uses local configuration commands. Wi-Fi status uses `nmcli ... --rescan no`, not an active scan.
-- The GUI never runs as root. Only the fixed, allowlisted system QML targets are written through `sudo` after graphical askpass authorization (or in a terminal for CLI use). All file changes are staged, hashed and backed up before use; user-level configuration changes are written without root.
-- If a file has changed since the previous installation (e.g. a package upgrade), the manager refuses to overwrite it. Restore **before** upgrading KDE. Do not restore an old QML backup over a newer Plasma version.
-- **Restore original icons** restores managed QML files, leaving your current layout and pinned apps intact. Backups remain under `${XDG_STATE_HOME:-$HOME/.local/state}/pars-motion`.
-- `pars-motion undo` undoes the most recent successful transaction, including a migration back to the earlier files. If the transaction also changed the panel layout, `--restore-panel` explicitly permits restoring the saved complete layout; this can discard later panel changes.
-- If a transaction is interrupted, run `pars-motion recover` (or the GUI's **Recover interrupted operation** action). `recover --restore-panel` explicitly permits the previous layout to be restored. After checking recovery, `systemctl --user start plasma-plasmashell.service` can restart a stopped shell.
-- Startup checks catch some fatal QML errors; they cannot prove that every applet is visible or every animation is correct. See the testing checklist.
+This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-## Uninstall
+**Validation for v0.1.5:** 60 automated headless tests passed; six Qt smoke tests were skipped because PyQt6 was unavailable in the build environment. The language catalog and placeholder coverage, draft-state logic, reversible transactions, palette undo, and source package integrity were checked. The actual GUI and KDE/QML rendering were not run in this environment. Use [the live checklist](docs/TESTING.md) before publishing as stable.
 
-First use **Restore original icons** (or `pars-motion restore`). Then run `bash uninstall.sh` from the extracted source folder. For a Debian-package installation, uninstall using your package manager after restoring. Removing the manager does not itself restore system QML. User preferences and backups are intentionally retained.
-
-## Development and releases
-
-```bash
-python3 -m unittest discover -s tests -v
-python3 -m pars_motion --version
-python3 -m pars_motion gui --lang en
-```
-
-Use `bash build-deb.sh` to produce an architecture-independent Debian package of the manager. Set `PARS_MAINTAINER` to your public project maintainer name and email before publishing. The source archive and package contain no personal machine configuration or font files. See [release checklist](docs/RELEASE.md) and [license](LICENSE).
-
-This is an independent GPL-3.0-or-later project; it is not affiliated with KDE or Pardus. See [NOTICE](NOTICE.md) for upstream components and licenses.
-
-### v0.1.3 changes
-
-- Five-page settings interface, per-feature previews, clear installed/selected status, staged-change summary, localized error guidance, and accessible controls.
-- In-app undo and recovery, and result reporting from the terminal while its output remains open.
-- Clipboard popup open/close animation, independent of copying or history mutation.
-- Preserve the user's current panel configuration by rereading it after the shell stops. Preferred tray layout remains experimental and opt-in.
-- Build verification: 46 headless tests passed; 3 optional Qt smoke tests were skipped because PyQt6 was unavailable. A live KDE test is still required.
+License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.
