@@ -82,15 +82,16 @@ class MotionPreview(QWidget):
             path=QPainterPath(QPointF(5,17));path.quadTo(5,11,11,11);path.lineTo(28,11);path.lineTo(35,17);path.lineTo(53,17);path.quadTo(59,17,59,23);path.lineTo(59,52);path.lineTo(5,52);path.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(folder.darker(135));p.drawPath(path)
             rect(13,27-19*z,38,35,4,col('#E2EFEC',min(1,z*3)));p.save();p.setOpacity(min(1,z*3));line([(21,35-19*z),(43,35-19*z)],folder.darker(140),2);line([(21,42-19*z),(38,42-19*z)],folder.darker(140),2);p.restore();rect(4,22+34*.35*z,56,34*(1-.35*z),6,folder)
         elif key=='terminal':
+            p.translate(32,33.5-1.2*math.sin(math.pi*z));p.scale(1.12,1.12);p.translate(-32,-32)
             rect(4,9,56,46,7,'#65757d');line([(14,22),(24,32),(14,42)],'#e0e7eb',4);line([(34,42),(44,42)],'#e0e7eb',4);rect(39+8*z,32,5,13,1,col(accent,z))
         elif key=='settings':
             p.save();p.translate(32,32);p.rotate(55*z);p.translate(-32,-32);g=QPainterPath();points=[]
             for n in range(8):
-                for f,r in [(0,20),(.15,20),(.25,27),(.72,27),(.84,20)]:
+                for f,r in [(0,21),(.18,21),(.27,28.4),(.73,28.4),(.82,21)]:
                     a=(n+f)*math.pi/4-math.pi/2;points.append(QPointF(32+math.cos(a)*r,32+math.sin(a)*r))
             for j,v in enumerate(points):
                 a=points[(j-1)%len(points)];b=points[(j+1)%len(points)];before=QPointF(.75*v.x()+.25*a.x(),.75*v.y()+.25*a.y());after=QPointF(.75*v.x()+.25*b.x(),.75*v.y()+.25*b.y());g.moveTo(before) if j==0 else g.lineTo(before);g.quadTo(v,after)
-            g.closeSubpath();g.addEllipse(QPointF(32,32),11,11);g.setFillRule(Qt.FillRule.OddEvenFill);gradient=QLinearGradient(7,5,28,59);gradient.setColorAt(0,QColor('#f4f6f8'));gradient.setColorAt(1,QColor('#798590'));p.setBrush(QBrush(gradient));p.setPen(Qt.PenStyle.NoPen);p.drawPath(g);p.setBrush(col(accent,z));p.drawPath(g);p.restore();dot(32,32,7,QColor('#64717d'));dot(32,32,7,col(accent,z));dot(32,32,3,'#222a32')
+            g.closeSubpath();g.addEllipse(QPointF(32,32),11.8,11.8);g.setFillRule(Qt.FillRule.OddEvenFill);gradient=QLinearGradient(32,3.6,32,60.4);gradient.setColorAt(0,QColor('#cbd4d9'));gradient.setColorAt(1,QColor('#8e9da7'));p.setBrush(QBrush(gradient));p.setPen(Qt.PenStyle.NoPen);p.drawPath(g);p.restore();dot(32,32,8.1,QColor('#87959e'));dot(32,32,8.1,col(accent,.55*z));dot(32,32,3.8,'#26343d')
         elif key=='control':
             for j in range(2):
                 yy=13+j*25;rect(8,yy,48,18,9,col(accent,.24+.25*z));dot(17+30*(z if j==0 else 1-z),yy+9,7,'#c1cbd2')
@@ -115,7 +116,7 @@ class MotionPreview(QWidget):
             p.translate(32,32);p.scale(1.12,1.12);p.translate(-32,-32)
             line([(19,19),(44,43),(32,55),(32,9),(44,21),(19,45)],'#b7c3cc',4);line([(19,19),(44,43),(32,55),(32,9),(44,21),(19,45)],col(accent,z),4);dot(12,32,2.6,col(accent,z));dot(52,32,2.6,col(accent,z))
         elif key=='clipboard':
-            p.translate(32,32);p.scale(1.08,1.08);p.translate(-32,-32)
+            p.translate(32,32);p.scale(1.24,1.24);p.translate(-32,-32)
             rect(11-4*z,10+2*z,30,36,6,'#647480')
             rect(16-1*z,13+2*z,31,37,6,'#aab7c0');rect(16-z,13+2*z,31,37,6,col(accent,.14+.14*z))
             fx,fy=20+4*z,16-3*z

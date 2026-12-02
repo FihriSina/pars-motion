@@ -23,7 +23,7 @@ Item {
     property real btProgress: bluetoothConnected && bluetoothEnabled ? 1 : 0
     property real btPower: bluetoothEnabled ? 1 : 0
     property real copyProgress: mode === "copy" && popupOpen ? 1 : 0
-    readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.08 : 1
+    readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.24 : 1
     ParsMotionPrefs { id:prefs }
     Behavior on wifiLevel { NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
     Behavior on soundLevel { NumberAnimation {duration:prefs.duration(300);easing.type:Easing.OutCubic} }

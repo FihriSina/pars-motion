@@ -143,6 +143,7 @@ class Window(QMainWindow):
         self.selectAll=self.button('quick_all',lambda:self.bulk(True),primary=True,icon='dialog-ok-apply'); self.selectAll.setToolTip(self.t('quick_on_help')); tools.addWidget(self.selectAll)
         self.clearAll=self.button('quick_off',lambda:self.bulk(False),icon='media-playback-stop'); self.clearAll.setToolTip(self.t('quick_off_help')); tools.addWidget(self.clearAll)
         self.quickRefresh=self.button('refresh',lambda:self.refresh(False),icon='view-refresh'); tools.addWidget(self.quickRefresh)
+        self.iconUpdate=self.button('icon_update',self.refresh_icons,icon='view-refresh'); self.iconUpdate.setToolTip(self.t('icon_update_tip')); tools.addWidget(self.iconUpdate)
         self.cursorContainer=QWidget(); cv=QVBoxLayout(self.cursorContainer); cv.setContentsMargins(0,0,0,0); cv.setSpacing(8)
         cv.addWidget(self.label(self.t('mouse_section'),16,True)); self.cursorGrid=QGridLayout(); self.cursorGrid.setContentsMargins(0,0,0,0); self.cursorGrid.setSpacing(10); cv.addLayout(self.cursorGrid)
         self.nativeCards={}
@@ -582,6 +583,7 @@ class Window(QMainWindow):
         self.update_active_count()
         safe=not busy and info.get('version')==SUPPORTED and not any(info.get(k) for k in ('drift','pending','error'))
         setup_mode=bool(draft['setup'] or (not info.get('live') and not draft['palette_only']))
+        self.iconUpdate.setVisible(bool(info.get('icon_update_available'))); self.iconUpdate.setEnabled(safe)
         self.applyButton.setText(self.t('panel_setup' if setup_mode else 'panel_apply'))
         self.applyButton.setEnabled(bool(safe and draft['dirty'])); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and draft['dirty'])
         self.footerText.setText(self.t('changes_count',count=draft['count']) if draft['count'] else self.t('no_changes'))
@@ -679,6 +681,8 @@ class Window(QMainWindow):
         if self.draft()['palette_only']:self.launch(['palette',self.paletteBox.currentData(),'--transaction']);return
         self.launch(['apply',*self.args(),'--yes'])
 
+    def refresh_icons(self):
+        if self.ask(self.t('icon_update'),self.t('icon_update_tip')):self.launch(['refresh-icons','--yes'],preserve_draft=True)
     def normalize_tray(self):
         if self.ask(self.t('normal_size'),self.t('normal_confirm')):self.launch(['normal-tray-size','--yes'],preserve_draft=True)
     def restore(self):

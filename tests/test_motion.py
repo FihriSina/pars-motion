@@ -159,6 +159,29 @@ class PatchTests(unittest.TestCase):
         t,m=patches.task_patch(TASK,MAIN,{'folder','hover'})
         self.assertIn('ParsMotionTask',t);self.assertIn('id: leftTapHandler',t)
         self.assertIn('folderEnabled: true',m);self.assertIn('settingsEnabled: false',m)
+    def test_refined_icon_geometry(self):
+        task=patches.qml('ParsMotionTask.qml').decode()
+        gear=patches.qml('ParsMotionGear.qml').decode()
+        tray=patches.qml('ParsMotionTray.qml').decode()
+        self.assertIn('scale: art.terminal ? 1.12 : 1',task)
+        self.assertIn('Math.min(art.height * .035, 1.5)',task)
+        self.assertIn('!settingsGear.item.ready',task)
+        self.assertIn('anchors.centerIn: parent',task)
+        self.assertIn('c.translate(16, 16)',gear)
+        for radius in ('5.9','4.05','1.9'):
+            self.assertIn('c.arc(0, 0, '+radius,gear)
+        self.assertIn('mode === "copy" ? 1.24',tray)
+        # Open clipboard art, including stroke, stays inside its 64px canvas.
+        self.assertGreaterEqual(32+(7-.6-32)*1.24,0)
+        self.assertLessEqual(32+(55+.6-32)*1.24,64)
+    def test_dolphin_theme_icon_fallback(self):
+        task=patches.qml('ParsMotionTask.qml').decode()
+        self.assertIn('readonly property bool isDolphin:',task)
+        self.assertIn('source: art.decoration || (art.isDolphin ? "system-file-manager" : "")',task)
+        self.assertIn('fallback: art.isDolphin ? "folder" : "unknown"',task)
+        self.assertIn('\n    Kirigami.Icon {\n        id: originalIcon',task)
+        self.assertIn('visible: !art.settings || settingsGear.status !== Loader.Ready',task)
+        self.assertNotIn('id: iconBody',task)
     def test_wrong_anchor_aborts(self):
         with self.assertRaises(patches.PatchError):patches.task_patch(TASK.replace('source: model.decoration','source: other'),MAIN,{'folder'})
     def test_multiple_anchors_abort(self):
@@ -239,6 +262,38 @@ class TransactionTests(unittest.TestCase):
         plan=self.e.plan(set(patches.FEATURES))
         self.assertEqual(len(plan.changed),28);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
+    def test_refresh_icons_preserves_panel_runtime_and_other_files(self):
+        import json
+        self.e.apply_live({'settings','terminal','clipboard','wifi'},google=False)
+        keys=self.e.icon_refresh_keys()
+        data=self.e.load()
+        # Simulate the previously installed v0.1.8 artwork and its valid manifest.
+        for key in keys:
+            old=self.e.read_target(key)+b'\n// old artwork\n'
+            atomic(self.e.target(key),old)
+            data['files'][key]['installed_sha']=sha(old)
+        atomic(self.e.manifest,json.dumps(data).encode())
+        old_files={k:self.e.read_target(k) for k in data['files']}
+        panel=self.e.panel.read_bytes();runtime=self.e.runtime_value()
+        self.assertTrue(self.e.status()['icon_update_available'])
+        self.e.refresh_icons()
+        self.assertEqual(self.e.panel.read_bytes(),panel)
+        self.assertEqual(self.e.runtime_value(),runtime)
+        self.assertEqual(self.e.load()['active'],data['active'])
+        self.assertEqual(self.e.load()['features'],data['features'])
+        self.assertFalse(self.e.status()['icon_update_available'])
+        for key,value in old_files.items():
+            self.assertEqual(self.e.read_target(key),patches.qml(key.rsplit('/',1)[1]) if key in keys else value)
+        self.e.undo()
+        self.assertEqual(self.e.runtime_value(),runtime)
+        self.assertEqual(self.e.panel.read_bytes(),panel)
+        self.assertEqual({k:self.e.read_target(k) for k in old_files},old_files)
+    def test_refresh_icons_refuses_unmanaged_or_drifted_files(self):
+        with self.assertRaises(MotionError):self.e.refresh_icons()
+        self.e.apply({'settings','clipboard'},google=False)
+        key=self.e.icon_refresh_keys()[0];atomic(self.e.target(key),b'externally modified')
+        with self.assertRaises(MotionError):self.e.refresh_icons()
+        self.assertEqual(self.e.read_target(key),b'externally modified')
     def test_apply_and_restore(self):
         source={k:self.e.read_target(k) for k in self.e.source_keys()}
         self.e.apply(set(patches.FEATURES),pin=True,migrate=True)

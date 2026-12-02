@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.10 — Dolphin icon hotfix
+
+- Restore the direct task icon layout and provide a theme folder fallback for Dolphin, independently of its animation toggle. Retain the 0.1.9 gear, Konsole and clipboard adjustments. Apply using the existing reversible icon refresh. Live KDE verification is still required.
+
+## 0.1.9 — Panel icon refinement
+
+- Center the System Settings gear and hub on one shared origin, with neutral grey and live accent on the hub. Keep the theme icon as fallback and when the effect is off.
+- Enlarge the theme Konsole icon and its cursor overlay by 12%, with a small downward correction and reduced lift.
+- Increase the clipboard scale from 1.08 to 1.24 without changing the tray layout.
+- Add a conditional Update icons shortcut and `pars-motion refresh-icons` to update existing managed artwork in a reversible transaction without changing enabled effects, layout or palette.
+
 ## 0.1.8 — Control Centre / Vector Edition
 
 - Compact visual effects screen, searchable previews and section shortcuts.

@@ -18,7 +18,7 @@ The window-decoration page title for #2132516 could not be independently verifie
 
 ## Icon theme and animation overlays
 
-The active icon theme remains the source for application icons. Pars Motion does not replace the Dolphin, Konsole, or System Settings application artwork. It adds small motion overlays: a folder/document accent, a terminal cursor, and a rotating accent gear detail. This allows Tela or another selected icon theme to remain visible.
+The active icon theme remains the source for Dolphin and Konsole. Soft Gear draws a centered gear and uses the native System Settings icon as fallback and when disabled. No icon-theme files are changed.
 
 ## GTK theme installation
 

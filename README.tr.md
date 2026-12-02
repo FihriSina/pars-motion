@@ -1,10 +1,14 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.8 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.10 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## Panel simgeleri (v0.1.10)
+
+Dolphin simgesi önceki doğrudan çizim düzeni ve tema yedek simgesiyle korunur. Ayarlar efekti merkezlenmiş dişliyi kullanır; Konsole ve Pano büyütülmüştür. Var olan kurulumda **Simgeleri güncelle** kısayolunu veya `pars-motion refresh-icons --yes` komutunu kullan. Panel kısa süreli yeniden başlar, diğer ayarlar ve imleç efektleri korunur.
 
 ## v0.1.8 yenilikleri
 
@@ -36,7 +40,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.8_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.9_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.
@@ -62,7 +66,7 @@ Görünüm bölümünde kurulu seçenekler otomatik listelenir; simge teması, i
 
 Tela, Graphite GTK’nin gereksinimi olan Tela Circle ve Graphite GTK GitHub'dan yalnızca kullanıcı hesabına kurulabilir. Graphite'ın libadwaita bağlantısı kurulmadan önce mevcut GTK4 özelleştirmeleri yedeklenir. KDE Store #2132516 pencere dekorasyonunun başlığı bu derleme ortamında doğrulanamadığından uygulama verilen bağlantıyı ürün numarasıyla gösterir; Ant-Dark (#1464321) Plasma biçemi olarak doğrulanmıştır; kurulumdan sonra kurulu temalar listesine ekler. Global tema uygulaması kullanılmaz; panel ve masaüstü yerleşimi değiştirilmez.
 
-Pars Motion, Dolphin ve Sistem Ayarları'nın asıl uygulama simgelerini seçili simge temasından almaya devam eder. Animasyonlar bu simgelerin üzerine küçük hareket katmanları olarak çizilir; simgelerin yerine geçmez. Uygulama simgesi hicolor PNG/SVG boyutlarında kaydedilir ve KDE uygulama önbelleği paket kurulumunda yenilenir.
+Dolphin ve Konsole, seçili temanın asıl uygulama simgelerini kullanır. Soft Gear açıkken Sistem Ayarları için merkezlenmiş gri dişli çizilir; efekt kapalıyken tema simgesi geri gelir. Simge teması dosyaları değiştirilmez. Uygulama simgesi hicolor PNG/SVG boyutlarında kaydedilir ve KDE uygulama önbelleği paket kurulumunda yenilenir.
 
 ## Capsule Scroll
 

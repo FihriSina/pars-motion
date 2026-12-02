@@ -1,6 +1,6 @@
 # Quick start in other interface languages
 
-Pars Motion v0.1.8 · Plasma 6.3.6 only · Alpha / experimental
+Pars Motion v0.1.10 · Plasma 6.3.6 only · Alpha / experimental
 
 ## Deutsch
 
@@ -31,3 +31,7 @@ Version alpha pour Plasma 6.3.6. L’interface graphique n’a pas été exécut
 5. En **Mantenimiento** encontrarás copias de seguridad, restauración y el tamaño normal de iconos. El orden preferido es experimental. Restaura los archivos originales antes de actualizar Plasma.
 
 Versión alfa para Plasma 6.3.6. La interfaz gráfica no se ejecutó en este entorno de compilación. [Documentación detallada en inglés](../README.md).
+
+### Existing installation: icon refinement
+
+Run `pars-motion refresh-icons --yes` or use the conditional **Update icons** shortcut. No other effect is enabled or disabled.

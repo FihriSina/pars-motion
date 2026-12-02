@@ -48,6 +48,12 @@ class GuiTests(unittest.TestCase):
             self.w.selectAll.click();launch.assert_called_once_with(['all-effects','on','--yes'])
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.clearAll.click();launch.assert_called_once_with(['all-effects','off','--yes'])
+    def test_icon_update_shortcut_only_when_needed(self):
+        self.assertFalse(self.w.iconUpdate.isVisible())
+        self.w.info['icon_update_available']=True;self.w.update_controls();self.app.processEvents()
+        self.assertTrue(self.w.iconUpdate.isVisible())
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.iconUpdate.click();launch.assert_called_once_with(['refresh-icons','--yes'],preserve_draft=True)
     def test_direct_animation_tab_and_selection(self):
         self.assertEqual(self.w.tabs.count(),3);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')

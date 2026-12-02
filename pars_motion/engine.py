@@ -250,6 +250,31 @@ class Engine:
                 bases[key]=self.base_bytes(key,rec)
             plan=Plan(set(data['features']),before.copy(),before,bases,data.get('google',False),active=set(data['active']) if 'active' in data else None,live_google=data.get('live_google',False),preserve_runtime=True)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False,normal_size=True)
+    @staticmethod
+    def icon_refresh_keys():
+        return ('system/'+patches.TASK+'ParsMotionTask.qml',
+                'system/'+patches.TASK+'ParsMotionGear.qml',
+                'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml')
+    def refresh_icons(self):
+        """Update the three prepared artworks without changing any selection or layout."""
+        self.check_session()
+        with self.lock():
+            if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')
+            data=self.load(); before={}; bases={}
+            for key,rec in data['files'].items():
+                before[key]=self.read_target(key)
+                if sha(before[key])!=rec['installed_sha']:
+                    raise MotionError('A managed file changed outside Pars Motion: '+key)
+                bases[key]=self.base_bytes(key,rec)
+            managed=[key for key in self.icon_refresh_keys() if key in before]
+            if not managed:
+                raise MotionError('No managed task or clipboard artwork is installed. Install the desired panel effects first.')
+            desired=before.copy()
+            for key in managed:desired[key]=patches.qml(key.rsplit('/',1)[1])
+            plan=Plan(set(data['features']),desired,before,bases,data.get('google',False),
+                      active=set(data['active']) if 'active' in data else None,
+                      live_google=data.get('live_google',False),preserve_runtime=True)
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
     def status(self):
         try:
             data=self.load();drift=[]
@@ -262,7 +287,7 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'icon_update_available':any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
         except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'pending':self.pending.exists()}
     def palette(self):
         try:

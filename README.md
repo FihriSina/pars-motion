@@ -1,12 +1,16 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.8 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.10 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## Panel icon update (v0.1.10)
+
+The Dolphin icon uses the original direct task-icon layout with a theme fallback. The enabled settings effect uses a centered custom gear. Konsole and clipboard are larger. For an existing installation, use **Update icons** when offered or `pars-motion refresh-icons --yes` to update only the prepared artworks. The panel briefly restarts; other settings and native cursor effects are untouched.
 
 ## What's new in v0.1.8
 
@@ -33,7 +37,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.8_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.9_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
@@ -48,7 +52,7 @@ Open **Pars Motion** from the application menu. The manager does not patch Plasm
 
 The **Appearance** page discovers installed options and lets you choose each layer independently:
 
-- **Icon theme:** Tela (KDE Store #1279924). The original Dolphin, Konsole and System Settings application icons remain visible; Pars Motion adds small animation overlays on top rather than replacing the theme artwork.
+- **Icon theme:** Tela (KDE Store #1279924). Dolphin and Konsole retain their selected-theme icons. System Settings uses a centered grey gear when Soft Gear is enabled; the theme icon is retained as fallback. No icon-theme files are modified.
 - **Cursor theme:** Material Cursors (KDE Store #1346778). Capsule Scroll – Smooth Morph is now a native system-wide KWin 6.3.6 Wayland effect, controlled from Effects → Mouse & cursor. Existing installations are detected and reused. No cursor theme files are changed.
 - **Window decoration:** the supplied KDE Store item #2132516. Its title could not be independently verified in the build environment, so the app preserves the exact link and lists installed Aurorae decorations after refresh.
 - **Plasma style:** Ant-Dark (KDE Store #1464321).
@@ -98,6 +102,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.8:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
+**Validation for v0.1.10:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.

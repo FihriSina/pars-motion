@@ -51,7 +51,7 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - [ ] Scan and select installed icon, cursor, Aurorae decoration, Plasma style, Qt style and GTK theme choices.
 - [ ] Open KDE Store links for Material Cursors, user-selected decoration #2132516 and Ant-Dark Plasma Style #1464321; install them through KDE Store and refresh the list.
 - [ ] Install Tela, Tela Circle and Graphite GTK to user directories only; verify pre-existing GTK4/libadwaita CSS/assets are backed up and can be restored.
-- [ ] Apply Tela icons and confirm original Dolphin/Konsole/System Settings application artwork remains visible with Pars Motion motion overlays.
+- [ ] Apply Tela icons and confirm Dolphin/Konsole retain theme artwork, while the centered gear is visible only with Soft Gear enabled.
 - [ ] Apply Darkly only when the Qt style plugin is installed; verify existing applications may need restart.
 - [ ] Apply Graphite-Blue-Light-Compact to GTK3/GTK4 settings and verify libadwaita apps after optional link.
 - [ ] Change custom accent and KDE color scheme; verify all animation overlays update while the folder palette can remain independently fixed.
@@ -76,3 +76,14 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - Use Install & enable all, then Disable all. Verify available panel effects and both native states; check that the panel layout and selected themes remain unchanged. If a fresh plugin is not discovered, log in again and retry.
 - Test category navigation, search and keyboard focus at 720×520 and 1110×810 in all five languages.
 - New native plugins remain disabled at login until the user explicitly enables startup.
+
+## 0.1.9 icon refinement
+
+- [x] 96 headless tests passed; 9 optional PyQt6 tests skipped. Geometry, targeted update, rollback and external-file drift checks passed.
+- [ ] Verify gear concentricity and rotation, Konsole alignment and clipboard size on a live Plasma 6.3.6 panel.
+- [ ] Verify the conditional icon update shortcut and that other cursor effects stay loaded.
+
+## 0.1.10 Dolphin hotfix
+
+- 97 headless tests passed; 9 optional GUI tests skipped. Static regression checks verify the direct icon layout and Dolphin theme fallback.
+- Live verification: ensure the Dolphin icon remains visible with the folder effect enabled and disabled; open/close Dolphin and check its animation. Confirm gear, Konsole and clipboard geometry, and both native cursor effects.
