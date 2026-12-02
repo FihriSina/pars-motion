@@ -58,20 +58,37 @@ Item {
         }
     }
     Timer {interval:2500;repeat:true;running:art.visible&&art.mode==="wifi";triggeredOnStart:true;onTriggered:art.readWifi()}
-    // Observe history-model notifications only; never read or store clipboard contents.
-    Connections {
-        target:art.copyModel;ignoreUnknownSignals:true
-        function onCurrentTextChanged(){copyDelay.restart()}
-        function onRowsInserted(){copyDelay.restart()}
-        function onRowsMoved(){copyDelay.restart()}
-        function onDataChanged(){copyDelay.restart()}
+    // Observe top-row changes only. Never read or store clipboard contents.
+    // KDE 6.3.6 emits currentTextChanged for other history changes too.
+    function queueCopy() {
+        if (mode === "copy" && initialized)
+            copyDelay.restart()
     }
-    Timer {id:copyDelay;interval:50;onTriggered:if(art.initialized&&art.copyModel&&art.copyModel.count>0)copyAnimation.restart()}
+    Connections {
+        target: art.mode === "copy" ? art.copyModel : null
+        function onRowsInserted(parent, first, last) {
+            if (first === 0) art.queueCopy()
+        }
+        function onRowsMoved(sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow) {
+            if (destinationRow === 0 || sourceStart === 0) art.queueCopy()
+        }
+        function onDataChanged(topLeft, bottomRight, roles) {
+            if (topLeft.row === 0) art.queueCopy()
+        }
+    }
+    Timer {
+        id: copyDelay
+        interval: 50
+        onTriggered: {
+            if (art.initialized && art.copyModel && art.copyModel.count > 0 && art.visible)
+                copyAnimation.restart()
+        }
+    }
     SequentialAnimation {
-        id:copyAnimation
-        NumberAnimation{target:art;property:"copyProgress";to:1;duration:prefs.duration(220);easing.type:Easing.OutCubic}
-        PauseAnimation{duration:600}
-        NumberAnimation{target:art;property:"copyProgress";to:0;duration:prefs.duration(350);easing.type:Easing.InOutCubic}
+        id: copyAnimation
+        NumberAnimation { target: art; property: "copyProgress"; to: 1; duration: prefs.duration(280); easing.type: Easing.InOutCubic }
+        PauseAnimation { duration: prefs.duration(520) }
+        NumberAnimation { target: art; property: "copyProgress"; to: 0; duration: prefs.duration(380); easing.type: Easing.InOutCubic }
     }
     Component.onCompleted:initialized=true
     Canvas {
@@ -118,15 +135,28 @@ Item {
                 c.fillStyle=ink;c.beginPath();c.arc(12,32,2.6*art.btProgress,0,2*Math.PI);c.fill()
                 c.beginPath();c.arc(52,32,2.6*art.btProgress,0,2*Math.PI);c.fill()
             }else if(art.mode==="copy"){
-                c.globalAlpha=1;c.fillStyle="#647480";c.strokeStyle="#A7B4BE";c.lineWidth=1.4
-                rounded(10,8,34,40,7);c.fill();c.stroke()
-                c.translate(0,-2*Math.sin(Math.PI*art.copyProgress))
-                c.fillStyle=Qt.tint("#BDC8D0",Qt.rgba(ink.r,ink.g,ink.b,art.copyProgress))
+                // PARS_CLIPBOARD_V2: converge symmetrically on the icon centre.
+                var p=clamp(art.copyProgress)
+                c.globalAlpha=1
+                c.fillStyle="#647480";c.strokeStyle="#A7B4BE";c.lineWidth=1.4
+                rounded(10+4*p,8+3*p,34,40,7);c.fill();c.stroke()
+                c.save();c.translate(-4*p,-3*p)
+                c.fillStyle=Qt.tint("#BDC8D0",Qt.rgba(ink.r,ink.g,ink.b,p))
                 rounded(20,16,34,40,7);c.fill()
-                c.strokeStyle="#536673";c.lineWidth=2.6;c.globalAlpha=1-art.copyProgress
+                c.strokeStyle="#536673";c.lineWidth=2.6;c.globalAlpha=1-p
                 path([[28,28],[46,28]]);c.stroke();path([[28,35],[46,35]]);c.stroke();path([[28,42],[39,42]]);c.stroke()
-                c.globalAlpha=art.copyProgress;c.strokeStyle="#294C4C";c.lineWidth=3.3
-                path([[28,35],[34,41],[46,29]]);c.stroke()
+                // Reveal a check along its two segments, without reading copied data.
+                var reveal=clamp((p-.20)/.80)
+                if(reveal>0){
+                    c.globalAlpha=reveal
+                    c.strokeStyle=(ink.r*.2126+ink.g*.7152+ink.b*.0722)>.42 ? "#294C4C" : "#F4F6F8"
+                    c.lineWidth=3.3
+                    var a=Math.min(1,reveal*3),b=clamp((reveal-1/3)*1.5)
+                    c.beginPath();c.moveTo(28,35);c.lineTo(28+6*a,35+6*a)
+                    if(b>0)c.lineTo(34+12*b,41-12*b)
+                    c.stroke()
+                }
+                c.restore()
             }
             c.restore()
             if(!art.ready){art.ready=true;console.info("PARS_MOTION_READY",art.mode)}

@@ -17,11 +17,21 @@ class Preview(QWidget):
     """A local, non-system demonstration of the selected artwork."""
     def __init__(self,parent=None):
         super().__init__(parent);self.setMinimumHeight(118)
-        self.phase=0.0;self.wifi=75;self.volume=65;self.palette='auto';self.enabled=set(patches.FEATURES)
+        self.phase=0.0;self.copy_phase=0.0;self.wifi=75;self.volume=65;self.palette='auto';self.enabled=set(patches.FEATURES)
         self.animation=QVariantAnimation(self);self.animation.setDuration(480);self.animation.setEasingCurve(QEasingCurve.Type.InOutCubic);self.animation.valueChanged.connect(self.on_value)
+        self.copy_animation=QVariantAnimation(self)
+        self.copy_animation.setDuration(1180)
+        self.copy_animation.setStartValue(0.0)
+        self.copy_animation.setKeyValueAt(280/1180,1.0)
+        self.copy_animation.setKeyValueAt(800/1180,1.0)
+        self.copy_animation.setEndValue(0.0)
+        self.copy_animation.valueChanged.connect(self.on_copy_value)
+    def on_copy_value(self,x):self.copy_phase=float(x);self.update()
+    def play_copy(self):
+        self.copy_animation.stop();self.copy_animation.start()
     def on_value(self,x):self.phase=float(x);self.update()
     def play(self):
-        self.animation.stop();self.animation.setStartValue(self.phase);self.animation.setEndValue(0.0 if self.phase>.5 else 1.0);self.animation.start()
+        self.animation.stop();self.animation.setStartValue(self.phase);self.animation.setEndValue(0.0 if self.phase>.5 else 1.0);self.animation.start();self.play_copy()
     def set_palette(self,key):self.palette=key;self.update()
     def set_wifi(self,v):self.wifi=v;self.update()
     def set_volume(self,v):self.volume=v;self.update()
@@ -73,7 +83,18 @@ class Preview(QWidget):
             elif key=='bluetooth':
                 line([(19,19),(44,43),(32,55),(32,9),(44,21),(19,45)],'#b7c3cc',4);line([(19,19),(44,43),(32,55),(32,9),(44,21),(19,45)],col(accent,z),4);dot(12,32,2.6,col(accent,z));dot(52,32,2.6,col(accent,z))
             elif key=='clipboard':
-                rect(10,8,34,40,7,'#647480');rect(20,16,34,40,7,'#bdc8d0');rect(20,16,34,40,7,col(accent,z));line([(28,28),(46,28)],col('#536673',1-z),2.6);line([(28,35),(46,35)],col('#536673',1-z),2.6);line([(28,42),(39,42)],col('#536673',1-z),2.6);line([(28,35),(34,41),(46,29)],col('#294c4c',z),3.3)
+                z=self.copy_phase
+                rect(10+4*z,8+3*z,34,40,7,'#647480')
+                p.save();p.translate(-4*z,-3*z)
+                rect(20,16,34,40,7,'#bdc8d0');rect(20,16,34,40,7,col(accent,z))
+                line([(28,28),(46,28)],col('#536673',1-z),2.6);line([(28,35),(46,35)],col('#536673',1-z),2.6);line([(28,42),(39,42)],col('#536673',1-z),2.6)
+                reveal=max(0,min(1,(z-.2)/.8))
+                if reveal>0:
+                    a=min(1,reveal*3);b=max(0,min(1,(reveal-1/3)*1.5))
+                    points=[(28,35),(28+6*a,35+6*a)]
+                    if b>0:points.append((34+12*b,41-12*b))
+                    line(points,col('#294c4c',reveal),3.3)
+                p.restore()
             else:
                 p.setPen(QColor('#e0e7eb'));f=QFont('Google Sans',19);p.setFont(f);p.drawText(QRectF(0,10,64,44),Qt.AlignmentFlag.AlignCenter,'21:36' if z>.5 else '21:35')
             p.restore();p.setPen(QColor('#a9b8c2'));font=QFont();font.setPointSizeF(8.0);p.setFont(font);p.drawText(QRectF(cx-spacing/2,h*.67,spacing,26),Qt.AlignmentFlag.AlignCenter,labels[i])
@@ -94,13 +115,14 @@ class Window(QMainWindow):
         body=QWidget();sc.setWidget(body);layout=QVBoxLayout(body);layout.setContentsMargins(0,0,6,0);layout.setSpacing(12)
         self.preview=Preview();layout.addWidget(self.preview)
         row=QHBoxLayout();demo=QPushButton(T('Play / reverse preview','Önizlemeyi oynat / tersine çevir'));demo.clicked.connect(self.preview.play);row.addWidget(demo)
+        copy_demo=QPushButton(T('Copy preview','Kopyalamayı dene'));copy_demo.clicked.connect(self.preview.play_copy);row.addWidget(copy_demo)
         for name,value,cb in [('Wi-Fi',75,self.preview.set_wifi),(T('Volume','Ses'),65,self.preview.set_volume)]:
             row.addWidget(QLabel(name));s=QSlider(Qt.Orientation.Horizontal);s.setRange(0,100);s.setValue(value);s.valueChanged.connect(cb);row.addWidget(s,1)
         layout.addLayout(row)
         hint=QLabel(T('Preview is illustrative; live panel values come from Plasma.','Önizleme temsilidir; gerçek panel verileri Plasma’dan alınır.'));hint.setWordWrap(True);layout.addWidget(hint)
         section=QLabel(T('Animations','Animasyonlar'));f=section.font();f.setBold(True);f.setPointSize(14);section.setFont(f);layout.addWidget(section)
         grid=QGridLayout();grid.setHorizontalSpacing(9);grid.setVerticalSpacing(6);self.checks={}
-        entries=[('folder','Dolphin · Animated folder','Dolphin · Açılan klasör','Layered cover and document','Kapak ve belge hareketi'),('terminal','Konsole · Cursor','Konsole · İmleç','Slide and reveal on open','Açılışta kayan imleç'),('settings','System Settings · Soft Gear','Sistem Ayarları · Soft Gear','Metallic, rotating gear','Metalik dönen dişli'),('hover','Task manager · Hover','Görev yöneticisi · Fare','Subtle lift and press scale','Hafif büyüme ve tıklama'),('wifi','Wi-Fi · Signal','Wi-Fi · Sinyal','Four live strength levels','Gerçek dört sinyal kademesi'),('sound','Audio · Volume','Ses · Seviye','Three waves and mute','Üç dalga ve sessiz mod'),('bluetooth','Bluetooth · Connection','Bluetooth · Bağlantı','Live device state','Bağlı cihaz durumu'),('clipboard','Clipboard · Confirmation','Pano · Onay','No clipboard content stored','Pano içeriği kaydedilmez'),('clock','Clock · Rolling digits','Saat · Kayan rakamlar','Keep date and time format','Tarih ve saat biçimi korunur'),('control','Control Station (optional)','Control Station (isteğe bağlı)','Existing third-party widget only','Yalnızca mevcut üçüncü taraf araç')]
+        entries=[('folder','Dolphin · Animated folder','Dolphin · Açılan klasör','Layered cover and document','Kapak ve belge hareketi'),('terminal','Konsole · Cursor','Konsole · İmleç','Slide and reveal on open','Açılışta kayan imleç'),('settings','System Settings · Soft Gear','Sistem Ayarları · Soft Gear','Metallic, rotating gear','Metalik dönen dişli'),('hover','Task manager · Hover','Görev yöneticisi · Fare','Subtle lift and press scale','Hafif büyüme ve tıklama'),('wifi','Wi-Fi · Signal','Wi-Fi · Sinyal','Four live strength levels','Gerçek dört sinyal kademesi'),('sound','Audio · Volume','Ses · Seviye','Three waves and mute','Üç dalga ve sessiz mod'),('bluetooth','Bluetooth · Connection','Bluetooth · Bağlantı','Live device state','Bağlı cihaz durumu'),('clipboard','Clipboard · Confirmation','Pano · Onay','Sliding sheets and a drawn check','Kayan belgeler ve çizilen onay işareti'),('clock','Clock · Rolling digits','Saat · Kayan rakamlar','Keep date and time format','Tarih ve saat biçimi korunur'),('control','Control Station (optional)','Control Station (isteğe bağlı)','Existing third-party widget only','Yalnızca mevcut üçüncü taraf araç')]
         for i,(key,en,tr,den,dtr) in enumerate(entries):
             frame=QFrame();frame.setObjectName('card');v=QVBoxLayout(frame);v.setContentsMargins(11,8,11,8);v.setSpacing(3);check=QCheckBox(T(en,tr));check.setChecked(True);check.toggled.connect(self.selection_changed);self.checks[key]=check;v.addWidget(check);desc=QLabel(T(den,dtr));desc.setWordWrap(True);v.addWidget(desc);grid.addWidget(frame,i//2,i%2)
         layout.addLayout(grid)

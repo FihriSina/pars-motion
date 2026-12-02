@@ -4,7 +4,7 @@
 
 **State-aware animations for your existing KDE Plasma panel.**
 
-`v0.1.0` · Experimental preview · Plasma 6.3.6 · Linux
+`v0.1.1` · Experimental preview · Plasma 6.3.6 · Linux
 
 [ Türkçe kullanım kılavuzu ](README.tr.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing checklist](docs/TESTING.md) · [Credits](NOTICE.md)
 
@@ -57,7 +57,7 @@ Open **Pars Motion** in the application menu. Alternatively:
 ~/.local/bin/pars-motion gui
 ```
 
-The installer only copies the manager to your user account. It does not modify Plasma. The optional Debian package installs the manager system-wide instead; choose **one** installation method. If a `.deb` release is supplied, open it with your package manager or run `sudo apt install ./pars-motion_0.1.0_all.deb` in its directory. Neither method activates animations until you apply them in the GUI.
+The installer only copies the manager to your user account. It does not modify Plasma. The optional Debian package installs the manager system-wide instead; choose **one** installation method. If a `.deb` release is supplied, open it with your package manager or run `sudo apt install ./pars-motion_0.1.1_all.deb` in its directory. Neither method activates animations until you apply them in the GUI.
 
 ## Apply animations
 
@@ -115,3 +115,7 @@ python3 -m pars_motion gui --lang en
 Use `bash build-deb.sh` to produce an architecture-independent Debian package of the manager. Set `PARS_MAINTAINER` to your public project maintainer name and email before publishing. The source archive and package contain no personal machine configuration or font files. See [release checklist](docs/RELEASE.md) and [license](LICENSE).
 
 This is an independent GPL-3.0-or-later project; it is not affiliated with KDE or Pardus. See [NOTICE](NOTICE.md) for upstream components and licenses.
+
+### v0.1.1 clipboard update
+
+Top-row clipboard history insertions, moves and updates animate the two sheets toward the centre and draw a confirmation check in the accent color. No clipboard content is read by the animation. The tray icon must be visible; identical copies that do not generate a history event may not animate. After upgrading the manager, reapply the existing feature selection.

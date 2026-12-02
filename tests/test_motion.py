@@ -152,6 +152,15 @@ class PatchTests(unittest.TestCase):
         t=patches.compact_patch(COMPACT)
         self.assertIn('onClicked: plasmoidItem.expanded = true',t)
         self.assertIn('visible: !parsArt.useCustom || !parsArt.ready',t)
+    def test_clipboard_top_row_observation_and_drawing(self):
+        t=patches.tray_patch('Item {\n    id: main\n}\n','clipboard')
+        self.assertIn('parsCopyModel: historyModel',t)
+        qml=patches.qml('ParsMotionTray.qml').decode()
+        for marker in ['if (first === 0)', 'destinationRow === 0', 'topLeft.row === 0', 'PARS_CLIPBOARD_V2', 'c.translate(-4*p,-3*p)', 'var reveal=']:
+            self.assertIn(marker,qml)
+        self.assertNotIn('onCurrentTextChanged()',qml)
+        self.assertNotIn('copyModel.currentText',qml)
+        self.assertNotIn('copyModel.data(',qml)
     def test_volume_retains_wheel(self):
         t=patches.tray_patch(SOUND,'sound');self.assertIn('onWheel: wheel => {}',t);self.assertIn('PreferredDevice.sink.volume',t)
     def test_existing_custom_representation_refused(self):
@@ -197,6 +206,24 @@ class TransactionTests(unittest.TestCase):
         self.e.apply({'folder'})
         self.assertEqual(self.e.read_target('system/'+patches.TRAY['sound']+'/contents/ui/main.qml'),SOUND.encode())
         self.assertEqual(self.e.load()['features'],['folder'])
+    def test_reapply_upgraded_clipboard_preserves_other_features(self):
+        current_qml=patches.qml
+        old= current_qml('ParsMotionTray.qml') + b'\n// simulated previous release\n'
+        def previous_qml(name):
+            return old if name=='ParsMotionTray.qml' else current_qml(name)
+        with patch.object(patches,'qml',side_effect=previous_qml):
+            self.e.apply({'folder','clipboard'})
+        folder='system/'+patches.TASK+'Task.qml'
+        tray='system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml'
+        original_folder=self.e.read_target(folder)
+        plan=self.e.plan({'folder','clipboard'})
+        self.assertEqual(set(plan.changed),{tray})
+        self.e.apply({'folder','clipboard'})
+        self.assertEqual(self.e.read_target(folder),original_folder)
+        self.assertEqual(self.e.read_target(tray),current_qml('ParsMotionTray.qml'))
+        self.assertEqual(self.e.load()['features'],['clipboard','folder'])
+        self.e.restore()
+        self.assertIsNone(self.e.read_target(tray))
     def test_external_drift_refused(self):
         self.e.apply({'folder'});key='system/'+patches.TASK+'Task.qml';atomic(self.e.target(key),b'externally changed')
         with self.assertRaisesRegex(MotionError,'changed outside'):self.e.plan({'folder','terminal'})

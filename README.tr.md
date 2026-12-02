@@ -1,6 +1,6 @@
 # Pars Motion
 
-**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.0 · Deneysel ön sürüm
+**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.1 · Deneysel ön sürüm
 
 [English README](README.md)
 
@@ -52,3 +52,7 @@ Otomatik renk modu: HSV tonu 65–155° yeşil; 155–190° turkuaz; 190–260°
 Kaldırmadan önce orijinalleri geri yükle; sonra `bash uninstall.sh` ya da `.deb` kullandıysan paket yöneticisini kullan. Yedekler ve tercihler silinmez.
 
 [Kaynak kodu ve mimari](docs/ARCHITECTURE.md) · [Lisans](LICENSE) · [Upstream katkıları](NOTICE.md)
+
+### v0.1.1 pano animasyonu
+
+Yeni pano geçmişi kaydı veya en üst kaydın değişmesiyle belgeler merkeze kayar, vurgu rengi ve çizilen onay belirir, ardından geri döner. Pano içeriği animasyon için okunmaz. Pano simgesi görünür olmalıdır; aynı içeriğin tekrar kopyalanması KDE yeni bir olay üretmezse animasyonu tetiklemeyebilir. Güncellemeden sonra mevcut animasyon seçiminizi yeniden uygulayın.
