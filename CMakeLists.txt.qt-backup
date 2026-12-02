@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.16)
+project(ParsCapsuleScroll VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(BUILD_SHARED_LIBS ON)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+
+find_package(ECM REQUIRED NO_MODULE)
+set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+include(KDEInstallDirs)
+include(ECMSetupQtPluginMacroNames)
+
+# KWin's effect factory embeds its JSON metadata in the Qt plugin.
+ecm_setup_qtplugin_macro_names(
+    JSON_ARG2 "KWIN_EFFECT_FACTORY"
+    JSON_ARG3 "KWIN_EFFECT_FACTORY_ENABLED" "KWIN_EFFECT_FACTORY_SUPPORTED"
+    JSON_ARG4 "KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED"
+)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui)
+find_package(KF6CoreAddons REQUIRED)
+find_package(KWin 6.3.6 EXACT REQUIRED)
+
+kcoreaddons_add_plugin(capsulescroll
+    SOURCES capsule_scroll.cpp
+    INSTALL_NAMESPACE "kwin/effects/plugins"
+)
+
+set_target_properties(capsulescroll PROPERTIES PREFIX "")
+
+target_link_libraries(capsulescroll PRIVATE
+    KWin::kwin
+    Qt6::Core
+    Qt6::Gui
+    KF6::CoreAddons
+)
+
