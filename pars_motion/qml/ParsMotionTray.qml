@@ -22,6 +22,7 @@ Item {
     property real btProgress: bluetoothConnected && bluetoothEnabled ? 1 : 0
     property real btPower: bluetoothEnabled ? 1 : 0
     property real copyProgress: 0
+    readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.08 : 1
     ParsMotionPrefs { id:prefs }
     Behavior on wifiLevel { NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
     Behavior on soundLevel { NumberAnimation {duration:prefs.duration(300);easing.type:Easing.OutCubic} }
@@ -102,7 +103,7 @@ Item {
         onPaint:{
             if(!visible||width<=0||height<=0)return
             var c=getContext("2d");if(!c)return
-            c.clearRect(0,0,width,height);c.save();c.scale(width/64,height/64)
+            c.clearRect(0,0,width,height);c.save();c.scale(width/64,height/64);c.translate(32,32);c.scale(art.artScale,art.artScale);c.translate(-32,-32)
             c.lineCap="round";c.lineJoin="round";c.lineWidth=4.8
             var ink=prefs.accent
             function clamp(v){return Math.max(0,Math.min(1,v))}
@@ -135,28 +136,24 @@ Item {
                 c.fillStyle=ink;c.beginPath();c.arc(12,32,2.6*art.btProgress,0,2*Math.PI);c.fill()
                 c.beginPath();c.arc(52,32,2.6*art.btProgress,0,2*Math.PI);c.fill()
             }else if(art.mode==="copy"){
-                // PARS_CLIPBOARD_V2: converge symmetrically on the icon centre.
+                // PARS_CLIPBOARD_V3: history stack metaphor, not instant-copy confirmation.
                 var p=clamp(art.copyProgress)
                 c.globalAlpha=1
-                c.fillStyle="#647480";c.strokeStyle="#A7B4BE";c.lineWidth=1.4
-                rounded(10+4*p,8+3*p,34,40,7);c.fill();c.stroke()
-                c.save();c.translate(-4*p,-3*p)
-                c.fillStyle=Qt.tint("#BDC8D0",Qt.rgba(ink.r,ink.g,ink.b,p))
-                rounded(20,16,34,40,7);c.fill()
-                c.strokeStyle="#536673";c.lineWidth=2.6;c.globalAlpha=1-p
-                path([[28,28],[46,28]]);c.stroke();path([[28,35],[46,35]]);c.stroke();path([[28,42],[39,42]]);c.stroke()
-                // Reveal a check along its two segments, without reading copied data.
-                var reveal=clamp((p-.20)/.80)
-                if(reveal>0){
-                    c.globalAlpha=reveal
-                    c.strokeStyle=(ink.r*.2126+ink.g*.7152+ink.b*.0722)>.42 ? "#294C4C" : "#F4F6F8"
-                    c.lineWidth=3.3
-                    var a=Math.min(1,reveal*3),b=clamp((reveal-1/3)*1.5)
-                    c.beginPath();c.moveTo(28,35);c.lineTo(28+6*a,35+6*a)
-                    if(b>0)c.lineTo(34+12*b,41-12*b)
-                    c.stroke()
-                }
-                c.restore()
+                c.fillStyle="#647480";c.strokeStyle="#A7B4BE";c.lineWidth=1.2
+                rounded(11+2.2*p,10+2.4*p,30,36,6);c.fill();c.stroke()
+                c.fillStyle=Qt.tint("#AAB7C0",Qt.rgba(ink.r,ink.g,ink.b,.14+.14*p))
+                rounded(16+1.2*p,13+1.2*p,31,37,6);c.fill();c.stroke()
+                var fx=20-2.8*p,fy=16-4.2*p
+                c.fillStyle=Qt.tint("#D3DBE1",Qt.rgba(ink.r,ink.g,ink.b,.26+.34*p))
+                rounded(fx,fy,31,37,6);c.fill();c.stroke()
+                c.fillStyle="#EFF4F7";c.globalAlpha=.88
+                rounded(fx+9,fy-4,13,7,2.8);c.fill()
+                c.globalAlpha=.70+.18*(1-p)
+                c.strokeStyle="#536673";c.lineWidth=2.35
+                path([[fx+7,fy+12],[fx+24,fy+12]]);c.stroke();path([[fx+7,fy+19],[fx+24,fy+19]]);c.stroke();path([[fx+7,fy+26],[fx+18,fy+26]]);c.stroke()
+                c.globalAlpha=.22+.68*p
+                c.fillStyle=ink
+                rounded(fx+4,fy+10,3.8,19,1.9);c.fill()
             }
             c.restore()
             if(!art.ready){art.ready=true;console.info("PARS_MOTION_READY",art.mode)}

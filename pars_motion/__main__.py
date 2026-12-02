@@ -30,6 +30,7 @@ def parser():
         a.add_argument('--no-google',action='store_true',help='Retain existing clock font')
         a.add_argument('--migrate-legacy',action='store_true',help='Use known backups from earlier manual scripts')
         a.add_argument('--pin-settings',action='store_true',help='Pin System Settings to a single identifiable existing task manager')
+        a.add_argument('--arrange-tray',action='store_true',help='Reorder visible tray items to Wi-Fi, Audio, Bluetooth, Clipboard')
         if name=='apply':a.add_argument('--yes',action='store_true')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
@@ -42,8 +43,8 @@ def show_plan(engine,args):
     print('Plasma:',engine.version(),'| supported:', '6.3.6')
     print('Selected:',', '.join(sorted(plan.selected)) or '(none)')
     for key,value in sorted(plan.changed.items()):print(('Remove' if value is None else 'Create' if plan.before[key] is None else 'Modify')+': '+key)
-    if args.pin_settings and 'settings' in plan.selected:
-        _,_,notes=engine.layout_plan(args.migrate_legacy)
+    if args.pin_settings or args.arrange_tray:
+        _,_,notes=engine.panel_plan(args.migrate_legacy,pin=args.pin_settings and 'settings' in plan.selected,arrange_tray=args.arrange_tray)
         for note in notes:print(note)
     for note in plan.notes:print(note)
     print(f'{len(plan.changed)} QML file changes. Dry run: no files modified.')
@@ -68,7 +69,7 @@ def main(argv=None):
         elif args.command=='apply':
             show_plan(engine,args)
             if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
-            print('Completed:',engine.apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings))
+            print('Completed:',engine.apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray))
         elif args.command=='restore':
             if not confirm(args,'Restore managed QML files? Existing panel layout and pinned apps will be retained.'):return 0
             print('Completed:',engine.restore())

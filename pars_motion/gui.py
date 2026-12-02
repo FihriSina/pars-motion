@@ -39,7 +39,7 @@ class Preview(QWidget):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#18222a'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
         accent=QColor('#00BFAE');folder=QColor(patches.PALETTES.get(self.palette) or '#00BFAE')
-        spacing=min(57,(w-34)/9);size=min(44,spacing*.82);x=(w-spacing*9)/2
+        spacing=min(57,(w-34)/9);size=min(48,spacing*.86);x=(w-spacing*9)/2
         def rect(x,y,ww,hh,r,c):
             p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(c));p.drawRoundedRect(QRectF(x,y,ww,hh),r,r)
         def line(points,color,thick):
@@ -84,17 +84,15 @@ class Preview(QWidget):
                 line([(19,19),(44,43),(32,55),(32,9),(44,21),(19,45)],'#b7c3cc',4);line([(19,19),(44,43),(32,55),(32,9),(44,21),(19,45)],col(accent,z),4);dot(12,32,2.6,col(accent,z));dot(52,32,2.6,col(accent,z))
             elif key=='clipboard':
                 z=self.copy_phase
-                rect(10+4*z,8+3*z,34,40,7,'#647480')
-                p.save();p.translate(-4*z,-3*z)
-                rect(20,16,34,40,7,'#bdc8d0');rect(20,16,34,40,7,col(accent,z))
-                line([(28,28),(46,28)],col('#536673',1-z),2.6);line([(28,35),(46,35)],col('#536673',1-z),2.6);line([(28,42),(39,42)],col('#536673',1-z),2.6)
-                reveal=max(0,min(1,(z-.2)/.8))
-                if reveal>0:
-                    a=min(1,reveal*3);b=max(0,min(1,(reveal-1/3)*1.5))
-                    points=[(28,35),(28+6*a,35+6*a)]
-                    if b>0:points.append((34+12*b,41-12*b))
-                    line(points,col('#294c4c',reveal),3.3)
-                p.restore()
+                rect(11+2.2*z,10+2.4*z,30,36,6,'#647480');p.setPen(QPen(QColor('#a7b4be'),1.2));p.setBrush(Qt.BrushStyle.NoBrush);p.drawRoundedRect(QRectF(11+2.2*z,10+2.4*z,30,36),6,6)
+                rect(16+1.2*z,13+1.2*z,31,37,6,'#aab7c0');rect(16+1.2*z,13+1.2*z,31,37,6,col(accent,.14+.14*z))
+                fx,fy=20-2.8*z,16-4.2*z
+                rect(fx,fy,31,37,6,'#d3dbe1');rect(fx,fy,31,37,6,col(accent,.26+.34*z))
+                rect(fx+9,fy-4,13,7,2.8,col('#eff4f7',.88))
+                line([(fx+7,fy+12),(fx+24,fy+12)],col('#536673',.7+.18*(1-z)),2.35)
+                line([(fx+7,fy+19),(fx+24,fy+19)],col('#536673',.7+.18*(1-z)),2.35)
+                line([(fx+7,fy+26),(fx+18,fy+26)],col('#536673',.7+.18*(1-z)),2.35)
+                rect(fx+4,fy+10,3.8,19,1.9,col(accent,.22+.68*z))
             else:
                 p.setPen(QColor('#e0e7eb'));f=QFont('Google Sans',19);p.setFont(f);p.drawText(QRectF(0,10,64,44),Qt.AlignmentFlag.AlignCenter,'21:36' if z>.5 else '21:35')
             p.restore();p.setPen(QColor('#a9b8c2'));font=QFont();font.setPointSizeF(8.0);p.setFont(font);p.drawText(QRectF(cx-spacing/2,h*.67,spacing,26),Qt.AlignmentFlag.AlignCenter,labels[i])
@@ -135,7 +133,8 @@ class Window(QMainWindow):
         self.paletteBox.currentIndexChanged.connect(lambda _:self.preview.set_palette(self.paletteBox.currentData()));s.addWidget(self.paletteBox,0,1);save=QPushButton(T('Save color only','Yalnız rengi kaydet'));save.clicked.connect(self.save_palette);s.addWidget(save,0,2)
         self.google=QCheckBox(T('Google Sans Regular, 11 pt (if installed)','Google Sans Regular, 11 pt (kuruluysa)'));self.google.setChecked(True);s.addWidget(self.google,1,0,1,3)
         self.pin=QCheckBox(T('Automatically pin System Settings (single task manager)','Sistem Ayarlarını otomatik sabitle (tek görev yöneticisi)'));self.pin.setChecked(True);s.addWidget(self.pin,2,0,1,3)
-        self.migrate=QCheckBox(T('Migrate earlier PARS scripts using their original backups','Önceki PARS betiklerini orijinal yedeklerden taşı'));s.addWidget(self.migrate,3,0,1,3)
+        self.arrangeTray=QCheckBox(T('Arrange tray icons: Wi-Fi, Audio, Bluetooth, Clipboard','Sistem çekmecesi sırası: Wi-Fi, Ses, Bluetooth, Pano'));self.arrangeTray.setChecked(True);s.addWidget(self.arrangeTray,3,0,1,3)
+        self.migrate=QCheckBox(T('Migrate earlier PARS scripts using their original backups','Önceki PARS betiklerini orijinal yedeklerden taşı'));s.addWidget(self.migrate,4,0,1,3)
         layout.addWidget(settings)
         notice=QLabel(T('Experimental preview. Applying edits system QML files, asks for sudo in Konsole, and restarts Plasma. Backups are retained. The launcher and Panel Colorizer are never patched.','Deneysel ön sürüm. Uygulama sistem QML dosyalarını düzenler, Konsole’da sudo ister ve Plasma’yı yeniden başlatır. Yedekler saklanır. Başlatıcı ve Panel Colorizer değiştirilmez.'));notice.setWordWrap(True);layout.addWidget(notice);layout.addStretch()
         actions=QHBoxLayout();refresh=QPushButton(T('Refresh','Yenile'));refresh.clicked.connect(lambda:self.refresh(False));actions.addWidget(refresh);self.planButton=QPushButton(T('Review changes','Değişiklikleri incele'));self.planButton.clicked.connect(self.review);actions.addWidget(self.planButton);actions.addStretch();self.recoverButton=QPushButton(T('Recover','Kurtar'));self.recoverButton.clicked.connect(self.recover);actions.addWidget(self.recoverButton);self.restoreButton=QPushButton(T('Restore originals','Orijinalleri geri yükle'));self.restoreButton.clicked.connect(self.restore);actions.addWidget(self.restoreButton);self.applyButton=QPushButton(T('Apply animations','Animasyonları uygula'));self.applyButton.setObjectName('primary');self.applyButton.clicked.connect(self.apply);actions.addWidget(self.applyButton);outer.addLayout(actions)
@@ -174,11 +173,12 @@ class Window(QMainWindow):
         if not self.google.isChecked():opts+=['--no-google']
         if self.migrate.isChecked():opts+=['--migrate-legacy']
         if self.pin.isChecked():opts+=['--pin-settings']
+        if self.arrangeTray.isChecked():opts+=['--arrange-tray']
         return opts
     def review(self):
         try:
             plan=self.engine.plan(self.selected(),google=self.google.isChecked(),migrate=self.migrate.isChecked());notes=plan.notes.copy()
-            if self.pin.isChecked() and 'settings' in self.selected():notes+=self.engine.layout_plan(self.migrate.isChecked())[2]
+            if self.pin.isChecked() or self.arrangeTray.isChecked():notes+=self.engine.panel_plan(self.migrate.isChecked(),pin=self.pin.isChecked() and 'settings' in self.selected(),arrange_tray=self.arrangeTray.isChecked())[2]
             lines=[self.T('No system files have been changed.','Sistem dosyaları değiştirilmedi.'),'',*notes,'']+[(('DELETE ' if v is None else 'CREATE ' if plan.before[k] is None else 'MODIFY ')+k) for k,v in sorted(plan.changed.items())]
             d=QDialog(self);d.setWindowTitle(self.T('Dry run','Kurulum ön kontrolü'));d.resize(720,440);v=QVBoxLayout(d);edit=QPlainTextEdit('\n'.join(lines));edit.setReadOnly(True);v.addWidget(edit);buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Close);buttons.rejected.connect(d.reject);v.addWidget(buttons);d.exec()
         except (MotionError,OSError,ValueError) as e:QMessageBox.warning(self,'Pars Motion',str(e))

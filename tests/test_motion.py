@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from pars_motion import patches
 from pars_motion.engine import Engine, MotionError, atomic, sha
-from pars_motion.panel import pin_settings
+from pars_motion.panel import pin_settings, arrange_system_tray
 
 TASK = '''import QtQuick
 Item {
@@ -105,8 +105,23 @@ custom=keep-in-backup
 [Containments][1][Applets][10]
 plugin=luisbocanegra.panel.colorizer
 
+[Containments][1][Applets][11]
+plugin=org.kde.plasma.systemtray
+
+[Containments][1][Applets][11][Configuration]
+SystrayContainmentId=7
+
 [Containments][1][General]
-AppletOrder=8;9;10
+AppletOrder=8;9;10;11
+
+[Containments][7]
+plugin=org.kde.plasma.private.systemtray
+
+[Containments][7][General]
+extraItems=org.kde.plasma.notifications,org.kde.plasma.bluetooth,org.kde.plasma.volume,org.kde.plasma.networkmanagement,org.kde.plasma.clipboard,pardus-updater
+knownItems=org.kde.plasma.notifications,org.kde.plasma.bluetooth,org.kde.plasma.volume,org.kde.plasma.networkmanagement,org.kde.plasma.clipboard,pardus-updater
+shownItems=org.kde.plasma.clipboard,pardus-updater
+hiddenItems=org.kde.plasma.networkmanagement
 
 [Containments][99]
 plugin=org.kde.plasma.folder
@@ -156,7 +171,7 @@ class PatchTests(unittest.TestCase):
         t=patches.tray_patch('Item {\n    id: main\n}\n','clipboard')
         self.assertIn('parsCopyModel: historyModel',t)
         qml=patches.qml('ParsMotionTray.qml').decode()
-        for marker in ['if (first === 0)', 'destinationRow === 0', 'topLeft.row === 0', 'PARS_CLIPBOARD_V2', 'c.translate(-4*p,-3*p)', 'var reveal=']:
+        for marker in ['if (first === 0)', 'destinationRow === 0', 'topLeft.row === 0', 'PARS_CLIPBOARD_V3', 'readonly property real artScale', 'history stack metaphor']:
             self.assertIn(marker,qml)
         self.assertNotIn('onCurrentTextChanged()',qml)
         self.assertNotIn('copyModel.currentText',qml)
@@ -177,6 +192,14 @@ class PatchTests(unittest.TestCase):
         self.assertIn('luisbocanegra.panel.colorizer',out);self.assertNotIn('[Applets][9]',out);self.assertTrue(notes)
     def test_pin_idempotent(self):
         once,_=pin_settings(PANEL,remove_legacy=True);twice,_=pin_settings(once,remove_legacy=True);self.assertEqual(once,twice)
+    def test_arrange_system_tray(self):
+        out,notes=arrange_system_tray(PANEL)
+        self.assertIn('extraItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard',out)
+        self.assertIn('shownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard,pardus-updater',out)
+        self.assertIn('hiddenItems=',out)
+        self.assertIn('scaleIconsToFit=true',out)
+        self.assertIn('reverseIconOrder=false',out)
+        self.assertTrue(notes)
     def test_multiple_panels_without_target_refused(self):
         text=PANEL.replace('plugin=local.animated.systemsettings','plugin=some.other.widget')+'\n[Containments][2]\nplugin=org.kde.panel\n[Containments][2][Applets][20]\nplugin=org.kde.plasma.icontasks\n'
         with self.assertRaises(patches.PatchError):pin_settings(text)
@@ -201,6 +224,11 @@ class TransactionTests(unittest.TestCase):
         for k,v in source.items():self.assertEqual(self.e.read_target(k),v)
         self.assertEqual(self.e.load()['files'],{});self.assertTrue(self.e.active)
         self.assertIn('applications:systemsettings.desktop',self.e.panel.read_text())
+    def test_apply_with_tray_arrangement(self):
+        self.e.apply({'wifi','sound','bluetooth','clipboard'},arrange_tray=True)
+        panel=self.e.panel.read_text()
+        self.assertIn('shownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard,pardus-updater',panel)
+        self.assertIn('scaleIconsToFit=true',panel)
     def test_reapply_subset_restores_disabled(self):
         self.e.apply({'folder','sound'})
         self.e.apply({'folder'})

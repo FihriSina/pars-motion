@@ -15,7 +15,7 @@ import time
 import uuid
 from . import __version__
 from . import patches
-from .panel import pin_settings
+from .panel import pin_settings, arrange_system_tray
 
 SERVICE='plasma-plasmashell.service'
 SUPPORTED='6.3.6'
@@ -237,40 +237,51 @@ class Engine:
     def service(self,action):run(['systemctl','--user',action,SERVICE],capture=True,timeout=30)
     def auth(self,keys):
         if any(k.startswith('system/') for k in keys):run(['sudo','-v'],capture=False,timeout=180)
-    def layout_plan(self,migrate):
+    def panel_plan(self,migrate,*,pin=False,arrange_tray=False):
+        if not pin and not arrange_tray:return None,b'',[]
         if not self.panel.is_file() or self.panel.is_symlink():raise MotionError('Panel configuration not found or is symlinked.')
-        # Read the installed default instead of inventing launcher entries.
-        default_file=self.system/'org.kde.plasma.taskmanager/contents/config/main.xml'
-        default=None
-        if default_file.is_file():
-            import xml.etree.ElementTree as ET
-            try:
-                tree=ET.parse(default_file)
-                for elem in tree.iter():
-                    if elem.tag.split('}')[-1]=='entry' and elem.get('name')=='launchers':
-                        default=next((x.text or '' for x in elem if x.tag.split('}')[-1]=='default'),None)
-            except ET.ParseError as e:raise MotionError('Cannot parse launcher defaults.') from e
-        if default is None:raise MotionError('Cannot verify the installed launcher defaults.')
-        before=self.panel.read_bytes()
-        try:new,notes=pin_settings(before.decode(),default,remove_legacy=migrate)
+        default=''
+        if pin:
+            # Read the installed default instead of inventing launcher entries.
+            default_file=self.system/'org.kde.plasma.taskmanager/contents/config/main.xml'
+            if default_file.is_file():
+                import xml.etree.ElementTree as ET
+                try:
+                    tree=ET.parse(default_file)
+                    for elem in tree.iter():
+                        if elem.tag.split('}')[-1]=='entry' and elem.get('name')=='launchers':
+                            default=next((x.text or '' for x in elem if x.tag.split('}')[-1]=='default'),None)
+                except ET.ParseError as e:raise MotionError('Cannot parse launcher defaults.') from e
+            if default is None:raise MotionError('Cannot verify the installed launcher defaults.')
+        before=self.panel.read_bytes();current=before.decode();notes=[]
+        try:
+            if pin:
+                current,pin_notes=pin_settings(current,default,remove_legacy=migrate)
+                notes.extend(pin_notes)
+            if arrange_tray:
+                current,tray_notes=arrange_system_tray(current)
+                notes.extend(tray_notes)
         except patches.PatchError as e:raise MotionError(str(e)) from e
-        return before,new.encode(),notes
-    def apply(self,selected,*,google=True,migrate=False,pin=False):
+        return before,current.encode(),notes
+    def layout_plan(self,migrate):
+        return self.panel_plan(migrate,pin=True,arrange_tray=False)
+    def apply(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False):
         self.check_session()
         with self.lock():
             plan=self.plan(set(selected),google=google,migrate=migrate)
-            return self.commit(plan,pin=pin and 'settings' in selected,migrate=migrate)
+            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate)
     def restore(self):
         # Restore on unsupported Plasma only if hashes still match; never overwrite upgraded files.
         if os.geteuid()==0:raise MotionError('Run as the desktop user.')
         with self.lock():
             plan=self.plan(set(),google=False)
-            return self.commit(plan,pin=False,migrate=False)
-    def commit(self,plan:Plan,*,pin:bool,migrate:bool):
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
+    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool):
         changes=plan.changed
-        # Validate layout while the shell is still up; re-read after it is stopped.
-        if pin:self.layout_plan(migrate)
-        if not changes and not pin:return 'No file changes needed.'
+        # Validate panel edits while the shell is still up; re-read after it is stopped.
+        panel_edit=pin or arrange_tray
+        panel_plan=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray) if panel_edit else None
+        if not changes and not panel_edit:return 'No file changes needed.'
         self.auth(changes)
         tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
         old_manifest=self.manifest.read_bytes() if self.manifest.exists() else None
@@ -290,8 +301,8 @@ class Engine:
         stopped=False
         try:
             self.service('stop');stopped=True
-            if pin:
-                before,new,notes=self.layout_plan(migrate)
+            if panel_edit and panel_plan is not None:
+                before,new,notes=panel_plan
                 if before!=new:
                     atomic(tx/'panel.before',before);atomic(tx/'panel.after',new)
                     journal['panel']=True
