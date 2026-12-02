@@ -31,10 +31,20 @@ wrapper=bin_dir/'pars-motion'
 wrapper.write_text('#!/bin/sh\nexec /usr/bin/python3 '+shlex.quote(str(app/'launch.py'))+' "$@"\n')
 wrapper.chmod(0o755)
 shutil.copy2(root/'assets/pars-motion.svg',icons/'pars-motion.svg')
+for size in (16,22,24,32,48,64,128,256):
+    source=root/'assets/icons'/f'pars-motion-{size}.png'
+    if source.is_file():
+        target=data/'icons/hicolor'/f'{size}x{size}/apps/pars-motion.png'
+        target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(source,target)
 def desktop_quote(path):
     s=str(path).replace('\\','\\\\').replace('"','\\"').replace('$','\\$').replace('`','\\`').replace('%','%%')
     return '"'+s+'"'
 desktop_text=(root/'assets/pars-motion.desktop').read_text(encoding='utf-8')
 (desktop/'pars-motion.desktop').write_text(desktop_text.replace('Exec=pars-motion gui','Exec='+desktop_quote(wrapper)+' gui'),encoding='utf-8')
+for command in (['gtk-update-icon-cache','-f','-t',str(data/'icons/hicolor')], ['update-desktop-database','-q',str(desktop)], ['kbuildsycoca6','--noincremental']):
+    if shutil.which(command[0]):
+        try:__import__('subprocess').run(command,stdout=__import__('subprocess').DEVNULL,stderr=__import__('subprocess').DEVNULL,timeout=15,check=False)
+        except Exception:pass
 print('Pars Motion installed for your account. Open it from the application menu.\nCommand:',wrapper)
 if not importlib.util.find_spec('PyQt6'):print('GUI dependency missing: sudo apt install python3-pyqt6 sudo\nThe command-line interface is available without PyQt6.')

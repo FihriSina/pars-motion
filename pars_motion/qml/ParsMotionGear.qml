@@ -4,59 +4,41 @@ Item {
     id: gear
     property real progress: 0
     property color accent: "#00BFAE"
-    property bool ready: false
-    Item {
-        id: square
-        anchors.centerIn: parent
-        width: Math.min(gear.width,gear.height); height: width
-        Canvas {
-            id:ring
-            anchors.fill:parent
-            antialiasing:true
-            rotation:gear.progress*55
-            onWidthChanged:requestPaint()
-            onHeightChanged:requestPaint()
-            onAvailableChanged:if(available)requestPaint()
-            Component.onCompleted:requestPaint()
-            Connections {
-                target:gear
-                function onProgressChanged(){ring.requestPaint()}
-                function onAccentChanged(){ring.requestPaint()}
+    Canvas {
+        id: glyph
+        anchors.fill: parent
+        antialiasing: true
+        opacity: gear.progress
+        scale: .72 + .28 * gear.progress
+        rotation: 55 * gear.progress
+        transformOrigin: Item.Center
+        onAvailableChanged: if (available) requestPaint()
+        Component.onCompleted: requestPaint()
+        Connections { target: gear; function onAccentChanged() { glyph.requestPaint() } }
+        Connections { target: gear; function onProgressChanged() { glyph.requestPaint() } }
+        onPaint: {
+            var c=getContext("2d"); if(!c || width<=0 || height<=0)return
+            c.clearRect(0,0,width,height);c.save();c.scale(width/32,height/32)
+            c.translate(16,16)
+            var pts=[]
+            var fractions=[0,.18,.27,.73,.82]
+            var radii=[10.8,10.8,15,15,10.8]
+            for(var i=0;i<8;i++)for(var j=0;j<5;j++){
+                var a=(i+fractions[j])*Math.PI/4-Math.PI/2
+                pts.push([Math.cos(a)*radii[j],Math.sin(a)*radii[j]])
             }
-            onPaint:{
-                if(width<=0||height<=0)return
-                var c=getContext("2d");if(!c)return
-                c.clearRect(0,0,width,height);c.save();c.scale(width/96,height/96)
-                var pts=[],fs=[0,.15,.25,.72,.84],rs=[30,30,40,40,30]
-                for(var i=0;i<8;i++)for(var j=0;j<5;j++){
-                    var a=(i+fs[j])*Math.PI/4-Math.PI/2
-                    pts.push([48+Math.cos(a)*rs[j],48+Math.sin(a)*rs[j]])
-                }
-                function mix(a,b){return [a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25]}
-                c.beginPath()
-                for(var k=0;k<pts.length;k++){
-                    var p=pts[k],b=mix(p,pts[(k+pts.length-1)%pts.length]),d=mix(p,pts[(k+1)%pts.length])
-                    if(k===0)c.moveTo(b[0],b[1]);else c.lineTo(b[0],b[1])
-                    c.quadraticCurveTo(p[0],p[1],d[0],d[1])
-                }
-                c.closePath();c.moveTo(65,48);c.arc(48,48,17,0,2*Math.PI,true);c.closePath()
-                c.fillRule=Qt.OddEvenFill
-                var silver=c.createLinearGradient(12,8,36,88)
-                silver.addColorStop(0,"#F4F6F8");silver.addColorStop(.45,"#B4BEC6");silver.addColorStop(1,"#798590")
-                c.fillStyle=silver;c.fill()
-                var active=c.createLinearGradient(12,8,36,88)
-                active.addColorStop(0,gear.accent);active.addColorStop(1,Qt.rgba(gear.accent.r,gear.accent.g,gear.accent.b,.55))
-                c.globalAlpha=gear.progress;c.fillStyle=active;c.fill();c.globalAlpha=1
-                c.beginPath();c.arc(48,48,24,0,2*Math.PI);c.strokeStyle=Qt.rgba(1,1,1,.23);c.lineWidth=1.8;c.stroke()
-                c.beginPath();c.arc(48,48,19,0,2*Math.PI);c.strokeStyle=Qt.rgba(0,0,0,.15);c.lineWidth=1.5;c.stroke()
-                c.restore()
-                if(!gear.ready){gear.ready=true;console.info("PARS_MOTION_READY settings")}
+            function mix(a,b){return [a[0]*.76+b[0]*.24,a[1]*.76+b[1]*.24]}
+            c.beginPath()
+            for(var k=0;k<pts.length;k++){
+                var p=pts[k],before=mix(p,pts[(k+pts.length-1)%pts.length]),after=mix(p,pts[(k+1)%pts.length])
+                if(k===0)c.moveTo(before[0],before[1]);else c.lineTo(before[0],before[1])
+                c.quadraticCurveTo(p[0],p[1],after[0],after[1])
             }
-        }
-        Rectangle {
-            anchors.centerIn:parent; width:parent.width*20/96; height:width; radius:width/2; color:"#64717D"; antialiasing:true
-            Rectangle{anchors.fill:parent;radius:width/2;color:gear.accent;opacity:gear.progress;antialiasing:true}
-            Rectangle{anchors.centerIn:parent;width:parent.width*.4;height:width;radius:width/2;color:"#222A32";antialiasing:true}
+            c.closePath();c.moveTo(5.5,0);c.arc(0,0,5.5,0,Math.PI*2,true);c.closePath()
+            c.fillRule=Qt.OddEvenFill
+            c.fillStyle=gear.accent;c.fill()
+            c.strokeStyle=Qt.rgba(1,1,1,.45);c.lineWidth=.8;c.stroke()
+            c.restore()
         }
     }
 }

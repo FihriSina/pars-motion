@@ -6,28 +6,35 @@ transactions; preview controls never interact with the desktop.
 from __future__ import annotations
 import json
 import os
-from pathlib import Path
+import shutil
 import subprocess
+from pathlib import Path
 import sys
 import tempfile
 
 from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent, QSize
 from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
+from PyQt6.QtWidgets import QStyleFactory
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QFrame, QLabel, QCheckBox,
+    QApplication, QMainWindow, QWidget, QFrame, QLabel, QCheckBox, QColorDialog,
     QPushButton, QComboBox, QVBoxLayout, QHBoxLayout, QGridLayout,
     QScrollArea, QSlider, QMessageBox, QPlainTextEdit, QDialog,
-    QDialogButtonBox, QTabWidget, QLineEdit, QProgressBar, QSizePolicy,
+    QDialogButtonBox, QTabWidget, QLineEdit, QProgressBar, QSizePolicy, QFileDialog,
 )
 from . import __version__, patches, ui_model, i18n
 from .engine import Engine, MotionError, SUPPORTED
 from .preview import MotionPreview
+from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
+from .scroll_cursor import export_firefox_extension, ScrollCursorError
 
 
 class Window(QMainWindow):
     def __init__(self, language=None, engine=None, language_path=None):
         super().__init__()
         self.engine=engine or Engine()
+        self.theme_manager=ThemeManager(home=self.engine.home,config_dir=self.engine.config_dir,state_dir=self.engine.state.parent)
+        self.theme_scan={}
+        self.themeCombos={}
         self.language_path=Path(language_path) if language_path is not None else i18n.preference_path(getattr(self.engine,'config_dir',None))
         self.language_mode=language if language in i18n.MODES else i18n.load_mode(self.language_path)
         self.language=i18n.resolve(self.language_mode)
@@ -175,7 +182,9 @@ class Window(QMainWindow):
         return super().eventFilter(obj,event)
 
     def build_appearance(self):
-        _,v=self.page('appearance','preferences-desktop-theme'); v.addWidget(self.label(self.t('appearance_intro')))
+        _,v=self.page('appearance','preferences-desktop-theme')
+        v.addWidget(self.label(self.t('appearance_intro')))
+
         f,c=self.card(); c.addWidget(self.label(self.t('folder_palette'),16,True)); self.colorPreview=MotionPreview('folder'); self.colorPreview.setFixedSize(112,96)
         r=QHBoxLayout(); r.addWidget(self.colorPreview,0,Qt.AlignmentFlag.AlignVCenter); col=QVBoxLayout()
         self.paletteBox=QComboBox(); self.paletteBox.setAccessibleName(self.t('folder_palette'))
@@ -186,7 +195,201 @@ class Window(QMainWindow):
             else:self.paletteBox.addItem(name,key)
         self.paletteBox.currentIndexChanged.connect(self.palette_changed); col.addWidget(self.paletteBox); col.addWidget(self.label(self.t('palette_hint'),small=True)); col.addWidget(self.button('try',self.colorPreview.play,icon='media-playback-start'),0,Qt.AlignmentFlag.AlignLeft); r.addLayout(col,1); c.addLayout(r)
         c.addWidget(self.label(self.t('palette_saved'),small=True)); v.addWidget(f)
-        f,c=self.card(); c.addWidget(self.label(self.t('font_title'),16,True)); self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google); self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus); v.addWidget(f); v.addStretch(1)
+
+        f,c=self.card(); c.addWidget(self.label(self.t('font_title'),16,True)); self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google); self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus); v.addWidget(f)
+
+        f,c=self.card(); c.addWidget(self.label(self.t('theme_accent'),16,True)); accent_row=QHBoxLayout(); self.accentBox=QComboBox(); self.accentBox.setMinimumWidth(260); self.accentBox.setAccessibleName(self.t('theme_accent'))
+        self.accentBox.addItem(self.t('theme_accent_auto'),'auto')
+        for name,color in [('Turquoise','#00BFAE'),('Nord Blue','#81A1C1'),('Sage Green','#A3BE8C'),('Ocean Blue','#38A9DB'),('Soft Grey','#9CA3AF')]:
+            pix=QPixmap(22,22);pix.fill(QColor(color));self.accentBox.addItem(QIcon(pix),name+'  '+color,color)
+        current_accent=self.theme_manager.current().get('accent','auto'); idx=self.accentBox.findData(current_accent)
+        if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
+        self.accentBox.setCurrentIndex(max(0,idx));self.accentBox.currentIndexChanged.connect(self.theme_selection_changed);accent_row.addWidget(self.accentBox,1)
+        self.customAccentButton=self.button('theme_choose_color',self.choose_custom_accent);accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);c.addWidget(self.label(self.t('theme_accent_help'),small=True));v.addWidget(f)
+
+        f,c=self.card(); c.addWidget(self.label(self.t('theme_recommendations'),16,True)); c.addWidget(self.label(self.t('theme_intro')))
+        self.themeRecommended=self.button('theme_use_recommended',self.theme_select_recommended); c.addWidget(self.themeRecommended,0,Qt.AlignmentFlag.AlignLeft)
+        self.themeScan=self.theme_manager.scan(QStyleFactory.keys())
+        grid=QGridLayout(); grid.setHorizontalSpacing(12); grid.setVerticalSpacing(8)
+        theme_rows=[('icons','theme_icons','icons','Tela'),('cursor','theme_cursor','cursors','Material Cursors'),('decoration','theme_decoration','decorations','__store__:decoration'),('plasma','theme_plasma','plasma','Ant-Dark'),('application','theme_application','application','Darkly'),('gtk','theme_gtk','gtk','Graphite-Blue-Light-Compact'),('colorscheme','theme_colorscheme','colorscheme',self.theme_scan.get('current',{}).get('colorscheme','BreezeDark'))]
+        for row,(key,label_key,list_key,recommended) in enumerate(theme_rows):
+            lab=self.label(self.t(label_key),12,True); combo=QComboBox(); combo.setMinimumWidth(260); combo.setAccessibleName(self.t(label_key))
+            self._populate_theme_combo(combo,key,list_key,recommended)
+            combo.currentIndexChanged.connect(self.theme_selection_changed)
+            manage=QPushButton(self.t('theme_manage'))
+            manage.setIcon(QIcon.fromTheme('configure'))
+            manage.clicked.connect(lambda checked=False,k=key:self.open_theme_kcm(k))
+            grid.addWidget(lab,row,0); grid.addWidget(combo,row,1); grid.addWidget(manage,row,2)
+            self.themeCombos[key]=combo
+        c.addLayout(grid)
+        c.addWidget(self.label(self.t('theme_overlay_note'),small=True))
+        c.addWidget(self.label(self.t('theme_unknown_store'),small=True))
+        actions=QGridLayout(); actions.setHorizontalSpacing(8); actions.setVerticalSpacing(7)
+        store_buttons=[('icons','theme_tela'),('cursor','theme_material'),('decoration','theme_decoration_store'),('plasma','theme_plasma_store'),('darkly','theme_darkly_store'),('gtk','theme_graphite_store')]
+        for i,(key,label_key) in enumerate(store_buttons):
+            b=QPushButton(self.t(label_key)); b.setIcon(QIcon.fromTheme('internet-web-browser')); b.clicked.connect(lambda checked=False,k=key:self.open_theme_store(k)); actions.addWidget(b,i//2,i%2)
+        c.addLayout(actions)
+        self.themeInstallButton=self.button('theme_install_assets',self.install_theme_assets,icon='download'); c.addWidget(self.themeInstallButton,0,Qt.AlignmentFlag.AlignLeft)
+        self.themeStatus=self.label(self.t('theme_apply_help'),small=True); c.addWidget(self.themeStatus)
+        theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_refresh',self.refresh_themes,icon='view-refresh'); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_restore',self.restore_appearance,icon='edit-undo'); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); self.themeApplyButton=self.button('theme_apply',self.apply_appearance,primary=True,icon='dialog-ok-apply'); theme_actions.addWidget(self.themeApplyButton); c.addLayout(theme_actions)
+        v.addWidget(f)
+        f,c=self.card(); c.addWidget(self.label(self.t('theme_scroll'),16,True)); c.addWidget(self.label(self.t('theme_scroll_note'),small=True)); self.scrollCursorExport=self.button('theme_scroll_export',self.export_scroll_cursor,icon='cursor-arrow'); c.addWidget(self.scrollCursorExport,0,Qt.AlignmentFlag.AlignLeft); v.addWidget(f)
+        v.addStretch(1)
+
+    def _populate_theme_combo(self,combo,key,list_key,recommended):
+        combo.blockSignals(True); combo.clear()
+        current=self.theme_scan.get('current',{}).get(key,'')
+        choices=self.theme_scan.get(list_key,[])
+        if key=='application':
+            choices=[{'id':x,'name':x,'path':''} for x in choices]
+        match=None
+        if not recommended.startswith('__store__:'):
+            target=recommended.casefold()
+            match=next((x for x in choices if x['id'].casefold()==target or x['name'].casefold()==target),None)
+            if match is None and key=='cursor' and 'material' in target:
+                match=next((x for x in choices if 'material' in (x['id']+' '+x['name']).casefold()),None)
+            if match is None and key=='plasma' and 'ant-dark' in target:
+                match=next((x for x in choices if 'ant-dark' in (x['id']+' '+x['name']).casefold()),None)
+            if match is None and key=='gtk' and 'graphite-blue-light-compact' in target:
+                match=next((x for x in choices if 'graphite-blue-light' in (x['id']+' '+x['name']).casefold() and 'compact' in (x['id']+' '+x['name']).casefold()),None)
+        # Keep the current system choice unless the user explicitly selects a new one.
+        if current:
+            combo.addItem(self.t('theme_current')+': '+current,current)
+        else:
+            combo.addItem(self.t('theme_keep_current'),'__keep__')
+        if recommended.startswith('__store__:'):
+            store_key=recommended.split(':',1)[1]
+            display=STORE_ITEMS[store_key]['title']
+            combo.addItem(display+' · '+self.t('theme_not_installed'),recommended)
+        elif match is None:
+            combo.addItem(recommended+' · '+self.t('theme_not_installed'),'__missing__:'+recommended)
+        for item in choices:
+            display=item['name']
+            if item['id'] != display: display += '  ('+item['id']+')'
+            if combo.findData(item['id']) < 0:
+                combo.addItem(display,item['id'])
+        target=match['id'] if match else current
+        if recommended.startswith('__store__:'):
+            target=current
+        elif match is None:
+            target=current
+        index=combo.findData(target) if target else -1
+        combo.setCurrentIndex(max(0,index))
+        combo.blockSignals(False)
+
+    def theme_selection_changed(self,*_):
+        if hasattr(self,'themeStatus'):
+            self.themeStatus.setText(self.t('theme_apply_help'))
+
+    def theme_select_recommended(self):
+        for key,combo in self.themeCombos.items():
+            recommended={'icons':'Tela','cursor':'Material Cursors','decoration':'__store__:decoration','plasma':'Ant-Dark','application':'Darkly','gtk':'Graphite-Blue-Light-Compact','colorscheme':self.theme_scan.get('current',{}).get('colorscheme','BreezeDark')}[key]
+            list_key={'icons':'icons','cursor':'cursors','decoration':'decorations','plasma':'plasma','application':'application','gtk':'gtk','colorscheme':'colorscheme'}[key]
+            self._populate_theme_combo(combo,key,list_key,recommended)
+            if key=='colorscheme':
+                idx=combo.findData(self.theme_scan.get('current',{}).get('colorscheme',''))
+            elif recommended.startswith('__store__:'):
+                idx=combo.findData(recommended)
+            else:
+                idx=combo.findData('__missing__:'+recommended)
+                if idx<0:
+                    idx=next((i for i in range(combo.count()) if combo.itemData(i)==recommended or combo.itemData(i) and str(combo.itemData(i)).casefold()==recommended.casefold()),-1)
+            if idx>=0:combo.setCurrentIndex(idx)
+        self.accentBox.setCurrentIndex(max(0,self.accentBox.findData('auto')))
+        self.theme_selection_changed()
+
+    def refresh_themes(self):
+        selected={k:c.currentData() for k,c in self.themeCombos.items()}
+        self.theme_scan=self.theme_manager.scan(QStyleFactory.keys())
+        for key,combo in self.themeCombos.items():
+            recommended={'icons':'Tela','cursor':'Material Cursors','decoration':'__store__:decoration','plasma':'Ant-Dark','application':'Darkly','gtk':'Graphite-Blue-Light-Compact','colorscheme':self.theme_scan.get('current',{}).get('colorscheme','BreezeDark')}[key]
+            list_key={'icons':'icons','cursor':'cursors','decoration':'decorations','plasma':'plasma','application':'application','gtk':'gtk','colorscheme':'colorscheme'}[key]
+            self._populate_theme_combo(combo,key,list_key,recommended)
+            old=selected.get(key)
+            if old is not None:
+                idx=combo.findData(old)
+                if idx>=0:combo.setCurrentIndex(idx)
+        current_accent=self.theme_manager.current().get('accent','auto')
+        idx=self.accentBox.findData(current_accent)
+        if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
+        self.accentBox.setCurrentIndex(max(0,idx))
+        self.themeStatus.setText(self.t('theme_installed')+': '+', '.join(k for k,v in self.theme_scan.items() if isinstance(v,list)))
+
+    def open_theme_kcm(self,key):
+        modules={'icons':'kcm_icons','cursor':'kcm_cursortheme','decoration':'kcm_kwindecoration','plasma':'kcm_desktoptheme','application':'kcm_style','gtk':'kcm_gtk','colorscheme':'kcm_colors'}
+        module=modules.get(key)
+        if not module:return
+        try:
+            if shutil.which('kcmshell6'):
+                subprocess.Popen(['kcmshell6',module],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+            elif shutil.which('systemsettings'):
+                subprocess.Popen(['systemsettings'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+            else:
+                raise RuntimeError('KDE System Settings was not found.')
+        except (OSError,RuntimeError) as e:self.error(e)
+
+    def open_theme_store(self,key):
+        item=STORE_ITEMS.get(key)
+        if not item:return
+        QDesktopServices.openUrl(QUrl(item['url']))
+
+    def theme_selections(self):
+        values={k:c.currentData() for k,c in self.themeCombos.items()}
+        values={k:v for k,v in values.items() if v!='__keep__'}
+        values['accent']=self.accentBox.currentData() or 'auto'
+        missing=[]
+        for key,value in values.items():
+            if not value or value=='__keep__':continue
+            if value.startswith('__missing__:'):
+                missing.append(value.split(':',1)[1])
+            elif value.startswith('__store__:'):
+                missing.append(STORE_ITEMS[value.split(':',1)[1]]['title'])
+        if missing:
+            raise ThemeError('Install these recommended components first: '+', '.join(missing))
+        return values
+
+    def choose_custom_accent(self):
+        current=self.accentBox.currentData() or 'auto'
+        initial=QColor(current if current.startswith('#') else '#00BFAE')
+        color=QColorDialog.getColor(initial,self,self.t('theme_choose_color'))
+        if not color.isValid():return
+        value=color.name().upper()
+        idx=self.accentBox.findData(value)
+        if idx<0:
+            self.accentBox.addItem(value+'  '+value,value)
+            idx=self.accentBox.findData(value)
+        self.accentBox.setCurrentIndex(idx)
+
+    def apply_appearance(self):
+        try:
+            result=self.theme_manager.apply(self.theme_selections(),QStyleFactory.keys())
+            self.themeStatus.setText(self.t('theme_applied')+' '+result)
+            self.refresh_themes()
+            QMessageBox.information(self,'Pars Motion',self.t('theme_applied')+'\n\n'+result)
+        except (ThemeError,OSError,ValueError) as e:
+            self.error(e)
+
+    def restore_appearance(self):
+        if not self.ask(self.t('theme_restore'),self.t('theme_restore_help')):return
+        try:
+            result=self.theme_manager.restore_backup()
+            self.themeStatus.setText(result)
+            self.refresh_themes()
+        except (ThemeError,OSError,ValueError) as e:self.error(e)
+
+    def install_theme_assets(self):
+        if self.process is not None:return
+        if not self.ask(self.t('theme_install_assets'),self.t('theme_install_assets_help')):return
+        self.launch(['install-assets','--yes'],preserve_draft=True)
+
+    def export_scroll_cursor(self):
+        target=QFileDialog.getExistingDirectory(self,self.t('theme_scroll_export'),str(Path.home()/'Downloads'))
+        if not target:return
+        try:
+            result=export_firefox_extension(Path(target)/'Pars-Motion-Scroll-Cursor')
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(result)))
+            QMessageBox.information(self,'Pars Motion',self.t('theme_scroll_exported')+'\n\n'+str(result))
+        except (ScrollCursorError,OSError,ValueError) as e:self.error(e)
 
     def build_maintenance(self):
         _,v=self.page('maintenance','document-revert'); v.addWidget(self.label(self.t('maintenance_intro')))
@@ -262,6 +465,11 @@ class Window(QMainWindow):
         self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features'))) and not any(info.get(k) for k in ('drift','pending','error')))
         self.undoButton.setEnabled(not busy and bool(info.get('undo_available')) and not any(info.get(k) for k in ('drift','pending','error'))); self.recoverButton.setEnabled(not busy and bool(info.get('pending')))
         self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(not busy); self.clearAll.setEnabled(not busy); self.progress.setVisible(busy)
+        for attr in ('themeApplyButton','themeInstallButton','themeRefreshButton','themeRestoreButton','themeRecommended'):
+            if hasattr(self,attr):getattr(self,attr).setEnabled(not busy)
+        for combo in getattr(self,'themeCombos',{}).values():combo.setEnabled(not busy)
+        if hasattr(self,'accentBox'):self.accentBox.setEnabled(not busy)
+        if hasattr(self,'customAccentButton'):self.customAccentButton.setEnabled(not busy)
 
     def update_banner(self):
         info=self.info; version=info.get('version','?')
@@ -357,7 +565,7 @@ class Window(QMainWindow):
 
     def error(self,e):
         raw=str(e); lower=raw.lower()
-        reasons=[('earlier hand-installed','error_legacy'),('no original legacy backup','error_backup'),('backup checksum','error_backup'),('outside pars motion','drift_text'),('one identifiable','error_layout'),('source anchor','error_source'),('incompatible source','error_source'),('interrupted transaction','recovery_text')]
+        reasons=[('is not installed','theme_not_installed'),('install it first','theme_not_installed'),('earlier hand-installed','error_legacy'),('no original legacy backup','error_backup'),('backup checksum','error_backup'),('outside pars motion','drift_text'),('one identifiable','error_layout'),('source anchor','error_source'),('incompatible source','error_source'),('interrupted transaction','recovery_text')]
         key=next((key for needle,key in reasons if needle in lower),'error_generic')
         box=QMessageBox(QMessageBox.Icon.Warning,'Pars Motion',self.t(key),parent=self); box.setTextFormat(Qt.TextFormat.PlainText); box.setDetailedText(raw); box.setStandardButtons(QMessageBox.StandardButton.Close); box.button(QMessageBox.StandardButton.Close).setText(self.t('close')); box.exec()
 
@@ -382,6 +590,8 @@ class Window(QMainWindow):
         except OSError:self.last_log=''
         self.process=None; self.timer.stop(); self.result_dir.cleanup(); self.result_dir=None; self.result_kind='saved' if code==0 else 'failed'
         self.refresh(code==0)
+        if hasattr(self,'themeCombos'):
+            self.refresh_themes()
         if code==0 and self.preserved_draft:self.load_draft(self.preserved_draft)
         if code!=0:self.error(self.last_log or 'No operation result received.')
         self.preserved_draft=None; self.update_banner()
@@ -395,4 +605,10 @@ class Window(QMainWindow):
 
 def main(language=None):
     app=QApplication([sys.argv[0]]); app.setApplicationName('Pars Motion'); app.setOrganizationName('Pars Motion')
+    try: app.setDesktopFileName('pars-motion')
+    except AttributeError: pass
+    if shutil.which('kbuildsycoca6'):
+        try: subprocess.run(['kbuildsycoca6','--noincremental'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15,check=False)
+        except (OSError,subprocess.TimeoutExpired): pass
+    app.setWindowIcon(QIcon.fromTheme('pars-motion'))
     window=Window(language); window.show(); return app.exec()

@@ -1,6 +1,6 @@
 # Test status and live validation checklist
 
-Automated test suite: **46 passing** headless tests and **3 skipped** optional PyQt6 smoke tests as built. No real KDE session, Qt GUI runtime or privileged QML installation was available in the build environment. The individual earlier manual scripts were exercised on a Plasma 6.3.6 desktop, which is not a substitute for validating the combined application.
+Automated test suite: **79 passing** headless tests and **6 skipped** optional PyQt6 smoke tests as built. No real KDE session, Qt GUI runtime or privileged QML installation was available in the build environment. The individual earlier manual scripts were exercised on a Plasma 6.3.6 desktop, which is not a substitute for validating the combined application.
 
 Run:
 
@@ -45,6 +45,18 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - [ ] Turn Google Sans on/off and verify actual font and digit rolling. Change folder palette.
 - [ ] Use Restore normal tray size after previous full-height scaling; ensure order, visibility, pinned apps, task height, other settings and active animation choices remain.
 - [ ] Undo a preference-only change (no restart), undo the explicit size repair, and restore originals. Verify no unexpected authorization after cancellation.
+
+## v0.1.6 appearance manager checklist
+
+- [ ] Scan and select installed icon, cursor, Aurorae decoration, Plasma style, Qt style and GTK theme choices.
+- [ ] Open KDE Store links for Material Cursors, user-selected decoration #2132516 and Ant-Dark Plasma Style #1464321; install them through KDE Store and refresh the list.
+- [ ] Install Tela, Tela Circle and Graphite GTK to user directories only; verify pre-existing GTK4/libadwaita CSS/assets are backed up and can be restored.
+- [ ] Apply Tela icons and confirm original Dolphin/Konsole/System Settings application artwork remains visible with Pars Motion motion overlays.
+- [ ] Apply Darkly only when the Qt style plugin is installed; verify existing applications may need restart.
+- [ ] Apply Graphite-Blue-Light-Compact to GTK3/GTK4 settings and verify libadwaita apps after optional link.
+- [ ] Change custom accent and KDE color scheme; verify all animation overlays update while the folder palette can remain independently fixed.
+- [ ] Export the Firefox scroll cursor add-on from the selected Material Cursors theme; verify up/down direction and that it is browser-only.
+- [ ] Verify Pars Motion app icon appears in the application menu/task manager; if previously pinned, unpin/re-pin after cache refresh.
 
 ## v0.1.5 interface checklist
 

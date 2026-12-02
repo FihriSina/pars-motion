@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.6 — Appearance manager and icon-theme integration
+
+- Added a user-scoped appearance manager for icon themes, cursor themes, Aurorae window decorations, Plasma styles, Qt application styles, and GTK themes.
+- Added recommended Tela, Material Cursors, user-supplied KDE Store links, Darkly, and Graphite GTK profile. Tela and Graphite can be installed into the current user account without sudo.
+- Kept original application icons from the selected icon theme; Dolphin and System Settings animations are now small overlays rather than replacement artwork.
+- Added Firefox-only scroll-direction cursor export based on the active Xcursor theme; no system-wide Wayland scroll hook is claimed.
+- Added hicolor PNG icon sizes, desktop file association, and post-install icon/desktop cache refresh.
+- Theme application is user-scoped and backed up; it does not replace panel layout or global look-and-feel.
+- Added user-selected KDE color schemes and a custom/automatic Pars Motion accent shared by all animation overlays.
+- 79 headless tests passed; six optional Qt GUI smoke tests skipped because PyQt6 is unavailable in the build environment.
+
+
 ## 0.1.5 — localized, direct settings experience
 
 - Three-tab gallery, search, responsive cards, explicit On/Off state, shared save/review/discard.

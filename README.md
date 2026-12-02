@@ -1,6 +1,6 @@
 # Pars Motion
 
-**State-aware animations for your existing KDE panel** · v0.1.5 · Alpha · Plasma **6.3.6**
+**State-aware animations for your existing KDE panel** · v0.1.6 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -8,7 +8,7 @@
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-## What's new in v0.1.5
+## What's new in v0.1.6
 
 - Open directly to the animation gallery. Each card has an independent preview, a clear On/Off control, a description and the saved or pending state.
 - Search and a responsive one/two-column layout; separate Appearance and Maintenance tabs.
@@ -27,7 +27,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.5_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.6_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
@@ -35,8 +35,24 @@ Open **Pars Motion** from the application menu. The manager does not patch Plasm
 ## Use the app
 
 1. **Animations:** turn on the effects you want. The preview button, signal slider and volume slider are demonstrations only; they never change system data. The clipboard icon opens with the real clipboard history popup; it does not copy anything or read clipboard content.
-2. **Appearance:** select one of five folder colors or Automatic, and optionally Google Sans Regular 11 pt (if installed). All other active icons follow the KDE accent color.
+2. **Appearance:** select one of five folder colors or Automatic, and optionally Google Sans Regular 11 pt (if installed). All animation overlays follow the KDE accent or your custom Pars Motion accent.
 3. **Set up animations / Save changes:** the first setup prepares available native modules together. A graphical authorization dialog and Plasma restart may be needed. Once modules are prepared, regular toggles and palette/font changes save without a password or restart. Settings update within approximately 2.5 seconds. Select Review to inspect the exact plan. A newly selected unprepared component, changed QML files or an explicit layout request may require additional setup.
+
+## Appearance themes
+
+The **Appearance** page discovers installed options and lets you choose each layer independently:
+
+- **Icon theme:** Tela (KDE Store #1279924). The original Dolphin, Konsole and System Settings application icons remain visible; Pars Motion adds small animation overlays on top rather than replacing the theme artwork.
+- **Cursor theme:** Material Cursors (KDE Store #1346778). The optional scroll-direction badge can be exported as a Firefox temporary extension based on the active Xcursor theme. It is browser-only, not a system-wide Wayland cursor hook.
+- **Window decoration:** the supplied KDE Store item #2132516. Its title could not be independently verified in the build environment, so the app preserves the exact link and lists installed Aurorae decorations after refresh.
+- **Plasma style:** Ant-Dark (KDE Store #1464321).
+- **Qt application style:** Darkly, when its Qt style plugin is installed.
+- **GNOME/GTK:** Graphite-Blue-Light-Compact.
+- **KDE color scheme:** any installed `.colors` scheme.
+
+The user-level installer can install Tela, Tela Circle (a Graphite dependency), and Graphite GTK without sudo. Existing GTK4/libadwaita CSS and assets are backed up before Graphite creates its optional links. KDE Store items are opened in the browser/System Settings; Pars Motion does not silently install an unverified archive.
+
+The animation accent can follow KDE automatically or use a custom HEX color and the built-in turquoise, Nord blue, sage green, ocean blue, or grey presets. The Dolphin folder palette remains independently configurable. Appearance changes are user-scoped and backed up; no Plasma Global Theme is applied, so the panel layout and pinned launchers are preserved.
 
 ## Maintenance (optional)
 
@@ -69,6 +85,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.5:** 60 automated headless tests passed; six Qt smoke tests were skipped because PyQt6 was unavailable in the build environment. The language catalog and placeholder coverage, draft-state logic, reversible transactions, palette undo, and source package integrity were checked. The actual GUI and KDE/QML rendering were not run in this environment. Use [the live checklist](docs/TESTING.md) before publishing as stable.
+**Validation for v0.1.6:** 79 automated headless tests passed; six Qt smoke tests were skipped because PyQt6 was unavailable in the build environment. The language catalog and placeholder coverage, draft-state logic, reversible transactions, palette undo, and source package integrity were checked. The actual GUI and KDE/QML rendering were not run in this environment. Use [the live checklist](docs/TESTING.md) before publishing as stable.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.

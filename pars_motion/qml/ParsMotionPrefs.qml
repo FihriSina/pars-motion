@@ -12,10 +12,12 @@ Item {
         return runtimeFeatures === "all" || runtimeFeatures.split(",").indexOf(key) >= 0
     }
     property string palette: "auto"
+    property color systemAccent: Kirigami.Theme.highlightColor
     property color customAccent: "transparent"
     property bool customValid: false
-    readonly property color accent: customValid ? customAccent : Kirigami.Theme.highlightColor
+    readonly property color accent: customValid ? customAccent : systemAccent
     readonly property string accentCommand: "kreadconfig6 --file kdeglobals --group General --key AccentColor"
+    readonly property string customAccentCommand: "kreadconfig6 --file pars-motionrc --group Appearance --key AccentColor --default auto"
     readonly property string paletteCommand: "kreadconfig6 --file pars-motionrc --group Folder --key Palette --default auto"
     function duration(ms) {
         // Respect the user's global reduced-motion / animation-speed setting.
@@ -38,6 +40,7 @@ Item {
         if (!reader.connectedSources.includes(runtimeCommand)) reader.connectSource(runtimeCommand)
         if (!prefs.visible) return
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
+        if (!reader.connectedSources.includes(customAccentCommand)) reader.connectSource(customAccentCommand)
         if (readPalette && !reader.connectedSources.includes(paletteCommand)) reader.connectSource(paletteCommand)
     }
     Plasma5Support.DataSource {
@@ -54,10 +57,13 @@ Item {
             } else if (sourceName === prefs.accentCommand) {
                 var rgb = output.split(",")
                 if (/^#[0-9a-fA-F]{6}$/.test(output)) {
-                    prefs.customAccent = output; prefs.customValid = true
+                    prefs.systemAccent = output
                 } else if (rgb.length >= 3 && rgb.slice(0,3).every(function(v) {return /^\d+$/.test(v.trim()) && Number(v) <= 255}) && !(rgb.length === 4 && Number(rgb[3]) === 0)) {
-                    prefs.customAccent = Qt.rgba(Number(rgb[0])/255, Number(rgb[1])/255, Number(rgb[2])/255, 1)
-                    prefs.customValid = true
+                    prefs.systemAccent = Qt.rgba(Number(rgb[0])/255, Number(rgb[1])/255, Number(rgb[2])/255, 1)
+                }
+            } else if (sourceName === prefs.customAccentCommand) {
+                if (/^#[0-9a-fA-F]{6}$/.test(output)) {
+                    prefs.customAccent = output; prefs.customValid = true
                 } else {
                     prefs.customValid = false
                 }

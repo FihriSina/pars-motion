@@ -6,6 +6,7 @@ import sys
 from . import __version__
 from . import patches, i18n
 from .engine import Engine,MotionError
+from .theme_manager import ThemeManager,ThemeError
 
 
 def features(value):
@@ -40,6 +41,7 @@ def parser():
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
+    assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -72,6 +74,10 @@ def main(argv=None):
                 if args.transaction:engine.apply_palette(args.value)
                 else:engine.set_palette(args.value)
             print('Folder palette:',engine.palette())
+        elif args.command=='install-assets':
+            if not confirm(args,'Download and install Tela icons and Graphite GTK theme into your user account?'):return 0
+            manager=ThemeManager(home=engine.home,config_dir=engine.config_dir,state_dir=engine.state.parent)
+            print('Completed:',manager.install_github_recommendations(tela=not args.no_tela,graphite=not args.no_graphite))
         elif args.command=='plan':show_plan(engine,args)
         elif args.command=='apply':
             show_plan(engine,args)
@@ -93,7 +99,7 @@ def main(argv=None):
             if not confirm(args,'Undo the latest successful transaction?'):return 0
             print(engine.undo(args.restore_panel))
         return 0
-    except (MotionError,OSError,ValueError,KeyError,RuntimeError) as e:
+    except (MotionError,ThemeError,OSError,ValueError,KeyError,RuntimeError) as e:
         print('Pars Motion:',e,file=sys.stderr)
         return 1
     except KeyboardInterrupt:

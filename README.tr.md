@@ -1,12 +1,12 @@
 # Pars Motion
 
-**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.5 · Deneysel ön sürüm · Plasma **6.3.6**
+**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.6 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
 
-## v0.1.5 yenilikleri
+## v0.1.6 yenilikleri
 
 - Açılışta doğrudan animasyon kartları gösterilir. Her kartın kendi önizlemesi, kısa açıklaması, Açık/Kapalı düğmesi ve kayıtlı/bekleyen durum bilgisi vardır.
 - Arama, pencere genişliğine uyarlanan bir veya iki sütun ve üç bölüm: **Animasyonlar, Görünüm, Bakım**.
@@ -25,7 +25,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.5_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.6_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.
@@ -33,8 +33,25 @@ Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulama
 ## Nasıl kullanılır?
 
 1. **Animasyonlar:** İstediğin simgeleri Açık konuma getir. Dene düğmeleri ve Wi-Fi/ses kaydırıcıları sadece örnek gösterir; gerçek sistem ayarlarını değiştirmez. Pano animasyonu gerçek pano geçmişi açılış/kapanışını takip eder ve kopyalama yapmaz.
-2. **Görünüm:** Beş klasör renginden birini veya Otomatik'i seç. Google Sans Regular 11 pt kuruluysa saat için seçilebilir. Diğer simgeler sistem vurgu rengini kullanır.
+2. **Görünüm:** Beş klasör renginden birini veya Otomatik'i seç. Google Sans Regular 11 pt kuruluysa saat için seçilebilir. Diğer animasyon katmanları KDE vurgu rengini veya Görünüm bölümünde seçtiğin özel rengi kullanır.
 3. **Animasyonları kur / Değişiklikleri kaydet:** İlk kurulumda uygun yerleşik modüller birlikte hazırlanır; grafiksel yönetici izni ve Plasma yeniden başlatması gerekebilir. Hazırlanmış modüllerde sonraki aç/kapat, renk ve font seçimleri yaklaşık 2,5 saniyede yansır; parola istemez. İncele düğmesi kesin planı gösterir. Yeni bir modül, QML güncellemesi veya açıkça seçilen panel düzeni değişikliği ayrıca izin/yeniden başlatma gerektirebilir.
+
+## Görünüm temaları (v0.1.6)
+
+Görünüm bölümünde kurulu seçenekler otomatik listelenir; simge teması, imleç, pencere dekorasyonu, Plasma biçemi, Qt uygulama biçemi ve GTK teması ayrı ayrı seçilebilir. Önerilen profil:
+
+- Simge teması: **Tela** (KDE Store #1279924)
+- İmleç: **Material Cursors** (KDE Store #1346778); kaydırma yönü denemesi Firefox için dışa aktarılabilir, Wayland genelinde çalıştığı iddia edilmez.
+- Pencere dekorasyonu: kullanıcının seçtiği KDE Store #2132516 bağlantısı
+- Plasma biçemi: Ant-Dark Plasma biçemi (KDE Store #1464321)
+- Qt uygulama biçemi: **Darkly** (kurulu Qt biçemleri arasından seçilir)
+- GNOME/GTK: **Graphite-Blue-Light-Compact**
+- KDE renk şeması: sistemde kurulu tüm `.colors` şemalarından seçilebilir.
+- Animasyon vurgu rengi: KDE rengini otomatik takip edebilir veya kullanıcı özel HEX rengi / önerilen turkuaz, Nord mavi, adaçayı yeşili, okyanus mavisi ve gri paletlerinden birini seçebilir. Bu vurgu Dolphin, Konsole, Soft Gear, Wi-Fi, ses, Bluetooth ve pano katmanlarında kullanılır; Dolphin klasör paleti ayrıca seçilebilir.
+
+Tela, Graphite GTK’nin gereksinimi olan Tela Circle ve Graphite GTK GitHub'dan yalnızca kullanıcı hesabına kurulabilir. Graphite'ın libadwaita bağlantısı kurulmadan önce mevcut GTK4 özelleştirmeleri yedeklenir. KDE Store #2132516 pencere dekorasyonunun başlığı bu derleme ortamında doğrulanamadığından uygulama verilen bağlantıyı ürün numarasıyla gösterir; Ant-Dark (#1464321) Plasma biçemi olarak doğrulanmıştır; kurulumdan sonra kurulu temalar listesine ekler. Global tema uygulaması kullanılmaz; panel ve masaüstü yerleşimi değiştirilmez.
+
+Pars Motion, Dolphin ve Sistem Ayarları'nın asıl uygulama simgelerini seçili simge temasından almaya devam eder. Animasyonlar bu simgelerin üzerine küçük hareket katmanları olarak çizilir; simgelerin yerine geçmez. Uygulama simgesi hicolor PNG/SVG boyutlarında kaydedilir ve KDE uygulama önbelleği paket kurulumunda yenilenir.
 
 ## Bakım
 
@@ -59,4 +76,4 @@ pars-motion undo
 pars-motion restore
 ```
 
-**Test ve sınırlar:** 60 otomatik test başarılı, altı grafik arayüz testi PyQt6 eksikliği nedeniyle atlandı. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).
+**Test ve sınırlar:** 79 otomatik test başarılı, altı grafik arayüz testi PyQt6 eksikliği nedeniyle atlandı. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).
