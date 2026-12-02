@@ -20,21 +20,25 @@ from PyQt6.QtWidgets import (
     QPushButton, QComboBox, QVBoxLayout, QHBoxLayout, QGridLayout,
     QScrollArea, QSlider, QMessageBox, QPlainTextEdit, QDialog,
     QDialogButtonBox, QTabWidget, QLineEdit, QProgressBar, QSizePolicy, QFileDialog,
+    QFormLayout, QSpinBox, QDoubleSpinBox, QMenu,
 )
 from . import __version__, patches, ui_model, i18n
 from .engine import Engine, MotionError, SUPPORTED
 from .preview import MotionPreview
 from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
 from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
+from .fast_shake import FastShakeController, SETTINGS
 
 
 class Window(QMainWindow):
-    def __init__(self, language=None, engine=None, language_path=None, capsule_controller=None):
+    def __init__(self, language=None, engine=None, language_path=None, capsule_controller=None, shake_controller=None):
         super().__init__()
         self.engine=engine or Engine()
         self.theme_manager=ThemeManager(home=self.engine.home,config_dir=self.engine.config_dir,state_dir=self.engine.state.parent)
         self.capsule = capsule_controller or CapsuleController(home=self.engine.home, config_dir=self.engine.config_dir)
         self.capsule_state = CapsuleState()
+        self.shake = shake_controller or FastShakeController(home=self.engine.home, config_dir=self.engine.config_dir)
+        self.shake_state = CapsuleState()
         self.theme_scan={}
         self.themeCombos={}
         self.language_path=Path(language_path) if language_path is not None else i18n.preference_path(getattr(self.engine,'config_dir',None))
@@ -68,7 +72,7 @@ class Window(QMainWindow):
 
     def card(self):
         f=QFrame(); f.setObjectName('card'); v=QVBoxLayout(f)
-        v.setContentsMargins(16,14,16,14); v.setSpacing(9); return f,v
+        v.setContentsMargins(12,10,12,10); v.setSpacing(6); return f,v
 
     def page(self,key,icon):
         scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -82,10 +86,10 @@ class Window(QMainWindow):
         old=self.takeCentralWidget()
         if old is not None:old.deleteLater()
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
-        outer=QVBoxLayout(root); outer.setContentsMargins(24,20,24,16); outer.setSpacing(13)
+        outer=QVBoxLayout(root); outer.setContentsMargins(20,14,20,12); outer.setSpacing(10)
         header=QHBoxLayout(); header.setSpacing(12)
         logo=QLabel(); logo.setPixmap(self.windowIcon().pixmap(48,48)); header.addWidget(logo,0,Qt.AlignmentFlag.AlignTop)
-        heading=QVBoxLayout(); heading.setSpacing(2); heading.addWidget(self.label('Pars Motion',24,True)); heading.addWidget(self.label(self.t('subtitle'),small=True)); header.addLayout(heading,1)
+        heading=QVBoxLayout(); heading.setSpacing(2); heading.addWidget(self.label('Pars Motion',22,True)); header.addLayout(heading,1)
         lang=QVBoxLayout(); lang.setSpacing(3); lang.addWidget(self.label(self.t('language'),small=True))
         self.languageBox=QComboBox(); self.languageBox.setAccessibleName(self.t('language'))
         self.languageBox.addItem(self.t('auto_language'), 'auto')
@@ -99,16 +103,17 @@ class Window(QMainWindow):
         meta=QVBoxLayout(); self.sidebarSystem=self.label('',small=True); self.sidebarSystem.setAlignment(Qt.AlignmentFlag.AlignRight); self.activeCount=self.label('',small=True); self.activeCount.setAlignment(Qt.AlignmentFlag.AlignRight)
         meta.addWidget(self.sidebarSystem); meta.addWidget(self.activeCount); bl.addLayout(meta); outer.addWidget(banner)
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.setTextVisible(False); self.progress.setFixedHeight(4); self.progress.hide(); outer.addWidget(self.progress)
+        self.quickBar=QWidget(); self.quickTools=QHBoxLayout(self.quickBar); self.quickTools.setContentsMargins(0,0,0,0); self.quickTools.setSpacing(8); outer.addWidget(self.quickBar)
         self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.setIconSize(QSize(17,17)); outer.addWidget(self.tabs,1)
         # These aliases keep the navigation API small and familiar to existing tests.
         self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2}
         self.build_animations(); self.build_appearance(); self.build_maintenance()
-        self.tabs.currentChanged.connect(lambda i:self.refresh_capsule() if i==1 else None)
+        self.tabs.currentChanged.connect(self.tab_changed)
         footer=QFrame(); footer.setObjectName('footer'); fl=QHBoxLayout(footer); fl.setContentsMargins(0,12,0,0); fl.setSpacing(9)
-        ftext=QVBoxLayout(); ftext.setSpacing(3); self.footerText=self.label('',12,True); self.footerHint=self.label('',small=True); ftext.addWidget(self.footerText); ftext.addWidget(self.footerHint); fl.addLayout(ftext,1)
+        ftext=QVBoxLayout(); ftext.setSpacing(3); self.footerText=self.label('',12,True); self.footerHint=self.label('',small=True); ftext.addWidget(self.footerText); self.footerText.setToolTip(self.t('short_hint')); self.footerHint.hide(); fl.addLayout(ftext,1)
         self.discardButton=self.button('discard',self.discard); fl.addWidget(self.discardButton)
-        self.reviewButton=self.button('review',self.review); fl.addWidget(self.reviewButton)
-        self.applyButton=self.button('setup',self.apply,primary=True); fl.addWidget(self.applyButton); outer.addWidget(footer)
+        self.reviewButton=self.button('review',self.review,icon='document-preview'); fl.addWidget(self.reviewButton)
+        self.applyButton=self.button('panel_setup',self.apply,primary=True,icon='dialog-ok-apply'); fl.addWidget(self.applyButton); outer.addWidget(footer)
         self.setStyleSheet('''
             QFrame#card { background: palette(base); border: 1px solid palette(mid); border-radius: 13px; }
             QFrame#banner { background: palette(alternate-base); border: 1px solid palette(mid); border-radius: 12px; }
@@ -133,11 +138,18 @@ class Window(QMainWindow):
 
     def build_animations(self):
         self.animationScroll,v=self.page('animations','preferences-desktop-effects')
-        v.addWidget(self.label(self.t('choose_intro')))
-        tools=QHBoxLayout(); tools.setSpacing(8)
-        self.searchBox=QLineEdit(); self.searchBox.setPlaceholderText(self.t('search')); self.searchBox.setAccessibleName(self.t('search')); self.searchBox.setClearButtonEnabled(True); self.searchBox.textChanged.connect(self.reflow); tools.addWidget(self.searchBox,1)
-        self.selectAll=self.button('all_on',lambda:self.set_all(True)); self.selectAll.setToolTip(self.t('select_all_help')); tools.addWidget(self.selectAll)
-        self.clearAll=self.button('all_off',lambda:self.set_all(False)); tools.addWidget(self.clearAll); v.addLayout(tools)
+        tools=self.quickTools
+        self.searchBox=QLineEdit(); self.searchBox.setPlaceholderText(self.t('search')); self.searchBox.setAccessibleName(self.t('search')); self.searchBox.setClearButtonEnabled(True); self.searchBox.setMinimumWidth(100); self.searchBox.textChanged.connect(self.reflow); tools.addWidget(self.searchBox,1)
+        self.selectAll=self.button('quick_all',lambda:self.bulk(True),primary=True,icon='dialog-ok-apply'); self.selectAll.setToolTip(self.t('quick_on_help')); tools.addWidget(self.selectAll)
+        self.clearAll=self.button('quick_off',lambda:self.bulk(False),icon='media-playback-stop'); self.clearAll.setToolTip(self.t('quick_off_help')); tools.addWidget(self.clearAll)
+        self.quickRefresh=self.button('refresh',lambda:self.refresh(False),icon='view-refresh'); tools.addWidget(self.quickRefresh)
+        self.cursorContainer=QWidget(); cv=QVBoxLayout(self.cursorContainer); cv.setContentsMargins(0,0,0,0); cv.setSpacing(8)
+        cv.addWidget(self.label(self.t('mouse_section'),16,True)); self.cursorGrid=QGridLayout(); self.cursorGrid.setContentsMargins(0,0,0,0); self.cursorGrid.setSpacing(10); cv.addLayout(self.cursorGrid)
+        self.nativeCards={}
+        self.build_cursor_card('capsule','Capsule Scroll','mouse_scroll_short')
+        self.build_cursor_card('shake','Fast Shake Vector','mouse_shake_short')
+        v.addWidget(self.cursorContainer)
+        v.addWidget(self.label(self.t('short_hint'),small=True))
         for group,keys in [('apps',ui_model.GROUPS['apps']),('tray',ui_model.GROUPS['tray']),('clock_section',('clock',))]:
             container=QWidget(); col=QVBoxLayout(container); col.setContentsMargins(0,0,0,0); col.setSpacing(8)
             col.addWidget(self.label(self.t(group),16,True)); grid=QGridLayout(); grid.setContentsMargins(0,0,0,0); grid.setSpacing(10); col.addLayout(grid)
@@ -145,14 +157,26 @@ class Window(QMainWindow):
             for key in keys:self.add_feature(key)
             v.addWidget(container)
         self.emptySearch=self.label(self.t('empty_search'),13,True); self.emptySearch.hide(); v.addWidget(self.emptySearch); v.addStretch(1)
+        jumps=QHBoxLayout(); jumps.setSpacing(6)
+        for key,label in [('mouse','mouse_section'),('apps','apps'),('tray','tray'),('clock_section','clock_section')]:
+            b=self.button(label,lambda checked=False,k=key:self.jump_effects(k)); b.setToolTip(self.t(label)); jumps.addWidget(b)
+        jumps.addStretch(1); v.insertLayout(0,jumps)
         self.animationScroll.viewport().installEventFilter(self)
+
+    def jump_effects(self,key):
+        self.searchBox.clear(); self.reflow(); target=self.cursorContainer if key=='mouse' else self.groups[key][0]
+        QTimer.singleShot(0,lambda:self.animationScroll.verticalScrollBar().setValue(max(0,target.y()-8)))
+
+    def tab_changed(self,index):
+        self.quickBar.setVisible(index==0)
+        if index==0 and not self._refreshing:self.refresh_cursors()
 
     def add_feature(self,key):
         title,description=i18n.feature(self.language,key)
-        f,c=self.card(); f.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
+        f,c=self.card(); f.setToolTip(description); f.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
         main=QHBoxLayout(); main.setSpacing(12)
-        preview=MotionPreview(key); preview.setAccessibleName(title+' — '+self.t('demo_only')); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)
-        text=QVBoxLayout(); text.setSpacing(5); text.addWidget(self.label(title,13,True)); text.addWidget(self.label(description)); status=self.label('',small=True); text.addWidget(status); main.addLayout(text,1); c.addLayout(main)
+        preview=MotionPreview(key); preview.setFixedSize(66,58); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)
+        text=QVBoxLayout(); text.setSpacing(5); text.addWidget(self.label(title,12,True)); status=self.label('',small=True); status.setToolTip(description); text.addWidget(status); main.addLayout(text,1); c.addLayout(main)
         actions=QHBoxLayout(); actions.setSpacing(8)
         if key in ('wifi','sound'):
             slider=QSlider(Qt.Orientation.Horizontal); slider.setRange(0,100); slider.setValue(75 if key=='wifi' else 65); slider.setAccessibleName(title+' — '+self.t('demo_level')); slider.setToolTip(self.t('demo_only'))
@@ -167,27 +191,32 @@ class Window(QMainWindow):
 
     def reflow(self,*_):
         if not hasattr(self,'animationScroll') or not hasattr(self,'emptySearch'):return
-        query=self.searchBox.text().casefold().strip(); width=self.animationScroll.viewport().width(); columns=2 if width>=880 else 1
+        query=self.searchBox.text().casefold().strip(); width=self.animationScroll.viewport().width(); columns=3 if width>=1080 else 2 if width>=790 else 1; cursor_columns=2 if width>=900 else 1
         total=0
+        if hasattr(self,'nativeCards'):
+            for n in self.nativeCards.values():self.cursorGrid.removeWidget(n['card'])
+            visible=[n for n in self.nativeCards.values() if all(word in n['search'] for word in query.split())]
+            for n in self.nativeCards.values():n['card'].setVisible(n in visible)
+            for i,n in enumerate(visible):self.cursorGrid.addWidget(n['card'],i//cursor_columns,i%cursor_columns)
+            for i in range(2):self.cursorGrid.setColumnStretch(i,1 if i<cursor_columns else 0)
+            self.cursorContainer.setVisible(bool(visible));total+=len(visible)
         for _,(container,grid,keys) in self.groups.items():
             for key in keys:grid.removeWidget(self.rows[key]['card'])
             visible=[k for k in keys if all(word in self.rows[k]['search'] for word in query.split())]
             for key in keys:self.rows[key]['card'].setVisible(key in visible)
             for index,key in enumerate(visible):grid.addWidget(self.rows[key]['card'],index//columns,index%columns)
-            for i in range(2):grid.setColumnStretch(i,1 if i<columns else 0)
+            for i in range(3):grid.setColumnStretch(i,1 if i<columns else 0)
             container.setVisible(bool(visible));total+=len(visible)
-        self.emptySearch.setVisible(total==0); self._columns=columns
+        self.emptySearch.setVisible(total==0); self._columns=(columns,cursor_columns)
 
     def eventFilter(self,obj,event):
         if hasattr(self,'animationScroll') and obj is self.animationScroll.viewport() and event.type()==QEvent.Type.Resize:
-            columns=2 if event.size().width()>=880 else 1
+            width=event.size().width(); columns=(3 if width>=1080 else 2 if width>=790 else 1,2 if width>=900 else 1)
             if columns!=self._columns:QTimer.singleShot(0,self.reflow)
         return super().eventFilter(obj,event)
 
     def build_appearance(self):
         _,v=self.page('appearance','preferences-desktop-theme')
-        v.addWidget(self.label(self.t('appearance_intro')))
-        self.build_capsule_card(v)
 
         f,c=self.card(); c.addWidget(self.label(self.t('folder_palette'),16,True)); self.colorPreview=MotionPreview('folder'); self.colorPreview.setFixedSize(112,96)
         r=QHBoxLayout(); r.addWidget(self.colorPreview,0,Qt.AlignmentFlag.AlignVCenter); col=QVBoxLayout()
@@ -197,8 +226,8 @@ class Window(QMainWindow):
             if hexcolor:
                 px=QPixmap(24,24);px.fill(QColor(hexcolor));self.paletteBox.addItem(QIcon(px),name+'  '+hexcolor,key)
             else:self.paletteBox.addItem(name,key)
-        self.paletteBox.currentIndexChanged.connect(self.palette_changed); col.addWidget(self.paletteBox); col.addWidget(self.label(self.t('palette_hint'),small=True)); col.addWidget(self.button('try',self.colorPreview.play,icon='media-playback-start'),0,Qt.AlignmentFlag.AlignLeft); r.addLayout(col,1); c.addLayout(r)
-        c.addWidget(self.label(self.t('palette_saved'),small=True)); v.addWidget(f)
+        self.paletteBox.currentIndexChanged.connect(self.palette_changed); col.addWidget(self.paletteBox); self.paletteBox.setToolTip(self.t('palette_hint')); col.addWidget(self.button('try',self.colorPreview.play,icon='media-playback-start'),0,Qt.AlignmentFlag.AlignLeft); r.addLayout(col,1); c.addLayout(r)
+        f.setToolTip(self.t('palette_saved')); v.addWidget(f)
 
         f,c=self.card(); c.addWidget(self.label(self.t('font_title'),16,True)); self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google); self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus); v.addWidget(f)
 
@@ -209,9 +238,9 @@ class Window(QMainWindow):
         current_accent=self.theme_manager.current().get('accent','auto'); idx=self.accentBox.findData(current_accent)
         if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
         self.accentBox.setCurrentIndex(max(0,idx));self.accentBox.currentIndexChanged.connect(self.theme_selection_changed);accent_row.addWidget(self.accentBox,1)
-        self.customAccentButton=self.button('theme_choose_color',self.choose_custom_accent);accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);c.addWidget(self.label(self.t('theme_accent_help'),small=True));v.addWidget(f)
+        self.customAccentButton=self.button('theme_choose_color',self.choose_custom_accent);accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);self.accentBox.setToolTip(self.t('theme_accent_help'));v.addWidget(f)
 
-        f,c=self.card(); c.addWidget(self.label(self.t('theme_recommendations'),16,True)); c.addWidget(self.label(self.t('theme_intro')))
+        f,c=self.card(); c.addWidget(self.label(self.t('theme_recommendations'),16,True)); f.setToolTip(self.t('theme_intro'))
         self.themeRecommended=self.button('theme_use_recommended',self.theme_select_recommended); c.addWidget(self.themeRecommended,0,Qt.AlignmentFlag.AlignLeft)
         self.themeScan=self.theme_manager.scan(QStyleFactory.keys())
         grid=QGridLayout(); grid.setHorizontalSpacing(12); grid.setVerticalSpacing(8)
@@ -226,14 +255,12 @@ class Window(QMainWindow):
             grid.addWidget(lab,row,0); grid.addWidget(combo,row,1); grid.addWidget(manage,row,2)
             self.themeCombos[key]=combo
         c.addLayout(grid)
-        c.addWidget(self.label(self.t('theme_overlay_note'),small=True))
-        c.addWidget(self.label(self.t('theme_unknown_store'),small=True))
-        actions=QGridLayout(); actions.setHorizontalSpacing(8); actions.setVerticalSpacing(7)
+        stores=QPushButton(self.t('theme_stores')); stores.setIcon(QIcon.fromTheme('internet-web-browser')); menu=QMenu(stores)
         store_buttons=[('icons','theme_tela'),('cursor','theme_material'),('decoration','theme_decoration_store'),('plasma','theme_plasma_store'),('darkly','theme_darkly_store'),('gtk','theme_graphite_store')]
-        for i,(key,label_key) in enumerate(store_buttons):
-            b=QPushButton(self.t(label_key)); b.setIcon(QIcon.fromTheme('internet-web-browser')); b.clicked.connect(lambda checked=False,k=key:self.open_theme_store(k)); actions.addWidget(b,i//2,i%2)
-        c.addLayout(actions)
-        self.themeInstallButton=self.button('theme_install_assets',self.install_theme_assets,icon='download'); c.addWidget(self.themeInstallButton,0,Qt.AlignmentFlag.AlignLeft)
+        for key,label_key in store_buttons:
+            action=menu.addAction(self.t(label_key)); action.triggered.connect(lambda checked=False,k=key:self.open_theme_store(k))
+        stores.setMenu(menu); stores.setToolTip(self.t('theme_unknown_store'))
+        tr=QHBoxLayout(); tr.addWidget(stores); self.themeInstallButton=self.button('theme_install_assets',self.install_theme_assets,icon='download'); tr.addWidget(self.themeInstallButton); tr.addStretch(1); c.addLayout(tr)
         self.themeStatus=self.label(self.t('theme_apply_help'),small=True); c.addWidget(self.themeStatus)
         theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_refresh',self.refresh_themes,icon='view-refresh'); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_restore',self.restore_appearance,icon='edit-undo'); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); self.themeApplyButton=self.button('theme_apply',self.apply_appearance,primary=True,icon='dialog-ok-apply'); theme_actions.addWidget(self.themeApplyButton); c.addLayout(theme_actions)
         v.addWidget(f)
@@ -386,72 +413,123 @@ class Window(QMainWindow):
         if not self.ask(self.t('theme_install_assets'),self.t('theme_install_assets_help')):return
         self.launch(['install-assets','--yes'],preserve_draft=True)
 
-    def build_capsule_card(self, layout):
-        f,c=self.card()
-        c.addWidget(self.label('Capsule Scroll · Smooth Morph',16,True))
-        c.addWidget(self.label(self.t('capsule_description')))
-        c.addWidget(self.label(self.t('capsule_note'),small=True))
-        self.capsuleStatus=self.label('',small=True); c.addWidget(self.capsuleStatus)
-        actions=QHBoxLayout()
-        self.capsuleToggle=QPushButton(self.t('off')); self.capsuleToggle.setObjectName('toggle'); self.capsuleToggle.setCheckable(True)
-        self.capsuleToggle.setAccessibleName('Capsule Scroll'); self.capsuleToggle.clicked.connect(self.toggle_capsule)
-        actions.addWidget(self.capsuleToggle)
-        self.capsuleInstall=self.button('capsule_install',self.install_capsule,icon='download'); actions.addWidget(self.capsuleInstall)
-        self.capsuleRefresh=self.button('refresh',self.refresh_capsule,icon='view-refresh'); actions.addWidget(self.capsuleRefresh); actions.addStretch(1)
-        c.addLayout(actions)
-        self.capsuleStartup=QCheckBox(self.t('capsule_startup')); self.capsuleStartup.clicked.connect(self.toggle_capsule_startup); c.addWidget(self.capsuleStartup)
-        layout.addWidget(f)
-        self.render_capsule_state()
+    def build_cursor_card(self, kind, title, description_key):
+        f,c=self.card(); description=self.t(description_key); f.setToolTip(description)
+        main=QHBoxLayout(); preview=MotionPreview(kind); preview.setFixedSize(70,64); preview.setAccessibleName(title); main.addWidget(preview)
+        col=QVBoxLayout(); col.setSpacing(3); col.addWidget(self.label(title,13,True)); col.addWidget(self.label(description,small=True))
+        status=self.label('',small=True); col.addWidget(status); main.addLayout(col,1)
+        toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title)
+        toggle.clicked.connect(lambda value,k=kind:self.toggle_cursor(k,value)); main.addWidget(toggle); c.addLayout(main)
+        row=QHBoxLayout(); startup=QCheckBox(self.t('cursor_startup')); startup.setAccessibleName(title+' · '+self.t('cursor_startup')); startup.clicked.connect(lambda checked,k=kind:self.toggle_cursor_startup(k,checked)); row.addWidget(startup)
+        row.addStretch(1)
+        demo=self.button('try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); row.addWidget(demo)
+        install=self.button('cursor_install_short',lambda checked=False,k=kind:self.install_cursor(k),icon='download'); row.addWidget(install)
+        settings=None
+        if kind=='shake':
+            settings=self.button('cursor_settings',self.shake_settings,icon='configure'); row.addWidget(settings)
+        c.addLayout(row)
+        self.nativeCards[kind]={'card':f,'status':status,'toggle':toggle,'startup':startup,'install':install,'settings':settings,'search':(kind+' '+title+' '+description+' '+self.t('mouse_section')).casefold()}
+        # Preserve stable widget names for existing integrations and tests.
+        setattr(self,kind+'Status',status); setattr(self,kind+'Toggle',toggle); setattr(self,kind+'Startup',startup); setattr(self,kind+'Install',install)
+        self.render_cursor_state(kind)
 
-    def render_capsule_state(self):
-        if not hasattr(self,'capsuleToggle'):return
-        st=self.capsule_state; busy=self.process is not None
-        key=('capsule_unknown' if st.error else 'capsule_incompatible' if not st.compatible else
-             'capsule_active' if st.loaded else 'capsule_inactive' if st.available else
-             'capsule_relogin' if st.installed else 'capsule_missing')
-        self.capsuleStatus.setText(self.t(key))
-        self.capsuleStatus.setToolTip(st.error)
-        self.capsuleToggle.setChecked(st.loaded); self.capsuleToggle.setText(self.t('on' if st.loaded else 'off'))
-        self.capsuleToggle.setEnabled(not busy and not st.error and st.compatible and st.available)
-        self.capsuleStartup.setChecked(st.startup)
-        self.capsuleStartup.setEnabled(not busy and (st.startup or (not st.error and st.compatible and st.loaded)))
-        self.capsuleInstall.setVisible(st.compatible and not st.available and not st.installed and not st.error)
-        self.capsuleInstall.setEnabled(not busy)
-        self.capsuleRefresh.setEnabled(not busy)
+    def cursor_controller(self,kind):return self.capsule if kind=='capsule' else self.shake
 
-    def refresh_capsule(self, *_):
+    def render_cursor_state(self,kind):
+        if kind not in getattr(self,'nativeCards',{}):return
+        st=getattr(self,kind+'_state'); widgets=self.nativeCards[kind]; busy=self.process is not None
+        key=('cursor_unknown' if st.error else 'cursor_unsupported' if not st.compatible else
+             'cursor_ready' if st.available else 'cursor_relogin' if st.installed else 'cursor_missing')
+        text=self.t(key)
+        if kind=='shake' and st.available and not st.error and hasattr(self.shake,'vector_ready'):
+            text=self.t('shake_vector_ready' if self.shake.vector_ready() else 'shake_vector_fallback')
+        widgets['status'].setText(text); widgets['status'].setToolTip(st.error or self.t('capsule_'+('unknown' if st.error else 'incompatible' if not st.compatible else 'active' if st.loaded else 'inactive' if st.available else 'relogin' if st.installed else 'missing')))
+        toggle=widgets['toggle']; toggle.setChecked(st.loaded); toggle.setText(self.t('on' if st.loaded else 'off'))
+        toggle.setEnabled(not busy and not st.error and st.compatible and st.available)
+        startup=widgets['startup']; startup.setChecked(st.startup); startup.setEnabled(not busy and (st.startup or (not st.error and st.compatible and st.loaded)))
+        install=widgets['install']; install.setVisible(st.compatible and not st.available and not st.installed and not st.error); install.setEnabled(not busy)
+        if widgets['settings']:widgets['settings'].setEnabled(not busy and st.compatible and st.installed and not st.error)
+
+    def render_capsule_state(self):self.render_cursor_state('capsule'); self.render_cursor_state('shake')
+    def refresh_capsule(self,*_):self.refresh_cursors()
+    def refresh_cursors(self,*_):
         if self.process is not None:return
-        self.capsule_state=self.capsule.status()
-        self.render_capsule_state()
+        for kind in ('capsule','shake'):
+            setattr(self,kind+'_state',self.cursor_controller(kind).status()); self.render_cursor_state(kind)
+        self.update_active_count()
 
-    def toggle_capsule(self, checked):
-        try:self.capsule_state=self.capsule.set_loaded(checked)
-        except (ScrollCursorError,OSError) as e:
-            self.refresh_capsule(); self.error(e); return
-        self.render_capsule_state()
+    def update_active_count(self):
+        if not hasattr(self,'activeCount'):return
+        states=(self.capsule_state,self.shake_state)
+        active=len(self.info.get('features',[]))+sum(st.loaded for st in states)
+        available=sum(bool(x) for x in self.info.get('available',{}).values())+sum(st.available or st.compatible for st in states)
+        self.activeCount.setText(self.t('active_count',active=active,available=available))
 
-    def toggle_capsule_startup(self, checked):
-        try:self.capsule_state=self.capsule.set_startup(checked)
-        except (ScrollCursorError,OSError) as e:
-            self.refresh_capsule(); self.error(e); return
-        self.render_capsule_state()
+    def toggle_cursor(self,kind,checked):
+        try:setattr(self,kind+'_state',self.cursor_controller(kind).set_loaded(checked))
+        except (ScrollCursorError,OSError,ValueError) as e:self.refresh_cursors(); self.error(e); return
+        self.render_cursor_state(kind); self.update_active_count()
 
-    def install_capsule(self):
+    def toggle_cursor_startup(self,kind,checked):
+        try:setattr(self,kind+'_state',self.cursor_controller(kind).set_startup(checked))
+        except (ScrollCursorError,OSError,ValueError) as e:self.refresh_cursors(); self.error(e); return
+        self.render_cursor_state(kind); self.update_active_count()
+
+    def install_cursor(self,kind):
         if self.process is not None:return
-        if self.ask(self.t('capsule_install'),self.t('capsule_install_note')):
-            self.launch(['install-capsule','--yes'],preserve_draft=True)
+        if self.ask(self.t('cursor_install_short'),self.t('capsule_install_note' if kind=='capsule' else 'shake_install_note')):
+            self.launch(['install-capsule' if kind=='capsule' else 'install-shake','--yes'],preserve_draft=True)
+
+    def shake_settings(self):
+        if self.process is not None:return
+        try:values=self.shake.settings()
+        except (ScrollCursorError,OSError,ValueError) as e:self.error(e); return
+        dialog=QDialog(self); dialog.setWindowTitle('Fast Shake Vector · '+self.t('cursor_settings')); dialog.setMinimumWidth(380)
+        layout=QVBoxLayout(dialog); form=QFormLayout(); inputs={}
+        keys={'Sensitivity':'shake_sensitivity','GrowDuration':'shake_grow','ShrinkDuration':'shake_shrink','HoldDuration':'shake_hold','Magnification':'shake_scale'}
+        for key,(default,lo,hi) in SETTINGS.items():
+            control=QSpinBox() if isinstance(default,int) else QDoubleSpinBox(); control.setRange(lo,hi)
+            if isinstance(default,int):control.setSuffix(' ms');control.setSingleStep(10)
+            else:control.setDecimals(1);control.setSingleStep(0.1)
+            if key=='Sensitivity':control.setToolTip(self.t('shake_sensitivity_tip'))
+            if key=='Magnification':control.setSuffix(' ×')
+            control.setValue(values[key]); form.addRow(self.t(keys[key]),control); inputs[key]=control
+        layout.addLayout(form)
+        if not self.shake.vector_ready():
+            vectors=self.button('shake_vector',lambda:(dialog.reject(),self.install_vectors()),icon='download');layout.addWidget(vectors)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText(self.t('save')); buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.t('cancel'))
+        defaults=buttons.addButton(self.t('defaults'),QDialogButtonBox.ButtonRole.ResetRole)
+        defaults.clicked.connect(lambda:[inputs[key].setValue(spec[0]) for key,spec in SETTINGS.items()]); buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)
+        if dialog.exec()==QDialog.DialogCode.Accepted:
+            try:self.shake.save_settings({key:control.value() for key,control in inputs.items()})
+            except (ScrollCursorError,OSError,ValueError) as e:self.error(e)
+            self.refresh_cursors()
+
+    def install_vectors(self):
+        if self.process is None and self.ask(self.t('shake_vector'),self.t('shake_install_note')):
+            self.launch(['install-shake-vectors','--yes'],preserve_draft=True)
+
+    def bulk(self,enabled):
+        if self.process is not None:return
+        text=self.t('quick_on_help' if enabled else 'quick_off_help')
+        if self.draft()['dirty']:text+='\n'+self.t('quick_pending')
+        if not self.ask(self.t('quick_all' if enabled else 'quick_off'),text):return
+        args=['all-effects','on' if enabled else 'off','--yes']
+        if enabled and self.migrate.isChecked() and self.info.get('legacy'):args.append('--migrate-legacy')
+        self.launch(args)
 
     def build_maintenance(self):
-        _,v=self.page('maintenance','document-revert'); v.addWidget(self.label(self.t('maintenance_intro')))
+        _,v=self.page('maintenance','document-revert')
         f,c=self.card(); c.addWidget(self.label(self.t('layout_title'),16,True))
-        self.pin=QCheckBox(self.t('pin')); self.pin.toggled.connect(self.selection_changed); c.addWidget(self.pin); c.addWidget(self.label(self.t('pin_help'),small=True))
-        self.arrangeTray=QCheckBox(self.t('arrange')); self.arrangeTray.toggled.connect(self.selection_changed); c.addWidget(self.arrangeTray); c.addWidget(self.label(self.t('arrange_help'),small=True)); c.addWidget(self.label(self.t('normal_size_help'),small=True)); self.normalSize=self.button('normal_size',self.normalize_tray); c.addWidget(self.normalSize,0,Qt.AlignmentFlag.AlignLeft); v.addWidget(f)
-        f,c=self.card(); self.migrate=QCheckBox(self.t('migration')); self.migrate.toggled.connect(self.selection_changed); c.addWidget(self.migrate); c.addWidget(self.label(self.t('migration_help'),small=True)); v.addWidget(f)
+        self.pin=QCheckBox(self.t('pin')); self.pin.toggled.connect(self.selection_changed); c.addWidget(self.pin); self.pin.setToolTip(self.t('pin_help'))
+        self.arrangeTray=QCheckBox(self.t('arrange')); self.arrangeTray.toggled.connect(self.selection_changed); c.addWidget(self.arrangeTray); self.arrangeTray.setToolTip(self.t('arrange_help')); self.normalSize=self.button('normal_size',self.normalize_tray); c.addWidget(self.normalSize,0,Qt.AlignmentFlag.AlignLeft); v.addWidget(f)
+        f,c=self.card(); self.migrate=QCheckBox(self.t('migration')); self.migrate.toggled.connect(self.selection_changed); c.addWidget(self.migrate); self.migrate.setToolTip(self.t('migration_help')); v.addWidget(f)
         f,c=self.card(); c.addWidget(self.label(self.t('backups'),16,True))
         for attr,key,slot in [('undoButton','undo',self.undo),('restoreButton','restore',self.restore),('recoverButton','recover',self.recover)]:
-            c.addWidget(self.label(self.t(key+'_help'),small=True)); b=self.button(key,slot); c.addWidget(b,0,Qt.AlignmentFlag.AlignLeft); setattr(self,attr,b)
+            b=self.button(key,slot); b.setToolTip(self.t(key+'_help')); c.addWidget(b,0,Qt.AlignmentFlag.AlignLeft); setattr(self,attr,b)
         self.backupPath=self.label('',small=True); self.backupPath.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse); c.addWidget(self.backupPath); self.openBackup=self.button('open_backups',self.open_backups,icon='folder-open'); c.addWidget(self.openBackup,0,Qt.AlignmentFlag.AlignLeft); v.addWidget(f)
-        f,c=self.card(); c.addWidget(self.label(self.t('diagnostics'),16,True)); c.addWidget(self.label(self.t('diagnostics_help'),small=True)); buttons=QHBoxLayout(); self.refreshButton=self.button('refresh',lambda:self.refresh(False)); buttons.addWidget(self.refreshButton); buttons.addWidget(self.button('diagnostics',self.diagnostics)); buttons.addStretch(); c.addLayout(buttons); v.addWidget(f); v.addStretch(1)
+        f,c=self.card(); c.addWidget(self.label(self.t('diagnostics'),16,True)); f.setToolTip(self.t('diagnostics_help')); buttons=QHBoxLayout(); self.refreshButton=self.button('refresh',lambda:self.refresh(False)); buttons.addWidget(self.refreshButton); buttons.addWidget(self.button('diagnostics',self.diagnostics)); buttons.addStretch(); c.addLayout(buttons); v.addWidget(f); v.addStretch(1)
 
     def selected(self):return {k for k,c in self.checks.items() if self.info.get('available',{}).get(k) and c.isChecked()}
     def set_all(self,value):
@@ -501,12 +579,12 @@ class Window(QMainWindow):
             status.setText(self.t(statuses[state])); active=state=='installed'
             if status.property('active')!=active:status.setProperty('active',active); status.style().unpolish(status); status.style().polish(status)
             b.setText(self.t('on' if b.isChecked() else 'off')); b.setEnabled(not busy and bool(info.get('available',{}).get(key)))
-        self.activeCount.setText(self.t('active_count',active=len(info.get('features',[])),available=sum(bool(x) for x in info.get('available',{}).values())))
+        self.update_active_count()
         safe=not busy and info.get('version')==SUPPORTED and not any(info.get(k) for k in ('drift','pending','error'))
         setup_mode=bool(draft['setup'] or (not info.get('live') and not draft['palette_only']))
-        self.applyButton.setText(self.t('setup' if setup_mode else 'save'))
+        self.applyButton.setText(self.t('panel_setup' if setup_mode else 'panel_apply'))
         self.applyButton.setEnabled(bool(safe and draft['dirty'])); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and draft['dirty'])
-        self.footerText.setText(self.t('changes_count',count=draft['count']) if draft['count'] else self.t('first_title' if setup_mode else 'no_changes'))
+        self.footerText.setText(self.t('changes_count',count=draft['count']) if draft['count'] else self.t('no_changes'))
         self.footerHint.setText(self.t('layout_hint' if draft['layout'] else 'setup_hint' if draft['setup'] else 'live_hint'))
         self.sidebarSystem.setText('Plasma '+str(info.get('version','?'))+'  ·  '+__version__)
         self.pin.setEnabled(not busy and 'settings' in chosen); self.arrangeTray.setEnabled(not busy)
@@ -514,7 +592,7 @@ class Window(QMainWindow):
         self.migrate.setEnabled(not busy and bool(info.get('legacy'))); self.normalSize.setEnabled(safe); self.paletteBox.setEnabled(not busy)
         self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features'))) and not any(info.get(k) for k in ('drift','pending','error')))
         self.undoButton.setEnabled(not busy and bool(info.get('undo_available')) and not any(info.get(k) for k in ('drift','pending','error'))); self.recoverButton.setEnabled(not busy and bool(info.get('pending')))
-        self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(not busy); self.clearAll.setEnabled(not busy); self.progress.setVisible(busy)
+        self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(safe and info.get('session')=='wayland'); self.clearAll.setEnabled(safe and info.get('session')=='wayland'); self.quickRefresh.setEnabled(not busy); self.progress.setVisible(busy)
         for attr in ('themeApplyButton','themeInstallButton','themeRefreshButton','themeRestoreButton','themeRecommended'):
             if hasattr(self,attr):getattr(self,attr).setEnabled(not busy)
         for combo in getattr(self,'themeCombos',{}).values():combo.setEnabled(not busy)
@@ -533,7 +611,8 @@ class Window(QMainWindow):
         elif info.get('legacy'):kind='migration'
         elif not info.get('live') or not info.get('prepared'):kind='first'
         else:kind='ready'
-        self.bannerTitle.setText(self.t(kind+'_title')); self.bannerText.setText(self.t(kind+'_text',version=version,supported=SUPPORTED))
+        self.bannerTitle.setText(self.t('effect_ready' if kind=='ready' else kind+'_title')); self.bannerText.setText(self.t(kind+'_text',version=version,supported=SUPPORTED)); self.bannerText.setVisible(kind not in ('ready','saved','first'))
+        self.bannerTitle.setToolTip(self.bannerText.text())
 
     def refresh(self,reset=False):
         self._refreshing=True; self.info=self.engine.status(); info=self.info
@@ -546,7 +625,7 @@ class Window(QMainWindow):
         else:
             for key,b in self.checks.items():
                 if not info.get('available',{}).get(key):b.setChecked(False)
-        self._refreshing=False; self.palette_changed(); self.update_banner()
+        self._refreshing=False; self.palette_changed(); self.refresh_cursors(); self.update_banner()
 
     def discard(self):
         self.refresh(True)
@@ -622,7 +701,7 @@ class Window(QMainWindow):
 
     def launch(self,argv,preserve_draft=False):
         if self.process is not None:return
-        self.preserved_draft=self.capture_draft() if preserve_draft else None
+        self.operation=argv[0]; self.preserved_draft=self.capture_draft() if preserve_draft else None
         self.result_kind=None; self.result_dir=tempfile.TemporaryDirectory(prefix='pars-motion-result-'); result=Path(self.result_dir.name)/'result.json'; log=Path(self.result_dir.name)/'operation.log'
         env=os.environ.copy(); env['PARS_MOTION_GUI_AUTH']='1'; env['PARS_MOTION_LANG']=self.language; env['SUDO_ASKPASS']=str(Path(__file__).resolve().parent/'askpass')
         try:
@@ -640,11 +719,13 @@ class Window(QMainWindow):
         try:self.last_log=(Path(self.result_dir.name)/'operation.log').read_text(errors='replace')
         except OSError:self.last_log=''
         self.process=None; self.timer.stop(); self.result_dir.cleanup(); self.result_dir=None; self.result_kind='saved' if code==0 else 'failed'
-        self.refresh(code==0)
+        self.refresh(code==0 or self.operation=='all-effects')
         if hasattr(self,'themeCombos'):
             self.refresh_themes()
         if code==0 and self.preserved_draft:self.load_draft(self.preserved_draft)
-        if code!=0:self.error(self.last_log or 'No operation result received.')
+        if code!=0:
+            if self.operation=='all-effects':self.dialog_text(self.t('quick_all'),self.t('quick_partial'),self.last_log or 'No operation result received.')
+            else:self.error(self.last_log or 'No operation result received.')
         self.preserved_draft=None; self.update_banner()
 
     def closeEvent(self,event):

@@ -31,18 +31,25 @@ class GuiTests(unittest.TestCase):
                 self.state=CapsuleState(True,True,value,self.state.startup if value else False,True);return self.state
             def set_startup(self,value):
                 self.state=CapsuleState(True,True,self.state.loaded,value,True);return self.state
-        self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake());self.w.show();self.app.processEvents()
+        self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake());self.w.show();self.app.processEvents()
     def tearDown(self):
         self.w.discard();self.w.close();self.app.processEvents();self.tmp.cleanup()
     def test_capsule_controls(self):
-        self.w.tabs.setCurrentIndex(1);self.app.processEvents()
+        self.w.tabs.setCurrentIndex(0);self.app.processEvents()
         self.assertTrue(self.w.capsuleToggle.isEnabled());self.assertFalse(self.w.capsuleToggle.isChecked())
         self.w.capsuleToggle.click();self.assertTrue(self.w.capsuleToggle.isChecked());self.assertTrue(self.w.capsuleStartup.isEnabled())
         self.w.capsuleStartup.click();self.assertTrue(self.w.capsuleStartup.isChecked())
         self.w.capsuleToggle.click();self.assertFalse(self.w.capsuleStartup.isChecked());self.assertFalse(self.w.capsuleToggle.isChecked())
         self.assertFalse(self.w.draft()['dirty'])
+    def test_shake_and_bulk_controls(self):
+        self.w.shakeToggle.click();self.assertTrue(self.w.shakeToggle.isChecked());self.assertFalse(self.w.capsuleToggle.isChecked())
+        self.w.shakeStartup.click();self.assertTrue(self.w.shakeStartup.isChecked())
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.selectAll.click();launch.assert_called_once_with(['all-effects','on','--yes'])
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.clearAll.click();launch.assert_called_once_with(['all-effects','off','--yes'])
     def test_direct_animation_tab_and_selection(self):
-        self.assertEqual(self.w.tabs.count(),3);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Animasyonlar')
+        self.assertEqual(self.w.tabs.count(),3);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')
     def test_preview_and_palette(self):
         for key,row in self.w.rows.items():

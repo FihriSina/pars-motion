@@ -1,0 +1,46 @@
+from pathlib import Path
+import tempfile
+import unittest
+from pars_motion.bulk import all_effects
+from pars_motion.scroll_cursor import CapsuleState, ScrollCursorError
+from pars_motion.engine import MotionError
+
+class FakeEngine:
+    def __init__(self,home):
+        self.home=Path(home);self.config_dir=self.home/'.config';self.config_dir.mkdir();self.calls=[]
+        self.info={'version':'6.3.6','session':'wayland','features':['folder','clock'],'available':{'folder':True,'wifi':True,'clock':True,'control':False},'prepared':['folder','wifi','clock'],'live':True,'google':True}
+    def status(self):return self.info
+    def apply_live(self,selected,**kw):self.calls.append((selected,kw));self.info.update(features=list(selected),google=bool(kw['google'] and 'clock' in selected))
+
+class Effect:
+    def __init__(self,effect,*,available=True,installed=True,loaded=False,startup=False):self.effect=effect;self.st=CapsuleState(True,available,loaded,startup,installed);self.calls=[];self.reject=False
+    def status(self):return self.st
+    def install(self):self.calls.append('install');self.st=CapsuleState(True,False,False,False,True)
+    def set_loaded(self,enabled):
+        self.calls.append(enabled)
+        if self.reject:raise ScrollCursorError('Refused')
+        self.st=CapsuleState(True,self.st.available,enabled,self.st.startup if enabled else False,True);return self.st
+
+class BulkTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.engine=FakeEngine(self.tmp.name)
+        self.cap=Effect('capsulescroll',loaded=True,startup=True);self.shake=Effect('parsfastshake',loaded=True,startup=True)
+    def test_all_enable_reuses_existing_plugins(self):
+        self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake]),[])
+        self.assertEqual(self.engine.calls,[({'folder','wifi','clock'},{'google':True,'migrate':False})])
+        self.assertEqual(self.cap.calls,[True]);self.assertEqual(self.shake.calls,[True]);self.assertTrue(self.shake.st.startup)
+    def test_disable_all_and_restore_clock_choice(self):
+        self.assertEqual(all_effects(self.engine,False,controllers=[self.cap,self.shake]),[])
+        self.assertEqual(self.engine.calls[0][0],set());self.assertFalse(self.cap.st.startup);self.assertFalse(self.shake.st.loaded)
+        self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake]),[]);self.assertTrue(self.engine.calls[-1][1]['google'])
+    def test_missing_effect_installed_not_forced_loaded(self):
+        self.cap=Effect('capsulescroll',available=False,installed=False)
+        errors=all_effects(self.engine,True,controllers=[self.cap,self.shake])
+        self.assertEqual(self.cap.calls,['install']);self.assertIn('log out',errors[0]);self.assertTrue(self.shake.st.loaded)
+    def test_failure_reported_and_other_effect_continues(self):
+        self.cap.reject=True;self.shake.st=CapsuleState(True,True,False,False,True)
+        self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake]),['capsulescroll: Refused']);self.assertTrue(self.shake.st.loaded)
+    def test_no_mutation_on_unsupported_or_drift(self):
+        self.engine.info['drift']=['changed']
+        with self.assertRaises(MotionError):all_effects(self.engine,True,controllers=[self.cap,self.shake])
+        self.assertEqual(self.engine.calls,[]);self.assertEqual(self.cap.calls,[])

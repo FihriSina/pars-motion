@@ -16,3 +16,7 @@ Google Sans is an optional user-installed font. Its availability is detected wit
 ## Capsule Scroll native component
 
 The independent KWin 6.3.6 effect is bundled as source under `pars_motion/capsule_native/` with its GPL-2.0-or-later license notice. It is built and installed only on explicit request, and links against KWin. The manager remains GPL-3.0-or-later.
+
+## Fast Shake Vector native component
+
+The bundled `pars_motion/shake_native` source is the previously tested GPL-2.0-or-later Fast Shake Vector 0.1.2 component for KWin 6.3.6. A copy of its license is included. The optional asset generator retrieves Material Cursors SVG/config data from the upstream varlesh/material-cursors repository without executing upstream build scripts. Upstream LICENSE/AUTHORS are copied to the generated private cursor set when present. No external cursor art is bundled in this package.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pars-motion"
-version = "0.1.7"
+version = "0.1.8"
 description = "Version-gated, state-aware KDE Plasma panel animation manager"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,4 +21,4 @@ pars-motion = "pars_motion.__main__:main"
 include = ["pars_motion*"]
 
 [tool.setuptools.package-data]
-pars_motion = ["qml/*.qml", "askpass", "capsule_native/*"]
+pars_motion = ["qml/*.qml", "askpass", "capsule_native/*", "shake_native/*"]

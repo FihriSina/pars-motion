@@ -68,7 +68,17 @@ class MotionPreview(QWidget):
             path=QPainterPath(QPointF(*a));path.quadTo(QPointF(*b),QPointF(*c));p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor(color),thick,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawPath(path)
         def col(c,a):q=QColor(c);q.setAlphaF(max(0,min(1,a)));return q
         def clamp(v): return max(0,min(1,v))
-        if key=='folder':
+        if key in ('capsule','shake'):
+            # Illustrative preview, not the live cursor. Same grey and teal capsule.
+            p.save();p.translate(32,32)
+            if key=='shake':p.scale(0.62+z*.55,0.62+z*.55)
+            else:p.setOpacity(1-z);p.scale(1-z*.35,1-z*.15)
+            path=QPainterPath(QPointF(-12,-26));path.lineTo(-12,17);path.lineTo(0,7);path.lineTo(8,23);path.lineTo(15,19);path.lineTo(7,4);path.lineTo(22,-3);path.closeSubpath()
+            p.setPen(QPen(QColor('#192026'),2.6,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin));p.setBrush(QColor('#D7DEE4'));p.drawPath(path);p.restore()
+            if key=='capsule':
+                p.save();p.setOpacity(z);p.setPen(QPen(QColor('#1B1B1D'),2.8));p.setBrush(QColor('#858688'));p.drawRoundedRect(QRectF(20,5,24,54),12,12)
+                rect(25,13+z*6,14,5,2.5,'#00E9D4');p.restore()
+        elif key=='folder':
             path=QPainterPath(QPointF(5,17));path.quadTo(5,11,11,11);path.lineTo(28,11);path.lineTo(35,17);path.lineTo(53,17);path.quadTo(59,17,59,23);path.lineTo(59,52);path.lineTo(5,52);path.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(folder.darker(135));p.drawPath(path)
             rect(13,27-19*z,38,35,4,col('#E2EFEC',min(1,z*3)));p.save();p.setOpacity(min(1,z*3));line([(21,35-19*z),(43,35-19*z)],folder.darker(140),2);line([(21,42-19*z),(38,42-19*z)],folder.darker(140),2);p.restore();rect(4,22+34*.35*z,56,34*(1-.35*z),6,folder)
         elif key=='terminal':

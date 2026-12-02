@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8 — Control Centre / Vector Edition
+
+- Compact visual effects screen, searchable previews and section shortcuts.
+- Fixed bulk install/enable and disable actions for all supported effects.
+- Fast Shake Vector 0.1.2 native source, settings, startup and optional private SVG cursor generation.
+- Reuse existing native plugins; avoid double activation of stock Shake Cursor; verified effect-only reconfiguration.
+- Preserve appearance, panel layout and clock preference across bulk on/off; report partial operations.
+- Move technical explanations to tooltips and maintenance dialogs. Keep the five language catalogs.
+
 ## 0.1.7 — Capsule Scroll Smooth Morph
 
 - Replaced the Firefox-only cursor experiment with native KWin 6.3.6 Wayland controls in Appearance.

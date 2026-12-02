@@ -1,17 +1,17 @@
-# Publishing v0.1.7
+# Publishing v0.1.8
 
 This is an experimental alpha, not a stable or universally compatible KDE release. Validate on a real Plasma 6.3.6 installation before recommending it to other users.
 
 1. Create a GitHub repository (suggested name: `pars-motion`). Upload the contents of this source directory, including hidden files and the license. No account URL or author identity has been assumed.
 2. Review the project name, README, license and upstream notices. Set your real public project maintainer metadata for Debian packages. Build with `PARS_MAINTAINER='Your project name <your-public-email>' bash build-deb.sh`.
 3. Run the automatic tests and the [live KDE checklist](TESTING.md). Fix discovered QML compatibility problems before labeling the release stable.
-4. Create tag `v0.1.7` and mark the GitHub release as a **pre-release**. Attach the source ZIP and optional `.deb`, together with their SHA-256 checksums. Clearly label Plasma 6.3.6 only.
+4. Create tag `v0.1.8` and mark the GitHub release as a **pre-release**. Attach the source ZIP and optional `.deb`, together with their SHA-256 checksums. Clearly label Plasma 6.3.6 only.
 
 Suggested GitHub description: **State-aware KDE Plasma 6 panel animations with a Qt desktop manager, live accent palettes, and reversible QML patches.**
 
 Suggested topics: `kde`, `plasma`, `qml`, `qt6`, `linux`, `pardus`, `animations`, `desktop-customization`.
 
-## v0.1.7 release notes
+## v0.1.8 release notes
 
 - Five interface languages, direct gallery with search, responsive layout, a shared save action, and isolated maintenance tools.
 - Existing QML artwork from v0.1.4 remains unchanged. Prepared modules retain the native icon when disabled. No terminal is launched; graphical authorization is used only for privileged changes.

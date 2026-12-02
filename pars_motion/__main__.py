@@ -8,6 +8,8 @@ from . import patches, i18n
 from .engine import Engine,MotionError
 from .theme_manager import ThemeManager,ThemeError
 from .scroll_cursor import CapsuleController
+from .fast_shake import FastShakeController
+from .bulk import all_effects
 
 
 def features(value):
@@ -45,6 +47,10 @@ def parser():
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     capsule=sub.add_parser('capsule',help='Control the native Capsule Scroll effect'); capsule.add_argument('action',choices=['status','on','off','startup-on','startup-off'])
     cap_install=sub.add_parser('install-capsule',help='Compile and install Capsule Scroll without activating it'); cap_install.add_argument('--yes',action='store_true')
+    shake=sub.add_parser('shake',help='Control Fast Shake Vector'); shake.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings'])
+    shake_install=sub.add_parser('install-shake',help='Compile the Vector effect and optional private SVG assets'); shake_install.add_argument('--yes',action='store_true')
+    vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
+    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -69,7 +75,26 @@ def main(argv=None):
         return gui_main(getattr(args,'lang',None))
     engine=Engine()
     try:
-        if args.command in ('capsule','install-capsule'):
+        if args.command=='all-effects':
+            if not confirm(args,'Apply all compatible Pars Motion effects? Missing native effects may be compiled; panel changes may require authentication.'):return 0
+            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy)
+            if problems:
+                print('Some operations could not be completed:\n'+'\n'.join(problems),file=sys.stderr)
+                return 1
+        elif args.command in ('shake','install-shake','install-shake-vectors'):
+            from dataclasses import asdict
+            controller=FastShakeController(home=engine.home,config_dir=engine.config_dir)
+            if args.command=='install-shake':
+                if confirm(args,'Compile and install Fast Shake Vector, including optional SVG assets?'):controller.install()
+            elif args.command=='install-shake-vectors':
+                if confirm(args,'Download Material Cursors SVG data and build private cursor assets?'):controller.install_vectors()
+            elif args.action=='settings':print(json.dumps(controller.settings(),indent=2))
+            else:
+                action=args.action
+                state=controller.status() if action=='status' else controller.set_loaded(action=='on') if action in ('on','off') else controller.set_startup(action=='startup-on')
+                print(json.dumps(asdict(state),indent=2,ensure_ascii=False))
+                if state.error:return 1
+        elif args.command in ('capsule','install-capsule'):
             from dataclasses import asdict
             controller=CapsuleController(home=engine.home,config_dir=engine.config_dir)
             if args.command=='install-capsule':

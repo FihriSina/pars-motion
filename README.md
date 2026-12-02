@@ -1,6 +1,6 @@
 # Pars Motion
 
-**State-aware animations for your existing KDE panel** · v0.1.7 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.8 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -8,9 +8,13 @@
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-## What's new in v0.1.7
+## What's new in v0.1.8
 
-- **Capsule Scroll – Smooth Morph:** system-wide native KWin effect with a 220 ms cursor transition, a grey capsule and turquoise direction bar. Existing installed effect binaries are reused, not replaced. Independent instant On/Off control and opt-in login activation in Appearance.
+- **Compact Effects screen:** mouse, application, system tray and clock sections; animated previews, search, category shortcuts and fixed bulk buttons. Long explanations are in tooltips or dialogs.
+- **Fast Shake Vector 0.1.2:** reuse the tested native library, or optionally build the bundled exact C++ source and private 256 px SVG-derived Material Cursors set. Dynamic application cursor tracking is preserved. Configure sensitivity, grow/shrink/hold times and magnification in a small dialog. The original KDE Shake Cursor is disabled when needed to prevent conflicts; its previous preference is restored only if Pars Motion changed it.
+- **Install & enable all / Disable all:** operate on compatible panel and native effects, without selecting themes or changing panel layout. Missing compatible native effects are built if possible. A new login may be necessary before a fresh plugin is discoverable. Native login activation remains a separate choice; an existing preference is preserved when enabling and cleared when disabling. Each operation reports partial failures.
+
+- **Capsule Scroll – Smooth Morph:** system-wide native KWin effect with a 220 ms cursor transition, a grey capsule and turquoise direction bar. Existing installed effect binaries are reused, not replaced. Independent instant On/Off control and opt-in login activation under Effects → Mouse & cursor.
 
 - Open directly to the animation gallery. Each card has an independent preview, a clear On/Off control, a description and the saved or pending state.
 - Search and a responsive one/two-column layout; separate Appearance and Maintenance tabs.
@@ -29,7 +33,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.7_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.8_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
@@ -45,7 +49,7 @@ Open **Pars Motion** from the application menu. The manager does not patch Plasm
 The **Appearance** page discovers installed options and lets you choose each layer independently:
 
 - **Icon theme:** Tela (KDE Store #1279924). The original Dolphin, Konsole and System Settings application icons remain visible; Pars Motion adds small animation overlays on top rather than replacing the theme artwork.
-- **Cursor theme:** Material Cursors (KDE Store #1346778). Capsule Scroll – Smooth Morph is now a native system-wide KWin 6.3.6 Wayland effect, controlled from Appearance. Existing installations are detected and reused. No cursor theme files are changed.
+- **Cursor theme:** Material Cursors (KDE Store #1346778). Capsule Scroll – Smooth Morph is now a native system-wide KWin 6.3.6 Wayland effect, controlled from Effects → Mouse & cursor. Existing installations are detected and reused. No cursor theme files are changed.
 - **Window decoration:** the supplied KDE Store item #2132516. Its title could not be independently verified in the build environment, so the app preserves the exact link and lists installed Aurorae decorations after refresh.
 - **Plasma style:** Ant-Dark (KDE Store #1464321).
 - **Qt application style:** Darkly, when its Qt style plugin is installed.
@@ -58,7 +62,7 @@ The animation accent can follow KDE automatically or use a custom HEX color and 
 
 ## Capsule Scroll
 
-Open Appearance → Capsule Scroll. Switch On to load the existing effect, test scrolling in applications, then optionally enable startup. Switch Off to unload it and clear the startup preference. The control is independent of the panel Save/Undo workflow. If the library is missing, the optional install action builds the bundled C++ source using `kwin-dev` matching `kwin-wayland`, `qt6-base-dev`, Qt6 Quick development headers, `extra-cmake-modules`, `libepoxy-dev`, CMake and a C++ compiler. It writes only a user plugin and a Plasma environment script, refuses to overwrite existing installations, and may require logging out and back in before KWin discovers it. No automatic activation on app update. Disable the effect before a KWin upgrade or removal of the manager.
+Open Effects → Mouse & cursor → Capsule Scroll. Switch On to load the existing effect, test scrolling in applications, then optionally enable startup. Switch Off to unload it and clear the startup preference. The control is independent of the panel Save/Undo workflow. If the library is missing, the optional install action builds the bundled C++ source using `kwin-dev` matching `kwin-wayland`, `qt6-base-dev`, Qt6 Quick development headers, `extra-cmake-modules`, `libepoxy-dev`, CMake and a C++ compiler. It writes only a user plugin and a Plasma environment script, refuses to overwrite existing installations, and may require logging out and back in before KWin discovers it. No automatic activation on app update. Disable the effect before a KWin upgrade or removal of the manager.
 
 ## Maintenance (optional)
 
@@ -94,6 +98,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.7:** 81 automated headless tests passed; seven Qt smoke tests were skipped because PyQt6 was unavailable in the build environment. The language catalog and placeholder coverage, draft-state logic, reversible transactions, palette undo, and source package integrity were checked. The actual GUI and KDE/QML rendering were not run in this environment. Use [the live checklist](docs/TESTING.md) before publishing as stable.
+**Validation for v0.1.8:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.

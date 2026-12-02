@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Name": "Pars Fast Shake",
+        "Description": "Vector-backed live cursor magnification",
+        "Icon": "input-mouse",
+        "Category": "Accessibility",
+        "EnabledByDefault": false,
+        "License": "GPL-2.0-or-later",
+        "Version": "0.1.2"
+    }
+}

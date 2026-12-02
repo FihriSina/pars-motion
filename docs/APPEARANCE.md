@@ -32,7 +32,7 @@ Graphite GTK build requirements include GTK 3.20+, `gnome-themes-extra`, the Mur
 
 ## Cursor scroll indicator
 
-Material Cursors remains the base cursor theme. Capsule Scroll Smooth Morph uses the native KWin 6.3.6 Wayland effect, not an ordinary application hook. Appearance controls detect existing effects, verify their loaded state over D-Bus, and enable/disable them without rewriting the cursor theme. Login activation is separate and opt-in. The capsule retains the approved grey/turquoise design and 220 ms transition. Disable it before upgrading KWin. The optional local build is separate from installing the app.
+Material Cursors remains the base cursor theme. Capsule Scroll Smooth Morph uses the native KWin 6.3.6 Wayland effect, not an ordinary application hook. Effects controls detect existing effects, verify their loaded state over D-Bus, and enable/disable them without rewriting the cursor theme. Login activation is separate and opt-in. The capsule retains the approved grey/turquoise design and 220 ms transition. Disable it before upgrading KWin. The optional local build is separate from installing the app.
 
 ## User-level and privileged operations
 

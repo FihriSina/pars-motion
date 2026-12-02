@@ -1,14 +1,23 @@
 # Pars Motion
 
-**Mevcut KDE paneli için animasyon yöneticisi** · v0.1.7 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.8 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
 
-## v0.1.7 yenilikleri
+## v0.1.8 yenilikleri
 
-- **Capsule Scroll – Smooth Morph:** KWin 6.3.6 Wayland sistem geneli efekti, 220 ms geçiş, gri kapsül ve turkuaz yön çizgisi. Görünüm bölümünde anında Aç/Kapat ve isteğe bağlı oturum açılışı kontrolü. Mevcut eklenti değiştirilmez.
+- **Efektler:** Fare ve imleç, uygulamalar, sistem tepsisi ve saat için küçük önizlemeli kartlar; arama, bölüm kısayolları ve sabit toplu işlem düğmeleri. Açıklamalar araç ipuçlarında.
+- **Fast Shake Vector 0.1.2:** Kurulu çalışan eklentiye dokunulmaz. Eksikse paket içindeki C++ kaynaklarıyla kurulabilir. Material Cursors için özel 256 px SVG tabanlı görseller hazırlanabilir; uygulamaya göre imleç şekli değişimi korunur. Ayarlar penceresinde sallama eşiği, büyüme/küçülme süresi, büyük kalma süresi ve büyütme oranı düzenlenir.
+- **Tümünü kur ve aç / Tümünü kapat:** Uyumlu panel ve imleç efektleri birlikte yönetilir. Tema ve panel yerleşimi değişmez. Eksik yerel eklenti derlenebilir; ilk kurulumda yeniden giriş gerekebilir. Yeni yerel efektlerde oturum açılışı ayrıca seçilir; var olan başlangıç tercihleri korunur, toplu kapatma bunları kapatır. Kısmi hatalar bildirilir.
+
+### Günlük kullanım
+
+Uygulamayı aç. Efektler sekmesinde imleç kartlarındaki anahtarlar anında çalışır. Panel kartlarındaki seçimler için **Paneli uygula** düğmesine bas. Bütün uyumlu efektleri birlikte kullanmak için üstteki **Tümünü kur ve aç** düğmesini seç. Ayarlar ve görünüm birbirinden ayrıdır. Yeni yerel kurulumdan sonra gerekirse oturumu kapatıp aç ve yeniden etkinleştir. Kurulu Vector eklentisi ve özel görseller güncelleme sırasında yeniden kurulmaz.
+
+
+- **Capsule Scroll – Smooth Morph:** KWin 6.3.6 Wayland sistem geneli efekti, 220 ms geçiş, gri kapsül ve turkuaz yön çizgisi. Efektler bölümünde anında Aç/Kapat ve isteğe bağlı oturum açılışı kontrolü. Mevcut eklenti değiştirilmez.
 
 - Açılışta doğrudan animasyon kartları gösterilir. Her kartın kendi önizlemesi, kısa açıklaması, Açık/Kapalı düğmesi ve kayıtlı/bekleyen durum bilgisi vardır.
 - Arama, pencere genişliğine uyarlanan bir veya iki sütun ve üç bölüm: **Animasyonlar, Görünüm, Bakım**.
@@ -27,7 +36,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.7_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.8_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.
@@ -38,12 +47,12 @@ Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulama
 2. **Görünüm:** Beş klasör renginden birini veya Otomatik'i seç. Google Sans Regular 11 pt kuruluysa saat için seçilebilir. Diğer animasyon katmanları KDE vurgu rengini veya Görünüm bölümünde seçtiğin özel rengi kullanır.
 3. **Animasyonları kur / Değişiklikleri kaydet:** İlk kurulumda uygun yerleşik modüller birlikte hazırlanır; grafiksel yönetici izni ve Plasma yeniden başlatması gerekebilir. Hazırlanmış modüllerde sonraki aç/kapat, renk ve font seçimleri yaklaşık 2,5 saniyede yansır; parola istemez. İncele düğmesi kesin planı gösterir. Yeni bir modül, QML güncellemesi veya açıkça seçilen panel düzeni değişikliği ayrıca izin/yeniden başlatma gerektirebilir.
 
-## Görünüm temaları (v0.1.7)
+## Görünüm temaları (v0.1.8)
 
 Görünüm bölümünde kurulu seçenekler otomatik listelenir; simge teması, imleç, pencere dekorasyonu, Plasma biçemi, Qt uygulama biçemi ve GTK teması ayrı ayrı seçilebilir. Önerilen profil:
 
 - Simge teması: **Tela** (KDE Store #1279924)
-- İmleç: **Material Cursors** (KDE Store #1346778); Capsule Scroll – Smooth Morph, KWin 6.3.6 Wayland için sistem geneli kaydırma efektidir. Görünüm sekmesinden yönetilir; kurulu eklenti yeniden kullanılmaktadır.
+- İmleç: **Material Cursors** (KDE Store #1346778); Capsule Scroll – Smooth Morph, KWin 6.3.6 Wayland için sistem geneli kaydırma efektidir. Efektler sekmesinden yönetilir; kurulu eklenti yeniden kullanılmaktadır.
 - Pencere dekorasyonu: kullanıcının seçtiği KDE Store #2132516 bağlantısı
 - Plasma biçemi: Ant-Dark Plasma biçemi (KDE Store #1464321)
 - Qt uygulama biçemi: **Darkly** (kurulu Qt biçemleri arasından seçilir)
@@ -57,7 +66,7 @@ Pars Motion, Dolphin ve Sistem Ayarları'nın asıl uygulama simgelerini seçili
 
 ## Capsule Scroll
 
-Görünüm → Capsule Scroll kartından Açık/Kapalı seç. Test ettikten sonra istersen oturum açılışında etkinleştir. Kapatınca otomatik başlangıç da kapatılır. Bu özellik panel Kaydet/Geri Al işlemlerinden bağımsızdır. Kurulu eklenti bulunursa yeniden derleme yapılmaz. Yeni kurulumda isteğe bağlı Kur düğmesi, eşleşen `kwin-dev`, `qt6-base-dev`, Qt6 Quick geliştirme başlıkları, `extra-cmake-modules`, `libepoxy-dev`, CMake ve C++ derleyicisi ile paket içindeki kaynağı derler. Kullanıcı hesabına kurar, otomatik etkinleştirmez; yeniden giriş gerekebilir. KWin yükseltmesinden veya yöneticiyi kaldırmadan önce efekti kapat.
+Efektler → Fare ve imleç → Capsule Scroll kartından Açık/Kapalı seç. Test ettikten sonra istersen oturum açılışında etkinleştir. Kapatınca otomatik başlangıç da kapatılır. Bu özellik panel Kaydet/Geri Al işlemlerinden bağımsızdır. Kurulu eklenti bulunursa yeniden derleme yapılmaz. Yeni kurulumda isteğe bağlı Kur düğmesi, eşleşen `kwin-dev`, `qt6-base-dev`, Qt6 Quick geliştirme başlıkları, `extra-cmake-modules`, `libepoxy-dev`, CMake ve C++ derleyicisi ile paket içindeki kaynağı derler. Kullanıcı hesabına kurar, otomatik etkinleştirmez; yeniden giriş gerekebilir. KWin yükseltmesinden veya yöneticiyi kaldırmadan önce efekti kapat.
 
 ## Bakım
 

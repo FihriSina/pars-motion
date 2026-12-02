@@ -66,3 +66,13 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - Save a color only; Undo should restore the previous color without touching QML files or restarting Plasma.
 - Select a missing optional component; installation must not be allowed. Search, filter, and clear selection without changing the actual panel until Save.
 - Test Cancel in the graphical authorization dialog and verify the user preferences and backups remain intact.
+
+## 0.1.8 integration checklist
+
+- Update an existing 0.1.7 app without replacing the installed `capsulescroll.so` or `parsfastshake.so`.
+- Both native cards reflect actual D-Bus state on first launch; startup checkboxes reflect kwinrc.
+- Switch both effects on; scroll while the pointer is magnified; verify one cursor, live shape tracking, and return to normal.
+- Change Fast Shake settings and verify only that effect is reconfigured. Confirm the approved Vector artwork is unchanged.
+- Use Install & enable all, then Disable all. Verify available panel effects and both native states; check that the panel layout and selected themes remain unchanged. If a fresh plugin is not discovered, log in again and retry.
+- Test category navigation, search and keyboard focus at 720×520 and 1110×810 in all five languages.
+- New native plugins remain disabled at login until the user explicitly enables startup.

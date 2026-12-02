@@ -25,6 +25,9 @@ class CapsuleState:
     error: str = ''
 
 class CapsuleController:
+    effect = EFFECT
+    native_dir = "capsule_native"
+    env_name = "pars-capsule-scroll.sh"
     def __init__(self, home=None, config_dir=None, runner=None, env=None):
         self.home = Path(home or Path.home())
         self.config = Path(config_dir or os.environ.get('XDG_CONFIG_HOME', self.home/'.config'))
@@ -56,18 +59,18 @@ class CapsuleController:
         return self.home/'.local/lib'/multiarch/'qt6/plugins'
 
     def plugin_path(self):
-        return self.plugin_root()/'kwin/effects/plugins/capsulescroll.so'
+        return self.plugin_root()/'kwin/effects/plugins'/f'{self.effect}.so'
 
     def read_startup(self):
-        return self.command('kreadconfig6','--file',self.config/'kwinrc','--group','Plugins','--key',KEY,'--default','false').lower() == 'true'
+        return self.command('kreadconfig6','--file',self.config/'kwinrc','--group','Plugins','--key',self.effect+'Enabled','--default','false').lower() == 'true'
 
     def write_startup(self, enabled):
-        self.command('kwriteconfig6','--file',self.config/'kwinrc','--group','Plugins','--key',KEY,'true' if enabled else 'false')
+        self.command('kwriteconfig6','--file',self.config/'kwinrc','--group','Plugins','--key',self.effect+'Enabled','true' if enabled else 'false')
         if self.read_startup() != enabled:
             raise ScrollCursorError('KWin startup preference could not be verified.')
 
     def loaded(self):
-        value = self.dbus('isEffectLoaded',EFFECT).lower()
+        value = self.dbus('isEffectLoaded',self.effect).lower()
         if value not in ('true','false'):
             raise ScrollCursorError('Unexpected KWin loaded-state response: '+value)
         return value == 'true'
@@ -80,7 +83,7 @@ class CapsuleController:
             # Do not query an X11 compositor or try to load any library on refresh.
             if not compatible:
                 return CapsuleState(startup=startup)
-            available = EFFECT in self.dbus('listOfEffects').split()
+            available = self.effect in self.dbus('listOfEffects').split()
             loaded = self.loaded() if available else False
             installed = available or self.plugin_path().is_file()
             return CapsuleState(compatible,available,loaded,startup,installed)
@@ -91,26 +94,26 @@ class CapsuleController:
         state = self.status()
         if enabled:
             if state.error or not state.compatible or not state.available:
-                raise ScrollCursorError(state.error or 'Capsule Scroll requires a discovered KWin 6.3.6 Wayland effect.')
+                raise ScrollCursorError(state.error or f'{self.effect} requires a discovered KWin 6.3.6 Wayland effect.')
             if not state.loaded:
-                if self.dbus('loadEffect',EFFECT).lower() != 'true' or not self.loaded():
-                    raise ScrollCursorError('KWin refused to load Capsule Scroll.')
+                if self.dbus('loadEffect',self.effect).lower() != 'true' or not self.loaded():
+                    raise ScrollCursorError(f'KWin refused to load {self.effect}.')
         else:
             # Clear persistence even if the current compositor is unavailable.
             self.write_startup(False)
             if state.error:
                 raise ScrollCursorError('Startup disabled; current runtime state could not be confirmed: '+state.error)
             if state.loaded:
-                self.dbus('unloadEffect',EFFECT)
+                self.dbus('unloadEffect',self.effect)
                 if self.loaded():
-                    raise ScrollCursorError('KWin still reports Capsule Scroll as loaded.')
+                    raise ScrollCursorError(f'KWin still reports {self.effect} as loaded.')
         return self.status()
 
     def set_startup(self, enabled):
         if enabled:
             state = self.status()
             if state.error or not state.compatible or not state.available or not state.loaded:
-                raise ScrollCursorError(state.error or 'Enable and test Capsule Scroll before enabling startup.')
+                raise ScrollCursorError(state.error or f'Enable and test {self.effect} before enabling startup.')
         self.write_startup(enabled)
         return self.status()
 
@@ -131,19 +134,19 @@ class CapsuleController:
             raise ScrollCursorError('kwin-dev and kwin-wayland package versions must match.')
         root = self.plugin_root()
         plugin = self.plugin_path()
-        envfile = self.config/'plasma-workspace/env/pars-capsule-scroll.sh'
+        envfile = self.config/'plasma-workspace/env'/self.env_name
         # Preserve the exact same plugin-path convention used by the independent setup.
         import shlex
         envtext = 'export QT_PLUGIN_PATH='+shlex.quote(str(root))+'${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}\n'
         if envfile.exists() and envfile.read_text().strip() != envtext.strip():
             raise ScrollCursorError('An existing Capsule Scroll environment file differs. It was not modified.')
-        source = Path(__file__).resolve().parent/'capsule_native'
+        source = Path(__file__).resolve().parent/self.native_dir
         with tempfile.TemporaryDirectory(prefix='pars-capsule-build-') as tmp:
             build = Path(tmp)/'build'
-            print('Configuring Capsule Scroll (KWin 6.3.6)...',flush=True)
+            print(f'Configuring {self.effect} (KWin 6.3.6)...',flush=True)
             print(self.command('cmake','-S',source,'-B',build,'-DCMAKE_BUILD_TYPE=Release','-DQT_NO_CREATE_VERSIONLESS_TARGETS=ON',timeout=120),flush=True)
             print(self.command('cmake','--build',build,'--parallel','2',timeout=600),flush=True)
-            candidates = list(build.rglob('capsulescroll.so'))
+            candidates = list(build.rglob(self.effect+'.so'))
             if len(candidates)!=1:
                 raise ScrollCursorError('Expected exactly one compiled effect library.')
             if 'not found' in self.command('ldd',candidates[0]):
@@ -167,4 +170,4 @@ class CapsuleController:
                 raise
             finally:
                 staged.unlink(missing_ok=True)
-        print('Capsule Scroll installed but not enabled. Log out and back in before loading it.')
+        print(f'{self.effect} installed but not enabled. Log out and back in if KWin does not discover it.')
