@@ -14,14 +14,17 @@ Qt6 GUI / CLI
 
 | File | Responsibility |
 |---|---|
-| `pars_motion/gui.py` | QtWidgets frontend, Turkish/English labels, illustrative preview and Konsole-based authorization |
+| `pars_motion/gui.py` | Five-page QtWidgets frontend, Turkish/English controls, staged selection, review, recovery |
+| `pars_motion/ui_model.py` | Pure presentation status and feature metadata |
+| `pars_motion/preview.py` | Independent non-system Qt animation previews |
+| `pars_motion/gui_runner.py` | Atomic completion result from the actual terminal command |
 | `pars_motion/__main__.py` | CLI commands and explicit confirmation |
 | `pars_motion/patches.py` | Pure, version-specific QML transformations; selected modules and fixed target allowlist |
 | `pars_motion/engine.py` | Baselines, SHA-256 drift detection, transaction snapshots, pending recovery, restore and undo |
-| `pars_motion/panel.py` | Narrow panel config edits for pinning and known legacy widget removal |
+| `pars_motion/panel.py` | Narrow panel config edits for optional pinning, legacy widget removal and experimental tray configuration |
 | `pars_motion/qml/` | Reusable artwork, model-level state, accent/palette polling and clock digits |
 
-Task animations use the existing KDE task model rather than process-name polling. The state is owned by each task manager so window/launcher delegate replacement need not reset the animation. Tray patches preserve the installed native compact click/keyboard handlers; audio retains the original MouseArea and wheel handling. The network overlay is used only for an ordinary connected wireless icon and a valid active-network signal percentage. Clipboard observes change notifications only. The clock falls back to the original label when its format or available space is unsuitable.
+Task animations use the existing KDE task model rather than process-name polling. The state is owned by each task manager so window/launcher delegate replacement need not reset the animation. Tray patches preserve the installed native compact click/keyboard handlers; audio retains the original MouseArea and wheel handling. The network overlay is used only for an ordinary connected wireless icon and a valid active-network signal percentage. Clipboard observes the existing applet popup expanded state only, not the clipboard data or history model. The clock falls back to the original label when its format or available space is unsuitable.
 
 Configuration: `pars-motionrc`, group `Folder`, key `Palette`. QML reads that setting and the KDE custom accent through local `kreadconfig6` commands. Wi-Fi reads cached active-network strength via NetworkManager, every 2.5 seconds while visible. No service listens on the network; no cloud dependency is involved. The optional existing Control Station is patched at user scope. All standard KDE QML patches are system-scope.
 

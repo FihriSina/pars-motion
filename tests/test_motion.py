@@ -167,15 +167,15 @@ class PatchTests(unittest.TestCase):
         t=patches.compact_patch(COMPACT)
         self.assertIn('onClicked: plasmoidItem.expanded = true',t)
         self.assertIn('visible: !parsArt.useCustom || !parsArt.ready',t)
-    def test_clipboard_top_row_observation_and_drawing(self):
+    def test_clipboard_follows_popup_state_and_does_not_read_contents(self):
         t=patches.tray_patch('Item {\n    id: main\n}\n','clipboard')
-        self.assertIn('parsCopyModel: historyModel',t)
+        self.assertIn('parsPopupOpen: main.expanded',t)
+        self.assertIn('popupOpen: defaultCompactRepresentation.parsPopupOpen',patches.compact_patch(COMPACT))
         qml=patches.qml('ParsMotionTray.qml').decode()
-        for marker in ['if (first === 0)', 'destinationRow === 0', 'topLeft.row === 0', 'PARS_CLIPBOARD_V3', 'readonly property real artScale', 'history stack metaphor']:
+        for marker in ['PARS_CLIPBOARD_V4', 'readonly property real artScale', 'mode === "copy" && popupOpen ? 1 : 0', 'Behavior on copyProgress']:
             self.assertIn(marker,qml)
-        self.assertNotIn('onCurrentTextChanged()',qml)
-        self.assertNotIn('copyModel.currentText',qml)
-        self.assertNotIn('copyModel.data(',qml)
+        for forbidden in ['onCurrentTextChanged()', 'copyModel', 'onRowsInserted', 'onDataChanged', 'historyModel', 'var reveal=']:
+            self.assertNotIn(forbidden,qml)
     def test_volume_retains_wheel(self):
         t=patches.tray_patch(SOUND,'sound');self.assertIn('onWheel: wheel => {}',t);self.assertIn('PreferredDevice.sink.volume',t)
     def test_existing_custom_representation_refused(self):
@@ -229,6 +229,24 @@ class TransactionTests(unittest.TestCase):
         panel=self.e.panel.read_text()
         self.assertIn('shownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.clipboard,pardus-updater',panel)
         self.assertIn('scaleIconsToFit=true',panel)
+    def test_status_tracks_managed_empty_and_undo(self):
+        before=self.e.status();self.assertFalse(before['managed']);self.assertFalse(before['undo_available'])
+        self.e.apply({'folder'});info=self.e.status();self.assertTrue(info['managed']);self.assertTrue(info['undo_available']);self.assertFalse(info['last_panel_changed'])
+        self.e.restore();info=self.e.status();self.assertTrue(info['managed']);self.assertEqual(info['features'],[]);self.assertTrue(info['undo_available'])
+    def test_status_tracks_layout_snapshot(self):
+        self.e.apply({'wifi'},arrange_tray=True)
+        self.assertTrue(self.e.status()['last_panel_changed'])
+    def test_layout_is_reread_after_shell_stops(self):
+        real=self.e.service
+        def service(action):
+            real(action)
+            if action=='stop':atomic(self.e.panel,self.e.panel.read_bytes()+b'\n[LatePanelSetting]\nkeep=true\n')
+        self.e.service=service
+        self.e.apply({'wifi'},arrange_tray=True)
+        self.assertIn('[LatePanelSetting]\nkeep=true',self.e.panel.read_text())
+    def test_missing_launcher_defaults_refused(self):
+        (self.e.system/'org.kde.plasma.taskmanager/contents/config/main.xml').unlink()
+        with self.assertRaisesRegex(MotionError,'Cannot verify'):self.e.layout_plan(False)
     def test_reapply_subset_restores_disabled(self):
         self.e.apply({'folder','sound'})
         self.e.apply({'folder'})

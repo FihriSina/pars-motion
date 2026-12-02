@@ -1,0 +1,55 @@
+"""Presentation state shared by the GUI and headless tests."""
+from . import patches
+
+# English and Turkish: short labels, followed by a description of the real effect.
+FEATURES = {
+    'folder': ('Dolphin', 'Dolphin', 'The folder opens and a document rises when Dolphin starts; both reverse when its last window closes.', 'Dolphin açılınca klasör kapağı açılır ve belge yükselir. Son pencere kapanınca eski haline döner.'),
+    'terminal': ('Konsole', 'Konsole', 'An accent-colored cursor slides into the terminal icon when Konsole opens.', 'Terminal açıldığında simgedeki imleç kayarak belirir; kapanınca kaybolur.'),
+    'settings': ('System Settings', 'Sistem Ayarları', 'Soft Gear: a metallic gear rotates and takes the system accent while the application is open.', 'Soft Gear: uygulama açılınca metalik dişli döner ve sistemin vurgu rengini alır.'),
+    'hover': ('Task icon motion', 'Uygulama simgesi hareketi', 'Existing task icons lift and enlarge slightly on hover, and shrink on press.', 'Görev yöneticisindeki simgeler fareyle üzerine gelince hafifçe büyür, tıklanınca küçülür.'),
+    'control': ('Control Station', 'Control Station', 'The switches slide when the existing optional Control Station widget opens or closes.', 'Mevcut Control Station aracı açılıp kapanırken kontrol anahtarları kayar. Araç ayrıca kurulu olmalıdır.'),
+    'wifi': ('Wi-Fi signal', 'Wi-Fi sinyali', 'Four signal levels follow the active wireless connection. Other network states retain the original icon.', 'Dört sinyal kademesi gerçek kablosuz bağlantıyı takip eder. Diğer ağ durumlarında özgün simge korunur.'),
+    'sound': ('Volume', 'Ses seviyesi', 'Three waves respond to the output volume. Muting reveals the silent-state icon; wheel and middle-click controls remain.', 'Üç ses dalgası gerçek ses seviyesine göre değişir. Sessiz mod gösterilir; fare tekerleği ve orta tıklama korunur.'),
+    'bluetooth': ('Bluetooth', 'Bluetooth', 'The icon gains accent color and two dots when a device connects; the color fades when it disconnects.', 'Cihaz bağlanınca simge renklenir ve iki nokta belirir. Bağlantı kesildiğinde renk geri çekilir.'),
+    'clipboard': ('Clipboard history', 'Pano geçmişi', 'The document stack opens and takes the accent color when the history popup opens. Closing the popup reverses the motion; opening never copies anything.', 'Pano geçmişi açılınca belge katmanları ayrılır ve renklenir; pencere kapanınca toparlanır. Simgeye tıklamak kopyalama yapmaz.'),
+    'clock': ('Digital clock', 'Dijital saat', 'Only changed digits roll in a horizontal hour-and-minute clock. Optional Google Sans Regular, 11 pt.', 'Yatay saat-dakika gösteriminde yalnızca değişen rakamlar kayar. İsteğe bağlı Google Sans Regular 11 pt.')
+}
+GROUPS = {
+    'apps': ('folder','terminal','settings','hover','control'),
+    'tray': ('wifi','sound','bluetooth','clipboard'),
+    'appearance': ('clock',),
+}
+
+
+def initial_selection(info):
+    """An existing empty installation is different from a first launch."""
+    available = {key for key in patches.FEATURES if info.get('available', {}).get(key)}
+    if info.get('managed') or info.get('features'):
+        return available.intersection(info.get('features', ()))
+    return available
+
+
+def legacy_affects(key, info):
+    sources = info.get('legacy', ())
+    if key in patches.TASK_FEATURES:
+        return any(p.startswith('system/'+patches.TASK) for p in sources)
+    if key in patches.TRAY:
+        return any(p.startswith('system/'+patches.TRAY[key]+'/') for p in sources)
+    prefix = 'system/'+patches.CLOCK if key=='clock' else 'user/'+patches.CONTROL
+    return any(p.startswith(prefix) for p in sources)
+
+
+def feature_status(key, info, selected):
+    """Do not confuse selected, managed, detected-legacy, and missing features."""
+    if not info.get('available', {}).get(key):
+        return 'unavailable'
+    if key in info.get('features', ()):
+        return 'installed' if key in selected else 'remove'
+    if legacy_affects(key, info):
+        return 'legacy_selected' if key in selected else 'legacy'
+    return 'selected' if key in selected else 'off'
+
+
+def changes(info, selected):
+    installed = set(info.get('features', ()))
+    return set(selected)-installed, installed-set(selected), set(selected)&installed

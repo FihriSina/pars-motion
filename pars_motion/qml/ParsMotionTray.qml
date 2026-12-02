@@ -10,7 +10,7 @@ Item {
     property bool muted: false
     property bool bluetoothConnected: false
     property bool bluetoothEnabled: true
-    property var copyModel: null
+    property bool popupOpen: false
     property bool initialized: false
     property bool ready: false
     property real wifiSignal: -1
@@ -21,7 +21,7 @@ Item {
     property real muteProgress: muted || volume <= 0 ? 1 : 0
     property real btProgress: bluetoothConnected && bluetoothEnabled ? 1 : 0
     property real btPower: bluetoothEnabled ? 1 : 0
-    property real copyProgress: 0
+    property real copyProgress: mode === "copy" && popupOpen ? 1 : 0
     readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.08 : 1
     ParsMotionPrefs { id:prefs }
     Behavior on wifiLevel { NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
@@ -29,6 +29,7 @@ Item {
     Behavior on muteProgress { NumberAnimation {duration:prefs.duration(280)} }
     Behavior on btProgress { NumberAnimation {duration:prefs.duration(420);easing.type:Easing.InOutCubic} }
     Behavior on btPower { NumberAnimation {duration:prefs.duration(300)} }
+    Behavior on copyProgress { NumberAnimation {duration:prefs.duration(art.popupOpen ? 340 : 300);easing.type:Easing.InOutCubic} }
     onWifiLevelChanged: canvas.requestPaint()
     onSoundLevelChanged: canvas.requestPaint()
     onMuteProgressChanged: canvas.requestPaint()
@@ -59,38 +60,7 @@ Item {
         }
     }
     Timer {interval:2500;repeat:true;running:art.visible&&art.mode==="wifi";triggeredOnStart:true;onTriggered:art.readWifi()}
-    // Observe top-row changes only. Never read or store clipboard contents.
-    // KDE 6.3.6 emits currentTextChanged for other history changes too.
-    function queueCopy() {
-        if (mode === "copy" && initialized)
-            copyDelay.restart()
-    }
-    Connections {
-        target: art.mode === "copy" ? art.copyModel : null
-        function onRowsInserted(parent, first, last) {
-            if (first === 0) art.queueCopy()
-        }
-        function onRowsMoved(sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow) {
-            if (destinationRow === 0 || sourceStart === 0) art.queueCopy()
-        }
-        function onDataChanged(topLeft, bottomRight, roles) {
-            if (topLeft.row === 0) art.queueCopy()
-        }
-    }
-    Timer {
-        id: copyDelay
-        interval: 50
-        onTriggered: {
-            if (art.initialized && art.copyModel && art.copyModel.count > 0 && art.visible)
-                copyAnimation.restart()
-        }
-    }
-    SequentialAnimation {
-        id: copyAnimation
-        NumberAnimation { target: art; property: "copyProgress"; to: 1; duration: prefs.duration(280); easing.type: Easing.InOutCubic }
-        PauseAnimation { duration: prefs.duration(520) }
-        NumberAnimation { target: art; property: "copyProgress"; to: 0; duration: prefs.duration(380); easing.type: Easing.InOutCubic }
-    }
+    // Follow the clipboard applet popup state, not clipboard data or history events.
     Component.onCompleted:initialized=true
     Canvas {
         id:canvas;anchors.centerIn:parent;width:Math.min(parent.width,parent.height);height:width
@@ -136,15 +106,15 @@ Item {
                 c.fillStyle=ink;c.beginPath();c.arc(12,32,2.6*art.btProgress,0,2*Math.PI);c.fill()
                 c.beginPath();c.arc(52,32,2.6*art.btProgress,0,2*Math.PI);c.fill()
             }else if(art.mode==="copy"){
-                // PARS_CLIPBOARD_V3: history stack metaphor, not instant-copy confirmation.
+                // PARS_CLIPBOARD_V4: unfold the document stack while history is open.
                 var p=clamp(art.copyProgress)
                 c.globalAlpha=1
                 c.fillStyle="#647480";c.strokeStyle="#A7B4BE";c.lineWidth=1.2
-                rounded(11+2.2*p,10+2.4*p,30,36,6);c.fill();c.stroke()
+                rounded(11-4*p,10+2*p,30,36,6);c.fill();c.stroke()
                 c.fillStyle=Qt.tint("#AAB7C0",Qt.rgba(ink.r,ink.g,ink.b,.14+.14*p))
-                rounded(16+1.2*p,13+1.2*p,31,37,6);c.fill();c.stroke()
-                var fx=20-2.8*p,fy=16-4.2*p
-                c.fillStyle=Qt.tint("#D3DBE1",Qt.rgba(ink.r,ink.g,ink.b,.26+.34*p))
+                rounded(16-p,13+2*p,31,37,6);c.fill();c.stroke()
+                var fx=20+4*p,fy=16-3*p
+                c.fillStyle=Qt.tint("#D3DBE1",Qt.rgba(ink.r,ink.g,ink.b,.10+.55*p))
                 rounded(fx,fy,31,37,6);c.fill();c.stroke()
                 c.fillStyle="#EFF4F7";c.globalAlpha=.88
                 rounded(fx+9,fy-4,13,7,2.8);c.fill()

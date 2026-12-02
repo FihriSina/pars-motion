@@ -199,7 +199,14 @@ class Engine:
             data=self.load();drift=[]
             for key,rec in data['files'].items():
                 if sha(self.read_target(key))!=rec['installed_sha']:drift.append(key)
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data['features'],'google':data.get('google',False),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
+            name=data.get('last_transaction',''); undo_available=False; last_panel_changed=False
+            if re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}',name):
+                try:
+                    transaction=json.loads((self.state/'transactions'/name/'transaction.json').read_text())
+                    undo_available=transaction.get('transaction')==name
+                    last_panel_changed=bool(transaction.get('panel'))
+                except (OSError,ValueError):pass
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data['features'],'managed':self.manifest.is_file(),'installed_version':data.get('version'),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('google',False),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
         except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'pending':self.pending.exists()}
     def palette(self):
         try:
@@ -240,7 +247,7 @@ class Engine:
     def panel_plan(self,migrate,*,pin=False,arrange_tray=False):
         if not pin and not arrange_tray:return None,b'',[]
         if not self.panel.is_file() or self.panel.is_symlink():raise MotionError('Panel configuration not found or is symlinked.')
-        default=''
+        default=None
         if pin:
             # Read the installed default instead of inventing launcher entries.
             default_file=self.system/'org.kde.plasma.taskmanager/contents/config/main.xml'
@@ -280,7 +287,7 @@ class Engine:
         changes=plan.changed
         # Validate panel edits while the shell is still up; re-read after it is stopped.
         panel_edit=pin or arrange_tray
-        panel_plan=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray) if panel_edit else None
+        if panel_edit:self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray)
         if not changes and not panel_edit:return 'No file changes needed.'
         self.auth(changes)
         tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
@@ -301,8 +308,9 @@ class Engine:
         stopped=False
         try:
             self.service('stop');stopped=True
-            if panel_edit and panel_plan is not None:
-                before,new,notes=panel_plan
+            if panel_edit:
+                # Plasma may flush changed settings during shutdown. Never apply stale data.
+                before,new,notes=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray)
                 if before!=new:
                     atomic(tx/'panel.before',before);atomic(tx/'panel.after',new)
                     journal['panel']=True

@@ -57,7 +57,8 @@ def compact_patch(text: str) -> str:
     property string parsMode: ""
     property bool parsBtConnected: false
     property bool parsBtEnabled: true
-    property var parsCopyModel: null''', 'Default compact id')
+    property bool parsPopupOpen: false
+''', 'Default compact id')
     return replace_once(text, '    source: Plasmoid.icon || "plasma"\n    active: mouseArea.containsMouse', '''    Kirigami.Icon {
         anchors.fill: parent
         source: Plasmoid.icon || "plasma"
@@ -71,7 +72,7 @@ def compact_patch(text: str) -> str:
         networkIcon: String(Plasmoid.icon)
         bluetoothConnected: defaultCompactRepresentation.parsBtConnected
         bluetoothEnabled: defaultCompactRepresentation.parsBtEnabled
-        copyModel: defaultCompactRepresentation.parsCopyModel
+        popupOpen: defaultCompactRepresentation.parsPopupOpen
     }''', 'Default compact artwork')
 
 def tray_patch(text: str, mode: str) -> str:
@@ -99,7 +100,7 @@ def tray_patch(text: str, mode: str) -> str:
     root, name, extra = {
         'wifi':('mainWindow','wifi',''),
         'bluetooth':('root','bt','        parsBtConnected: BluezQt.Manager.connectedDevices.length > 0\n        parsBtEnabled: BluezQt.Manager.bluetoothOperational\n'),
-        'clipboard':('main','copy','        parsCopyModel: historyModel\n'),
+        'clipboard':('main','copy','        parsPopupOpen: main.expanded\n'),
     }[mode]
     marker=f'    id: {root}\n'
     return replace_once(text,marker,marker+f'\n    // PARS_MOTION_PATCH\n    compactRepresentation: ParsMotionCompact {{\n        plasmoidItem: {root}\n        parsMode: "{name}"\n{extra}    }}\n',mode)

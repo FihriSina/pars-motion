@@ -30,7 +30,7 @@ def parser():
         a.add_argument('--no-google',action='store_true',help='Retain existing clock font')
         a.add_argument('--migrate-legacy',action='store_true',help='Use known backups from earlier manual scripts')
         a.add_argument('--pin-settings',action='store_true',help='Pin System Settings to a single identifiable existing task manager')
-        a.add_argument('--arrange-tray',action='store_true',help='Reorder visible tray items to Wi-Fi, Audio, Bluetooth, Clipboard')
+        a.add_argument('--arrange-tray',action='store_true',help='Experimental preferred tray configuration and scale-to-fit; Plasma controls final order')
         if name=='apply':a.add_argument('--yes',action='store_true')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')

@@ -169,6 +169,6 @@ def arrange_system_tray(text: str, preferred: tuple[str,...]=TRAY_PREFERRED) -> 
     _put_group(sections,groups,header,section)
     notes=[]
     if changed:
-        notes.append('System tray order prepared as Wi-Fi → Audio → Bluetooth → Clipboard; other visible items remain after them.')
+        notes.append('Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.')
         notes.append('System tray icons set to scale-to-fit and left-to-right ordering.')
     return ''.join(sections),notes
