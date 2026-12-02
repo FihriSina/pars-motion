@@ -1,0 +1,233 @@
+"""Pure Python and simulated-filesystem tests; no Plasma or sudo required."""
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from pars_motion import patches
+from pars_motion.engine import Engine, MotionError, atomic, sha
+from pars_motion.panel import pin_settings
+
+TASK = '''import QtQuick
+Item {
+    id: task
+    TapHandler { id: leftTapHandler }
+    Item {
+        Kirigami.Icon {
+            id: icon
+
+            anchors.fill: parent
+
+            active: task.highlighted
+            enabled: true
+
+            source: model.decoration
+        }
+    }
+}
+'''
+MAIN = '''import QtQuick
+Item {
+    id: tasks
+    property var tasksModel: Item { id: tasksModel }
+}
+'''
+COMPACT = '''import QtQuick
+Kirigami.Icon {
+    id: defaultCompactRepresentation
+    property var plasmoidItem
+    source: Plasmoid.icon || "plasma"
+    active: mouseArea.containsMouse
+    MouseArea { id: mouseArea; onClicked: plasmoidItem.expanded = true }
+}
+'''
+SOUND = '''Item {
+    id: main
+    MouseArea {
+        onWheel: wheel => {}
+        Kirigami.Icon {
+            anchors.fill: parent
+            source: plasmoid.icon
+            active: parent.containsMouse
+        }
+    }
+}
+'''
+CLOCK = '''MouseArea {
+    id: main
+    Item {
+        Grid {
+            PlasmaComponents.Label {
+                id: timeLabel
+                text: "12:00"
+            }
+        }
+    }
+    PlasmaComponents.Label {
+        id: fontHelper
+        font.family: "Original"
+        font.weight: Font.Bold
+        font.italic: true
+        font.pixelSize: 20
+    }
+}
+'''
+CONTROL = '''Item {
+    id: compactRep
+    RowLayout {
+        Kirigami.Icon {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            source: useCustomButtonImage ? Plasmoid.configuration.customButtonImage : Plasmoid.configuration.icon
+            smooth: true
+            MouseArea { onClicked: root.expanded = !root.expanded }
+        }
+    }
+}
+'''
+PANEL = '''[Containments][1]
+plugin=org.kde.panel
+
+[Containments][1][Applets][8]
+plugin=org.kde.plasma.icontasks
+
+[Containments][1][Applets][8][Configuration][General]
+launchers=applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop
+fill=false
+
+[Containments][1][Applets][9]
+plugin=local.animated.systemsettings
+
+[Containments][1][Applets][9][Configuration]
+custom=keep-in-backup
+
+[Containments][1][Applets][10]
+plugin=luisbocanegra.panel.colorizer
+
+[Containments][1][General]
+AppletOrder=8;9;10
+
+[Containments][99]
+plugin=org.kde.plasma.folder
+'''
+
+class FakeEngine(Engine):
+    def __init__(self,root):
+        super().__init__(home=root/'home',system=root/'sys',state=root/'state',config_dir=root/'config',local=root/'local',compact=root/'compact.qml')
+        self.fail_on=None;self.active=True
+        self.home.mkdir();self.compact.write_text(COMPACT)
+        files={'system/'+patches.TASK+'Task.qml':TASK,'system/'+patches.TASK+'main.qml':MAIN,
+               'system/'+patches.CLOCK+'DigitalClock.qml':CLOCK,'user/'+patches.CONTROL+'CompactRepresentation.qml':CONTROL}
+        for mode,plugin in patches.TRAY.items():
+            files['system/'+plugin+'/contents/ui/main.qml']=SOUND if mode=='sound' else 'Item {\n    id: '+{'wifi':'mainWindow','bluetooth':'root','clipboard':'main'}[mode]+'\n}\n'
+        for key,value in files.items():atomic(self.target(key),value.encode())
+        atomic(self.panel,PANEL.encode())
+        atomic(self.system/'org.kde.plasma.taskmanager/contents/config/main.xml',b'<kcfg><group><entry name="launchers"><default>applications:systemsettings.desktop,preferred://browser</default></entry></group></kcfg>')
+    def version(self):return '6.3.6'
+    def available(self):return dict.fromkeys(patches.FEATURES,True)
+    def google_available(self):return True
+    def auth(self,keys):pass
+    def check_session(self):pass
+    def service(self,action):self.active=action!='stop'
+    def verify_logs(self,changes,require_gear=False):pass
+    def write_target(self,key,data,staged):
+        if self.fail_on==key:
+            self.fail_on=None
+            raise MotionError('Injected write failure')
+        path=self.target(key)
+        if data is None:path.unlink(missing_ok=True)
+        else:atomic(path,data)
+
+class PatchTests(unittest.TestCase):
+    def test_task_anchors(self):
+        t,m=patches.task_patch(TASK,MAIN,{'folder','hover'})
+        self.assertIn('ParsMotionTask',t);self.assertIn('id: leftTapHandler',t)
+        self.assertIn('folderEnabled: true',m);self.assertIn('settingsEnabled: false',m)
+    def test_wrong_anchor_aborts(self):
+        with self.assertRaises(patches.PatchError):patches.task_patch(TASK.replace('source: model.decoration','source: other'),MAIN,{'folder'})
+    def test_multiple_anchors_abort(self):
+        with self.assertRaises(patches.PatchError):patches.task_patch(TASK+TASK,MAIN,{'folder'})
+    def test_compact_retains_click_handler(self):
+        t=patches.compact_patch(COMPACT)
+        self.assertIn('onClicked: plasmoidItem.expanded = true',t)
+        self.assertIn('visible: !parsArt.useCustom || !parsArt.ready',t)
+    def test_volume_retains_wheel(self):
+        t=patches.tray_patch(SOUND,'sound');self.assertIn('onWheel: wheel => {}',t);self.assertIn('PreferredDevice.sink.volume',t)
+    def test_existing_custom_representation_refused(self):
+        with self.assertRaises(patches.PatchError):patches.tray_patch('Item {\n    id: root\n    compactRepresentation: Item {}\n}','bluetooth')
+    def test_clock_font_optional(self):
+        self.assertIn('font.family: "Google Sans"',patches.clock_patch(CLOCK,True))
+        self.assertIn('font.family: "Original"',patches.clock_patch(CLOCK,False))
+    def test_control_retains_click_and_custom_image(self):
+        t=patches.control_patch(CONTROL);self.assertIn('root.expanded = !root.expanded',t);self.assertIn('visible: compactRep.useCustomButtonImage',t)
+    def test_panel_pinning_and_legacy_removal(self):
+        out,notes=pin_settings(PANEL,remove_legacy=True)
+        self.assertIn('launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop',out)
+        self.assertIn('fill=false',out);self.assertIn('AppletOrder=8;10',out)
+        self.assertIn('luisbocanegra.panel.colorizer',out);self.assertNotIn('[Applets][9]',out);self.assertTrue(notes)
+    def test_pin_idempotent(self):
+        once,_=pin_settings(PANEL,remove_legacy=True);twice,_=pin_settings(once,remove_legacy=True);self.assertEqual(once,twice)
+    def test_multiple_panels_without_target_refused(self):
+        text=PANEL.replace('plugin=local.animated.systemsettings','plugin=some.other.widget')+'\n[Containments][2]\nplugin=org.kde.panel\n[Containments][2][Applets][20]\nplugin=org.kde.plasma.icontasks\n'
+        with self.assertRaises(patches.PatchError):pin_settings(text)
+
+class TransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name);self.e=FakeEngine(self.root)
+        self.system_call=patch('pars_motion.engine.run',return_value=SimpleNamespace(returncode=0,stdout='active\n',stderr='')).start()
+        self.sleep=patch('pars_motion.engine.time.sleep').start()
+        self.uid=patch('pars_motion.engine.os.geteuid',return_value=1000).start()
+    def tearDown(self):patch.stopall();self.temp.cleanup()
+    def test_dry_run_all_does_not_write(self):
+        key='system/'+patches.TASK+'Task.qml';before=self.e.read_target(key)
+        plan=self.e.plan(set(patches.FEATURES))
+        self.assertEqual(len(plan.changed),27);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
+        self.assertTrue(set(plan.desired)<=patches.allowed_keys())
+    def test_apply_and_restore(self):
+        source={k:self.e.read_target(k) for k in self.e.source_keys()}
+        self.e.apply(set(patches.FEATURES),pin=True,migrate=True)
+        self.assertTrue(self.e.active);self.assertFalse(self.e.pending.exists());self.assertIn('settings',self.e.load()['features']);self.assertNotIn('local.animated.systemsettings',self.e.panel.read_text())
+        self.e.restore()
+        for k,v in source.items():self.assertEqual(self.e.read_target(k),v)
+        self.assertEqual(self.e.load()['files'],{});self.assertTrue(self.e.active)
+        self.assertIn('applications:systemsettings.desktop',self.e.panel.read_text())
+    def test_reapply_subset_restores_disabled(self):
+        self.e.apply({'folder','sound'})
+        self.e.apply({'folder'})
+        self.assertEqual(self.e.read_target('system/'+patches.TRAY['sound']+'/contents/ui/main.qml'),SOUND.encode())
+        self.assertEqual(self.e.load()['features'],['folder'])
+    def test_external_drift_refused(self):
+        self.e.apply({'folder'});key='system/'+patches.TASK+'Task.qml';atomic(self.e.target(key),b'externally changed')
+        with self.assertRaisesRegex(MotionError,'changed outside'):self.e.plan({'folder','terminal'})
+        self.assertEqual(self.e.read_target(key),b'externally changed')
+    def test_rollback_on_write_failure(self):
+        self.e.fail_on='system/'+patches.TASK+'main.qml';before={k:self.e.read_target(k) for k in self.e.source_keys()}
+        with self.assertRaisesRegex(MotionError,'Injected write failure'):self.e.apply({'folder','settings'},pin=True)
+        self.assertTrue(self.e.active);self.assertFalse(self.e.pending.exists());self.assertFalse(self.e.manifest.exists());self.assertEqual(self.e.panel.read_text(),PANEL)
+        for k,v in before.items():self.assertEqual(self.e.read_target(k),v)
+    def test_legacy_migration_requires_opt_in_and_backup(self):
+        key='system/'+patches.TASK+'Task.qml';main='system/'+patches.TASK+'main.qml'
+        atomic(self.e.target(key),(TASK+'// PARS_SOFT_GEAR\n').encode());atomic(self.e.target(main),(MAIN+'// PARS_DOCK_V7\n').encode())
+        with self.assertRaisesRegex(MotionError,'migration'):self.e.plan({'folder'})
+        with self.assertRaisesRegex(MotionError,'No original legacy backup'):self.e.plan({'folder'},migrate=True)
+        d=self.e.home/'KDE-Dock-Fix-test';d.mkdir();(d/'Task.qml.original').write_text(TASK);(d/'main.qml.original').write_text(MAIN)
+        self.e.apply({'folder'},migrate=True);self.e.restore();self.assertEqual(self.e.read_target(key),TASK.encode())
+    def test_undo_restores_previous_working_state(self):
+        self.e.apply({'folder'});key='system/'+patches.TASK+'main.qml';before=self.e.read_target(key)
+        self.e.apply({'folder','settings'});self.e.undo();self.assertEqual(self.e.load()['features'],['folder']);self.assertEqual(self.e.read_target(key),before)
+    def test_local_override_refused(self):
+        (self.e.local/'org.kde.plasma.icontasks').mkdir(parents=True)
+        with self.assertRaisesRegex(MotionError,'local override'):self.e.plan({'folder'})
+    def test_target_allowlist_and_symlink(self):
+        with self.assertRaises(MotionError):self.e.target('system/../../etc/passwd')
+        key='system/'+patches.TASK+'Task.qml';p=self.e.target(key);p.unlink();p.symlink_to(self.e.compact)
+        with self.assertRaisesRegex(MotionError,'Symlinked'):self.e.target(key)
+    def test_missing_google_font_fallback(self):
+        with patch.object(self.e,'google_available',return_value=False):p=self.e.plan({'clock'},google=True)
+        self.assertFalse(p.google);self.assertTrue(any('not installed' in n for n in p.notes))
+    def test_backup_checksum_refused(self):
+        self.e.apply({'folder'});key='system/'+patches.TASK+'Task.qml';atomic(self.e.state/'base'/key,b'bad')
+        with self.assertRaisesRegex(MotionError,'Backup checksum mismatch'):self.e.plan({'folder'})
+
+if __name__=='__main__':unittest.main()

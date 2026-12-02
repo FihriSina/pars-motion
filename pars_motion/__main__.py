@@ -1,0 +1,88 @@
+"""Command line and graphical entry points."""
+from __future__ import annotations
+import argparse
+import json
+import sys
+from . import __version__
+from . import patches
+from .engine import Engine,MotionError
+
+
+def features(value):
+    items=set(x.strip() for x in value.split(',') if x.strip())
+    if not items<=set(patches.FEATURES):raise argparse.ArgumentTypeError('Unknown feature: '+', '.join(items-set(patches.FEATURES)))
+    return items
+
+def confirm(args,message):
+    if getattr(args,'yes',False):return True
+    if not sys.stdin.isatty():raise MotionError('Use --yes only after reviewing the plan.')
+    return input(message+' [y/N] ').strip().lower() in ('y','yes','e','evet')
+
+def parser():
+    p=argparse.ArgumentParser(prog='pars-motion',description='Pars Motion — KDE Plasma 6.3.6 animation manager')
+    p.add_argument('--version',action='version',version=__version__)
+    sub=p.add_subparsers(dest='command')
+    gui=sub.add_parser('gui',help='Launch the graphical manager');gui.add_argument('--lang',choices=['tr','en'])
+    status=sub.add_parser('status',help='Read installed components and checksums');status.add_argument('--json',action='store_true')
+    for name in ('plan','apply'):
+        a=sub.add_parser(name,help='Preview source changes' if name=='plan' else 'Apply selected animations')
+        a.add_argument('--features',type=features,required=True,help='Comma-separated feature IDs: '+','.join(patches.FEATURES))
+        a.add_argument('--no-google',action='store_true',help='Retain existing clock font')
+        a.add_argument('--migrate-legacy',action='store_true',help='Use known backups from earlier manual scripts')
+        a.add_argument('--pin-settings',action='store_true',help='Pin System Settings to a single identifiable existing task manager')
+        if name=='apply':a.add_argument('--yes',action='store_true')
+    for name in ('restore','recover','undo'):
+        a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
+        if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
+    pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES))
+    return p
+
+def show_plan(engine,args):
+    plan=engine.plan(args.features,google=not args.no_google,migrate=args.migrate_legacy)
+    print('Plasma:',engine.version(),'| supported:', '6.3.6')
+    print('Selected:',', '.join(sorted(plan.selected)) or '(none)')
+    for key,value in sorted(plan.changed.items()):print(('Remove' if value is None else 'Create' if plan.before[key] is None else 'Modify')+': '+key)
+    if args.pin_settings and 'settings' in plan.selected:
+        _,_,notes=engine.layout_plan(args.migrate_legacy)
+        for note in notes:print(note)
+    for note in plan.notes:print(note)
+    print(f'{len(plan.changed)} QML file changes. Dry run: no files modified.')
+    return plan
+
+def main(argv=None):
+    args=parser().parse_args(argv)
+    if args.command in (None,'gui'):
+        try:from .gui import main as gui_main
+        except ImportError as e:
+            print('Qt GUI requires PyQt6 (Debian/Pardus: sudo apt install python3-pyqt6).',file=sys.stderr);return 2
+        return gui_main(getattr(args,'lang',None))
+    engine=Engine()
+    try:
+        if args.command=='status':
+            info=engine.status()
+            print(json.dumps(info,indent=2,ensure_ascii=False) if args.json else '\n'.join(f'{k}: {v}' for k,v in info.items()))
+        elif args.command=='palette':
+            if args.value:engine.set_palette(args.value)
+            print('Folder palette:',engine.palette())
+        elif args.command=='plan':show_plan(engine,args)
+        elif args.command=='apply':
+            show_plan(engine,args)
+            if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
+            print('Completed:',engine.apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings))
+        elif args.command=='restore':
+            if not confirm(args,'Restore managed QML files? Existing panel layout and pinned apps will be retained.'):return 0
+            print('Completed:',engine.restore())
+        elif args.command=='recover':
+            if not confirm(args,'Recover the interrupted transaction?'):return 0
+            print(engine.recover(args.restore_panel))
+        elif args.command=='undo':
+            if not confirm(args,'Undo the latest successful transaction?'):return 0
+            print(engine.undo(args.restore_panel))
+        return 0
+    except (MotionError,OSError,ValueError,KeyError,RuntimeError) as e:
+        print('Pars Motion:',e,file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print('\nCancelled. If needed, run pars-motion recover.',file=sys.stderr);return 130
+
+if __name__=='__main__':raise SystemExit(main())

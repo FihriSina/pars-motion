@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasma5support as Plasma5Support
+
+Item {
+    id: prefs
+    property bool readPalette: false
+    property string palette: "auto"
+    property color customAccent: "transparent"
+    property bool customValid: false
+    readonly property color accent: customValid ? customAccent : Kirigami.Theme.highlightColor
+    readonly property string accentCommand: "kreadconfig6 --file kdeglobals --group General --key AccentColor"
+    readonly property string paletteCommand: "kreadconfig6 --file pars-motionrc --group Folder --key Palette --default auto"
+    function duration(ms) {
+        // Respect the user's global reduced-motion / animation-speed setting.
+        return Math.max(0, Math.round(ms * Kirigami.Units.longDuration / 200))
+    }
+    function chooseColor(c, mode) {
+        var colors = {teal:"#00BFAE", nord:"#81A1C1", green:"#A3BE8C", blue:"#38A9DB", grey:"#9CA3AF"}
+        if (["teal","nord","green","blue","grey"].indexOf(mode) >= 0)
+            return colors[mode]
+        var h = c.hsvHue * 360, s = c.hsvSaturation
+        if (s < 0.18 || h < 0) return colors.grey
+        if (h >= 65 && h < 155) return colors.green
+        if (h >= 155 && h < 190) return colors.teal
+        if (h >= 190 && h < 260) return s < 0.52 ? colors.nord : colors.blue
+        return colors.grey
+    }
+    property color folderColor: chooseColor(accent, palette)
+    Behavior on folderColor { ColorAnimation { duration: prefs.duration(320); easing.type: Easing.InOutCubic } }
+    function refresh() {
+        if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
+        if (readPalette && !reader.connectedSources.includes(paletteCommand)) reader.connectSource(paletteCommand)
+    }
+    Plasma5Support.DataSource {
+        id: reader
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName, data) {
+            var output = String(data.stdout || "").trim()
+            if (sourceName === prefs.paletteCommand) {
+                prefs.palette = output.toLowerCase()
+            } else if (sourceName === prefs.accentCommand) {
+                var rgb = output.split(",")
+                if (/^#[0-9a-fA-F]{6}$/.test(output)) {
+                    prefs.customAccent = output; prefs.customValid = true
+                } else if (rgb.length >= 3 && rgb.slice(0,3).every(function(v) {return /^\d+$/.test(v.trim()) && Number(v) <= 255}) && !(rgb.length === 4 && Number(rgb[3]) === 0)) {
+                    prefs.customAccent = Qt.rgba(Number(rgb[0])/255, Number(rgb[1])/255, Number(rgb[2])/255, 1)
+                    prefs.customValid = true
+                } else {
+                    prefs.customValid = false
+                }
+            }
+            disconnectSource(sourceName)
+        }
+    }
+    Timer { interval: 2500; running: prefs.visible; repeat: true; triggeredOnStart: true; onTriggered: prefs.refresh() }
+}

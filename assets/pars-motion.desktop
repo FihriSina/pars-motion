@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Pars Motion
+GenericName=Plasma animation manager
+GenericName[tr]=Plasma animasyon yöneticisi
+Comment=Manage state-aware KDE panel animations
+Comment[tr]=KDE panel animasyonlarını yönet
+Exec=pars-motion gui
+Icon=pars-motion
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;
+StartupNotify=true

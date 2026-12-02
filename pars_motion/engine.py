@@ -1,0 +1,386 @@
+"""Version-gated, reversible patch transactions; no root GUI or network access."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from pathlib import Path
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import uuid
+from . import __version__
+from . import patches
+from .panel import pin_settings
+
+SERVICE='plasma-plasmashell.service'
+SUPPORTED='6.3.6'
+LEGACY=re.compile(r'PARS_DOCK_V[2-8]|PARS_SOFT_GEAR|PARS_DYNAMIC_TRAY_V1|smoothDockEnabled|PARS_FOLDER_STATE_V6|AccentPanelIcon')
+
+class MotionError(RuntimeError): pass
+
+
+def sha(data: bytes|None) -> str|None:
+    return hashlib.sha256(data).hexdigest() if data is not None else None
+
+
+def atomic(path:Path,data:bytes):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent,prefix='.pars-',delete=False) as f:
+        tmp=Path(f.name)
+        try:
+            f.write(data);f.flush();os.fsync(f.fileno())
+            if path.exists(): os.chmod(tmp,path.stat().st_mode&0o777)
+            os.replace(tmp,path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def run(args, *, check=True, capture=True, timeout=30):
+    try:
+        result=subprocess.run([str(a) for a in args],text=True,stdout=subprocess.PIPE if capture else None,stderr=subprocess.PIPE if capture else None,timeout=timeout,check=False)
+    except (OSError,subprocess.TimeoutExpired) as e:
+        raise MotionError(f'{args[0]}: {e}') from e
+    if check and result.returncode:
+        raise MotionError(f'{args[0]} exited {result.returncode}: {(result.stderr or result.stdout or "").strip()}')
+    return result
+
+@dataclass
+class Plan:
+    selected:set[str]
+    desired:dict[str,bytes|None]
+    before:dict[str,bytes|None]
+    bases:dict[str,bytes|None]
+    google:bool=False
+    notes:list[str]=field(default_factory=list)
+    @property
+    def changed(self): return {k:v for k,v in self.desired.items() if v!=self.before[k]}
+
+class Engine:
+    def __init__(self,home:Path|None=None,system:Path|None=None,state:Path|None=None,config_dir:Path|None=None,local:Path|None=None,compact:Path|None=None):
+        self.home=home or Path.home()
+        self.system=system or Path('/usr/share/plasma/plasmoids')
+        self.local=local or Path(os.environ.get('XDG_DATA_HOME',str(self.home/'.local/share')))/'plasma/plasmoids'
+        self.config_dir=config_dir or Path(os.environ.get('XDG_CONFIG_HOME',str(self.home/'.config')))
+        self.state=state or Path(os.environ.get('XDG_STATE_HOME',str(self.home/'.local/state')))/'pars-motion'
+        self.compact=compact or Path('/usr/share/plasma/shells/org.kde.plasma.desktop/contents/applet/DefaultCompactRepresentation.qml')
+        self.panel=self.config_dir/'plasma-org.kde.plasma.desktop-appletsrc'
+        self.manifest=self.state/'manifest.json';self.pending=self.state/'pending.json'
+    def target(self,key:str)->Path:
+        if key not in patches.allowed_keys(): raise MotionError('Unexpected target path: '+key)
+        scope,rel=key.split('/',1);root=self.system if scope=='system' else self.local
+        target=root/rel
+        # Never write through a symlink or through a symlinked package subdirectory.
+        if target.is_symlink() or any(p.is_symlink() for p in target.parents if p!=root.parent and p.is_relative_to(root)):
+            raise MotionError('Symlinked package path is unsupported: '+str(target))
+        return target
+    def read_target(self,key):
+        p=self.target(key)
+        if p.exists() and not p.is_file(): raise MotionError('Not a regular file: '+str(p))
+        return p.read_bytes() if p.is_file() else None
+    def version(self):
+        if not shutil.which('plasmashell'): return 'not found'
+        try:
+            out=run(['plasmashell','--version'],check=False,timeout=6).stdout
+            m=re.search(r'\b\d+\.\d+\.\d+\b',out or '')
+            return m.group(0) if m else 'unknown'
+        except MotionError: return 'unknown'
+    def google_available(self):
+        if not shutil.which('fc-match'):return False
+        try:return run(['fc-match','-f','%{family}|%{style}','Google Sans:style=Regular'],check=False,timeout=6).stdout.split('|',1)[0].strip()=='Google Sans'
+        except MotionError:return False
+    def available(self):
+        out={f:(self.system/patches.TASK/'Task.qml').is_file() for f in patches.TASK_FEATURES}
+        for k,p in patches.TRAY.items():out[k]=(self.system/p/'contents/ui/main.qml').is_file() and (k!='wifi' or bool(shutil.which('nmcli')))
+        out['clock']=(self.system/patches.CLOCK/'DigitalClock.qml').is_file()
+        out['control']=(self.local/patches.CONTROL/'CompactRepresentation.qml').is_file()
+        return out
+    def load(self):
+        if not self.manifest.exists():return {'schema':1,'files':{},'features':[],'google':False}
+        try: data=json.loads(self.manifest.read_text())
+        except (ValueError,OSError) as e:raise MotionError('Manifest is unreadable; do not modify system files manually.') from e
+        if data.get('schema')!=1 or not isinstance(data.get('files'),dict):raise MotionError('Unknown manifest version.')
+        for key in data['files']: self.target(key)
+        return data
+    def base_bytes(self,key,record):
+        if record['base_sha'] is None:return None
+        path=self.state/'base'/key
+        if not path.is_file():raise MotionError('Missing backup for '+key)
+        data=path.read_bytes()
+        if sha(data)!=record['base_sha']:raise MotionError('Backup checksum mismatch: '+key)
+        return data
+    def source_keys(self):
+        return ['system/'+patches.TASK+'Task.qml','system/'+patches.TASK+'main.qml']+['system/'+p+'/contents/ui/main.qml' for p in patches.TRAY.values()]+['system/'+patches.CLOCK+'DigitalClock.qml','user/'+patches.CONTROL+'CompactRepresentation.qml']
+    def legacy_sources(self):
+        found=[]
+        for key in self.source_keys():
+            data=self.read_target(key)
+            if data and LEGACY.search(data.decode('utf-8',errors='replace')):found.append(key)
+        return found
+    def legacy_backup(self,key):
+        scope,rel=key.split('/',1);name=Path(rel).name;candidates=[]
+        if rel.startswith(patches.TASK):
+            for d in self.home.glob('KDE-Dock-Fix-*'):candidates.append(d/(name+'.original'))
+        elif scope=='system':
+            for d in self.home.glob('KDE-DynamicTray-Yedek-*'):candidates.append(d/'original'/rel)
+        else:
+            for d in self.home.glob('KDE-Animasyon-Yedek-*'):
+                candidates.extend(d.rglob('CompactRepresentation.qml'))
+        valid=sorted((p for p in candidates if p.is_file() and not p.is_symlink()),key=lambda p:p.stat().st_mtime)
+        for p in valid:
+            data=p.read_bytes();text=data.decode('utf-8',errors='replace')
+            if not LEGACY.search(text) and patches.MARK not in text:
+                return data,p
+        raise MotionError('No original legacy backup for '+key+'. Run the old rollback script or deselect this component.')
+    def check_session(self):
+        if os.geteuid()==0:raise MotionError('Do not run Pars Motion as root. Launch it as your desktop user.')
+        if self.version()!=SUPPORTED:raise MotionError(f'Only Plasma {SUPPORTED} is accepted by this release. Detected: {self.version()}.')
+        for cmd in ('sudo','systemctl','kreadconfig6','kwriteconfig6'):
+            if not shutil.which(cmd):raise MotionError('Required command missing: '+cmd)
+        if run(['systemctl','--user','show',SERVICE,'-p','LoadState','--value'],check=False).stdout.strip()!='loaded':raise MotionError('The Plasma user systemd service is not available.')
+    def check_overrides(self,selected):
+        plugins=set()
+        if selected & patches.TASK_FEATURES:plugins.update(('org.kde.plasma.taskmanager','org.kde.plasma.icontasks'))
+        plugins.update(p for k,p in patches.TRAY.items() if k in selected)
+        if 'clock' in selected:plugins.add('org.kde.plasma.digitalclock')
+        for plugin in sorted(plugins):
+            if (self.local/plugin).exists():raise MotionError('A local override would shadow the system patch: '+plugin)
+    def plan(self,selected:set[str],*,google:bool=True,migrate:bool=False)->Plan:
+        if not selected <= set(patches.FEATURES):raise MotionError('Unknown animation selection.')
+        if self.pending.exists():raise MotionError('An interrupted transaction exists. Run pars-motion recover first.')
+        data=self.load();records=data['files'];notes=[];bases={};before={}
+        self.check_overrides(selected)
+        available=self.available()
+        missing=sorted(f for f in selected if not available[f])
+        if missing:raise MotionError('Unavailable components: '+', '.join(missing))
+        for key,rec in records.items():
+            current=self.read_target(key)
+            if sha(current)!=rec['installed_sha']:
+                raise MotionError('A managed file changed outside Pars Motion (possibly a KDE upgrade): '+key+'. Refusing to overwrite it.')
+            before[key]=current;bases[key]=self.base_bytes(key,rec)
+        def baseline(key):
+            if key in bases:return bases[key]
+            current=self.read_target(key);before[key]=current
+            if current and LEGACY.search(current.decode('utf-8',errors='replace')):
+                if not migrate:raise MotionError('Earlier hand-installed animation detected: '+key+'. Enable legacy migration.')
+                base,path=self.legacy_backup(key);notes.append('Legacy baseline: '+str(path));bases[key]=base
+            else:
+                if current and patches.MARK in current.decode('utf-8',errors='replace'):
+                    raise MotionError('Managed patch without matching manifest: '+key)
+                bases[key]=current
+            return bases[key]
+        def read(key):
+            val=baseline(key)
+            if val is None:raise MotionError('Missing source: '+key)
+            return val.decode('utf-8')
+        use_google=bool(google and 'clock' in selected and self.google_available())
+        if google and 'clock' in selected and not use_google:notes.append('Google Sans not installed: retain the existing clock font.')
+        try:
+            desired=patches.build(selected,read,lambda:self.compact.read_text(),use_google)
+        except (patches.PatchError,OSError,UnicodeError,ValueError) as e:raise MotionError(str(e)) from e
+        for key in list(desired):
+            if key not in bases:
+                original=baseline(key)
+                if original is not None and key not in records:
+                    raise MotionError('New component filename already exists: '+key)
+        # Restore disabled managed modules. Legacy modules not selected remain untouched.
+        for key in records:
+            if key not in desired:desired[key]=bases[key]
+        if migrate:
+            unused=[k for k in self.legacy_sources() if k not in desired]
+            if unused:notes.append('Unselected legacy components remain as before: '+', '.join(unused))
+        return Plan(selected,desired,before,bases,use_google,notes)
+    def status(self):
+        try:
+            data=self.load();drift=[]
+            for key,rec in data['files'].items():
+                if sha(self.read_target(key))!=rec['installed_sha']:drift.append(key)
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data['features'],'google':data.get('google',False),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
+        except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'pending':self.pending.exists()}
+    def palette(self):
+        try:
+            if shutil.which('kreadconfig6'):
+                val=run(['kreadconfig6','--file','pars-motionrc','--group','Folder','--key','Palette','--default','auto'],check=False,timeout=6).stdout.strip().lower()
+                if val in patches.PALETTES:return val
+        except MotionError:pass
+        return 'auto'
+    def set_palette(self,value):
+        if value not in patches.PALETTES:raise MotionError('Unknown palette.')
+        run(['kwriteconfig6','--file','pars-motionrc','--group','Folder','--key','Palette',value])
+    @contextmanager
+    def lock(self):
+        self.state.mkdir(parents=True,exist_ok=True,mode=0o700)
+        with (self.state/'lock').open('a') as f:
+            try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise MotionError('Another Pars Motion operation is running.')
+            yield
+    def write_target(self,key,data,staged):
+        target=self.target(key)
+        if not target.parent.is_dir():raise MotionError('Target directory missing: '+str(target.parent))
+        if key.startswith('system/'):
+            if data is None:run(['sudo','-n','rm','-f','--',target],capture=False)
+            else:
+                # Install to a sibling temporary file and atomically rename it.
+                temporary=target.with_name('.'+target.name+'.pars-'+uuid.uuid4().hex)
+                try:
+                    run(['sudo','-n','install','-m','0644','--',staged,temporary],capture=False)
+                    run(['sudo','-n','mv','-T','--',temporary,target],capture=False)
+                finally:
+                    if temporary.exists():run(['sudo','-n','rm','-f','--',temporary],capture=False)
+        elif data is None:target.unlink(missing_ok=True)
+        else:atomic(target,data)
+        if sha(self.read_target(key))!=sha(data):raise MotionError('Write verification failed: '+key)
+    def service(self,action):run(['systemctl','--user',action,SERVICE],capture=True,timeout=30)
+    def auth(self,keys):
+        if any(k.startswith('system/') for k in keys):run(['sudo','-v'],capture=False,timeout=180)
+    def layout_plan(self,migrate):
+        if not self.panel.is_file() or self.panel.is_symlink():raise MotionError('Panel configuration not found or is symlinked.')
+        # Read the installed default instead of inventing launcher entries.
+        default_file=self.system/'org.kde.plasma.taskmanager/contents/config/main.xml'
+        default=None
+        if default_file.is_file():
+            import xml.etree.ElementTree as ET
+            try:
+                tree=ET.parse(default_file)
+                for elem in tree.iter():
+                    if elem.tag.split('}')[-1]=='entry' and elem.get('name')=='launchers':
+                        default=next((x.text or '' for x in elem if x.tag.split('}')[-1]=='default'),None)
+            except ET.ParseError as e:raise MotionError('Cannot parse launcher defaults.') from e
+        if default is None:raise MotionError('Cannot verify the installed launcher defaults.')
+        before=self.panel.read_bytes()
+        try:new,notes=pin_settings(before.decode(),default,remove_legacy=migrate)
+        except patches.PatchError as e:raise MotionError(str(e)) from e
+        return before,new.encode(),notes
+    def apply(self,selected,*,google=True,migrate=False,pin=False):
+        self.check_session()
+        with self.lock():
+            plan=self.plan(set(selected),google=google,migrate=migrate)
+            return self.commit(plan,pin=pin and 'settings' in selected,migrate=migrate)
+    def restore(self):
+        # Restore on unsupported Plasma only if hashes still match; never overwrite upgraded files.
+        if os.geteuid()==0:raise MotionError('Run as the desktop user.')
+        with self.lock():
+            plan=self.plan(set(),google=False)
+            return self.commit(plan,pin=False,migrate=False)
+    def commit(self,plan:Plan,*,pin:bool,migrate:bool):
+        changes=plan.changed
+        # Validate layout while the shell is still up; re-read after it is stopped.
+        if pin:self.layout_plan(migrate)
+        if not changes and not pin:return 'No file changes needed.'
+        self.auth(changes)
+        tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
+        old_manifest=self.manifest.read_bytes() if self.manifest.exists() else None
+        if old_manifest is not None:atomic(tx/'manifest.before.json',old_manifest)
+        journal={'schema':1,'transaction':tx.name,'files':{},'panel':False,'manifest_existed':old_manifest is not None}
+        for key,after in changes.items():
+            before=plan.before[key]
+            if before is not None:atomic(tx/'before'/key,before)
+            if after is not None:atomic(tx/'after'/key,after)
+            journal['files'][key]={'before':sha(before),'after':sha(after)}
+        for key,base in plan.bases.items():
+            if base is not None and key in plan.desired and plan.desired[key]!=base:
+                atomic(self.state/'base'/key,base)
+        atomic(tx/'transaction.json',json.dumps(journal,indent=2).encode())
+        atomic(self.pending,json.dumps(journal,indent=2).encode())
+        print('Backup / transaction:',tx,flush=True)
+        stopped=False
+        try:
+            self.service('stop');stopped=True
+            if pin:
+                before,new,notes=self.layout_plan(migrate)
+                if before!=new:
+                    atomic(tx/'panel.before',before);atomic(tx/'panel.after',new)
+                    journal['panel']=True
+                    atomic(tx/'transaction.json',json.dumps(journal,indent=2).encode());atomic(self.pending,json.dumps(journal,indent=2).encode())
+                plan.notes.extend(notes)
+            for key,after in changes.items():
+                if self.read_target(key)!=plan.before[key]:raise MotionError('File changed since preflight: '+key)
+                self.write_target(key,after,tx/'after'/key)
+            if journal['panel']:atomic(self.panel,(tx/'panel.after').read_bytes())
+            self.service('start');stopped=False
+            time.sleep(3)
+            if run(['systemctl','--user','is-active',SERVICE],check=False).returncode:raise MotionError('Plasma did not remain active.')
+            require_gear = any('Legacy Animated System Settings applet' in n for n in plan.notes)
+            self.verify_logs(changes, require_gear=require_gear)
+            # A managed record only exists for paths that differ from the clean baseline.
+            records={k:{'base_sha':sha(plan.bases[k]),'installed_sha':sha(v)} for k,v in plan.desired.items() if v!=plan.bases[k]}
+            new={'schema':1,'version':__version__,'features':sorted(plan.selected),'google':plan.google,'files':records,'last_transaction':tx.name}
+            atomic(self.manifest,json.dumps(new,indent=2).encode())
+            self.pending.unlink(missing_ok=True)
+        except BaseException as e:
+            print('Transaction failed; restoring the pre-operation snapshot:',e,flush=True)
+            try:self.rollback_pending(allow_panel=True,already_stopped=stopped)
+            except BaseException as recovery:
+                print('Automatic recovery incomplete:',recovery,'\nRun pars-motion recover in a terminal.',flush=True)
+                try:self.service('start')
+                except Exception:pass
+            raise MotionError(str(e)) from e
+        for note in plan.notes:print(note,flush=True)
+        return str(tx)
+    def verify_logs(self,changes,require_gear=False):
+        if not shutil.which('journalctl'):
+            if require_gear:raise MotionError('Cannot verify the new gear before removing the legacy widget.')
+            return
+        fatal=re.compile(r'Expected token|is not a type|Type .* unavailable|Cannot assign to non-existent property|module .* is not installed|SyntaxError|ReferenceError: ParsMotion',re.I)
+        paths=[str(self.target(k)) for k in changes if k.endswith('.qml')]
+        log=''
+        for _ in range(8 if require_gear else 1):
+            pid=run(['systemctl','--user','show',SERVICE,'-p','MainPID','--value'],check=False).stdout.strip()
+            if pid.isdigit() and pid!='0':
+                log=run(['journalctl','--user','-u',SERVICE,'_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
+                bad=[line for line in log.splitlines() if fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths))]
+                if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))
+                if not require_gear or 'PARS_MOTION_READY settings' in log:break
+            if require_gear:time.sleep(1)
+        if require_gear and 'PARS_MOTION_READY settings' not in log:
+            raise MotionError('The new Soft Gear was not observed in the journal. Restoring the old widget and panel layout.')
+        ready=[line for line in log.splitlines() if 'PARS_MOTION_READY' in line]
+        if ready:print('\n'.join(ready[-15:]),flush=True)
+        print('Plasma service is active. Visual behavior still needs testing on this machine.',flush=True)
+    def rollback_pending(self,*,allow_panel=False,already_stopped=False):
+        if not self.pending.exists():return 'No interrupted transaction.'
+        data=json.loads(self.pending.read_text());name=data['transaction']
+        if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}',name):raise MotionError('Invalid recovery transaction id.')
+        tx=self.state/'transactions'/name;files=data['files']
+        for key,rec in files.items():
+            current=sha(self.read_target(key))
+            if current not in (rec['before'],rec['after']):raise MotionError('Recovery refused to overwrite a third-party change: '+key)
+            if rec['before'] is not None and sha((tx/'before'/key).read_bytes())!=rec['before']:raise MotionError('Recovery backup checksum mismatch: '+key)
+        if data.get('panel') and not allow_panel:
+            raise MotionError('Interrupted operation included panel layout. Run recover --restore-panel to explicitly restore the backed-up layout.')
+        if not already_stopped:self.service('stop')
+        try:
+            for key,rec in reversed(list(files.items())):
+                val=(tx/'before'/key).read_bytes() if rec['before'] is not None else None
+                if self.read_target(key)!=val:self.write_target(key,val,tx/'before'/key)
+            if data.get('panel'):atomic(self.panel,(tx/'panel.before').read_bytes())
+            if data.get('manifest_existed'):atomic(self.manifest,(tx/'manifest.before.json').read_bytes())
+            else:self.manifest.unlink(missing_ok=True)
+        finally:self.service('start')
+        self.pending.unlink(missing_ok=True)
+        return 'Previous snapshot restored.'
+    def recover(self,restore_panel=False):
+        if os.geteuid()==0:raise MotionError('Run as the desktop user.')
+        with self.lock():
+            if not self.pending.exists():return 'No interrupted transaction.'
+            data=json.loads(self.pending.read_text());self.auth(data['files'])
+            return self.rollback_pending(allow_panel=restore_panel)
+
+    def undo(self,restore_panel=False):
+        if os.geteuid()==0:raise MotionError('Run as the desktop user.')
+        with self.lock():
+            if self.pending.exists():raise MotionError('Recover the interrupted transaction first.')
+            name=self.load().get('last_transaction','')
+            if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}',name):raise MotionError('No previous transaction.')
+            tx=self.state/'transactions'/name
+            data=json.loads((tx/'transaction.json').read_text())
+            if data.get('panel') and not restore_panel:raise MotionError('This transaction changed the panel layout. Use undo --restore-panel only if you want to restore the full pre-transaction layout.')
+            for key,rec in data['files'].items():
+                if sha(self.read_target(key))!=rec['after']:raise MotionError('File changed after the last transaction: '+key)
+            self.auth(data['files'])
+            atomic(self.pending,json.dumps(data,indent=2).encode())
+            return self.rollback_pending(allow_panel=restore_panel)

@@ -1,0 +1,201 @@
+"""Pure source transformations. No filesystem writes or privilege escalation."""
+from __future__ import annotations
+import re
+from pathlib import Path
+from collections.abc import Callable
+
+MARK = 'PARS_MOTION_PATCH'
+TASK = 'org.kde.plasma.taskmanager/contents/ui/'
+TRAY = {'wifi': 'org.kde.plasma.networkmanagement', 'sound': 'org.kde.plasma.volume', 'bluetooth': 'org.kde.plasma.bluetooth', 'clipboard': 'org.kde.plasma.clipboard'}
+CLOCK = 'org.kde.plasma.digitalclock/contents/ui/'
+CONTROL = 'KdeControlStation/contents/ui/'
+FEATURES = ('folder', 'terminal', 'settings', 'hover', 'wifi', 'sound', 'bluetooth', 'clipboard', 'clock', 'control')
+TASK_FEATURES = frozenset(FEATURES[:4])
+PALETTES = {'auto':None,'teal':'#00BFAE','nord':'#81A1C1','green':'#A3BE8C','blue':'#38A9DB','grey':'#9CA3AF'}
+QML = Path(__file__).parent/'qml'
+
+class PatchError(RuntimeError):
+    pass
+
+def replace_once(text: str, old: str, new: str, name: str) -> str:
+    if text.count(old) != 1:
+        raise PatchError(f'{name}: expected exactly one matching source anchor; found {text.count(old)}.')
+    return text.replace(old, new, 1)
+
+def replace_pattern(text: str, pattern: str, replacement: str, name: str) -> str:
+    regex = re.compile(pattern, re.MULTILINE)
+    if len(regex.findall(text)) != 1:
+        raise PatchError(f'{name}: incompatible source layout; no changes made.')
+    return regex.sub(lambda _: replacement, text, count=1)
+
+def task_patch(task: str, main: str, selected: set[str]) -> tuple[str,str]:
+    if 'id: leftTapHandler' not in task or 'id: tasksModel' not in main:
+        raise PatchError('Task manager model or input handler not found.')
+    pattern = (r'^        Kirigami\.Icon \{\s*id: icon\s+anchors\.fill: parent\s+'
+               r'active: task\.highlighted\s+enabled: true\s+source: model\.decoration\s*^        \}')
+    new = '''        // PARS_MOTION_PATCH
+        ParsMotionTask {
+            id: icon
+            anchors.fill: parent
+            motionState: task.tasksRoot.parsMotionState
+            appKey: String(task.model?.AppId ?? "") + " " + String(task.model?.LauncherUrlWithoutIcon ?? "")
+            decoration: task.model?.decoration
+            highlighted: task.highlighted
+            inPanel: task.isIcon && !task.inPopup
+            hovered: task.containsMouse
+            pressed: leftTapHandler.pressed
+        }'''
+    task = replace_pattern(task, pattern, new, 'Task.qml icon')
+    options = '\n'.join(f'        {feature}Enabled: {str(feature in selected).lower()}' for feature in ('folder','terminal','settings','hover'))
+    main = replace_once(main, '    id: tasks\n', '    id: tasks\n\n    // PARS_MOTION_PATCH\n    readonly property Item parsMotionState: ParsMotionState {\n        taskModel: tasks.tasksModel\n'+options+'\n    }\n', 'Task manager root')
+    return task,main
+
+def compact_patch(text: str) -> str:
+    text = replace_once(text, 'Kirigami.Icon {', 'Item {', 'Default compact root')
+    text = replace_once(text, '    id: defaultCompactRepresentation', '''    id: defaultCompactRepresentation
+    // PARS_MOTION_PATCH
+    property string parsMode: ""
+    property bool parsBtConnected: false
+    property bool parsBtEnabled: true
+    property var parsCopyModel: null''', 'Default compact id')
+    return replace_once(text, '    source: Plasmoid.icon || "plasma"\n    active: mouseArea.containsMouse', '''    Kirigami.Icon {
+        anchors.fill: parent
+        source: Plasmoid.icon || "plasma"
+        active: mouseArea.containsMouse
+        visible: !parsArt.useCustom || !parsArt.ready
+    }
+    ParsMotionTray {
+        id: parsArt
+        anchors.fill: parent
+        mode: defaultCompactRepresentation.parsMode
+        networkIcon: String(Plasmoid.icon)
+        bluetoothConnected: defaultCompactRepresentation.parsBtConnected
+        bluetoothEnabled: defaultCompactRepresentation.parsBtEnabled
+        copyModel: defaultCompactRepresentation.parsCopyModel
+    }''', 'Default compact artwork')
+
+def tray_patch(text: str, mode: str) -> str:
+    if mode == 'sound':
+        return replace_once(text, '''        Kirigami.Icon {
+            anchors.fill: parent
+            source: plasmoid.icon
+            active: parent.containsMouse
+        }''', '''        // PARS_MOTION_PATCH
+        Kirigami.Icon {
+            anchors.fill: parent
+            source: plasmoid.icon
+            active: parent.containsMouse
+            visible: !parsSound.ready
+        }
+        ParsMotionTray {
+            id: parsSound
+            anchors.fill: parent
+            mode: "sound"
+            volume: PreferredDevice.sink ? main.volumePercent(PreferredDevice.sink.volume) : 0
+            muted: !PreferredDevice.sink || PreferredDevice.sink.muted || main.isDummyOutput(PreferredDevice.sink)
+        }''', 'Volume compact icon')
+    if re.search(r'^\s*compactRepresentation\s*:', text, re.M):
+        raise PatchError(f'{mode}: existing custom compact representation; refusing to override.')
+    root, name, extra = {
+        'wifi':('mainWindow','wifi',''),
+        'bluetooth':('root','bt','        parsBtConnected: BluezQt.Manager.connectedDevices.length > 0\n        parsBtEnabled: BluezQt.Manager.bluetoothOperational\n'),
+        'clipboard':('main','copy','        parsCopyModel: historyModel\n'),
+    }[mode]
+    marker=f'    id: {root}\n'
+    return replace_once(text,marker,marker+f'\n    // PARS_MOTION_PATCH\n    compactRepresentation: ParsMotionCompact {{\n        plasmoidItem: {root}\n        parsMode: "{name}"\n{extra}    }}\n',mode)
+
+def clock_patch(text: str, use_google: bool) -> str:
+    if use_google:
+        start=text.index('        id: fontHelper\n') if '        id: fontHelper\n' in text else -1
+        if start < 0: raise PatchError('Clock font helper not found.')
+        end=text.find('\n    }',start)
+        if end<0: raise PatchError('Clock font helper incomplete.')
+        helper=text[start:end]
+        for prop,val in [('family','"Google Sans"'),('weight','Font.Normal'),('italic','false'),('pixelSize','main.pointToPixel(11)')]:
+            helper=replace_pattern(helper,rf'^        font\.{prop}: .*$',f'        font.{prop}: {val}','Clock '+prop)
+        text=text[:start]+helper+text[end:]
+    marker='                id: timeLabel\n'
+    if text.count(marker)!=1: raise PatchError('Clock time label not found.')
+    start=text.index(marker)
+    end=text.find('\n            }',start)
+    if end<0: raise PatchError('Clock time label incomplete.')
+    overlay='''
+
+                // PARS_MOTION_PATCH
+                ParsMotionClock {
+                    id: parsClockRoll
+                    anchors.fill: parent
+                    value: timeLabel.text
+                    clockFont: fontHelper.font
+                    ink: Kirigami.Theme.textColor
+                    horizontalPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+                }
+                Binding {
+                    target: timeLabel
+                    property: "color"
+                    value: "transparent"
+                    when: parsClockRoll.visible
+                }'''
+    return text[:end]+overlay+text[end:]
+
+def control_patch(text: str) -> str:
+    # Keep the third-party widget's actual mouse area and configured custom icon.
+    old='''        Kirigami.Icon {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            source: useCustomButtonImage ? Plasmoid.configuration.customButtonImage : Plasmoid.configuration.icon
+            smooth: true'''
+    new='''        // PARS_MOTION_PATCH
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Kirigami.Icon {
+                anchors.fill: parent
+                source: compactRep.useCustomButtonImage ? Plasmoid.configuration.customButtonImage : Plasmoid.configuration.icon
+                visible: compactRep.useCustomButtonImage
+            }
+            ParsMotionControl {
+                anchors.fill: parent
+                opened: root.expanded
+                visible: !compactRep.useCustomButtonImage
+            }'''
+    return replace_once(text,old,new,'Control Station compact representation')
+
+def qml(name: str) -> bytes:
+    return (QML/name).read_bytes()
+
+def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],str], use_google: bool) -> dict[str,bytes]:
+    """Build only selected modules from trusted local baseline files."""
+    out: dict[str,bytes]={}
+    def put(key,text): out[key]=text.encode('utf-8')
+    def add(prefix,names):
+        for name in names: out[prefix+name]=qml(name)
+    if selected & TASK_FEATURES:
+        p='system/'+TASK
+        task,main=task_patch(read(p+'Task.qml'),read(p+'main.qml'),selected)
+        put(p+'Task.qml',task);put(p+'main.qml',main)
+        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml'])
+    for mode,plugin in TRAY.items():
+        if mode not in selected: continue
+        p='system/'+plugin+'/contents/ui/'
+        put(p+'main.qml',tray_patch(read(p+'main.qml'),mode))
+        add(p,['ParsMotionTray.qml','ParsMotionPrefs.qml'])
+        if mode!='sound':put(p+'ParsMotionCompact.qml',compact_patch(compact()))
+    if 'clock' in selected:
+        p='system/'+CLOCK
+        put(p+'DigitalClock.qml',clock_patch(read(p+'DigitalClock.qml'),use_google))
+        add(p,['ParsMotionClock.qml'])
+    if 'control' in selected:
+        p='user/'+CONTROL
+        put(p+'CompactRepresentation.qml',control_patch(read(p+'CompactRepresentation.qml')))
+        add(p,['ParsMotionControl.qml','ParsMotionPrefs.qml'])
+    return out
+
+def allowed_keys() -> set[str]:
+    """Hard allowlist, independent of manifests and caller input."""
+    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml']}
+    for mode,p in TRAY.items():
+        keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
+    keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml'])
+    keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
+    return keys
