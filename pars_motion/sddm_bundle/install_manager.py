@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Explicit, narrowly scoped install/select/restore for the verified 1.0.2 collection.
+"""Explicit, narrowly scoped install/select/restore for the verified 1.0.3 collection.
 No daemon, login, PAM, keyboard, session or auto-login configuration is changed.
 """
 from pathlib import Path
 import argparse, hashlib, json, os, shutil, stat, tempfile, fcntl
 from manage import (SLUGS, HERE, effective_theme, verify_payload, safe_directory,
                     atomic_write, record_previous, set_current, restore)
-from update import manifest
+from update import manifest, change, SUFFIX
 
 
 def destination(root):
@@ -72,7 +72,7 @@ def install(root=Path('/')):
                 staged.rename(dest); created.append(dest)
             else:
                 target=dest/'Main.qml'; old=target.read_bytes(); mode=stat.S_IMODE(target.stat().st_mode)
-                backup=dest/'Main.qml.pars-motion-before-1.0.2.bak'
+                backup=dest/('Main.qml'+SUFFIX)
                 if backup.is_symlink() or (backup.exists() and (not backup.is_file() or backup.read_bytes()!=old)):
                     raise RuntimeError('Conflicting theme backup: '+str(backup))
                 if not backup.exists(): atomic_write(backup,old,mode)
@@ -86,7 +86,7 @@ def install(root=Path('/')):
         if helper_created:helper.unlink()
         raise
     finally: shutil.rmtree(stage)
-    print('Four Pars SDDM 1.0.2 themes installed or already current. Active theme unchanged.')
+    print('Four Pars SDDM 1.0.3 themes installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):
@@ -113,7 +113,7 @@ def activate(slug, root=Path('/')):
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('action',choices=('install','activate','restore'));p.add_argument('slug',nargs='?',choices=SLUGS);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('action',choices=('install','activate','restore','rollback'));p.add_argument('slug',nargs='?',choices=SLUGS);a=p.parse_args()
     if os.geteuid()!=0: raise SystemExit('Administrator authorization is required.')
     # Serialize only Pars SDDM operations; existing recovery state is preserved.
     root=Path('/'); lock=root/'var/lib/pars-sddm/operation.lock';safe_directory(lock.parent)
@@ -122,6 +122,7 @@ def main():
         fcntl.flock(f,fcntl.LOCK_EX)
         if a.action=='install': install(root)
         elif a.action=='activate': activate(a.slug,root)
+        elif a.action=='rollback': change(root,restore=True)
         else: restore(root)
 if __name__=='__main__':
     try:main()

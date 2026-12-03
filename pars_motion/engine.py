@@ -321,7 +321,7 @@ class Engine:
                 panel_key='system/'+patches.PANEL+'main.qml'
                 if self.read_target(panel_key) is not None:
                     self.check_overrides({'hover'})
-                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml','system/'+patches.PANEL+'ParsMotionBridge.qml','system/'+patches.PANEL+'ParsMotionLauncher.qml'):
+                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml','system/'+patches.PANEL+'ParsMotionBridge.qml','system/'+patches.PANEL+'ParsMotionLauncher.qml','system/'+patches.PANEL+'ParsMotionTray.qml'):
                         if key not in before:
                             current=self.read_target(key)
                             if current is not None and (key != panel_key or patches.MARK.encode() in current or LEGACY.search(current.decode('utf-8',errors='replace'))):
@@ -604,7 +604,7 @@ class Engine:
             if pid.isdigit() and pid!='0':
                 log=run(['journalctl','--user','-u',SERVICE,'-b','_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
-                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml'))]
+                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml'))]
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))

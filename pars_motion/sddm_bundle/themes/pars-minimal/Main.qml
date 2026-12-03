@@ -27,6 +27,29 @@ Rectangle {
     readonly property string username: manualUser ? manual.text.trim() : users.currentText
 
     property var choiceControl: null
+    property bool initialLayoutResolved: false
+    property bool layoutManuallyChosen: false
+    // Use only layouts actually exposed by the greeter, preferring Turkish Q.
+    function initializeKeyboard() {
+        if (initialLayoutResolved || layoutManuallyChosen || !keyboardAvailable || actualLayout < 0) return
+        if (password.text.length || busy || choiceControl === layouts) {initialLayoutResolved=true; return}
+        var preferred=-1, turkish=-1
+        for (var i=0;i<keyboard.layouts.length;++i) {
+            var entry=keyboard.layouts[i]
+            var code=String(entry.shortName || "").toLowerCase()
+            var name=String(entry.longName || "").toLowerCase()
+            if (code === "tr" || name.indexOf("turkish")===0 || name.indexOf("türkçe")===0) {
+                if (turkish<0) turkish=i
+                if (name === "turkish" || name === "türkçe" || /(^|[ (])q([ )-]|$)/i.test(name)) {preferred=i;break}
+            }
+        }
+        if (preferred<0) preferred=turkish
+        if (preferred<0) return // native layouts can populate after startup
+        initialLayoutResolved=true
+        if (actualLayout!==preferred) keyboard.currentLayout=preferred
+    }
+    onActualLayoutChanged: Qt.callLater(initializeKeyboard)
+    onLayoutNamesChanged: Qt.callLater(initializeKeyboard)
     readonly property int actualLayout: keyboardAvailable && keyboard.currentLayout >= 0 && keyboard.currentLayout < keyboard.layouts.length ? keyboard.currentLayout : -1
     readonly property var layoutNames: {
         var names = []
@@ -36,7 +59,8 @@ Rectangle {
             if (!item) { names.push(qsTr("Bilinmeyen düzen")); continue }
             var name = String(item.longName || item.shortName || "")
             // Preserve variant names: do not mistake Turkish F for Turkish Q.
-            if (name === "Turkish") name = "Türkçe"
+            if (name === "Turkish" || name === "Turkish (Q)") name = "Türkçe (Q)"
+            else if (name === "Turkish (F)") name = "Türkçe (F)"
             else if (name === "English (US)") name = "İngilizce (ABD)"
             else if (name === "English (UK)") name = "İngilizce (Birleşik Krallık)"
             names.push(name)
@@ -63,10 +87,13 @@ Rectangle {
         control.choose(index)
         if (!busy) password.forceActiveFocus()
     }
-    onKeyboardAvailableChanged: if (!keyboardAvailable && choiceControl === layouts) closeChoices(false)
+    onKeyboardAvailableChanged: {
+        if (!keyboardAvailable && choiceControl === layouts) closeChoices(false)
+        if (keyboardAvailable) Qt.callLater(initializeKeyboard)
+    }
     function choiceLabel(index) {
         if (!choiceControl || index < 0 || index >= choiceControl.count) return ""
-        var name = choiceControl.textAt(index)
+        var name = choiceControl === layouts ? layoutNames[index] : choiceControl.textAt(index)
         if (choiceControl === users) {
             var real = realNames.valueAt(index)
             if (real && String(real).trim() && String(real) !== name)
@@ -76,6 +103,7 @@ Rectangle {
     }
     function chooseLayout(index) {
         if (!keyboardAvailable || index < 0 || index >= keyboard.layouts.length) return
+        layoutManuallyChosen=true; initialLayoutResolved=true
         keyboard.currentLayout = index
         // Only the native value is authoritative. Never pretend a switch succeeded.
         password.forceActiveFocus()
@@ -166,13 +194,13 @@ Rectangle {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
-                Text { text: root.split ? "PARDUS OS" : "Pardus"; color: root.ink; font.pixelSize: 32; font.weight: Font.DemiBold }
-                Text { text: root.scenic ? "PARS MOTION" : (root.minimal ? "" : "KDE Plasma 6"); color: root.muted; font.pixelSize: 16; font.letterSpacing: root.scenic ? 4 : 1 }
+                Text { text: "Pardus"; color: root.ink; font.pixelSize: 32; font.weight: Font.DemiBold }
+                Text { text: root.minimal ? "" : "KDE Plasma 6"; color: root.muted; font.pixelSize: 16; font.letterSpacing: root.scenic ? 4 : 1 }
             }
             Rectangle { visible: root.minimal; width: 1; height: 53; color: "#54777e"; anchors.verticalCenter: parent.verticalCenter }
             Column {
                 visible: root.minimal; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                Text { text: "Pars Motion"; color: root.accent; font.pixelSize: 28 }
+                Text { text: root.themeTitle; color: root.accent; font.pixelSize: 28 }
                 Text { text: "KDE Plasma 6"; color: root.muted; font.pixelSize: 17 }
             }
         }
@@ -199,10 +227,10 @@ Rectangle {
         Column {
             visible: root.variant === 1 || root.variant === 2
             x: 84; y: root.split ? 405 : 294; spacing: 10
-            Text { text: root.split ? qsTr("Pardus’a Hoş Geldiniz") : "Pars Motion"; color: root.ink; font.pixelSize: root.split ? 37 : 43; font.weight: Font.DemiBold }
+            Text { text: root.split ? qsTr("Pardus’a Hoş Geldiniz") : "Pardus"; color: root.ink; font.pixelSize: root.split ? 37 : 43; font.weight: Font.DemiBold }
             Text { text: root.split ? qsTr("Özgür ve güvenli bir Linux deneyimi.") : qsTr("PARDUS GİRİŞ EKRANI"); color: root.muted; font.pixelSize: root.split ? 21 : 15; font.letterSpacing: root.split ? 0 : 4 }
             Rectangle { width: 88; height: 3; color: root.accent; visible: !root.split }
-            Text { visible: root.split; text: "Pars Motion  »"; color: root.accent; font.pixelSize: 22; font.italic: true }
+            Text { visible: root.split; text: "Pardus  »"; color: root.accent; font.pixelSize: 22; font.italic: true }
         }
         // Static frosted appearance: simple translucent layers rather than GPU effects.
         Rectangle {
@@ -331,7 +359,7 @@ Rectangle {
                     onClicked: { root.revealed = !root.revealed; password.forceActiveFocus() }
                 }
                 onAccepted: root.submitLogin()
-                onTextChanged: { if (root.failure) { root.statusMessage = ""; root.failure = false } }
+                onTextChanged: { if (text.length) root.initialLayoutResolved=true; if (root.failure) { root.statusMessage = ""; root.failure = false } }
             }
             Text {
                 id: statusLine
@@ -410,36 +438,34 @@ Rectangle {
             Rectangle {
                 id: choicePanel
                 property point origin: root.choiceControl ? root.choiceControl.mapToItem(stage, 0, 0) : Qt.point(0, 0)
-                property real below: root.choiceControl ? stage.height - origin.y - root.choiceControl.height - 16 : 0
-                property real above: origin.y - 16
-                property real desired: root.choiceControl ? Math.min(6, root.choiceControl.count) * 48 + 12 : 0
+                property real below: root.choiceControl ? stage.height - origin.y - root.choiceControl.height - 22 : 0
+                property real above: origin.y - 22
+                property real desired: root.choiceControl ? Math.min(6, root.choiceControl.count) * 48 + 64 : 0
                 width: root.choiceControl ? Math.min(root.choiceControl.width, stage.width - 24) : 0
-                height: root.choiceControl ? Math.min(desired, Math.max(below, above)) : 0
+                height: root.choiceControl ? Math.min(desired, Math.max(112, below, above), stage.height-24) : 0
                 x: Math.max(12, Math.min(origin.x, stage.width - width - 12))
-                y: root.choiceControl ? (below >= desired || below >= above ? origin.y + root.choiceControl.height + 6 : origin.y - height - 6) : 0
+                y: root.choiceControl ? Math.max(12, Math.min(stage.height-height-12, below >= desired || below >= above ? origin.y + root.choiceControl.height + 6 : origin.y - height - 6)) : 0
                 radius: 13; color: "#112b34"; border.width: 1; border.color: root.accent; clip: true
                 MouseArea { anchors.fill: parent }
                 ListView {
                     id: choiceList
-                    anchors.fill: parent; anchors.margins: 6
+                    anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+                    anchors.margins: 6; anchors.bottom: choiceConfirm.top
                     model: root.choiceControl ? root.choiceControl.count : 0
                     clip: true; boundsBehavior: Flickable.StopAtBounds
                     keyNavigationEnabled: false
                     currentIndex: -1
-                    delegate: C.Button {
+                    delegate: Rectangle {
                         id: option
                         required property int index
-                        width: choiceList.width; height: 48
-                        focusPolicy: Qt.NoFocus
-                        activeFocusOnTab: false
-                        text: root.choiceLabel(index)
-                        Accessible.name: text
-                        background: Rectangle {
-                            radius: 7
-                            color: option.hovered || choiceList.currentIndex === option.index ? "#2a5058" : "#112b34"
-                        }
-                        contentItem: Text {
-                            text: option.text; color: root.ink; font.pixelSize: 18
+                        width: choiceList.width; height: 48; radius: 7
+                        color: optionMouse.containsMouse || choiceList.currentIndex === option.index ? "#2a5058" : "#112b34"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: root.choiceLabel(index)
+                        Accessible.onPressAction: root.acceptChoice(index)
+                        Text {
+                            anchors.fill: parent
+                            text: root.choiceLabel(option.index); color: root.ink; font.pixelSize: 18
                             verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 28
                             elide: Text.ElideRight
                         }
@@ -448,7 +474,11 @@ Rectangle {
                             text: "\u2713"; color: root.accent; font.pixelSize: 19
                             visible: root.choiceControl !== null && root.choiceControl.currentIndex === option.index
                         }
-                        onClicked: root.acceptChoice(index)
+                        MouseArea {
+                            id: optionMouse
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { choiceList.currentIndex=option.index; root.acceptChoice(option.index) }
+                        }
                     }
                     C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
                     Keys.priority: Keys.BeforeItem
@@ -463,6 +493,18 @@ Rectangle {
                         event.accepted = true
                         if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                     }
+                }
+                C.Button {
+                    id: choiceConfirm
+                    objectName: "choiceConfirm"
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.margins: 6; height: 46
+                    text: qsTr("Seç")
+                    enabled: choiceList.currentIndex >= 0 && choiceList.currentIndex < choiceList.count
+                    focusPolicy: Qt.NoFocus
+                    background: Rectangle { radius: 8; color: choiceConfirm.hovered ? "#75e5db" : root.accent; opacity: choiceConfirm.enabled ? 1 : .45 }
+                    contentItem: Text { text: choiceConfirm.text; color: "#06252a"; font.pixelSize: 18; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: root.acceptChoice(choiceList.currentIndex)
                 }
             }
         }
@@ -545,6 +587,7 @@ Rectangle {
         }
     }
     Component.onCompleted: {
+        Qt.callLater(initializeKeyboard)
         if (root.manualUser && !manual.text.length) manual.forceActiveFocus()
         else password.forceActiveFocus()
     }

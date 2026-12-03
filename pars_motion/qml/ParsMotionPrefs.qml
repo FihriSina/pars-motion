@@ -5,6 +5,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 Item {
     id: prefs
+    property bool polling: true
     property bool readPalette: false
     property bool readGear: false
     property bool readWaveStyle: false
@@ -111,5 +112,5 @@ Item {
             disconnectSource(sourceName)
         }
     }
-    Timer { interval: 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: prefs.refresh() }
+    Timer { interval: 2500; running: prefs.polling; repeat: true; triggeredOnStart: true; onTriggered: prefs.refresh() }
 }

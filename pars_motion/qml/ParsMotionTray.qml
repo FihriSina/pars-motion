@@ -4,7 +4,10 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 Item {
     id: art
+    // Mirror a visible native custom icon without polling nmcli a second time.
+    property Item mirrorSource: null
     property string mode: ""
+    property bool waveReplica: false
     property string networkIcon: ""
     property real volume: 0
     property bool muted: false
@@ -16,7 +19,7 @@ Item {
     property real wifiSignal: -1
     readonly property bool wifiAvailable: /^network-wireless-\d+(-symbolic)?$/.test(networkIcon)
     readonly property string featureKey: mode === "bt" ? "bluetooth" : mode === "copy" ? "clipboard" : mode
-    readonly property bool useCustom: prefs.featureEnabled(featureKey) && (mode !== "wifi" || (wifiAvailable && wifiSignal >= 0))
+    readonly property bool useCustom: waveReplica && mirrorSource ? mirrorSource.useCustom : prefs.featureEnabled(featureKey) && (mode !== "wifi" || (wifiAvailable && wifiSignal >= 0))
     property real wifiLevel: Math.max(0,Math.min(4,Math.ceil(wifiSignal/25)))
     property real soundLevel: muted ? 0 : Math.min(3,Math.ceil(Math.max(0,volume)/34))
     property real muteProgress: muted || volume <= 0 ? 1 : 0
@@ -24,14 +27,14 @@ Item {
     property real btPower: bluetoothEnabled ? 1 : 0
     property real copyProgress: mode === "copy" && popupOpen ? 1 : 0
     readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.24 : 1
-    ParsMotionPrefs { id:prefs }
-    readonly property color iconInk: prefs.colorFor(featureKey, prefs.accent)
-    Behavior on wifiLevel { NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
-    Behavior on soundLevel { NumberAnimation {duration:prefs.duration(300);easing.type:Easing.OutCubic} }
-    Behavior on muteProgress { NumberAnimation {duration:prefs.duration(280)} }
-    Behavior on btProgress { NumberAnimation {duration:prefs.duration(420);easing.type:Easing.InOutCubic} }
-    Behavior on btPower { NumberAnimation {duration:prefs.duration(300)} }
-    Behavior on copyProgress { NumberAnimation {duration:prefs.duration(art.popupOpen ? 340 : 300);easing.type:Easing.InOutCubic} }
+    ParsMotionPrefs { id:prefs; polling: !art.waveReplica }
+    readonly property color iconInk: waveReplica && mirrorSource ? mirrorSource.iconInk : prefs.colorFor(featureKey, prefs.accent)
+    Behavior on wifiLevel { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
+    Behavior on soundLevel { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(300);easing.type:Easing.OutCubic} }
+    Behavior on muteProgress { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(280)} }
+    Behavior on btProgress { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(420);easing.type:Easing.InOutCubic} }
+    Behavior on btPower { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(300)} }
+    Behavior on copyProgress { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(art.popupOpen ? 340 : 300);easing.type:Easing.InOutCubic} }
     onWifiLevelChanged: canvas.requestPaint()
     onSoundLevelChanged: canvas.requestPaint()
     onMuteProgressChanged: canvas.requestPaint()
@@ -42,11 +45,11 @@ Item {
     onIconInkChanged: canvas.requestPaint()
     readonly property string wifiCommand: "nmcli -t -f IN-USE,SIGNAL device wifi list --rescan no"
     function readWifi(){
-        if(mode === "wifi" && wifiAvailable && prefs.featureEnabled("wifi") && !wifiReader.connectedSources.includes(wifiCommand))
+        if(!waveReplica && mode === "wifi" && wifiAvailable && prefs.featureEnabled("wifi") && !wifiReader.connectedSources.includes(wifiCommand))
             wifiReader.connectSource(wifiCommand)
     }
     onWifiAvailableChanged: {
-        if(!wifiAvailable)wifiSignal=-1
+        if(!wifiAvailable && !waveReplica)wifiSignal=-1
         else if(initialized)readWifi()
     }
     Plasma5Support.DataSource {
@@ -61,11 +64,11 @@ Item {
             disconnectSource(sourceName)
         }
     }
-    Timer {interval:2500;repeat:true;running:art.visible&&art.mode==="wifi"&&prefs.featureEnabled("wifi");triggeredOnStart:true;onTriggered:art.readWifi()}
+    Timer {interval:2500;repeat:true;running:!art.waveReplica&&art.visible&&art.mode==="wifi"&&prefs.featureEnabled("wifi");triggeredOnStart:true;onTriggered:art.readWifi()}
     // Follow the clipboard applet popup state, not clipboard data or history events.
     Component.onCompleted:initialized=true
     Canvas {
-        id:canvas;anchors.centerIn:parent;width:Math.min(parent.width,parent.height);height:width
+        id:canvas;anchors.centerIn:parent;width:Math.min(parent.width,parent.height)*(art.waveReplica?2:1);height:width;scale:art.waveReplica?.5:1; smooth:true
         visible:art.useCustom;antialiasing:true
         onWidthChanged:requestPaint()
         onHeightChanged:requestPaint()

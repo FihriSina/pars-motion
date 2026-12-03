@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.38 — Immediate Dock Wave, live launcher/tray, SDDM 1.0.3
+
+- Wake on pointer entry and panel reveal; present each ready icon independently rather than waiting for all GPU readbacks. Refresh tray geometry and prefer live icon copies. Preserve native inputs and safety fallback.
+- Draw launcher morphs live from the shared timeline; supersample the complete logical glyph viewport without clipping. Preserve all 24 styles and preferences.
+- Update four SDDM themes: prefer available Turkish Q on initialization, preserve manual choice, show a visible selection button and pointer-selectable rows, and use Pardus branding. No input method or SDDM service changes.
+- Add staged upgrade, prior application backup and theme rollback. Core and optional JS checks passed; Qt and target Wayland runtime remain unverified.
+
 ## 0.1.37 — Independent colors, SDDM and tray recovery
 
 - Add 11 independent per-animation color overrides with individual reset; preserve global KDE accent and existing folder palette. Retain original multicolor designs unless customized.

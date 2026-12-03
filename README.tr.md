@@ -1,8 +1,12 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.37 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.38 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.38 — Dock Wave / Launcher Motion / SDDM
+
+ZIP dosyasini cikardiktan sonra masaustu kullanicisi olarak `bash upgrade.sh` calistir. Qt ve panel on kontrolleri gecerse uygulama ve yonetilen panel bilesenleri guncellenir; kullanici tercihleri korunur. SDDM 1.0.3 guncellemesi ayrica onay ve yonetici yetkisi ister; aktif temayi degistirmez, SDDM servisini yeniden baslatmaz. Test sinirlari ve geri donus icin `docs/VERIFICATION-v0.1.38.txt` dosyasina bak.
 
 ## v0.1.37 — SDDM / Independent colors / Dock Wave
 

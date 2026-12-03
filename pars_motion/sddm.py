@@ -36,7 +36,7 @@ class SddmManager:
         if slug not in THEMES: raise ValueError('Unknown theme')
         return BUNDLE/'themes'/slug
     def operation(self,action,slug=None):
-        if action not in ('install','activate','restore') or (action=='activate' and slug not in THEMES):raise ValueError('Invalid SDDM operation.')
+        if action not in ('install','activate','restore','rollback') or (action=='activate' and slug not in THEMES):raise ValueError('Invalid SDDM operation.')
         if os.geteuid()==0: raise MotionError('Run Pars Motion as the normal desktop user.')
         if action=='install':
             # Full local Qt checks, before the only privileged write step.

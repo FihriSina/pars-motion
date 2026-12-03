@@ -44,7 +44,7 @@ class PanelWaveTests(unittest.TestCase):
 
     def test_runtime_discovery_not_icon_name_list(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('panelLayout.children','c.isAppletContainer !== true','c.applet.plasmoid','applet.internalSystray','tray.visibleLayout','grid.itemAtIndex(i)','cell.item.iconContainer','arrow.iconSize','nativeArtwork(app)','compactRepresentationItem'):
+        for marker in ('panelLayout.children','c.isAppletContainer !== true','c.applet.plasmoid','applet.internalSystray','tray.visibleLayout','grid.itemAtIndex(i)','delegateItem.iconContainer','arrow.iconSize','nativeArtwork(app)','compactRepresentationItem'):
             self.assertIn(marker,q)
         self.assertIn('if (isTaskManager(plugin))',q)
         self.assertIn('org.kde.plasma.panelspacer',q)
@@ -52,7 +52,7 @@ class PanelWaveTests(unittest.TestCase):
     def test_sources_are_not_hidden_until_presented(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         self.assertIn('onFrameSwapped: if (visible)',q)
-        self.assertIn('!replicas.every(function(s){return s && s.ready && s.nativeItem})',q)
+        self.assertIn('!s || !s.ready || !s.nativeItem || s.replaced || s.skipped',q)
         self.assertIn('s.hider=hiderComponent.createObject(wave,{sourceItem:s.nativeItem})',q)
         self.assertIn('hideSource:true',q)
         self.assertIn('slot.hider.sourceItem=null',q)
@@ -80,7 +80,7 @@ class PanelWaveTests(unittest.TestCase):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('visualTarget.transform.push(liveScale)', 'visualTarget.transform.push(liveShift)',
                        'Binding.RestoreBindingOrValue', 'if (!slot || slot.taskCopy || slot.nativeTray',
-                       'else if (!s.nativeTray)', '!s.nativeTray && !s.pending',
+                       'else if (!s.nativeTray)', 'q.taskCopy || q.nativeTray || q.liveArtwork || q.pending',
                        'if (v.nativeTray) applyTrayTransform', 'updateLocalTray(p,now)', 'resetTrayTransforms()',
                        'cellRect.cx-size/2', 'TRAY_LIVE', 'trayLocalAmount'):
             self.assertIn(marker,q)
@@ -101,10 +101,10 @@ class PanelWaveTests(unittest.TestCase):
         # While the morph overlay hides the native compact icon, Dock Wave must
         # capture the morph artwork itself and keep the applet as its hit target.
         self.assertIn('isApplicationLauncher(plugin) && launcherSafe && launcherArt.active && launcherArt.sourceItem',q)
-        self.assertIn('item:launcherArt',q)
+        self.assertIn('item:launcherArt.sourceItem',q)
         self.assertIn('hit:a,plugin:plugin',q)
         self.assertIn('launcherPaint:launcherArt.artworkRect',q)
-        self.assertIn('LAUNCHER_WAVE_CAPTURE',q)
+        self.assertIn('LAUNCHER_WAVE_LIVE',q)
         self.assertIn('launcherWaveCaptureReported=false',q)
 
     def test_launcher_glyph_fits_actual_painted_icon_bounds(self):
@@ -132,7 +132,7 @@ class PanelWaveTests(unittest.TestCase):
                        'onCanvasSizeChanged: requestPaint()',
                        'textureSize: Qt.size', 'mipmap: true',
                        'root.opened ? Easing.OutCubic : Easing.InCubic',
-                       'scale: .94 + .06 * root.progress'):
+                       'scale: (.94 + .06 * root.progress) / root.samples'):
             self.assertIn(marker,art)
         self.assertNotIn('onProgressChanged: artwork.requestPaint()',art)
         self.assertIn('duration: prefs.duration(440)',patches.qml('ParsMotionPanelWave.qml').decode())
@@ -143,19 +143,19 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('Math.max(1, Math.ceil(height)))',art)
         self.assertNotIn('Math.ceil(width * root.renderDpr)',art)
         self.assertNotIn('Math.ceil(height * root.renderDpr)',art)
-        self.assertIn('default canvasWindow at the item size',art)
+        self.assertIn('Inverse scale preserves the logical glyph bounds',art)
         # Anadolu Ufku must be painted wholly inside the same 100x100 viewBox.
         self.assertIn('circle(ctx,50,37,19,goldColor)',art)
         self.assertIn('path(ctx,[[8,73],[31,45],[46,62],[63,38],[92,73]]',art)
         self.assertIn('path(ctx,[[8,79],[33,61],[48,75],[71,53],[92,79]]',art)
 
-    def test_launcher_wave_capture_is_hidpi_and_tracks_morph_frames(self):
+    def test_launcher_wave_uses_live_timeline_and_hidpi_fallback(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('property real captureScale:', 'launcherMorph:true',
                        'var factor=captureScale',
                        'Math.ceil(targetItem.width*factor)',
                        'Math.ceil(targetItem.height*factor)',
-                       'Math.abs(q.capturedProgress-launcherArt.progress)>.003',
+                       'externalProgress: launcherArt.progress',
                        'nextGrab=now+(slowFrames?150:60)', 'mipmap:true', 'asynchronous:true'):
             self.assertIn(marker,q)
         self.assertIn('prefs.duration(170)',q)
@@ -175,10 +175,10 @@ class PanelWaveTests(unittest.TestCase):
             self.assertIn(marker,q)
     def test_capture_failure_is_isolated_and_compact_fallback_is_available(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('failedItems=failedItems.filter','if (v.obstacle || excluded(v.item))',
-                       'compact.visible && !excluded(compact)', 'nativeTray:!overflow',
-                       'markCaptureFailure(slot,"native widget cannot be captured")',
-                       'markCaptureFailure(s,"widget image unavailable")'):
+        for marker in ('slot.pending=false; slot.skipped=true','if (v.obstacle)',
+                       'compact && compact.visible', 'nativeTray:!overflow',
+                       'skipCapture(slot,"native widget cannot be captured")',
+                       'skipCapture(s,"widget image unavailable")'):
             self.assertIn(marker,q)
     def test_screen_overflow_is_not_limited_to_native_task_boundary(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
@@ -205,7 +205,7 @@ class PanelWaveTests(unittest.TestCase):
 
     def test_combined_model_replacement_and_bounded_capture(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('sameWaveKey(v.taskKey,other.taskKey)', 'now-modelGapAt<180', 'now-startedAt>1800', 'initial capture timed out', 'report("PREPARED"', 'firstFrameSeen', 'replicas=made.slice()', 's.width=a.w; s.height=a.h'):
+        for marker in ('sameWaveKey(v.taskKey,other.taskKey)', 'now-modelGapAt<180', 'now-startedAt>450', 'widget image timeout', 'report("PREPARED"', 'firstFrameSeen', 'replicas=made.slice()', 's.width=a.w; s.height=a.h'):
             self.assertIn(marker,q)
         self.assertLess(q.index('slot.nativeItem.panelWavePresented=false'),q.index('releaseTasks()',q.index('function stop(')))
 

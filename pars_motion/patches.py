@@ -102,6 +102,7 @@ PANEL_WAVE_HOVER = """                // PARS_MOTION_PATCH - observe only; nativ
                     enabled: parsPanelWave.safe
                     // Non-blocking by default; do not set Qt 6.3-only blocking in QtQuick 2.15.
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onHoveredChanged: if (hovered) parsPanelWave.wake()
                 }
 """
 
@@ -250,7 +251,7 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
     if panel_wave and (selected & {"hover", "launcher"}):
         p="system/"+PANEL
         put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
-        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml"])
+        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml","ParsMotionTray.qml"])
     for mode,plugin in TRAY.items():
         if mode not in selected: continue
         p='system/'+plugin+'/contents/ui/'
@@ -274,5 +275,5 @@ def allowed_keys() -> set[str]:
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
-    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml'))
+    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml'))
     return keys

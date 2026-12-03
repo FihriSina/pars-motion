@@ -67,7 +67,7 @@
                 if (testStep===0) {
                     if (userAvatarImage.status!==Image.Ready || !avatarCanvas.available) { if (++testRetries>12) throw new Error("avatar load timeout"); return }
                     checkMock(root.username==="fixture-one" && realNames.currentValue==="Birinci Kullanıcı", "initial user")
-                    checkMock(root.actualLayout===0 && root.layoutNames[0]==="İngilizce (ABD)", "initial keyboard")
+                    checkMock(root.actualLayout===1 && root.layoutNames[1]==="Türkçe (Q)", "initial keyboard")
                     checkRound()
                     password.text="clear-me"; root.revealed=true
                     root.openChoices(users); checkMenu(); root.acceptChoice(1)
@@ -77,10 +77,10 @@
                     if (userAvatarImage.status!==Image.Ready) { if (++testRetries>12) throw new Error("second avatar timeout"); return }
                     checkRound()
                     checkMock(realNames.currentValue==="İkinci Kullanıcı", "real name update")
-                    root.openChoices(layouts); checkMenu(); root.acceptChoice(1)
-                    checkMock(fixtureKeyboard.currentLayout===1 && root.actualLayout===1, "keyboard selection")
+                    root.openChoices(layouts); checkMenu(); choiceList.currentIndex=0; choiceConfirm.clicked()
+                    checkMock(fixtureKeyboard.currentLayout===0 && root.actualLayout===0, "keyboard selection")
                     fixtureKeyboard.currentLayout=2
-                    checkMock(root.actualLayout===2 && root.layoutNames[2]==="Turkish (F)", "external keyboard change")
+                    checkMock(root.actualLayout===2 && root.layoutNames[2]==="Türkçe (F)", "external keyboard change")
                     root.openChoices(sessions); checkMenu(); root.acceptChoice(1)
                     checkMock(sessions.currentIndex===1, "session selection")
                     root.openChoices(users); checkMenu(); root.closeChoices(true)

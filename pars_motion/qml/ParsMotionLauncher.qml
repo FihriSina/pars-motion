@@ -9,6 +9,11 @@ Item {
     property Item sourceItem: null
     property bool active: false
     property bool opened: false
+    // The overflow owns a separate live renderer, driven by the same timeline.
+    property bool externalOriginal: false
+    property bool suppressed: false
+    property real externalProgress: -1
+    readonly property int samples: 2
     property string style: "pars-paw"
     property color accent: "#62b8a9"
     property bool customColor: false
@@ -21,17 +26,17 @@ Item {
     property rect artworkRect: Qt.rect(0, 0, 0, 0)
     property real glyphInset: 0.96
     readonly property real renderDpr: Math.max(1, Math.min(3, Screen.devicePixelRatio))
-    property real progress: opened ? 1 : 0
-    visible: active && !!sourceItem
+    property real progress: externalProgress >= 0 ? externalProgress : (opened ? 1 : 0)
+    visible: active && !suppressed && (externalOriginal || (!!sourceItem && progress > .001))
     clip: false
 
     Behavior on progress {
+        enabled: root.externalProgress < 0
         NumberAnimation {
             duration: Math.max(0, root.duration)
             easing.type: root.opened ? Easing.OutCubic : Easing.InCubic
         }
     }
-    onOpenedChanged: progress = opened ? 1 : 0
     onStyleChanged: artwork.requestPaint()
     onAccentChanged: artwork.requestPaint()
     onCustomColorChanged: artwork.requestPaint()
@@ -48,41 +53,46 @@ Item {
         ShaderEffectSource {
             id: original
             anchors.fill: parent
-            sourceItem: root.sourceItem
-            hideSource: root.visible
+            sourceItem: root.externalOriginal || !root.visible ? null : root.sourceItem
+            hideSource: root.visible && !root.externalOriginal
+            visible: !root.externalOriginal
             live: true
             recursive: true
             smooth: true
             mipmap: true
-            textureSize: Qt.size(Math.max(1, Math.ceil(root.width * root.renderDpr)),
-                                 Math.max(1, Math.ceil(root.height * root.renderDpr)))
+            textureSize: Qt.size(Math.max(1, Math.ceil(root.width * root.renderDpr * 1.7)),
+                                 Math.max(1, Math.ceil(root.height * root.renderDpr * 1.7)))
             opacity: 1 - root.progress
             scale: 1 - .06 * root.progress
             rotation: -4 * root.progress
         }
 
-        Canvas {
-            id: artwork
-            // Keep the capture layer over the full native item, but draw the
-            // replacement glyph only inside the real painted icon rectangle.
+        Item {
+            id: glyphBox
             x: root.artworkRect.width > 0 ? root.artworkRect.x : 0
             y: root.artworkRect.height > 0 ? root.artworkRect.y : 0
             width: root.artworkRect.width > 0 ? root.artworkRect.width : root.width
             height: root.artworkRect.height > 0 ? root.artworkRect.height : root.height
-            // Canvas.canvasSize is the logical drawing viewport. Multiplying it
-            // by DPR while leaving the default canvasWindow at the item size
-            // exposes only the top-left portion of the glyph (notably the
-            // Anadolu Ufku sun). Qt Quick applies the screen DPR at composition.
+        Canvas {
+            id: artwork
+            anchors.centerIn: parent
+            // Supersample the entire physical item and its matching canvas.
+            // Inverse scale preserves the logical glyph bounds without cropping.
+            width: Math.max(1, Math.ceil(parent.width * root.samples))
+            height: Math.max(1, Math.ceil(parent.height * root.samples))
             canvasSize: Qt.size(Math.max(1, Math.ceil(width)),
                                 Math.max(1, Math.ceil(height)))
             renderTarget: Canvas.Image
             opacity: root.progress
-            scale: .94 + .06 * root.progress
+            scale: (.94 + .06 * root.progress) / root.samples
             rotation: root.style === "pars-iris" ? 72 * (1-root.progress)
                      : root.style === "pars-compass" ? -48 * (1-root.progress)
                      : root.style === "pars-prism" ? 14 * (1-root.progress)
                      : 0
             antialiasing: true
+            smooth: true
+            onAvailableChanged: if (available) requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
             onCanvasSizeChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -102,6 +112,7 @@ Item {
                 root.paintGlyph(ctx)
                 ctx.restore()
             }
+        }
         }
     }
 

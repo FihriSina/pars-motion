@@ -1,10 +1,14 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.37 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.38 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.38 — Dock Wave / Launcher Motion / SDDM
+
+Run `bash upgrade.sh` from the extracted source as the desktop user. It runs the full Qt and panel preflight before updating the local application and refreshing managed panel components, preserving user preferences. The SDDM 1.0.3 update is optional and needs administrator authorization; it never selects a theme or restarts SDDM. See `docs/VERIFICATION-v0.1.38.txt` for limitations and rollback.
 
 ## v0.1.37 — SDDM / Independent colors / Dock Wave
 

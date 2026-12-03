@@ -16,6 +16,19 @@ home=Path.home();data=Path(os.environ.get('XDG_DATA_HOME',str(home/'.local/share
 app=data/'pars-motion/app';bin_dir=home/'.local/bin';desktop=data/'applications';icons=data/'icons/hicolor/scalable/apps'
 for directory in (app.parent,bin_dir,desktop,icons):directory.mkdir(parents=True,exist_ok=True)
 if app.is_symlink():raise SystemExit('Refusing a symlinked app installation path.')
+backup=app.parent/'app.before-0.1.38'
+if backup.is_symlink() or (backup.exists() and not backup.is_dir()):
+    raise SystemExit('Unsafe app backup path.')
+if sys.argv[1:]==['--rollback']:
+    if not backup.is_dir() or not app.is_dir():raise SystemExit('No previous app installation to restore.')
+    current_version=(app/'pars_motion/__init__.py').read_text(encoding='utf-8')
+    if '__version__ = "0.1.38"' not in current_version:raise SystemExit('Current app is not v0.1.38; no changes made.')
+    with tempfile.TemporaryDirectory(dir=app.parent,prefix='rollback-') as tmp:
+        current=Path(tmp)/'current';app.rename(current)
+        try:backup.rename(app)
+        except BaseException:current.rename(app);raise
+    print('Previous application restored; user settings untouched.');raise SystemExit(0)
+if sys.argv[1:]:raise SystemExit('Unknown installer arguments.')
 with tempfile.TemporaryDirectory(dir=app.parent,prefix='install-') as tmp:
     stage=Path(tmp)/'app';stage.mkdir()
     shutil.copytree(root/'pars_motion',stage/'pars_motion',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
@@ -25,8 +38,12 @@ with tempfile.TemporaryDirectory(dir=app.parent,prefix='install-') as tmp:
     for filename in ('verify.py','verify.sh'):shutil.copy2(root/filename,stage/filename)
     previous=Path(tmp)/'previous'
     if app.exists():app.rename(previous)
-    try:stage.rename(app)
+    try:
+        stage.rename(app)
+        if previous.exists() and not backup.exists():
+            previous.rename(backup)
     except BaseException:
+        if app.exists():shutil.rmtree(app)
         if previous.exists():previous.rename(app)
         raise
 wrapper=bin_dir/'pars-motion'
@@ -49,4 +66,5 @@ for command in (['gtk-update-icon-cache','-f','-t',str(data/'icons/hicolor')], [
         try:__import__('subprocess').run(command,stdout=__import__('subprocess').DEVNULL,stderr=__import__('subprocess').DEVNULL,timeout=15,check=False)
         except Exception:pass
 print('Pars Motion installed for your account. Open it from the application menu.\nCommand:',wrapper)
+if backup.exists():print('Previous application backup:',backup)
 if not importlib.util.find_spec('PyQt6'):print('GUI dependency missing: sudo apt install python3-pyqt6 sudo\nThe command-line interface is available without PyQt6.')

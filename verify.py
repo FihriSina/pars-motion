@@ -108,7 +108,7 @@ if not syntax.isError() or not any('expected' in e.description().lower() for e i
 
 controller, integration, baseline, patched = sys.argv[1:]
 task_ui = Path(controller).parent / "pars-motion-task-preflight"
-for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
+for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
     component = compile_file(filename)
     if not component.isReady():
         fail(filename, component)
@@ -353,7 +353,7 @@ def stage_panel_qml(engine, destination):
     pristine.write_text(original, encoding='utf-8')
     integration = ui / 'ParsMotionIntegrationProbe.qml'
     integration.write_text(panel_integration_source(original), encoding='utf-8')
-    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml'):
+    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml', 'ParsMotionTray.qml'):
         (ui / name).write_bytes(patches.qml(name))
     task_ui = ui / 'pars-motion-task-preflight'
     task_ui.mkdir(exist_ok=True)

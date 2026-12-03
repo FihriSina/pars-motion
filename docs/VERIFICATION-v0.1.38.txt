@@ -1,0 +1,84 @@
+PARS MOTION v0.1.38 | DUZELTME VE TEST RAPORU
+Tarih: 2026-12-03
+
+Girdi: kullanici tarafindan yuklenen pars-motion.zip (0.1.37) ve proje devir dokumani.
+Hedef: Pardus 25.2 / Plasma 6.3.6 / Wayland, SDDM 0.21.0+git20250502.4fe234b-2.
+Gercek bilgisayardaki kurulu surum ve tercihler burada okunamadi.
+
+DEGISIKLIKLER
+1. Otomatik gizlenen panel: hover / panel gorunurlugu degisimi ile birlestirilmis
+   olay-tabanli uyandirma, ilk dalga adiminda sifirdan buyuk genisleme, hazir
+   simgelerin birbirinden bagimsiz gosterimi. Butun ekran goruntusu kopyalarini
+   bekleyen bariyer kaldirildi. Geciken/hatali kopyada orijinal simge korunur.
+2. Tepsi: gorunen hucre ve ikonContainer yeniden kesfi; tek satirda canli
+   Kirigami ikonlari ve yonetilen Pars ikonlarinin canli kopyalari; cok satirda
+   mevcut yerel donusum. Bilinmeyen icerik icin sinirli yakalama ve guvenli
+   yerel gorunume donus. KDE tiklama alanlari degistirilmedi.
+3. Launcher: canli orijinal ikon + zaman cizelgesi paylasan canli morf;
+   bilinmeyen orijinal kaynak icin statik yakalama. Canvas ogesinin ve cizim
+   yuzeyinin beraber buyutulup ters olceklenmesi: tum mantiksal gorunum
+   alani korunur. 24 tasarim, renkler, ayarlar ve yerel tiklamalar korundu.
+4. SDDM 1.0.3: dort temada gercek modeldeki Turkce Q'yu baslangicta tercih et;
+   Q yoksa modeldeki diger Turkce duzeni tercih et. Sonraki elle secimi ve
+   parola girisini bozma. Fareyle satir secimi, gorunur Sec dugmesi, klavye
+   yonleri/Enter, ekran icinde acilan liste; Pardus markalamasi. Model Turkce
+   sunmuyorsa veya arka uc secimi desteklemiyorsa duzen zorlanmaz. SDDM'nin
+   soz konusu upstream Wayland greeter arka ucu duzen degistirmez. Wayland
+   masaustu ile Wayland greeter ayni sey degildir. Mevcut sistem ayarlari
+   (InputMethod= dahil), PAM, aktif tema ve servis degistirilmez.
+5. Guncelleme: uygulama kopyasi app.before-0.1.38 olarak saklanir; panel
+   dosyalarinda mevcut islem yedegi kullanilir. SDDM bilinen onceki dosyalari
+   hash ile kontrol eder ve .pars-sddm-1.0.3.bak ile saklar. Elle degistirilmis
+   taninmayan tema dosyalari reddedilir. Yeni temalarin onceki dosyasi yoktur;
+   geri donuste yeni temalar korunur.
+
+BURADA YURUTULEN TESTLER
+- python verify.py --core-only: 223/223, 0 hata, 0 basarisizlik, 0 atlama.
+- python -m unittest discover -s tests -p hotfix_js_checks.py -v: 4/4.
+  Node.js ile gercek QML JS fonksiyonlari; ilk kare bariyeri, hover uyandirma,
+  buyume geometrisi ve dort temada klavye baslangici. Node kurulum gereksinimi degil.
+- python -m compileall -q pars_motion install.py verify.py tests: basarili.
+- sh -n upgrade.sh install.sh build-deb.sh: basarili.
+- python launch.py --version: 0.1.38.
+- SDDM yedekleme ve geri donus: sahte kok dizininde test edildi; gercek sistem
+  dosyalarina yazilmadi. Klavye menu yapisi statik test edildi.
+- python verify.py --probe-qt: BLOKE (ModuleNotFoundError: PyQt6).
+  Qt QML derleme, Qt GUI ve SDDM greeter testleri bu ortamda tamamlanamadi.
+  Gercek KDE/Wayland masaustunde hover gecikmesi, tepsi, animasyon kalitesi,
+  ekran olcegi, fiziksel fare/klavye, CPU/GPU/bellek ve batarya olculmedi.
+  227 testin gecmesi gercek masaustu onayi degildir.
+
+KURULUM (ONERILEN: kullanici duzeyi ZIP)
+ZIP dosyasinin bulundugu terminal dizininde:
+  unzip -q pars-motion-0.1.38.zip && cd pars-motion-0.1.38 && bash upgrade.sh
+sudo ile baslatmayin. Betik once yerel surumu ve durumu gosterir, tam Qt ve
+panel QML on kontrolunu kosar. On kontrol basarisizsa kurulum yapmaz. Basarili
+olursa uygulamayi gunceller, yonetilen panel dosyalarini yeniler ve Plasma
+panelini yeniden yukler. SDDM icin ayri e/H sorusu ve gerektiginde sudo vardir.
+SDDM on kontrolleri basarisizsa temalar yazilmaz; panel guncellemesi kalabilir.
+Tum bilgisayari veya SDDM servisini yeniden baslatmaz.
+
+GERI DONUS (ZIP, son panel islemi bu guncelleme ise, cikarilan klasorden)
+  ~/.local/bin/pars-motion sddm-themes rollback --yes
+  ~/.local/bin/pars-motion undo --yes
+  bash install.sh --rollback
+Ilk satir yalnizca SDDM guncellendiyse. undo son islemi geri alir; arada baska
+islem yaptiysan once durumu/yedegi kontrol et. Son satir onceki uygulama
+klasoru mevcutsa onu geri getirir; ayarlar korunur.
+
+DEB (yalnizca sistem geneli kurulum kullananlar icin)
+  sudo apt install ./pars-motion_0.1.38_all.deb
+  /usr/bin/pars-motion refresh-icons --yes
+  /usr/bin/pars-motion sddm-themes install
+Once /usr/bin/pars-motion verify komutu yerine /usr/lib/pars-motion/verify.sh
+--panel-qml kullanarak yerel on kontrolu yapin; SDDM ayri kontrol yapar.
+ZIP ile kurulu ~/.local/bin sarmalayicisi sistem DEB'ini golgeleyebilir.
+Iki kurulum yontemini ayni anda kullanmayin. DEB uygulama surumu geri donusu
+icin onceki DEB paketiniz gerekir; bu pakette eski DEB yoktur.
+DEB mevcut derleyicinin varsayilan ornek maintainer bilgisi ile hazirlandi;
+kisisel test paketi, imzali resmi Pardus dagitimi degildir.
+
+REFERANS API'LER
+https://doc.qt.io/qt-6/qml-qtquick-canvas.html
+https://github.com/sddm/sddm/wiki/Theming
+https://github.com/sddm/sddm/blob/4fe234b/src/greeter/waylandkeyboardbackend.cpp
