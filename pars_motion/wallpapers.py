@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import unicodedata
 from urllib.parse import urlparse, unquote
+from .performance import BoundedCache, file_version, cacheable_file_version
 
 IMAGE = 'org.kde.image'
 SLIDESHOW = 'org.kde.slideshow'
@@ -219,6 +220,7 @@ class WallpaperManager:
         self.playlists = self.data/'wallpaper-slideshows'
         self.runner = runner or _dbus
         self._live = runner is None
+        self._digest_cache = BoundedCache(4096,4096)
 
     def ensure_library(self):
         if self.library.is_symlink():
@@ -234,13 +236,29 @@ class WallpaperManager:
             items.append(Wallpaper(path.absolute(), friendly_name(path, fallback)))
         return sorted(items, key=lambda item: (item.name.casefold(), str(item.path)))
 
+    def library_digest(self, path):
+        version=file_version(path)
+        if version is None:raise OSError('Wallpaper is no longer a regular file: '+str(path))
+        stable = cacheable_file_version(version)
+        if stable:
+            cached = self._digest_cache.get(version)
+            if cached is not None:
+                return cached
+        digest = sha_file(path)
+        if file_version(path) != version:
+            raise OSError('Wallpaper changed during import: '+str(path))
+        # Never promote a racy observation simply because hashing took time.
+        if stable:
+            self._digest_cache.put(version, digest)
+        return digest
+
     def import_paths(self, sources):
         """Copy each unique file once, never overwrite or rename user originals."""
         self.ensure_library()
         known = {}
         for p in walk_images(self.library):
             try:
-                known[sha_file(p)] = p
+                known[self.library_digest(p)] = p
             except OSError:
                 continue
         added, duplicates, errors = [], 0, []
@@ -248,7 +266,10 @@ class WallpaperManager:
             for path in walk_images(source):
                 tmp = None
                 try:
+                    source_version=file_version(path)
+                    if source_version is None:raise OSError('Wallpaper is no longer a regular file: '+str(path))
                     digest = sha_file(path)
+                    if file_version(path)!=source_version:raise OSError('Wallpaper changed during import: '+str(path))
                     if digest in known:
                         duplicates += 1
                         continue
@@ -262,8 +283,13 @@ class WallpaperManager:
                     with tempfile.NamedTemporaryFile(dir=self.library, prefix='.import-', delete=False) as f:
                         tmp = Path(f.name)
                     shutil.copyfile(path, tmp)
+                    if file_version(path)!=source_version or sha_file(tmp)!=digest:
+                        raise OSError('Wallpaper changed during copy: '+str(path))
                     # No overwrite even if another instance imported at the same time.
                     os.link(tmp, dest)
+                    tmp.unlink();tmp=None
+                    # The new file has a fresh timestamp: let a later scan
+                    # hash and cache it once its metadata is stable.
                     known[digest] = dest
                     added.append(dest)
                 except OSError as e:

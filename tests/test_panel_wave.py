@@ -89,7 +89,7 @@ class PanelWaveTests(unittest.TestCase):
     def test_launcher_motion_uses_native_icon_and_restores_it(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         art=patches.qml('ParsMotionLauncher.qml').decode()
-        for marker in ('function launcherApplet()', 'function launcherArtworkItem(item, depth)', 'function launcherGeometry(item)', 'function syncLauncher()', 'launcherArt.sourceItem=artwork', 'typeof app.plasmoid.expanded === \"boolean\"', 'interval: 50; repeat: true; running: wave.launcherSafe', 'style: prefs.launcherStyle', 'z: 1000'):
+        for marker in ('function launcherApplet()', 'function launcherArtworkItem(item, depth)', 'function launcherGeometry(item)', 'function syncLauncher(force)', 'launcherArt.sourceItem=artwork', 'typeof app.plasmoid.expanded === \"boolean\"', 'interval: 50; repeat: true; running: wave.launcherSafe', 'style: prefs.launcherStyle', 'z: 1000'):
             self.assertIn(marker,q)
         for marker in ('ShaderEffectSource {', 'hideSource: root.visible', 'live: true', 'property bool opened: false', 'property string style: "pars-paw"', 'function paintGlyph(ctx)', 'anadolu-ufku'):
             self.assertIn(marker,art)
@@ -276,7 +276,7 @@ class PanelWaveTransactionTests(unittest.TestCase):
         self.assertEqual(info['launcher_style'],'anadolu-ufku')
         self.assertEqual(self.e.read_target('system/'+patches.PANEL+'ParsMotionLauncher.qml'),patches.qml('ParsMotionLauncher.qml'))
         self.assertIn(b'PARS_MOTION_PANEL_WAVE_READY v10',self.e.read_target('system/'+patches.PANEL+'ParsMotionPanelWave.qml'))
-        self.assertIn('function syncLauncher()',self.e.read_target(ART).decode())
+        self.assertIn('function syncLauncher(force)',self.e.read_target(ART).decode())
         self.e.undo()
         self.assertNotIn('launcher',self.e.status()['features'])
         self.assertFalse(self.e.launcher_config.exists())

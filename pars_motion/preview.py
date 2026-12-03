@@ -196,7 +196,7 @@ class MotionPreview(QWidget):
         self.update()
 
     def set_palette(self, key):
-        self.folder_palette=key; self.update()
+        if self.folder_palette!=key:self.folder_palette=key; self.update()
 
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -365,10 +365,10 @@ class MotionPreview(QWidget):
         p.restore();p.restore()
 
     def set_custom_color(self,color):
-        self.custom_color=color; self.update()
+        if self.custom_color!=color:self.custom_color=color; self.update()
 
     def set_default_color(self,color):
-        self.default_color=color; self.update()
+        if self.default_color!=color:self.default_color=color; self.update()
 
     def palette_accent(self):
         c=QColor(self.custom_color or self.default_color) if (self.custom_color or self.default_color) else self.palette_color()

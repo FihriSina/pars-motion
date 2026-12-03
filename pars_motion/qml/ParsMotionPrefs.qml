@@ -18,20 +18,28 @@ Item {
     readonly property string gearCommand: "kreadconfig6 --file pars-motion-gear.rc --group Settings --key Style --default classic"
     property string runtimeFeatures: "all"
     readonly property string runtimeCommand: "kreadconfig6 --file pars-motion-live.rc --group Runtime --key Enabled --default all"
+    // Parse only when the serialized preference changes, not on every binding.
+    readonly property var runtimeFeatureList: runtimeFeatures.split(",")
     function featureEnabled(key) {
-        return runtimeFeatures === "all" || runtimeFeatures.split(",").indexOf(key) >= 0
+        return runtimeFeatures === "all" || runtimeFeatureList.indexOf(key) >= 0
     }
     property string palette: "auto"
     property string colorOverrides: ""
     property double lastAppearanceRead: 0
     readonly property string colorsCommand: "kreadconfig6 --file pars-motion-colors.rc --group Colors --key Values --default none"
-    function colorFor(key, fallback) {
-        var entries=colorOverrides.split(";")
+    readonly property var parsedColors: parseColors(colorOverrides)
+    function parseColors(serialized) {
+        var colors=Object.create(null), entries=serialized.split(";")
         for (var i=0;i<entries.length;++i) {
             var parts=entries[i].split(":")
-            if (parts.length===2 && parts[0]===key && /^#[0-9a-fA-F]{6}$/.test(parts[1])) return parts[1]
+            // Preserve the former first-valid-value rule and strict HEX check.
+            if (parts.length===2 && colors[parts[0]]===undefined && /^#[0-9a-fA-F]{6}$/.test(parts[1])) colors[parts[0]]=parts[1]
         }
-        return fallback
+        return colors
+    }
+    function colorFor(key, fallback) {
+        var value=parsedColors[key]
+        return value===undefined ? fallback : value
     }
     property color systemAccent: Kirigami.Theme.highlightColor
     property color customAccent: "transparent"

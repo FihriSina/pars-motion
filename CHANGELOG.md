@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.44 — Wallpaper cache correctness hotfix
+
+- Fix the v0.1.43 import regression on local filesystems where equal-size writes can share modification and change timestamps. A two-second quiet window prevents caching freshly modified files; settled files keep their bounded digest cache.
+- Verify copied bytes before publishing a new wallpaper, including equal-size source changes with identical stat metadata.
+- Add deterministic regression tests for coarse timestamps, the quiet window, and copy integrity. Preserve the full local preflight; no tests disabled and no desktop feature removed.
+
+## 0.1.43 — Responsiveness without feature removal
+
+- Move wallpaper scanning, decoding, preview, imports and Plasma read/apply to Qt workers. Preserve verified apply semantics, selection drafts and native slideshow.
+- File-versioned bounded LRU thumbnails and in-memory SHA-256 reuse; original images unchanged.
+- Remove full KDE cache rebuild on application launch; reuse theme scan, color choices and gallery layout when unchanged.
+- Cache parsed QML preferences and reduce idle launcher geometry work while retaining native expansion signals and the 50 ms fallback.
+- Keep all existing SDDM, sound, gear and icon assets byte-identical. Local Qt and QML verification required; panel refresh separately authorized.
+
 ## 0.1.42 — Two minimal Flow login themes
 
 - Add Pardus Flow Signature (small upper-left branding) and Pardus Flow Pure (no decorative branding).

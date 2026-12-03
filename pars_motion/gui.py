@@ -93,7 +93,7 @@ class Window(QMainWindow):
         self.tabs.addTab(scroll,QIcon.fromTheme(icon),self.t(key)); return scroll,v
 
     def build(self):
-        self._refreshing=True; self.rows={}; self.checks={}; self.groups={}; self.themeCombos={}; self._columns=0
+        self._refreshing=True; self.rows={}; self.checks={}; self.groups={}; self.themeCombos={}; self._columns=0; self._reflow_key=None
         if hasattr(self,'soundPage'):self.soundPage.stop()
         if hasattr(self,'sddmPage'):self.sddmPage.stop()
         if hasattr(self,'wallpaperPage'):self.wallpaperPage.stop()
@@ -306,6 +306,9 @@ class Window(QMainWindow):
     def reflow(self,*_):
         if not hasattr(self,'animationScroll') or not hasattr(self,'emptySearch'):return
         query=self.searchBox.text().casefold().strip(); category=self.sectionBox.currentData() if hasattr(self,'sectionBox') else 'all'; width=self.animationScroll.viewport().width(); columns,cursor_columns=ui_model.gallery_columns(width)
+        reflow_key=(query,category,columns,cursor_columns)
+        if reflow_key==self._reflow_key:return
+        self._reflow_key=reflow_key
         total=0
         if hasattr(self,'nativeCards'):
             for n in self.nativeCards.values():self.cursorGrid.removeWidget(n['card'])
@@ -336,14 +339,14 @@ class Window(QMainWindow):
         self.accentBox.addItem(self.t('theme_accent_auto'),'auto')
         for name,color in patches.PALETTES.items():
             if color:self.accentBox.addItem(ColorPage.swatch(color),self.t('palette_'+name)+' · '+color,color)
-        current_accent=self.theme_manager.current().get('accent','auto'); idx=self.accentBox.findData(current_accent)
+        self.theme_scan=self.theme_manager.scan(QStyleFactory.keys())
+        current_accent=self.theme_scan.get('current',{}).get('accent','auto'); idx=self.accentBox.findData(current_accent)
         if idx<0 and current_accent!='auto':self.accentBox.addItem(ColorPage.swatch(current_accent),current_accent,current_accent);idx=self.accentBox.findData(current_accent)
         self.accentBox.setCurrentIndex(max(0,idx));self.update_accent_swatch(self.color_defaults());self.accentBox.currentIndexChanged.connect(self.theme_selection_changed);accent_row.addWidget(self.accentBox,1)
         self.customAccentButton=self.button('theme_short_custom',self.choose_custom_accent); self.customAccentButton.setToolTip(self.t('theme_choose_color'));accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);self.accentBox.setToolTip(self.t('theme_accent_help'));v.addWidget(f)
 
         f,c=self.card(); c.addWidget(self.label(self.t('theme_recommendations'),16,True)); f.setToolTip(self.t('theme_intro'))
         self.themeRecommended=self.button('theme_use_recommended',self.theme_select_recommended); c.addWidget(self.themeRecommended,0,Qt.AlignmentFlag.AlignLeft)
-        self.theme_scan=self.theme_manager.scan(QStyleFactory.keys())
         grid=QGridLayout(); grid.setHorizontalSpacing(12); grid.setVerticalSpacing(8)
         theme_rows=[('icons','theme_icons','icons','Tela'),('cursor','theme_cursor','cursors','Material Cursors'),('decoration','theme_decoration','decorations','__store__:decoration'),('plasma','theme_plasma','plasma','Ant-Dark'),('application','theme_application','application','Darkly'),('gtk','theme_gtk','gtk','Graphite-Blue-Light-Compact'),('colorscheme','theme_colorscheme','colorscheme',self.theme_scan.get('current',{}).get('colorscheme','BreezeDark'))]
         for row,(key,label_key,list_key,recommended) in enumerate(theme_rows):
@@ -748,7 +751,7 @@ class Window(QMainWindow):
 
     def change_language(self,*_):
         mode=self.languageBox.currentData()
-        if self._refreshing or self.process is not None or mode not in i18n.MODES or mode==self.language_mode:return
+        if self._refreshing or self.process is not None or self.wallpaperPage.busy or mode not in i18n.MODES or mode==self.language_mode:return
         draft=self.capture_draft()
         try:i18n.save_mode(self.language_path,mode)
         except OSError as e:self.error(e); self.languageBox.blockSignals(True); self.languageBox.setCurrentIndex(self.languageBox.findData(self.language_mode)); self.languageBox.blockSignals(False); return
@@ -759,7 +762,7 @@ class Window(QMainWindow):
         self.update_controls()
 
     def update_controls(self):
-        busy=self.process is not None; info=self.info; draft=self.draft(); chosen=draft['selected']
+        busy=self.process is not None or self.wallpaperPage.busy; info=self.info; draft=self.draft(); chosen=draft['selected']
         statuses={'unavailable':'unavailable','installed':'enabled','remove':'will_disable','selected':'will_enable','off':'disabled','legacy_selected':'legacy_selected','legacy':'legacy'}
         for key,b in self.checks.items():
             state=ui_model.feature_status(key,info,chosen); status=self.rows[key]['status']
@@ -928,7 +931,7 @@ class Window(QMainWindow):
         box=QMessageBox(QMessageBox.Icon.Warning,'Pars Motion',self.t(key),parent=self); box.setTextFormat(Qt.TextFormat.PlainText); box.setDetailedText(raw); box.setStandardButtons(QMessageBox.StandardButton.Close); box.button(QMessageBox.StandardButton.Close).setText(self.t('close')); box.exec()
 
     def launch(self,argv,preserve_draft=False):
-        if self.process is not None:return
+        if self.process is not None or self.wallpaperPage.busy:return
         self.operation=argv[0]; self.operation_args=tuple(argv); self.preserved_draft=self.capture_draft() if preserve_draft else None
         self.result_kind=None; self.result_dir=tempfile.TemporaryDirectory(prefix='pars-motion-result-'); result=Path(self.result_dir.name)/'result.json'; log=Path(self.result_dir.name)/'operation.log'
         env=os.environ.copy(); env['PARS_MOTION_GUI_AUTH']='1'; env['PARS_MOTION_LANG']=self.language; env['SUDO_ASKPASS']=str(Path(__file__).resolve().parent/'askpass')
@@ -966,7 +969,7 @@ class Window(QMainWindow):
             self.refresh_color_display()
 
     def closeEvent(self,event):
-        if self.process is not None:
+        if self.process is not None or self.wallpaperPage.busy:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
         if (self.draft()['dirty'] or self.theme_dirty() or self.soundPage.dirty() or self.colorPage.dirty() or self.sddmPage.dirty() or self.wallpaperPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
         self.soundPage.stop(); self.sddmPage.stop(); self.wallpaperPage.stop(); event.accept()
@@ -976,8 +979,7 @@ def main(language=None):
     app=QApplication([sys.argv[0]]); app.setApplicationName('Pars Motion'); app.setOrganizationName('Pars Motion')
     try: app.setDesktopFileName('pars-motion')
     except AttributeError: pass
-    if shutil.which('kbuildsycoca6'):
-        try: subprocess.run(['kbuildsycoca6','--noincremental'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15,check=False)
-        except (OSError,subprocess.TimeoutExpired): pass
+    # The installer updates the desktop/icon database; launching a settings
+    # window must not synchronously rebuild the entire KDE service cache.
     app.setWindowIcon(QIcon.fromTheme('pars-motion'))
     window=Window(language); window.show(); return app.exec()

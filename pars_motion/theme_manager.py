@@ -142,8 +142,9 @@ class ThemeManager:
         decoration_roots = [self.data / "aurorae/themes", Path("/usr/local/share/aurorae/themes"), Path("/usr/share/aurorae/themes")]
         gtk_roots = [self.home / ".themes", self.data / "themes", Path("/usr/local/share/themes"), Path("/usr/share/themes")]
         color_roots = [self.data / "color-schemes", Path("/usr/local/share/color-schemes"), Path("/usr/share/color-schemes")]
-        icons = [{"id": p.name, "name": _name(p), "path": str(p)} for p in _dirs(icon_roots) if (p / "index.theme").is_file()]
-        cursors = [{"id": p.name, "name": _name(p), "path": str(p)} for p in _dirs(icon_roots) if (p / "cursors").is_dir()]
+        icon_dirs = list(_dirs(icon_roots))
+        icons = [{"id": p.name, "name": _name(p), "path": str(p)} for p in icon_dirs if (p / "index.theme").is_file()]
+        cursors = [{"id": p.name, "name": _name(p), "path": str(p)} for p in icon_dirs if (p / "cursors").is_dir()]
         plasma = [{"id": p.name, "name": _name(p), "path": str(p)} for p in _dirs(plasma_roots) if (p / "metadata.json").is_file() or (p / "metadata.desktop").is_file()]
         decorations = [{"id": p.name, "name": _name(p), "path": str(p)} for p in _dirs(decoration_roots) if (p / "metadata.desktop").is_file() or (p / "metadata.json").is_file()]
         gtk = [{"id": p.name, "name": _name(p), "path": str(p)} for p in _dirs(gtk_roots) if (p / "gtk-3.0").is_dir() or (p / "gtk-4.0").is_dir()]

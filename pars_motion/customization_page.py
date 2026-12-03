@@ -12,7 +12,7 @@ from . import i18n, patches
 
 class ColorPage(QWidget):
     def __init__(self, window, manager):
-        super().__init__(); self.w=window; self.manager=manager; self.saved={}; self.values={}; self.buttons={}; self.resets={}; self.defaults=None; self.read_ok=True
+        super().__init__(); self.w=window; self.manager=manager; self.saved={}; self.values={}; self.buttons={}; self.resets={}; self.defaults=None; self.read_ok=True; self._rendered_colors={}
         v=QVBoxLayout(self);v.setContentsMargins(0,0,0,0);v.setSpacing(12)
         v.addWidget(window.label(window.t('colors_intro'),small=True))
         # The same five original recommendations are available independently in every row.
@@ -60,11 +60,14 @@ class ColorPage(QWidget):
             old=b.blockSignals(True)
             try:
                 known=self.defaults.automatic_known(key)
-                b.clear();b.addItem(self.swatch(automatic if known else None),self.w.t('colors_auto')+' · '+(automatic if known and automatic else self.w.t('colors_unknown')),'auto')
-                for name,recommended in patches.PALETTES.items():
-                    if recommended:b.addItem(self.swatch(recommended),self.w.t('palette_'+name)+' · '+recommended,recommended)
-                if color and b.findData(color)<0:b.addItem(self.swatch(color),color,color)
-                b.addItem(self.w.t('theme_short_custom')+'…','custom')
+                signature=(automatic,known,color,self.w.language)
+                if self._rendered_colors.get(key)!=signature:
+                    b.clear();b.addItem(self.swatch(automatic if known else None),self.w.t('colors_auto')+' · '+(automatic if known and automatic else self.w.t('colors_unknown')),'auto')
+                    for name,recommended in patches.PALETTES.items():
+                        if recommended:b.addItem(self.swatch(recommended),self.w.t('palette_'+name)+' · '+recommended,recommended)
+                    if color and b.findData(color)<0:b.addItem(self.swatch(color),color,color)
+                    b.addItem(self.w.t('theme_short_custom')+'…','custom')
+                    self._rendered_colors[key]=signature
                 b.setCurrentIndex(max(0,b.findData(color or 'auto')))
             finally:b.blockSignals(old)
             b.setEnabled(self.read_ok);self.resets[key].setEnabled(self.read_ok and bool(color))

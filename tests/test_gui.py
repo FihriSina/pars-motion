@@ -295,6 +295,12 @@ class GuiTests(unittest.TestCase):
         self.assertIn('hover',self.w.selected())
         self.w.discard();self.assertNotIn('hover',self.w.selected())
 
+    def wait_wallpaper(self,page,limit=4000):
+        for _ in range(limit//10):
+            if not page.busy:return
+            QTest.qWait(10)
+        self.fail('Wallpaper worker did not complete')
+
     def test_wallpaper_gallery_native_draft_and_import(self):
         from PyQt6.QtCore import Qt
         from PyQt6.QtGui import QImage, QColor
@@ -304,14 +310,43 @@ class GuiTests(unittest.TestCase):
         manager.ensure_library()
         for i in range(40):
             image=QImage(64,36,QImage.Format.Format_RGB32);image.fill(QColor(i,80,110));self.assertTrue(image.save(str(manager.library/f'Wallpaper {i:02d}.png')))
-        page=self.w.wallpaperPage;page.manager=manager;self.w.navButtons[6].click();self.app.processEvents()
+        page=self.w.wallpaperPage;page.manager=manager;self.w.navButtons[6].click();self.wait_wallpaper(page);self.app.processEvents()
         self.assertEqual(self.w.tabs.tabText(6),'Arka Planlar');self.assertFalse(self.w.applyButton.isEnabled());self.assertEqual(page.list.count(),36)
-        page.list.setCurrentRow(0);self.assertTrue(self.w.applyButton.isEnabled());self.w.applyButton.click();self.assertEqual(plasma.rows[0]['plugin'],IMAGE)
+        page.list.setCurrentRow(0);self.assertTrue(self.w.applyButton.isEnabled());self.w.applyButton.click();self.wait_wallpaper(page);self.assertEqual(plasma.rows[0]['plugin'],IMAGE)
         page.mode.setCurrentIndex(page.mode.findData('slideshow'));page.list.item(0).setCheckState(Qt.CheckState.Checked);self.assertFalse(self.w.applyButton.isEnabled())
         page.next.click();page.list.item(0).setCheckState(Qt.CheckState.Checked);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(len(page.values.selected),2)
-        page.interval.setValue(73);page.order.setCurrentIndex(page.order.findData(1));self.w.applyButton.click();self.assertEqual(plasma.rows[0]['plugin'],SLIDESHOW);self.assertEqual(plasma.rows[0]['interval'],73);self.assertFalse(page.dirty())
-        page.search.setText('Wallpaper 01');page.select_filtered();self.assertEqual(len(page.values.selected),3);self.w.discardButton.click();self.assertEqual(len(page.values.selected),2)
-        self.w.navButtons[0].click();self.w.navButtons[6].click();self.assertEqual(page.interval.value(),73);self.assertFalse(page.dirty())
+        page.interval.setValue(73);page.order.setCurrentIndex(page.order.findData(1));self.w.applyButton.click();self.wait_wallpaper(page);self.assertEqual(plasma.rows[0]['plugin'],SLIDESHOW);self.assertEqual(plasma.rows[0]['interval'],73);self.assertFalse(page.dirty())
+        page.search.setText('Wallpaper 01');page.select_filtered();self.assertEqual(len(page.values.selected),3);self.w.discardButton.click();self.wait_wallpaper(page);self.assertEqual(len(page.values.selected),2)
+        self.w.navButtons[0].click();self.w.navButtons[6].click();self.wait_wallpaper(page);self.assertEqual(page.interval.value(),73);self.assertFalse(page.dirty())
+
+    def test_wallpaper_workers_keep_gui_event_loop_responsive(self):
+        import threading
+        from PyQt6.QtGui import QImage, QColor
+        from pars_motion.wallpapers import WallpaperManager
+        from test_wallpapers import FakePlasma
+        root=Path(self.tmp.name);gate=threading.Event();started=threading.Event()
+        plasma=FakePlasma()
+        def runner(script):
+            started.set();gate.wait(2);return plasma(script)
+        manager=WallpaperManager(data_dir=root/'async-data',runner=runner)
+        manager.ensure_library();path=manager.library/'Sample.png'
+        img=QImage(320,180,QImage.Format.Format_RGB32);img.fill(QColor('blue'));self.assertTrue(img.save(str(path)))
+        page=self.w.wallpaperPage;page.manager=manager
+        try:
+            self.w.navButtons[6].click();self.assertTrue(page.busy)
+            seen=[];QTimer.singleShot(0,lambda:seen.append(True));QTest.qWait(40)
+            self.assertTrue(seen);self.assertTrue(started.is_set());self.assertTrue(page.busy)
+        finally:gate.set()
+        self.wait_wallpaper(page)
+        for _ in range(200):
+            if len(page._cache):break
+            QTest.qWait(10)
+        self.assertEqual(len(page._cache),1)
+        self.assertFalse(page.list.item(0).icon().isNull())
+        page.render_gallery();self.assertFalse(page._thumbs)
+        source=root/'Added.png';img.fill(QColor('red'));self.assertTrue(img.save(str(source)))
+        page.import_files([str(source)]);self.assertTrue(page.busy);self.wait_wallpaper(page)
+        self.assertEqual(len(page.items),2);self.assertTrue(source.is_file())
 
     def test_all_pages_render_all_locales_and_sizes(self):
         for lang in i18n.LANGUAGES:

@@ -14,8 +14,8 @@ elif command -v pars-motion >/dev/null 2>&1; then
 fi
 printf 'Source app: '; /usr/bin/python3 "$DIR/launch.py" --version
 case "$OLD_VERSION" in
-    0.1.38|0.1.39|0.1.40|0.1.41|0.1.42)
-        bash "$DIR/verify.sh"
+    0.1.38|0.1.39|0.1.40|0.1.41|0.1.42|0.1.43|0.1.44)
+        bash "$DIR/verify.sh" --panel-qml
         bash "$DIR/install.sh";;
     *)
         bash "$DIR/verify.sh" --panel-qml
@@ -27,8 +27,22 @@ case "$OLD_VERSION" in
         fi;;
 esac
 printf 'Installed app: '; "$BIN" --version
-if [ "$OLD_VERSION" != 0.1.42 ]; then
+if [ "$OLD_VERSION" != 0.1.42 ] && [ "$OLD_VERSION" != 0.1.43 ] && [ "$OLD_VERSION" != 0.1.44 ]; then
     printf 'Sekiz SDDM temasi test edilip kurulsun mu? [e/H] '
     read -r answer || answer=n
     case "$answer" in y|Y|yes|YES|e|E|evet|EVET) "$BIN" sddm-themes install --yes;; esac
+fi
+
+# Installed artwork is refreshed only with consent; the existing transaction
+# manager keeps the enabled effects, styles, colors, panel layout and rollback.
+if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("icon_update_available") else 1)'; then
+    printf 'Optimize edilmis panel ve simge kodlari uygulansin mi? Plasma paneli kisa sure yeniden yuklenir. [e/H] '
+    read -r answer || answer=n
+    case "$answer" in y|Y|yes|YES|e|E|evet|EVET)
+        if ! "$BIN" refresh-icons --yes; then
+            echo 'Panel refresh failed; existing transaction recovery is preserved. Use diagnostics before retrying.' >&2
+            exit 1
+        fi;;
+        *) echo 'Panel kodlari degistirilmedi. Daha sonra Simgeleri guncelle dugmesini kullanabilirsiniz.';;
+    esac
 fi

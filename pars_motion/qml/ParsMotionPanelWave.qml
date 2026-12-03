@@ -50,6 +50,7 @@ Item {
     property double trayScanAt: 0
     property double lastCopySync: 0
     property double lastLauncherScan: 0
+    property double lastLauncherGeometry: 0
     property double lastLayoutAt: 0
     property real lastLayoutFocus: -1
     property real lastLayoutStrength: -1
@@ -118,7 +119,7 @@ Item {
             wakePending=false
             if (!safe) return
             try {
-                if (!group) { groupScanAt=0; trayScanAt=0; syncTrayObservers(); if (launcherSafe) syncLauncher() }
+                if (!group) { groupScanAt=0; trayScanAt=0; syncTrayObservers(); if (launcherSafe) syncLauncher(true) }
                 runTick()
             } catch(e) { stop(String(e)) }
         })
@@ -510,14 +511,31 @@ Item {
         if (typeof launcherArt === "undefined" || !launcherArt) return
         if (launcherArt.sourceItem || launcherArt.active || launcherArt.opened) report("LAUNCHER_RESET","native icon restored")
         launcherArt.active=false; launcherArt.suppressed=false; launcherArt.opened=false; launcherArt.sourceItem=null
-        launcherTargetApplet=null; launcherCompactItem=null; launcherWaveCaptureReported=false
+        launcherTargetApplet=null; launcherCompactItem=null; launcherWaveCaptureReported=false; lastLauncherGeometry=0
     }
-    function syncLauncher() {
+    function launcherExpanded(app) {
+        try {
+            if (app.plasmoid && typeof app.plasmoid.expanded === "boolean") return app.plasmoid.expanded
+            if (typeof app.expanded === "boolean") return app.expanded
+        } catch(e) {}
+        return false
+    }
+    function syncLauncher(force) {
         if (!launcherSafe) {resetLauncher();return}
+        var now=Date.now()
+        // Keep the 50 ms open-state fallback; avoid repeatedly walking the
+        // panel tree and mapping geometry when the closed glyph is invisible.
+        // Native expansion signals and hover/reveal force a full refresh.
+        if (!force && launcherTargetApplet && launcherCompactItem && launcherArt.sourceItem
+                && launcherTargetApplet.compactRepresentationItem===launcherCompactItem
+                && !launcherArt.opened && launcherArt.progress<=.001
+                && !pointer.hovered && !widgetHoverActive
+                && now-lastLauncherGeometry<250 && !launcherExpanded(launcherTargetApplet)) return
+        lastLauncherGeometry=now
         var app=launcherApplet(), compact=app ? app.compactRepresentationItem : null
         if (!app || !compact) {resetLauncher();return}
         var changed=launcherTargetApplet!==app || launcherCompactItem!==compact || !launcherArt.sourceItem
-        var now=Date.now()
+        var expanded=launcherExpanded(app)
         var artwork=changed ? (launcherArtworkItem(compact,5) || compact) : launcherArt.sourceItem
         var rect=launcherGeometry(artwork)
         if (!rect) {resetLauncher();return}
@@ -527,7 +545,7 @@ Item {
         launcherArt.x=point.x; launcherArt.y=point.y
         launcherArt.width=rect.w; launcherArt.height=rect.h
         var nextArtworkRect
-        if (changed || geometryChanged || now-lastLauncherScan>=180) {
+        if (force || changed || geometryChanged || expanded!==launcherArt.opened || now-lastLauncherScan>=(expanded || launcherArt.progress>.001 ? 180 : 800)) {
             lastLauncherScan=now
             var painted=launcherArtworkRect(artwork,4)
             if (painted && painted.w>1 && painted.h>1) {
@@ -557,11 +575,6 @@ Item {
             report("LAUNCHER_BOUNDS",Math.round(rect.w)+"x"+Math.round(rect.h)+" paint="+Math.round(nextArtworkRect.width)+"x"+Math.round(nextArtworkRect.height))
         }
         launcherArt.active=true
-        var expanded=false
-        try {
-            if (app.plasmoid && typeof app.plasmoid.expanded === "boolean") expanded=app.plasmoid.expanded
-            else if (typeof app.expanded === "boolean") expanded=app.expanded
-        } catch(e) { expanded=false }
         if (launcherArt.opened!==expanded) {
             launcherArt.opened=expanded
             report("LAUNCHER_OPEN",expanded?"open":"closed")
@@ -1076,16 +1089,21 @@ Item {
     Connections {
         target: wave.launcherTargetApplet ? wave.launcherTargetApplet.plasmoid : null
         ignoreUnknownSignals: true
-        function onExpandedChanged() { wave.syncLauncher() }
+        function onExpandedChanged() { wave.syncLauncher(true) }
     }
     Connections {
         target: wave.launcherTargetApplet
         ignoreUnknownSignals: true
-        function onExpandedChanged() { wave.syncLauncher() }
+        function onExpandedChanged() { wave.syncLauncher(true) }
     }
     Connections {
         target: wave.panelRoot
-        function onVisibleChanged() { if (wave.panelRoot.visible) wave.wake() }
+        function onVisibleChanged() { if (wave.panelRoot.visible) { wave.wake(); if (wave.launcherSafe) wave.syncLauncher(true) } }
+    }
+    Connections {
+        target: wave.panelLayout
+        ignoreUnknownSignals: true
+        function onChildrenChanged() { if (wave.launcherSafe) Qt.callLater(wave.syncLauncher, true) }
     }
     Timer {
         id: surfaceIdle

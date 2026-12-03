@@ -1,0 +1,18 @@
+PARS MOTION 0.1.44 - WALLPAPER IMPORT HOTFIX
+Base: v0.1.43; KDE Plasma 6.3.6.
+
+Reported local v0.1.43 result: 281 tests run; 1 failure, zero errors or skips.
+Failure: test_repeat_import_does_not_rehash_unchanged_library, expected (1,0,[]) but got (0,1,[]).
+The installation was blocked by the full verification gate.
+
+Reproduced the false duplicate on v0.1.43 with simulated identical stat metadata for two equal-size writes. The user's exact filesystem clock resolution has not been measured.
+Fix: digest cache bypass for metadata newer than or equal to a two-second quiet window; populate cache only after a settled version is hashed and confirmed. Verify the bytes of new copied files before publishing them. Stable library imports still reuse digest cache. Recently written files incur additional hashing for correctness. No persistent image data, slideshow settings, or feature assets changed.
+
+PASS: 256/256 core tests (0 failures, errors or skips), including 7 performance tests.
+PASS: 6/6 separate Node.js behavior tests.
+PASS: Python compilation and shell syntax.
+PASS: deterministic coarse-stat collision and source change during copy tests.
+PASS: stable library repeat import hashes only the source; no rehash of unchanged settled library.
+PASS: byte comparison against v0.1.43 shows unchanged QML, themes, application GUI, sound packs, and image assets.
+
+BLOCKED: PyQt6 and live KDE absent here. Full local GUI/QML checks and real desktop performance measurements remain unverified. No claim that all 284 anticipated local tests passed. No tests bypassed. upgrade.sh requires the complete local verification before installation. New version's app backup is app.before-0.1.44. Panel refresh remains separately authorized and transactional. Existing eight themes need not be reinstalled when upgrading from 0.1.42 or 0.1.43. Existing wallpapers need not be imported again.

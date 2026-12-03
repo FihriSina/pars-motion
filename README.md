@@ -1,10 +1,20 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.42 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.44 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.44 — Import cache hotfix
+
+Corrects the v0.1.43 same-timestamp import failure. Recently modified files are rehashed; stable files retain caching. Existing images and preferences remain untouched. Full local verification is still required. See `docs/VERIFICATION-v0.1.44.txt`.
+
+## v0.1.43 — Responsiveness and performance
+
+Wallpaper scanning, previews, imports and native Plasma status/apply calls run on Qt worker threads. Thumbnail cache: file-versioned LRU, 12 MiB estimated decoded data and 180 entries maximum; original images are not recompressed. Duplicate imports reuse unchanged library hashes within a manager session. Avoid a full KDE service-cache rebuild on launch and redundant theme/color/gallery layout work. Keep the launcher 50 ms expansion fallback and native signals while limiting closed idle geometry scans to 250 ms. Animation timing, resolution, styles and SDDM resources are unchanged.
+
+`bash upgrade.sh` runs real local Qt and panel QML verification. Approve the separate managed panel refresh prompt or use **Update icons** to activate the optimized QML (brief panel restart). Existing wallpapers remain in the persistent library. See `docs/VERIFICATION-v0.1.43.txt` for measured scope and outstanding live Plasma checks.
 
 ## v0.1.42 — Pardus Flow Signature and Pure
 

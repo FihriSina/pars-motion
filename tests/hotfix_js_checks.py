@@ -52,6 +52,33 @@ let items=[{cx:50,w:32,pitch:36,extra:1},{cx:86,w:32,pitch:36,extra:1},{cx:122,w
 let first=positions(items,86,.22,0,250);assert(first[1].scale>1.1);assert(first[1].scale>first[0].scale);assert(first[1].scale>first[2].scale);
 let idle=positions(items,86,0,0,250);assert.deepEqual(idle.map(x=>x.scale),[1,1,1]);assert.deepEqual(idle.map(x=>x.cx),[50,86,122]);
 ''')
+    def test_cached_preferences_preserve_first_valid_value_and_fallback(self):
+        self.js(['parseColors','colorFor','featureEnabled'],r'''
+let runtimeFeatures="wifi,sound",runtimeFeatureList=runtimeFeatures.split(",");
+let parsedColors=parseColors("wifi:bad;wifi:#123ABC;wifi:#333333;sound:#aabbcc;invalid:#12345;__proto__:#112233");
+assert.equal(colorFor("wifi","fallback"),"#123ABC");assert.equal(colorFor("sound","fallback"),"#aabbcc");
+assert.equal(colorFor("invalid","fallback"),"fallback");assert.equal(colorFor("constructor","fallback"),"fallback");
+assert.equal(colorFor("__proto__","fallback"),"#112233");assert.equal(featureEnabled("wifi"),true);assert.equal(featureEnabled("hover"),false);
+runtimeFeatures="all";runtimeFeatureList=runtimeFeatures.split(",");assert.equal(featureEnabled("hover"),true);
+parsedColors=parseColors("wifi:#000000");assert.equal(colorFor("wifi","fallback"),"#000000");
+''',patches.qml('ParsMotionPrefs.qml').decode())
+    def test_launcher_idle_geometry_is_bounded_without_open_delay(self):
+        self.js(['launcherExpanded','syncLauncher'],r'''
+let now=1000;Date.now=()=>now;let geometry=0,discovery=0,paint=0;
+let compact={},app={compactRepresentationItem:compact,plasmoid:{expanded:false,pluginName:"kickoff"}};
+let launcherSafe=true,launcherTargetApplet=app,launcherCompactItem=compact,lastLauncherGeometry=now,lastLauncherScan=now;
+let launcherArt={sourceItem:compact,opened:false,progress:0,x:0,y:0,width:32,height:32,artworkRect:{x:0,y:0,width:32,height:32}};
+let pointer={hovered:false},widgetHoverActive=false;
+let Qt={point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height})};
+function mapFromGlobal(p){return p}function launcherApplet(){discovery++;return app}function launcherGeometry(){geometry++;return {x:0,y:0,w:32,h:32}}
+function launcherArtworkRect(){paint++;return {x:0,y:0,w:32,h:32}}function launcherArtworkItem(){return compact}
+function report(){}function resetLauncher(){throw Error("unexpected reset")}
+for(let i=0;i<100;i++){now+=50;syncLauncher()}
+assert.equal(discovery,20);assert.equal(geometry,20);assert(paint<=6);
+let previous=geometry;now+=50;app.plasmoid.expanded=true;syncLauncher();assert.equal(launcherArt.opened,true);assert.equal(geometry,previous+1);
+launcherArt.progress=.5;now+=50;app.plasmoid.expanded=false;syncLauncher();assert.equal(launcherArt.opened,false);
+launcherArt.progress=0;now+=50;previous=geometry;syncLauncher(true);assert.equal(geometry,previous+1);
+''')
     def test_all_six_themes_prefer_real_turkish_q_once(self):
         for slug in THEMES:
             with self.subTest(theme=slug):

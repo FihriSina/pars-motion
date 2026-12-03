@@ -1,13 +1,16 @@
 """Wallpaper gallery. Bounded thumbnails, explicit apply, native Plasma slideshow."""
 from dataclasses import replace
 from pathlib import Path
-from PyQt6.QtCore import Qt, QSize, QTimer, QUrl
+from PyQt6.QtCore import Qt, QSize, QTimer, QUrl, QThreadPool, pyqtSlot
 from PyQt6.QtGui import QIcon, QImageReader, QPixmap, QDesktopServices
-from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
     QComboBox, QSpinBox, QLineEdit, QListWidget, QListWidgetItem, QListView,
     QAbstractItemView, QFileDialog, QDialog, QDialogButtonBox, QLabel, QSizePolicy)
 from .wallpapers import (Settings, WallpaperError, IMAGE, SLIDESHOW, PRESETS, MIN_INTERVAL,
                          MAX_INTERVAL, local_path, friendly_name)
+
+from .performance import BoundedCache, file_version
+from .qt_jobs import Job, decode_thumbnail
 
 PAGE_SIZE = 36
 IMAGE_FILTER = 'Images (*.png *.jpg *.jpeg *.webp *.bmp *.PNG *.JPG *.JPEG *.WEBP *.BMP)'
@@ -19,6 +22,11 @@ class WallpaperPage(QWidget):
         self.values = self.saved = Settings()
         self.items = {}; self._state = None; self._ready = False; self._loading = False
         self._page = 0; self._thumbs = []; self._icons = {}; self._visited = False
+        # Retain only small decoded previews; never hold full-resolution originals.
+        if not hasattr(window, '_wallpaper_thumbnail_cache'):
+            window._wallpaper_thumbnail_cache=BoundedCache(12*1024*1024, 180)
+        self._cache=window._wallpaper_thumbnail_cache
+        self._thumbnail_pending=False; self.busy=False
         self._timer = QTimer(self); self._timer.setInterval(12); self._timer.timeout.connect(self.load_thumbnail)
         layout = QVBoxLayout(self); layout.setContentsMargins(0,0,0,0); layout.setSpacing(12)
         layout.addWidget(window.label(window.t('wallpaper_intro'),small=True))
@@ -99,28 +107,57 @@ class WallpaperPage(QWidget):
         if self.values.mode=='single':return self.values.single in self.items
         return len(self.values.selected)>=2 and all(p in self.items for p in self.values.selected)
 
-    def can_apply(self):return self.dirty() and self.valid()
+    def can_apply(self):return not self.busy and self.dirty() and self.valid()
+
+    @staticmethod
+    def read_library(manager):
+        # Filesystem traversal and the bounded Plasma D-Bus call may block.
+        # Run both outside the event loop, without touching Qt widgets.
+        try:items={str(w.path):w for w in manager.scan()}
+        except (OSError,WallpaperError) as e:return None,None,str(e)
+        try:state=manager.status()
+        except (OSError,WallpaperError) as e:return items,None,str(e)
+        return items,state,None
+
+    def _start_operation(self, function, finished):
+        if self.busy:return
+        self.busy=True;self.message.setText(self.w.t('busy_title'));self.changed()
+        job=Job(function)
+        job.signals.finished.connect(finished,Qt.ConnectionType.QueuedConnection)
+        QThreadPool.globalInstance().start(job)
 
     def reload(self, *_args, preserve=True):
-        self._visited=True
+        if self.busy:return
+        self._visited=True;self._preserve=preserve
+        manager=self.manager
+        self._start_operation(lambda:WallpaperPage.read_library(manager),self._reload_finished)
+
+    @pyqtSlot(object,object)
+    def _reload_finished(self,result,error):
+        self.busy=False
+        self._finish_reload(result if result is not None else (None,None,error),self._preserve)
+
+    def _finish_reload(self,result,preserve):
+        items,state,error=result
+        if items is None:
+            self.items={};self._state=None;self._ready=False;self.message.setText(str(error));self.render_options();self.render_gallery();self.render_status();self.changed();return
+        self.items=items
         try:
-            self.items={str(w.path):w for w in self.manager.scan()}
-        except (OSError,WallpaperError) as e:
-            self.items={};self.message.setText(str(e));self._ready=False;self.render_gallery();self.changed();return
-        try:
-            self._state=self.manager.status();self._ready=True
+            if state is None:raise WallpaperError(error or 'Plasma status unavailable')
+            self._state=state;self._ready=True
             scope=self.values.screen
             if scope!=-1 and scope not in {r['screen'] for r in self._state['screens']}:scope=-1
             if not preserve or not self.dirty():
                 self.values=self.saved=self.manager.settings_from_status(self._state,scope)
             elif scope!=self.values.screen:
                 self.values=replace(self.values,screen=scope)
-            self.message.setText('')
+            self.message.setText('');self.message.setToolTip('')
         except (OSError,WallpaperError) as e:
             self._ready=False;self._state=None;self.message.setText(self.w.t('wallpaper_unavailable'));self.message.setToolTip(str(e))
         self.render_options();self.render_gallery();self.render_status();self.changed()
 
     def discard(self):
+        if self.busy:return
         self.values=self.saved;self.reload(preserve=False)
 
     def render_status(self):
@@ -194,43 +231,70 @@ class WallpaperPage(QWidget):
     def render_gallery(self):
         self._timer.stop();self._thumbs=[]
         keys=self.filtered();maxpage=max(0,(len(keys)-1)//PAGE_SIZE);self._page=max(0,min(self._page,maxpage));shown=keys[self._page*PAGE_SIZE:(self._page+1)*PAGE_SIZE]
-        self._loading=True;self.list.blockSignals(True)
+        self._loading=True;self.list.blockSignals(True);self.list.setUpdatesEnabled(False)
         try:
             self.list.clear();self._icons.clear()
             selected=set(self.values.selected)
             for path in shown:
-                item=QListWidgetItem(QIcon.fromTheme('image-x-generic'),self.items[path].name);item.setData(Qt.ItemDataRole.UserRole,path);item.setToolTip(self.items[path].name)
+                cached=self._cache.get(file_version(path))
+                item=QListWidgetItem(cached if cached is not None else QIcon.fromTheme('image-x-generic'),self.items[path].name);item.setData(Qt.ItemDataRole.UserRole,path);item.setToolTip(self.items[path].name)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
                 if self.values.mode=='slideshow':
                     item.setFlags(item.flags()|Qt.ItemFlag.ItemIsUserCheckable);item.setCheckState(Qt.CheckState.Checked if path in selected else Qt.CheckState.Unchecked)
                 else:item.setFlags(item.flags()&~Qt.ItemFlag.ItemIsUserCheckable)
-                self.list.addItem(item);self._thumbs.append(path);self._icons[path]=item
+                self.list.addItem(item);self._icons[path]=item
+                if cached is None:self._thumbs.append(path)
                 if path==self.values.single:self.list.setCurrentItem(item)
-        finally:self.list.blockSignals(False);self._loading=False
+        finally:self.list.blockSignals(False);self.list.setUpdatesEnabled(True);self._loading=False
         self.prev.setEnabled(self._page>0);self.next.setEnabled(self._page<maxpage);self.page_label.setText(f'{self._page+1} / {maxpage+1}')
         self.empty.setText(self.w.t('wallpaper_empty') if not self.items else self.w.t('wallpaper_no_match') if not shown else '')
         self.empty.setVisible(not shown);self.update_count()
-        if self._thumbs and self.isVisible():self._timer.start()
+        if self._thumbs and self.isVisible() and not self._thumbnail_pending:self._timer.start()
 
     def showEvent(self,event):
         super().showEvent(event)
-        if self._thumbs:self._timer.start()
+        if self._thumbs and not self._thumbnail_pending:self._timer.start()
 
     def hideEvent(self,event):
         self.stop();super().hideEvent(event)
 
-    def load_thumbnail(self):
-        if not self._thumbs:self._timer.stop();return
-        path=self._thumbs.pop(0);item=self._icons.get(path)
+    def _set_thumbnail(self, path, icon):
+        item=self._icons.get(path)
         if item is None:return
-        reader=QImageReader(path);reader.setAutoTransform(True);size=reader.size()
-        if not size.isValid() or not reader.canRead():return
-        size.scale(QSize(180,102),Qt.AspectRatioMode.KeepAspectRatio);reader.setScaledSize(size)
-        image=reader.read()
-        if image.isNull():return
         old=self.list.blockSignals(True)
-        try:item.setIcon(QIcon(QPixmap.fromImage(image)))
+        try:item.setIcon(icon)
         finally:self.list.blockSignals(old)
+
+    def load_thumbnail(self):
+        if self._thumbnail_pending or not self.isVisible():self._timer.stop();return
+        # Batch cache hits; at most one decoder per gallery is in flight.
+        for _ in range(6):
+            if not self._thumbs:self._timer.stop();return
+            path=self._thumbs.pop(0)
+            if path not in self._icons:continue
+            version=file_version(path)
+            if version is None:continue
+            cached=self._cache.get(version)
+            if cached is not None:
+                self._set_thumbnail(path,cached);continue
+            self._thumbnail_pending=True;self._timer.stop()
+            job=Job(lambda p=path,v=version:decode_thumbnail(p,v))
+            job.signals.finished.connect(self._thumbnail_finished,Qt.ConnectionType.QueuedConnection)
+            QThreadPool.globalInstance().start(job)
+            return
+
+    @pyqtSlot(object,object)
+    def _thumbnail_finished(self,result,error):
+        self._thumbnail_pending=False
+        if result is not None:
+            path,version,image=result
+            if image is not None and file_version(path)==version:
+                # QPixmap and QIcon are created exclusively on the GUI thread.
+                icon=QIcon(QPixmap.fromImage(image))
+                self._cache.put(version,icon,max(image.sizeInBytes(),image.width()*image.height()*4))
+                if self.isVisible():self._set_thumbnail(path,icon)
+                elif path in self._icons and path not in self._thumbs:self._thumbs.insert(0,path)
+        if self._thumbs and self.isVisible():self._timer.start()
 
     def current_changed(self,item,previous):
         if self._loading:return
@@ -267,13 +331,23 @@ class WallpaperPage(QWidget):
         if folder:self.import_files([folder])
 
     def import_files(self, paths):
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            added,duplicates,errors=self.manager.import_paths(paths);self.reload()
-            self.message.setText(self.w.t('wallpaper_import_result',added=len(added),duplicates=duplicates,errors=len(errors)))
-            self.message.setToolTip('\n'.join(errors))
-        except (OSError,WallpaperError) as e:self.w.error(e)
-        finally:QApplication.restoreOverrideCursor()
+        if self.busy:return
+        manager=self.manager; sources=tuple(paths);self._visited=True
+        def work():
+            imported=manager.import_paths(sources)
+            return imported,WallpaperPage.read_library(manager)
+        self._start_operation(work,self._import_finished)
+
+    @pyqtSlot(object,object)
+    def _import_finished(self,result,error):
+        self.busy=False
+        if error is not None:
+            self.message.setText(str(error));self.changed();self.w.error(error);return
+        (added,duplicates,errors),library=result
+        self._finish_reload(library,True)
+        self.message.setText(self.w.t('wallpaper_import_result',added=len(added),duplicates=duplicates,errors=len(errors)))
+        notes=errors+([library[2]] if library[2] else [])
+        self.message.setToolTip('\n'.join(notes))
 
     def open_library(self):
         try:
@@ -284,24 +358,43 @@ class WallpaperPage(QWidget):
     def preview(self,*_):
         item=self.list.currentItem()
         if item is None:return
-        path=item.data(Qt.ItemDataRole.UserRole);reader=QImageReader(path);reader.setAutoTransform(True);size=reader.size()
-        if not size.isValid():return
-        size.scale(QSize(1000,600),Qt.AspectRatioMode.KeepAspectRatio);reader.setScaledSize(size);image=reader.read()
-        if image.isNull():self.w.error(reader.errorString());return
-        dialog=QDialog(self);dialog.setWindowTitle(self.items[path].name);v=QVBoxLayout(dialog);label=QLabel();label.setPixmap(QPixmap.fromImage(image));label.setAlignment(Qt.AlignmentFlag.AlignCenter);v.addWidget(label)
-        close=QDialogButtonBox(QDialogButtonBox.StandardButton.Close);close.rejected.connect(dialog.reject);v.addWidget(close);dialog.exec()
+        path=item.data(Qt.ItemDataRole.UserRole)
+        dialog=PreviewDialog(self,path,self.items[path].name);dialog.exec();dialog.deleteLater()
 
     def apply(self):
         if not self.can_apply():return
-        paths=[self.values.single] if self.values.mode=='single' else self.values.selected
-        for path in paths:
-            reader=QImageReader(path)
-            if not reader.canRead() or not reader.size().isValid():self.w.error(self.w.t('wallpaper_invalid_image',name=self.items[path].name));return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            self._state=self.manager.apply(self.values);self._ready=True
-            self.values=self.saved=self.manager.settings_from_status(self._state,self.values.screen)
-            self.render_options();self.render_gallery();self.render_status();self.message.setText(self.w.t('wallpaper_applied'));self.changed()
-        except (OSError,WallpaperError) as e:
-            self.w.error(e);self.reload(preserve=True)
-        finally:QApplication.restoreOverrideCursor()
+        values=self.values;manager=self.manager
+        paths=[values.single] if values.mode=='single' else values.selected
+        invalid={path:self.w.t('wallpaper_invalid_image',name=self.items[path].name) for path in paths}
+        def work():
+            for path in paths:
+                reader=QImageReader(path)
+                if not reader.canRead() or not reader.size().isValid():raise WallpaperError(invalid[path])
+            state=manager.apply(values)
+            return state,manager.settings_from_status(state,values.screen)
+        self._start_operation(work,self._apply_finished)
+
+    @pyqtSlot(object,object)
+    def _apply_finished(self,result,error):
+        self.busy=False
+        if error is not None:
+            self.changed();self.w.error(error);self.reload(preserve=True);return
+        self._state,self.values=result;self.saved=self.values;self._ready=True
+        self.render_options();self.render_gallery();self.render_status();self.message.setText(self.w.t('wallpaper_applied'));self.changed()
+
+
+class PreviewDialog(QDialog):
+    def __init__(self,page,path,name):
+        super().__init__(page);self.setWindowTitle(name)
+        self.invalid=page.w.t('wallpaper_invalid_image',name=name)
+        v=QVBoxLayout(self);self.label=QLabel(page.w.t('busy_title'));self.label.setAlignment(Qt.AlignmentFlag.AlignCenter);v.addWidget(self.label)
+        close=QDialogButtonBox(QDialogButtonBox.StandardButton.Close);close.rejected.connect(self.reject);v.addWidget(close)
+        version=file_version(path)
+        job=Job(lambda:decode_thumbnail(path,version,1000,600))
+        job.signals.finished.connect(self.loaded,Qt.ConnectionType.QueuedConnection)
+        QThreadPool.globalInstance().start(job)
+
+    @pyqtSlot(object,object)
+    def loaded(self,result,error):
+        if result is None or result[2] is None:self.label.setText(error or self.invalid);return
+        self.label.setPixmap(QPixmap.fromImage(result[2]));self.adjustSize()

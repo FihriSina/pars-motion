@@ -1,8 +1,18 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.42 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.44 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.44 — Görsel aktarımı önbellek düzeltmesi
+
+v0.1.43 sürümündeki aynı zaman damgasından kaynaklanabilen aktarım hatasını giderir. Yeni değişen dosyalar yeniden doğrulanır; kararlı dosyalar için önbellek korunur. Mevcut görseller ve tercihler korunur. Tam yerel doğrulama zorunludur. Rapor: `docs/VERIFICATION-v0.1.44.txt`.
+
+## v0.1.43 — Performans ve akıcılık
+
+Arka plan taraması, ön izleme, dosya aktarımı ve Plasma yapılandırma/okuma işlemleri Qt işçi iş parçacıklarında yapılır. Küçük ön izlemeler dosya değişimini algılayan, 12 MiB tahmini görüntü verisi / 180 giriş sınırına sahip LRU önbellekte tutulur; asıl görseller değiştirilmez. Aynı oturumdaki yinelenen aktarımlar değişmeyen kütüphane dosyalarının özetini yeniden hesaplamaz. Uygulama açılırken KDE önbelleği yeniden oluşturulmaz. Değişmeyen renk seçenekleri ve galeri yerleşimi tekrar oluşturulmaz. Panel başlatıcısının boşta pahalı geometri taraması 50 ms yerine 250 ms aralıkla yapılır; 50 ms açılış kontrolü ve native açılış sinyalleri korunur. Animasyonların süresi, çözünürlüğü, stilleri ve SDDM temaları değiştirilmez.
+
+`bash upgrade.sh` gerçek Qt ve panel QML ön kontrolünü çalıştırır. Panel optimizasyonunu etkinleştirmek için güncellemede sorulduğunda onaylayın veya **Simgeleri güncelle** düğmesini kullanın; panel kısa süre yeniden yüklenir. Mevcut galeriye tekrar görsel kopyalamayın. Performans raporu: `docs/VERIFICATION-v0.1.43.txt`. Gerçek Plasma FPS ve bellek kullanımı henüz ölçülmedi.
 
 ## v0.1.42 — Pardus Flow Signature ve Pure
 
