@@ -1,10 +1,14 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.44 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.45 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.45 — Dock Wave optimization
+
+The panel and task fallback preserve the same wave geometry, maximum zoom, easing, native input, adaptive safeguards and visual assets. Stable hover skips repeated layout solves; moving/clicking retains the original cadence. Upgrade with `bash upgrade.sh` and authorize the panel refresh. Full target preflight and real desktop performance checks are required. See `docs/VERIFICATION-v0.1.45.txt`.
 
 ## v0.1.44 — Import cache hotfix
 

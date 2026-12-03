@@ -24,7 +24,7 @@ class LiveHotfixTests(unittest.TestCase):
         self.assertEqual(proc.returncode,0,proc.stderr)
     def test_first_frame_does_not_wait_for_slow_capture(self):
         self.js(['finishPresentation','restoreSlot','skipCapture'],r'''
-let safe=true,showing=true,presented=false,lastFrameAt=100,extent={x:0,y:0},surface={visible:true,x:0,y:0};
+let safe=true,showing=true,presented=false,presentationDirty=true,lastFrameAt=100,extent={x:0,y:0},surface={visible:true,x:0,y:0};
 let launcherArt={suppressed:false},wave={},reports=[];
 function report(c,d){reports.push(c)}
 let hiderComponent={createObject(w,properties){return {sourceItem:properties.sourceItem,destroy(){this.destroyed=true}}}};
@@ -34,16 +34,20 @@ let launcher={nativeItem:{},ready:true,launcherMorph:true};
 let replicas=[task,tray,launcher];
 finishPresentation();assert.equal(presented,true);assert.equal(task.nativeItem.panelWavePresented,true);assert.equal(launcherArt.suppressed,true);assert.equal(tray.hider,undefined);
 skipCapture(tray,"timeout");tray.ready=true;finishPresentation();assert.equal(tray.hider,undefined);assert.equal(task.nativeItem.panelWavePresented,true);
-let later={nativeItem:{},ready:true};replicas.push(later);finishPresentation();assert.equal(later.replaced,true);assert.equal(later.hider.sourceItem,later.nativeItem);
+let readinessReads=0;Object.defineProperty(task,"ready",{get(){readinessReads++;return true}});
+finishPresentation();assert.equal(readinessReads,0);
+let later={nativeItem:{},ready:true};replicas.push(later);presentationDirty=true;finishPresentation();assert.equal(later.replaced,true);assert.equal(later.hider.sourceItem,later.nativeItem);
 restoreSlot(launcher);assert.equal(launcherArt.suppressed,false);assert.equal(launcher.hider,null);
 ''')
     def test_hover_wake_coalesces_and_refreshes_geometry(self):
         self.js(['wake'],r'''
 let safe=true,wakePending=false,group=null,groupScanAt=100,trayScanAt=100,launcherSafe=true;
-let queue=[],calls=[];let Qt={callLater(fn){queue.push(fn)}};
+let queue=[],calls=[],point=null;let Qt={callLater(fn){queue.push(fn)}};
+function pointerPosition(){return point}
 function syncTrayObservers(){calls.push("tray")} function syncLauncher(){calls.push("launcher")}
 function runTick(){calls.push("tick")} function stop(e){throw Error(e)}
-wake();wake();assert.equal(queue.length,1);queue.shift()();assert.equal(groupScanAt,0);assert.equal(trayScanAt,0);assert.deepEqual(calls,["tray","launcher","tick"]);
+wake();wake();assert.equal(queue.length,1);queue.shift()();assert.equal(groupScanAt,0);assert.equal(trayScanAt,0);assert.deepEqual(calls,["launcher","tray","tick"]);
+point={x:100,y:50};calls=[];wake();queue.shift()();assert.deepEqual(calls,["launcher","tick"]);
 safe=false;wake();assert.equal(queue.length,0);
 ''')
     def test_first_wave_step_has_nonzero_magnification(self):

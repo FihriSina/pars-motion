@@ -1,8 +1,12 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.44 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.45 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.45 — Panel dalgalanması optimizasyonu
+
+Panel ve görev çubuğu yedek dalgasının geometrisi, büyütme oranı, easing, yerel tıklama alanları ve görsel kalitesi korunur. Sabit imleçte gereksiz yerleşim hesaplamaları atlanır; hareket ve tıklamada önceki kontrol aralığına dönülür. `bash upgrade.sh` ile güncelle ve panel yenilemesini onayla. Gerçek Qt/Plasma doğrulaması hedef bilgisayarda yapılmalıdır. Rapor: `docs/VERIFICATION-v0.1.45.txt`.
 
 ## v0.1.44 — Görsel aktarımı önbellek düzeltmesi
 

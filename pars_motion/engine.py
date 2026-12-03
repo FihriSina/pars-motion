@@ -587,10 +587,13 @@ class Engine:
         config=self.panel.read_text(errors='replace') if self.panel.is_file() else ''
         require_panel=bool(changes.get(panel_key) and re.search(r'^plugin=org\.kde\.panel\s*$',config,re.M))
         task_key='system/'+patches.TASK+'ParsMotionState.qml'
-        task_marker='PARS_MOTION_TASK_WAVE_READY v8'
-        panel_marker='PARS_MOTION_PANEL_WAVE_READY'
-        if b'PARS_MOTION_PANEL_WAVE_READY v10' in (changes.get(panel_key) or b''):panel_marker+=' v10'
-        require_task=bool(task_marker.encode() in (changes.get(task_key) or b'') and re.search(r'^plugin=org\.kde\.plasma\.(?:icontasks|taskmanager)\s*$',config,re.M))
+        task_source=changes.get(task_key) or b''
+        panel_source=changes.get(panel_key) or b''
+        task_match=re.search(rb'PARS_MOTION_TASK_WAVE_READY v[0-9]+',task_source)
+        panel_match=re.search(rb'PARS_MOTION_PANEL_WAVE_READY v[0-9]+',panel_source)
+        task_marker=task_match.group().decode() if task_match else 'PARS_MOTION_TASK_WAVE_READY v8'
+        panel_marker=panel_match.group().decode() if panel_match else 'PARS_MOTION_PANEL_WAVE_READY'
+        require_task=bool(task_marker.encode() in task_source and re.search(r'^plugin=org\.kde\.plasma\.(?:icontasks|taskmanager)\s*$',config,re.M))
         if not shutil.which('journalctl'):
             if require_panel:raise MotionError('Cannot verify the new panel controller without journalctl; restoring original panel.')
             if require_task:raise MotionError('Cannot verify the new task controller without journalctl; restoring original files.')

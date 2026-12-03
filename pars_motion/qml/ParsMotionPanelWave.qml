@@ -51,6 +51,7 @@ Item {
     property double lastCopySync: 0
     property double lastLauncherScan: 0
     property double lastLauncherGeometry: 0
+    property bool trayPlacementPending: false
     property double lastLayoutAt: 0
     property real lastLayoutFocus: -1
     property real lastLayoutStrength: -1
@@ -91,6 +92,7 @@ Item {
     property bool showing: false
     property bool presented: false
     property bool firstFrameSeen: false
+    property bool presentationDirty: true
     property bool blockedUntilExit: false
     property int generation: 0
     property real strength: 0
@@ -119,7 +121,13 @@ Item {
             wakePending=false
             if (!safe) return
             try {
-                if (!group) { groupScanAt=0; trayScanAt=0; syncTrayObservers(); if (launcherSafe) syncLauncher(true) }
+                if (!group) {
+                    groupScanAt=0; trayScanAt=0
+                    // Existing observers already provide the first pointer sample.
+                    // Only discover the full tray tree synchronously when needed.
+                    if (launcherSafe) syncLauncher(true)
+                    if (!pointerPosition()) syncTrayObservers()
+                }
                 runTick()
             } catch(e) { stop(String(e)) }
         })
@@ -209,7 +217,9 @@ Item {
             if (old.effect) old.effect.destroy()
             if (trayEventDelegate===old.item) forgetTrayEvent(trayEventSource)
         }
-        trayObservers=next
+        // Do not invalidate hover bindings for the same observer list.
+        if (next.length!==trayObservers.length || next.some(function(o,i){return o!==trayObservers[i]}))
+            trayObservers=next
     }
     function pointInRect(p,r) {
         return !!p && !!r && isFinite(p.x) && isFinite(p.y)
@@ -671,6 +681,7 @@ Item {
         return null
     }
     function sameGroup(a,b) {
+        if (a && a===b) return true
         return !!a && !!b && a.items.length===b.items.length && a.items.every(function(v,i) {
             var other=b.items[i]
             if (v.item===other.item && v.item && !!v.nativeTray===!!other.nativeTray && !!v.launcherMorph===!!other.launcherMorph && v.iconSource===other.iconSource && v.customTray===other.customTray) return true
@@ -680,6 +691,17 @@ Item {
                 && v.taskState.sameWaveKey(v.taskKey,other.taskKey)
                 && Math.abs(v.cx-other.cx)<=Math.max(v.pitch,other.pitch)*.65
         })
+    }
+    function sameLayout(a,b) {
+        if (a && a===b) return true
+        if (!a || !b || a.left!==b.left || a.right!==b.right || a.items.length!==b.items.length) return false
+        for (var i=0;i<a.items.length;++i) {
+            var v=a.items[i], u=b.items[i]
+            if (v.x!==u.x || v.y!==u.y || v.w!==u.w || v.h!==u.h || v.cx!==u.cx
+                    || v.pitch!==u.pitch || v.extra!==u.extra || !!v.nativeTray!==!!u.nativeTray) return false
+            if (v.nativeTray && (!v.hit || !u.hit || v.hit.h!==u.hit.h || v.item!==u.item)) return false
+        }
+        return true
     }
     function claimTasks(g) {
         var states=[]
@@ -720,22 +742,43 @@ Item {
         // Uniform scaling and exact idle geometry, including wide clocks/widgets.
         var n=items.length, scales=[], centers=[], half=[]
         amount=Math.max(0,Math.min(1,amount))
-        for (var pass=0;pass<14;++pass) {
-            scales=[]; centers=[]; half=[]
+        if (!n || amount<=0) return items.map(function(a) {return {scale:1,cx:a.cx}})
+        var previousWidth=0, previousCenter=0
+        for (var i=0;i<n;++i) {
+            var a=items[i], painted=a.w*(a.extra || 1)
+            var sc=1+.7*amount*weight(Math.max(0,Math.abs(a.cx-waveFocusX)-Math.max(0,(a.w-a.pitch)/2))/a.pitch)
+            scales[i]=sc; half[i]=painted*sc/2
+            if (!i) centers[i]=a.cx
+            else {
+                var natural=a.cx-previousCenter
+                var needed=natural+Math.max(0,half[i]+half[i-1]+2-Math.max(natural,(painted+previousWidth)/2+2))
+                centers[i]=centers[i-1]+needed
+            }
+            previousWidth=painted; previousCenter=a.cx
+        }
+        // Usual one-pass fit: no additional arrays or cosine evaluations.
+        // For a crowded panel, prepare invariant metadata only on a retry.
+        if (centers[n-1]+half[n-1]-centers[0]+half[0]>right-left+.001) {
+            var weights=[], widths=[], gaps=[], minimums=[]
             for (var i=0;i<n;++i) {
                 var a=items[i]
-                var distance=Math.max(0,Math.abs(a.cx-waveFocusX)-Math.max(0,(a.w-a.pitch)/2))
-                var sc=1+.7*amount*weight(distance/a.pitch)
-                scales.push(sc); half.push(a.w*(a.extra || 1)*sc/2)
-                if (!i) centers.push(a.cx)
-                else {
-                    var b=items[i-1], natural=a.cx-b.cx
-                    var needed=natural+Math.max(0,half[i]+half[i-1]+2-Math.max(natural,(a.w*(a.extra || 1)+b.w*(b.extra || 1))/2+2))
-                    centers.push(centers[i-1]+needed)
+                weights[i]=weight(Math.max(0,Math.abs(a.cx-waveFocusX)-Math.max(0,(a.w-a.pitch)/2))/a.pitch)
+                widths[i]=a.w*(a.extra || 1)
+                if (i) {
+                    gaps[i]=a.cx-items[i-1].cx
+                    minimums[i]=Math.max(gaps[i],(widths[i]+widths[i-1])/2+2)
                 }
             }
-            if (!n || centers[n-1]+half[n-1]-centers[0]+half[0]<=right-left+.001) break
-            amount=pass>=11 ? 0 : amount*.75
+            for (var pass=1;pass<14;++pass) {
+                amount*=.75
+                if (amount<=0 || pass>=12) return items.map(function(a) {return {scale:1,cx:a.cx}})
+                for (var i=0;i<n;++i) {
+                    var sc=1+.7*amount*weights[i]
+                    scales[i]=sc; half[i]=widths[i]*sc/2
+                    centers[i]=i ? centers[i-1]+(gaps[i]+Math.max(0,half[i]+half[i-1]+2-minimums[i])) : items[i].cx
+                }
+                if (centers[n-1]+half[n-1]-centers[0]+half[0]<=right-left+.001) break
+            }
         }
         if (!n || amount<=0) return items.map(function(a) {return {scale:1,cx:a.cx}})
         var k=0
@@ -760,7 +803,7 @@ Item {
         // Restore the native sources first, even when the compositor rejects the overlay.
         generation++
         cachedGroups=[]; groupScanAt=0; cachedTrayItems=[]; trayScanAt=0; lastCopySync=0; lastFrameAt=0
-        lastLayoutAt=0; lastLayoutFocus=-1; lastLayoutStrength=-1
+        trayPlacementPending=false; lastLayoutAt=0; lastLayoutFocus=-1; lastLayoutStrength=-1
         var old=replicas || []
         for (var i=0;i<old.length;++i) {
             var slot=old[i]
@@ -770,7 +813,7 @@ Item {
             slot.imageUrl=""; slot.result=null; slot.visible=false; slot.destroy()
         }
         launcherArt.suppressed=false
-        replicas=[]; showing=false; presented=false; firstFrameSeen=false; group=null; strength=0; lastTick=0; lastHover=0
+        replicas=[]; showing=false; presented=false; firstFrameSeen=false; presentationDirty=true; group=null; strength=0; lastTick=0; lastHover=0
         startedAt=0; clickHoldUntil=0; modelGapAt=0
         releaseTasks()
         resetTrayTransforms()
@@ -839,7 +882,7 @@ Item {
         replicas=made
         // Do not make live icons wait for slow/unsupported widget readbacks.
         applyPlacements()
-        shownAt=now; firstFrameSeen=false; showing=true
+        shownAt=now; firstFrameSeen=false; presentationDirty=true; showing=true
         report("PREPARED","live-first copies="+replicas.length)
     }
     function capture(slot, now) {
@@ -879,7 +922,9 @@ Item {
     }
     function finishPresentation() {
         if (!safe || !showing || !surface || !surface.visible) return
+        if (presented && !presentationDirty) return
         if (Math.abs(surface.x-extent.x)>2 || Math.abs(surface.y-extent.y)>2) return
+        presentationDirty=false
         for (var i=0;i<replicas.length;++i) {
             var s=replicas[i]
             if (!s || !s.ready || !s.nativeItem || s.replaced || s.skipped) continue
@@ -899,11 +944,13 @@ Item {
     function applyPlacements() {
         if (!group) return
         var placements=positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))
+        var retryTray=false
         for (var k=0;k<replicas.length;++k) {
             var slot=replicas[k], v=group.items[k]
             slot.x=placements[k].cx-extent.x-v.w/2; slot.y=v.y-extent.y; slot.scale=placements[k].scale
-            if (v.nativeTray) applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)
+            if (v.nativeTray) { if (!applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)) retryTray=true }
         }
+        trayPlacementPending=retryTray
     }
     function observeFrame(now) {
         // Timer delays are measured only while a wave is actually presented.
@@ -953,8 +1000,11 @@ Item {
         if (presented && !observeFrame(now)) return
         // Native geometry is comparatively slow to discover. Keep the
         // animation at frame cadence but re-scan only when needed.
+        // A settled hover still checks topology; movement or native clicks
+        // return immediately to the original discovery cadence.
+        var steady=presented && !!p && strength===1 && Math.abs(p.x-waveFocusX)<.05 && !trayPlacementPending
         var scan=now<clickHoldUntil || !groupScanAt || !cachedGroups.length
-            || now-groupScanAt>=(slowFrames?120:64)
+            || now-groupScanAt>=(slowFrames?(steady?240:120):(steady?128:64))
         if (scan) {cachedGroups=groups(screen);groupScanAt=now}
         var all=cachedGroups, hit=p?hitGroup(all,p.x,p.y):null
         var focusedTray=hit && hit.items.find(function(v) {
@@ -981,7 +1031,8 @@ Item {
             start(hit,screen,p.x,now)
             if (!group) return
         }
-        var updated=all.find(function(g){return sameGroup(g,group)})
+        // Between discovery scans the immutable group record is already current.
+        var updated=scan ? all.find(function(g){return sameGroup(g,group)}) : group
         if (!updated) {
             // A task-model replacement can remove a delegate for a few frames.
             // Preserve the previous frame for a bounded gap during a native click.
@@ -995,9 +1046,11 @@ Item {
         if (Math.abs(updated.left-group.left)>12 || Math.abs(updated.right-group.right)>12) {
             report("RESET","group boundaries changed");stop("");return
         }
-        group=updated
-        if (hit && sameGroup(hit,group)) lastHover=now
-        var active=(hit && sameGroup(hit,group)) || (presented && (now-lastHover<110 || now<clickHoldUntil))
+        var layoutChanged=!sameLayout(updated,group)
+        if (group!==updated) group=updated
+        var hitCurrent=hit && sameGroup(hit,group)
+        if (hitCurrent) lastHover=now
+        var active=hitCurrent || (presented && (now-lastHover<110 || now<clickHoldUntil))
         if (!active && !showing && now-lastHover>180) { stop(""); return }
         // If native geometry changes substantially (panel slide, widget resize), restore first.
         var syncCopies=scan || !lastCopySync || now-lastCopySync>=64
@@ -1019,8 +1072,11 @@ Item {
             if (!s.nativeItem) {report("RESET","native item disappeared");stop("");return}
             // Small native width jitter (e.g. clock/tray layout) does not
             // repeatedly destroy the whole prepared surface.
-            s.width=a.w; s.height=a.h; s.nativeX=a.x-extent.x
-            if (a.launcherPaint) s.launcherPaint=a.launcherPaint
+            if (s.width!==a.w || s.height!==a.h) {s.width=a.w; s.height=a.h}
+            if (s.nativeX!==a.x-extent.x) s.nativeX=a.x-extent.x
+            if (a.launcherPaint && (s.launcherPaint.x!==a.launcherPaint.x || s.launcherPaint.y!==a.launcherPaint.y
+                    || s.launcherPaint.width!==a.launcherPaint.width || s.launcherPaint.height!==a.launcherPaint.height))
+                s.launcherPaint=a.launcherPaint
             if (!s.ready && s.replaced) restoreSlot(s)
             if (!s.ready && s.liveArtwork && now-startedAt>450) {
                 // Unknown icon-provider sources fall back to a single capture.
@@ -1045,7 +1101,7 @@ Item {
         if (presented && (!surface.visible || Math.abs(surface.x-extent.x)>2 || Math.abs(surface.y-extent.y)>2)) {stop("overflow surface moved or hidden");return}
         var dt=Math.min(50,Math.max(1,now-lastTick)); lastTick=now
         var easing=1-Math.exp(-dt/Math.max(12,prefs.duration(170)/3.3))
-        if (active && hit && sameGroup(hit,group)) {
+        if (active && hitCurrent) {
             waveFocusX+=(p.x-waveFocusX)*easing
             if (Math.abs(p.x-waveFocusX)<.05) waveFocusX=p.x
         }
@@ -1054,7 +1110,7 @@ Item {
         if (active && strength>.999) strength=1
         // Keep the same geometry and easing, but stop solving and writing
         // transforms once a stationary wave has settled.
-        if (scan || !lastLayoutAt || Math.abs(lastLayoutFocus-waveFocusX)>.025
+        if (layoutChanged || (scan && trayPlacementPending) || !lastLayoutAt || Math.abs(lastLayoutFocus-waveFocusX)>.025
                 || Math.abs(lastLayoutStrength-strength)>.0005) {
             lastLayoutAt=now; lastLayoutFocus=waveFocusX; lastLayoutStrength=strength
             applyPlacements()
@@ -1225,6 +1281,7 @@ Item {
             readonly property bool ready: nativeTray || (taskCopy ? taskCopy.artworkReady
                 : customTray ? !!trayCopy.item && trayCopy.item.ready
                 : iconSource ? !!iconCopy.item && iconCopy.item.valid : picture.status===Image.Ready)
+            onReadyChanged: if (ready) wave.presentationDirty=true
             readonly property bool failed: !nativeTray && !taskCopy && !liveArtwork && picture.status===Image.Error
             visible: !skipped || replaced
             opacity: ready ? 1 : 0
@@ -1332,12 +1389,12 @@ Item {
             height:wave.extent.height
             property alias host: content
             mainItem: Item { id:content; width:wave.extent.width; height:wave.extent.height }
-            onFrameSwapped: if (visible) { try { wave.firstFrameSeen=true; wave.finishPresentation() } catch(e) { wave.stop(String(e)) } }
+            onFrameSwapped: if (visible) { try { if (!wave.firstFrameSeen || wave.presentationDirty) { wave.firstFrameSeen=true; wave.finishPresentation() } } catch(e) { wave.stop(String(e)) } }
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v10")
-        report("PERFORMANCE_ENGINE","v0.1.38 live-first wave and bounded readback")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v11")
+        report("PERFORMANCE_ENGINE","v0.1.45 cached fit and demand-driven presentation")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {

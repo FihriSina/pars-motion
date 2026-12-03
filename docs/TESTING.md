@@ -1,3 +1,7 @@
+## v0.1.45 Dock Wave
+
+Run `node tests/check_wave_geometry.js` for 30,000 exact comparisons against v0.1.44 and `node tests/check_panel_wave.js` for stationary, motion, topology, capture and fallback behavior. `bash verify.sh --panel-qml` remains the mandatory target preflight. Compare real hover-to-first-frame latency and Plasma CPU/GPU load on the same screen, power profile and panel configuration; simulated JS timing is not FPS. New journal readiness markers are panel v11 and task v9.
+
 ## v0.1.37 customization checks
 
 `verify.py --core-only`: color isolation, migration compatibility, SDDM payload hashes, staged install, theme selection, recovery, drift refusal and rollback on failure. `node tests/check_panel_wave.js`: native and full-height tray paths; existing frame watchdog and native-click coordination. `node tests/check_wave_click.js` and `node tests/check_bridge.js`: transition and geometry checks. `verify.sh --install-deps --panel-qml`: target Qt GUI and panel QML checks, without reboot; new SDDM installation separately runs eight isolated greeter tests. Simulation is not proof of live Wayland rendering or measured memory savings.

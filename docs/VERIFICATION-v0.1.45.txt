@@ -1,0 +1,30 @@
+PARS MOTION v0.1.45 - DOCK WAVE OPTIMIZATION
+Base: verified v0.1.44 ZIP (SHA-256 9b1cb677f8ab5e2e4d2fc9f3a694a104a0f288b84d7134a8fddd0e9c7e7da96b).
+Target: Pardus, KDE Plasma 6.3.6, Qt/Wayland.
+
+Changes:
+- Optimize panel and standalone task wave solver. Single-pass geometry retains lightweight fast path; crowded layout retries reuse invariant cosine weights, painted widths and native gaps. Same attenuation, 1.7x max zoom, native spacing and ease.
+- Stable pointer: topology checks every 128 ms (formerly 64 ms; adaptive mode 240 vs 120 ms); moving pointer and native clicks use original cadence. Stationary geometry does not rerun placement when unchanged. Retry native tray transforms if not applied.
+- Avoid synchronous tray-tree rescan on first hover if a valid native pointer is available. Keep full tray observer maintenance and original launcher geometry refresh.
+- Presentation scan only on first frame or changed readiness; retain native source until presentation. Native task/artwork and bounded capture fallback remain. No changes to 16/33 ms frame cadence, animation styles, capture scale, or timeouts.
+- Require new panel v11 and task v9 readiness markers in transaction verification. Keep rollback, preferences and preflight gates.
+
+Validation here:
+PASS 256/256 core tests, zero skips/errors/failures (11.745 s).
+PASS 6/6 optional Python-launched Node behavior tests.
+PASS 267/267 mixed-panel JavaScript mock checks, including stationary layout solve avoidance, geometry changes, motion, model replacement, clicks, tray native/overflow paths, capture failures and watchdog.
+PASS 26/26 task transition simulation checks and 2400/2400 shared bridge checks.
+PASS 30000/30000 exact deterministic geometry comparisons with v0.1.44 across panel and task algorithms (15,000 seeded cases each).
+PASS Python compilation, shell syntax and launch version.
+The older standalone mixed-panel JS harness referenced removed functions and expected the pre-live-first architecture; it was modernized to the existing live-first behavior, with additional performance regressions. No core tests skipped or removed. One string-matching test updated to assert the new native tray retry branch.
+
+Microbenchmark (Node.js v22.16.0, 28 items, 6000 invocations per run, 5 runs median, same input; not measured in actual Qt):
+Panel roomy: 127.44 -> 125.60 ms; dense: 1513.75 -> 396.12 ms (73.8% lower).
+Task roomy: 92.43 -> 93.78 ms; dense: 1120.63 -> 342.79 ms (69.4% lower).
+Roomy results effectively comparable; the task case measured about 1.5% slower. Results are simulation, not CPU/GPU/FPS or hover latency promises. Real performance depends on hardware, panel content and rendering.
+Stable mock: 64 frames (~1.024s), 7-9 discovery scans, zero repeated layout solves; moving pointer returns to faster cadence.
+Source: Qt Quick performance recommendations (https://doc.qt.io/qt-6/qtquick-performance.html).
+
+Unchanged by byte comparison: wallpaper manager/gallery/names/assets, all SDDM theme payloads, sound assets and manager, launcher styles, preferences, GUI, existing independent animations. Changes limited to two wave QML files, marker verification, tests, version/installer and documentation.
+
+BLOCKED here: actual PyQt6/QML/KDE rendering unavailable. Full local 284-test suite and QML preflight required via upgrade.sh; no full Qt or desktop test pass claimed. Confirm actual autohide reveal, fast pointer movement, click launches, native tray and steady wave on target. Authorize managed panel refresh; it restarts Plasma briefly, not the computer. Existing wallpaper library and eight SDDM themes need not be reinstalled. No global/system setting changed without the existing transaction consent.

@@ -158,6 +158,8 @@ Item {
             var p=wavePointer.point.position
             if (isFinite(p.x) && isFinite(p.y)) return waveContainer.mapToGlobal(p.x,p.y)
         }
+        // Idle pointer checks need not build and validate a complete task row.
+        if (!waveArts.some(function(v) { return v && v.hovered })) return null
         var a=panelTaskArts().find(function(v) { return v.hovered })
         return a ? a.mapToGlobal(a.width/2,a.height/2) : null
     }
@@ -197,27 +199,47 @@ Item {
     // when the painted widths need it. The pointer anchors the moving group.
     function wavePositions(items, focus, strength, left, right) {
         if (!items.length) return []
-        var n = items.length, scales = [], centers = [], half = []
-        var amount = Math.max(0, Math.min(1, strength))
-        for (var pass = 0; pass < 13; ++pass) {
-            scales = []; centers = []; half = []
-            for (var i = 0; i < n; ++i) {
-                var a = items[i]
-                var sc = 1 + .7 * amount * waveWeight((a.cx-focus)/Math.max(1,a.pitch))
-                scales.push(sc); half.push(a.w*a.extra*sc/2)
-                if (i === 0) centers.push(a.cx)
-                else {
-                    var b = items[i-1], natural = a.cx-b.cx
-                    var needed = natural + Math.max(0, half[i]+half[i-1]+2-Math.max(natural, (a.w*a.extra+b.w*b.extra)/2+2))
-                    centers.push(centers[i-1]+needed)
+        var n=items.length, scales=[], centers=[], half=[]
+        var amount=Math.max(0,Math.min(1,strength))
+        if (!n || amount<=0) return items.map(function(a) {return {scale:1,cx:a.cx}})
+        var previousWidth=0, previousCenter=0
+        for (var i=0;i<n;++i) {
+            var a=items[i], painted=a.w*a.extra
+            var sc=1+.7*amount*waveWeight((a.cx-focus)/Math.max(1,a.pitch))
+            scales[i]=sc; half[i]=painted*sc/2
+            if (!i) centers[i]=a.cx
+            else {
+                var natural=a.cx-previousCenter
+                var needed=natural+Math.max(0,half[i]+half[i-1]+2-Math.max(natural,(painted+previousWidth)/2+2))
+                centers[i]=centers[i-1]+needed
+            }
+            previousWidth=painted; previousCenter=a.cx
+        }
+        // Usual one-pass fit: no additional arrays or cosine evaluations.
+        // For a crowded panel, prepare invariant metadata only on a retry.
+        if (centers[n-1]+half[n-1]-centers[0]+half[0]>right-left+.001) {
+            var weights=[], widths=[], gaps=[], minimums=[]
+            for (var i=0;i<n;++i) {
+                var a=items[i]
+                weights[i]=waveWeight((a.cx-focus)/Math.max(1,a.pitch))
+                widths[i]=a.w*a.extra
+                if (i) {
+                    gaps[i]=a.cx-items[i-1].cx
+                    minimums[i]=Math.max(gaps[i],(widths[i]+widths[i-1])/2+2)
                 }
             }
-            if (centers[n-1]+half[n-1]-centers[0]+half[0] <= right-left+.001) break
-            if (pass === 11) amount = 0
-            else amount *= .75
+            for (var pass=1;pass<13;++pass) {
+                amount*=.75
+                if (amount<=0 || pass>=12) return items.map(function(a) {return {scale:1,cx:a.cx}})
+                for (var i=0;i<n;++i) {
+                    var sc=1+.7*amount*weights[i]
+                    scales[i]=sc; half[i]=widths[i]*sc/2
+                    centers[i]=i ? centers[i-1]+(gaps[i]+Math.max(0,half[i]+half[i-1]+2-minimums[i])) : items[i].cx
+                }
+                if (centers[n-1]+half[n-1]-centers[0]+half[0]<=right-left+.001) break
+            }
         }
-        // Zero strength must never move an existing native icon.
-        if (amount <= 0) return items.map(function(a) { return {scale:1,cx:a.cx} })
+        if (!n || amount<=0) return items.map(function(a) {return {scale:1,cx:a.cx}})
         var k = 0
         while (k+1 < n && items[k+1].cx < focus) ++k
         var j = Math.min(n-1,k+1), f = j === k ? 0 : Math.max(0,Math.min(1,(focus-items[k].cx)/Math.max(1,items[j].cx-items[k].cx)))
@@ -547,6 +569,6 @@ Item {
     onTaskModelChanged: if (scanTimer) scanTimer.restart()
     Component.onCompleted: {
         scanTimer.start()
-        console.warn("PARS_MOTION_TASK_WAVE_READY v8")
+        console.warn("PARS_MOTION_TASK_WAVE_READY v9")
     }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.45 — Dock Wave focused optimization
+
+- Keep native geometry, 1.7x zoom, both wave styles, easing, live task/tray/launcher art and watchdogs. Cache invariant geometry only for crowded-panel fit retries; the single-pass path remains lightweight.
+- Stable hover checks topology at 128 ms rather than 64 ms (240 vs 120 ms under existing adaptive mode). Movement and native clicks retain the former cadence. Identical layout updates skip redundant transform solves; new or failed tray transforms retry.
+- Avoid unnecessary synchronous tray discovery on first hover when native pointer data is already available. Re-check presentation only when a replica becomes ready or the first frame has arrived; restore native artwork on failure as before.
+- Require updated runtime readiness markers v11 (panel) and v9 (task). Modernize the standalone mixed-panel mock to the live-first design and add deterministic exact geometry equivalence checks. No wallpaper, sound, SDDM, or GUI assets changed. Real Qt/KDE rendering remains to be verified locally.
+
 ## 0.1.44 — Wallpaper cache correctness hotfix
 
 - Fix the v0.1.43 import regression on local filesystems where equal-size writes can share modification and change timestamps. A two-second quiet window prevents caching freshly modified files; settled files keep their bounded digest cache.
