@@ -2,7 +2,7 @@
 import hashlib, json, os, shutil, sys, tempfile, unittest, subprocess
 from pathlib import Path
 from unittest.mock import patch
-from pars_motion.icon_colors import IconColors, KEYS
+from pars_motion.icon_colors import IconColors, KEYS, ColorDefaults, parse_color, folder_color
 from pars_motion.sddm import SddmManager, BUNDLE, THEMES
 from pars_motion import patches, i18n
 sys.path.insert(0,str(BUNDLE))
@@ -15,6 +15,55 @@ class IndependentColorTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name);self.colors=IconColors(self.root)
+    def defaults(self, **kw):
+        return ColorDefaults(self.root, self.root, qt_highlight='#00BFAE', qt_text='#EEEEEE',
+                             config_roots=[], data_roots=[self.root/'data'], **kw)
+    def test_active_blue_not_qt_green_on_first_launch(self):
+        (self.root/'kdeglobals').write_text('[General]\nAccentColor=30,100,220\n')
+        before=(self.root/'kdeglobals').read_bytes()
+        defaults=self.defaults()
+        for key in ('wifi','bluetooth','sound','clipboard','control','terminal','hover','launcher','settings'):
+            self.assertEqual(defaults.effective(key,{}),'#1E64DC')
+        self.assertFalse(self.colors.path.exists())
+        self.assertEqual((self.root/'kdeglobals').read_bytes(),before)
+    def test_custom_accent_override_reset_and_isolation(self):
+        (self.root/'kdeglobals').write_text('[General]\nAccentColor=48,95,190\n')
+        (self.root/'pars-motionrc').write_text('[Appearance]\nAccentColor=#1234AB\n[Folder]\nPalette=green\n')
+        self.colors.save({'wifi':'#AABBCC'})
+        defaults=self.defaults();stored=self.colors.read()
+        self.assertEqual(defaults.system,'#305FBE');self.assertEqual(defaults.accent,'#1234AB')
+        self.assertEqual(defaults.effective('wifi',stored),'#AABBCC')
+        self.assertEqual(defaults.effective('bluetooth',stored),'#1234AB')
+        self.assertEqual(defaults.effective('wifi',{}),'#1234AB')
+        self.assertEqual(defaults.effective('folder',stored),'#A3BE8C')
+        self.assertEqual(defaults.effective('clock',stored),'#EEEEEE')
+        self.assertEqual(self.colors.read(),stored)
+    def test_theme_palette_when_accent_auto_or_transparent(self):
+        (self.root/'kdeglobals').write_text('[General]\nAccentColor=0,0,0,0\n[Colors:Selection]\nBackgroundNormal=20,150,40\n')
+        (self.root/'plasmarc').write_text('[Theme]\nname=example\n')
+        theme=self.root/'data/plasma/desktoptheme/example/colors';theme.parent.mkdir(parents=True)
+        theme.write_text('[Colors:Selection]\nBackgroundNormal=12,78,220\n[Colors:Window]\nForegroundNormal=230,231,232\n')
+        defaults=self.defaults()
+        self.assertEqual(defaults.accent,'#0C4EDC');self.assertEqual(defaults.text,'#E6E7E8')
+        theme.unlink();self.assertEqual(self.defaults().accent,'#149628')
+    def test_reopen_refresh_reflects_external_change(self):
+        path=self.root/'pars-motionrc'
+        path.write_text('[Appearance]\nAccentColor=#0055CC\n');self.assertEqual(self.defaults().automatic('wifi'),'#0055CC')
+        path.write_text('[Appearance]\nAccentColor=#AABBCC\n');self.assertEqual(self.defaults().automatic('wifi'),'#AABBCC')
+    def test_unavailable_color_is_not_claimed_as_active(self):
+        defaults=self.defaults()
+        self.assertEqual(defaults.accent,'#00BFAE')
+        self.assertFalse(defaults.automatic_known('wifi'))
+        self.assertFalse(defaults.automatic_known('clock'))
+        self.assertEqual(defaults.effective('wifi',{'wifi':'#0044AA'}),'#0044AA')
+        self.assertFalse(self.colors.path.exists())
+    def test_parse_color_and_original_palette(self):
+        for val,expected in [(' #12aB34 ','#12AB34'),('0, 10, 255','#000AFF'),('1,2,3,255','#010203'),('1,2,3,0',None),('256,0,0',None),('auto',None)]:
+            self.assertEqual(parse_color(val),expected)
+        for key,color in patches.PALETTES.items():
+            if color:self.assertEqual(folder_color('#FF0000',key),color)
+        self.assertEqual(folder_color('#2266DD'),'#38A9DB');self.assertEqual(folder_color('#8899AA'),'#81A1C1')
+        self.assertEqual(folder_color('#AAAAAA'),'#9CA3AF')
     def test_each_color_independent_and_reset(self):
         values={k:f'#{i:06X}' for i,k in enumerate(KEYS,1)}
         self.colors.save(values,{})
@@ -45,7 +94,7 @@ class IndependentColorTests(unittest.TestCase):
         self.assertIn('colorFor("clock",',Path(patches.__file__).read_text())
     def test_all_localizations(self):
         for lang in i18n.LANGUAGES:
-            for key in ('colors_page','colors_intro','colors_scope','sddm_page','sddm_safety','sddm_installed','sddm_not_installed','colors_auto','sddm_preview_note'):
+            for key in ('colors_page','colors_intro','colors_scope','colors_recommended','colors_reset_one','colors_choice_hint','sddm_page','sddm_safety','sddm_installed','sddm_not_installed','colors_auto','sddm_preview_note'):
                 self.assertTrue(i18n.message(lang,key))
             self.assertIn('Test',i18n.message(lang,'sddm_apply_confirm',name='Test'))
 

@@ -11,7 +11,7 @@ from . import patches, wave_math
 class MotionPreview(QWidget):
     def __init__(self, key, parent=None):
         super().__init__(parent)
-        self.key=key; self.custom_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
+        self.key=key; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
         self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'
         self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
@@ -115,7 +115,7 @@ class MotionPreview(QWidget):
                 p.setPen(Qt.PenStyle.NoPen);p.setBrush(QBrush(grad));p.drawEllipse(QPointF(0,0),radius,radius);p.restore()
             if running:
                 mark_y=baseline if self.wave_style=='fixed' else y+size+2
-                p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor((self.custom_color or '#00bfae') if i==3 else '#b8c7d2'))
+                p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor((self.custom_color or self.default_color or '#00bfae') if i==3 else '#b8c7d2'))
                 mark_w=10 if i==3 else 7
                 if self.wave_style=='follow':mark_w*=g['scale']
                 p.drawRoundedRect(QRectF(marker_x-mark_w/2,mark_y,mark_w,2),1,1)
@@ -278,20 +278,20 @@ class MotionPreview(QWidget):
             for yy,xend in [(12,24),(19,24),(26,18)]:line([(fx+7,fy+yy),(fx+xend,fy+yy)],'#536673',2.35)
             rect(fx+4,fy+10,3.8,19,1.9,col(accent,.22+.68*z))
         elif key=='clock':
-            p.setPen(QColor(self.custom_color or '#e0e7eb'));f=QFont('Google Sans',17);f.setPixelSize(19);p.setFont(f)
+            p.setPen(QColor(self.custom_color or self.default_color or '#e0e7eb'));f=QFont('Google Sans',17);f.setPixelSize(19);p.setFont(f)
             p.drawText(QRectF(0,10,38,44),Qt.AlignmentFlag.AlignCenter,'21:')
             old=str(self.previous_minute).zfill(2);new=str(self.minute).zfill(2)
             for i,ch in enumerate(new):
                 slot=QRectF(36+i*12,19,12,26)
                 p.save();p.setClipRect(slot)
                 if self.clock_rolling and old[i]!=ch:
-                    p.setPen(col(self.custom_color or '#e0e7eb',1-z));p.drawText(slot.translated(0,-26*z),Qt.AlignmentFlag.AlignCenter,old[i]);p.setPen(col(self.custom_color or '#e0e7eb',z));p.drawText(slot.translated(0,26*(1-z)),Qt.AlignmentFlag.AlignCenter,ch)
+                    p.setPen(col(self.custom_color or self.default_color or '#e0e7eb',1-z));p.drawText(slot.translated(0,-26*z),Qt.AlignmentFlag.AlignCenter,old[i]);p.setPen(col(self.custom_color or self.default_color or '#e0e7eb',z));p.drawText(slot.translated(0,26*(1-z)),Qt.AlignmentFlag.AlignCenter,ch)
                 else:p.drawText(slot,Qt.AlignmentFlag.AlignCenter,ch)
                 p.restore()
         p.restore();p.end()
 
     def paint_launcher(self,p):
-        z=max(0.,min(1.,self.phase)); gold=QColor('#d5b46b'); cream=QColor('#eee3c5'); sage=QColor('#6e9a8d'); teal=QColor(self.custom_color or '#62b8a9')
+        z=max(0.,min(1.,self.phase)); gold=QColor('#d5b46b'); cream=QColor('#eee3c5'); sage=QColor('#6e9a8d'); teal=QColor(self.custom_color or self.default_color or '#62b8a9')
         p.save();p.translate(self.width()/2,self.height()/2);size=min(self.width(),self.height())*.76;p.scale(size/100,size/100)
         # A small neutral cat-head silhouette stands in for the live theme icon.
         p.save();p.setOpacity(1-z);head=QPainterPath(QPointF(-29,-12));head.lineTo(-33,-39);head.lineTo(-10,-27);head.quadTo(0,-31,10,-27);head.lineTo(33,-39);head.lineTo(29,-12);head.cubicTo(40,20,18,37,0,37);head.cubicTo(-18,37,-40,20,-29,-12);head.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream);p.drawPath(head)
@@ -367,8 +367,11 @@ class MotionPreview(QWidget):
     def set_custom_color(self,color):
         self.custom_color=color; self.update()
 
+    def set_default_color(self,color):
+        self.default_color=color; self.update()
+
     def palette_accent(self):
-        c=QColor(self.custom_color) if self.custom_color else self.palette_color()
+        c=QColor(self.custom_color or self.default_color) if (self.custom_color or self.default_color) else self.palette_color()
         return c if c.isValid() else QColor('#00BFAE')
 
     def palette_color(self):

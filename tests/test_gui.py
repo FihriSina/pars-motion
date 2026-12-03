@@ -69,6 +69,32 @@ class GuiTests(unittest.TestCase):
         with patch.object(manager,'apply') as apply,patch.object(page,'reload'):
             self.w.applyButton.click();self.assertTrue(apply.call_args.args[0].startswith('pars-sonic-custom-'))
         self.w.discardButton.click();self.assertFalse(page.dirty())
+    def test_auto_color_shows_active_blue_and_recommendations(self):
+        from PyQt6.QtGui import QColor
+        root=Path(self.tmp.name)/'.config';root.mkdir(exist_ok=True)
+        (root/'kdeglobals').write_text('[General]\nAccentColor=30,100,220\n')
+        self.w.navButtons[4].click();page=self.w.colorPage
+        for key in ('wifi','bluetooth','sound'):
+            box=page.buttons[key]
+            self.assertEqual(box.currentData(),'auto')
+            self.assertIn('#1E64DC',box.currentText())
+            self.assertEqual(page.effective(key),'#1E64DC')
+            for color in patches.PALETTES.values():
+                if color:self.assertGreaterEqual(box.findData(color),0)
+        self.assertFalse(page.dirty());self.assertFalse(self.w.applyButton.isEnabled())
+        self.assertFalse(page.manager.path.exists())
+        self.assertEqual(self.w.rows['wifi']['preview'].palette_accent().name().upper(),'#1E64DC')
+        box=page.buttons['wifi'];box.activated.emit(box.findData('#A3BE8C'))
+        self.assertEqual(page.effective('wifi'),'#A3BE8C');self.assertEqual(page.effective('bluetooth'),'#1E64DC')
+        self.assertTrue(page.dirty());self.w.navButtons[0].click();self.w.navButtons[4].click();self.assertEqual(page.effective('wifi'),'#A3BE8C')
+        page.reset_one('wifi');self.assertFalse(page.dirty());self.assertEqual(page.effective('wifi'),'#1E64DC')
+        with patch('pars_motion.customization_page.QColorDialog.getColor',return_value=QColor()) as pick:
+            page.pick('wifi');self.assertEqual(pick.call_args.args[0].name().upper(),'#1E64DC')
+        self.assertFalse(page.dirty())
+        (root/'pars-motionrc').write_text('[Appearance]\nAccentColor=#2244AA\n')
+        self.w.navButtons[0].click();self.w.navButtons[4].click()
+        self.assertIn('#2244AA',page.buttons['wifi'].currentText())
+        self.assertFalse(page.dirty())
     def test_independent_color_page_apply_and_reset(self):
         self.w.navButtons[4].click();page=self.w.colorPage
         self.assertEqual(self.w.tabs.tabText(4),'Simge Renkleri')

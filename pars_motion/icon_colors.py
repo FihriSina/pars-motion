@@ -4,8 +4,12 @@ A single compact KConfig key lets each QML reader fetch all overrides in one
 request. Absent keys retain the original palette/appearance behaviour.
 """
 from pathlib import Path
+from configparser import ConfigParser, Error as ConfigError
+from colorsys import rgb_to_hsv
+import os
 import re
 from .engine import atomic
+from .patches import PALETTES
 
 KEYS = ('folder','terminal','settings','launcher','wifi','sound','bluetooth','clipboard','clock','control','hover')
 HEX = re.compile(r'#[0-9a-fA-F]{6}\Z')
@@ -45,3 +49,105 @@ class IconColors:
         encoded=self.encode(values)
         atomic(self.path, ('[Colors]\nValues='+encoded+'\n').encode('ascii'))
         if self.read()!=self.decode(encoded): raise ValueError('Color configuration verification failed.')
+
+# Resolve the same settings as ParsMotionPrefs.qml, without writing defaults or
+# starting a subprocess for each row. The Qt palette is a last-resort fallback.
+def parse_color(value):
+    value = str(value or '').strip()
+    if HEX.fullmatch(value):
+        return value.upper()
+    parts = value.split(',')
+    if len(parts) in (3, 4) and all(re.fullmatch(r'[0-9]{1,3}',p.strip()) for p in parts):
+        rgb = [int(p) for p in parts]
+        if all(0 <= n <= 255 for n in rgb) and (len(rgb) == 3 or rgb[3] != 0):
+            return '#' + ''.join(f'{n:02X}' for n in rgb[:3])
+    return None
+
+
+def _config(path=None):
+    cfg = ConfigParser(interpolation=None, strict=False)
+    cfg.optionxform = str
+    try:
+        if path is not None: cfg.read(path, encoding='utf-8')
+    except (OSError, UnicodeError, ConfigError):
+        cfg.clear()
+        return cfg
+    return cfg
+
+
+def _get(cfg, section, key):
+    return cfg.get(section, key, fallback='')
+
+
+def folder_color(accent, mode='auto'):
+    if mode in PALETTES and PALETTES[mode]:
+        return PALETTES[mode]
+    if not parse_color(accent):
+        return None
+    accent = parse_color(accent)
+    h, s, _ = rgb_to_hsv(*(int(accent[i:i+2], 16)/255 for i in (1,3,5)))
+    h *= 360
+    # Match the five palette thresholds in ParsMotionPrefs.qml.
+    if s < .18: return PALETTES['grey']
+    if 65 <= h < 155: return PALETTES['green']
+    if 155 <= h < 190: return PALETTES['teal']
+    if 190 <= h < 260: return PALETTES['nord' if s < .52 else 'blue']
+    return PALETTES['grey']
+
+
+class ColorDefaults:
+    """Read effective animation tints; keep explicit overrides distinct from automatic values."""
+    def __init__(self, config_dir, home=None, *, qt_highlight=None, qt_text=None,
+                 data_roots=None, config_roots=None):
+        config_dir = Path(config_dir)
+        home = Path(home or Path.home())
+        if config_roots is None:
+            config_roots = [Path(p) for p in os.environ.get('XDG_CONFIG_DIRS','/etc/xdg').split(':') if p]
+        if data_roots is None:
+            data_roots = [Path(os.environ.get('XDG_DATA_HOME', str(home/'.local/share')))] + [Path(p) for p in os.environ.get('XDG_DATA_DIRS','/usr/local/share:/usr/share').split(':') if p]
+        def merged(name):
+            # Lower-priority system files first, user's file last.
+            result = _config()
+            for root in [*reversed(config_roots),config_dir]:
+                other = _config(Path(root)/name)
+                for group in other.sections():
+                    if not result.has_section(group): result.add_section(group)
+                    for key,value in other.items(group): result.set(group,key,value)
+            return result
+        kde, prefs, plasma = (merged(name) for name in ('kdeglobals','pars-motionrc','plasmarc'))
+        theme = _get(plasma,'Theme','name') or 'default'
+        scheme = _get(kde,'General','ColorScheme')
+        def palette(name, relative):
+            if not name or Path(name).name != name or name in ('.','..'):return _config()
+            for root in data_roots:
+                p = Path(root)/relative(name)
+                if p.is_file():return _config(p)
+            return _config()
+        panel = palette(theme,lambda n:Path('plasma/desktoptheme')/n/'colors')
+        selected = palette(scheme,lambda n:Path('color-schemes')/(n+'.colors'))
+        def theme_color(group,key,fallback):
+            return next((c for cfg in (panel,kde,selected) if (c:=parse_color(_get(cfg,group,key)))),parse_color(fallback))
+        system = parse_color(_get(kde,'General','AccentColor')) or theme_color('Colors:Selection','BackgroundNormal',None)
+        self.system_known = system is not None
+        self.system = system or parse_color(qt_highlight)
+        # Qt Quick ignores non-hex custom accent values; mirror that rule.
+        custom = _get(prefs,'Appearance','AccentColor').strip()
+        self.accent_known = bool(HEX.fullmatch(custom)) or self.system_known
+        self.accent = custom.upper() if HEX.fullmatch(custom) else self.system
+        text = theme_color('Colors:Window','ForegroundNormal',None)
+        self.text_known = text is not None
+        self.text = text or parse_color(qt_text)
+        self.folder_mode = _get(prefs,'Folder','Palette') or 'auto'
+
+    def automatic(self,key):
+        if key == 'folder': return folder_color(self.accent,self.folder_mode)
+        if key == 'clock': return self.text
+        return self.accent
+
+    def automatic_known(self,key):
+        if key == 'clock': return self.text_known
+        if key == 'folder' and PALETTES.get(self.folder_mode): return True
+        return self.accent_known
+
+    def effective(self,key,overrides):
+        return overrides.get(key) or self.automatic(key)

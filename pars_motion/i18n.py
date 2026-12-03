@@ -350,6 +350,13 @@ def message(lang,key,**kwargs):
     return MESSAGES[key][list(LANGUAGES).index(resolve(lang))].format(**kwargs)
 
 
+MESSAGES.update({
+    'colors_unknown': ('Color unavailable', 'Renk okunamadı', 'Farbe unbekannt', 'Couleur indisponible', 'Color no disponible'),
+    'colors_recommended': ('Recommended colors', 'Önerilen renkler', 'Empfohlene Farben', 'Couleurs recommandées', 'Colores recomendados'),
+    'colors_reset_one': ('Reset', 'Otomatiğe dön', 'Zurücksetzen', 'Réinitialiser', 'Restablecer'),
+    'colors_choice_hint': ('Automatic shows the effective animation tint. Choose a recommended or custom color for this icon only.', 'Otomatik, geçerli animasyon rengini gösterir. Önerilen veya özel bir rengi yalnızca bu simge için seçebilirsin.', 'Automatisch zeigt die aktuelle Animationsfarbe. Wähle eine Farbe nur für dieses Symbol.', 'Automatique affiche la couleur actuelle. Choisissez une couleur pour cette icône uniquement.', 'Automático muestra el color actual. Elige un color solo para este icono.'),
+})
+
 def feature(lang,key):
     n=list(LANGUAGES).index(resolve(lang)); title,description=FEATURE_TEXT[key]
     return title[n],description[n]

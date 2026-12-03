@@ -1,0 +1,31 @@
+PARS MOTION v0.1.39 | RENK ESLESTIRME DUZELTMESI
+Tarih: 2026-12-03
+Temel: v0.1.38 kaynak paketi. Kurulu bilgisayara erisim yok.
+
+Degisiklikler:
+- Renk cozumu: bagimsiz ozel renk > Pars Motion animasyon vurgu rengi >
+  KDE AccentColor / etkin tema yapilandirmasi. Klasor paleti ve saat metin
+  rengi kendi varsayilanlarini kullanir. Yapilandirmadan okunamayan renk
+  "Renk okunamadi" olarak gosterilir; Qt rengi yalnizca on izleme yedegidir.
+- Her simge icin mevcut 5 oneri: #00BFAE, #81A1C1, #A3BE8C, #38A9DB, #9CA3AF.
+- Otomatik secim HEX ve renk ornegi; ozel secici etkin renkten acilir.
+- Acilis, sekme degisikligi ve uygulamaya donuste renkler okunur; bekleyen
+  kullanici degisiklikleri korunur. Okuma/sayfa acilisi ayar dosyasi yazmaz.
+- Kayitli bagimsiz renkler, genel vurgu, diger ayarlar korunur. Cok renkli
+  yerel simgeler icin gosterilen deger animasyon vurgusudur, piksel ornegi degildir.
+- v0.1.38 panel QML ve SDDM dosyalarinda degisiklik yok.
+
+Gercek testler:
+- Core: 229/229, 0 basarisiz, 0 hata, 0 atlama.
+- Ek Node.js QML davranis regresyonu: 4/4.
+- Python compileall: basarili.
+- Qt GUI testleri: BLOKE (PyQt6 bu ortamda kurulu degil). Eklenen arayuz
+  testleri hedef bilgisayardaki upgrade.sh --gui-only asamasinda calisir.
+- Gercek KDE/Wayland renkleri ve arayuz yerlesimi dogrulanmadi. Renk cozumu
+  dosyalardaki ayarlari esas alir; tema fallback'i gercek goruntuden okunmaz.
+
+Kurulum: Uygulamayi kapat, arsivi cikar, bash upgrade.sh.
+0.1.38 -> 0.1.39: yerel Qt GUI testleri gecerse uygulama dosyalari yenilenir;
+Plasma ve SDDM yeniden baslatilmaz. Daha eski surum: mevcut tam on kontrol.
+Geri donus (kullanici kurulumu): bash install.sh --rollback.
+Ayarlar degistirilmez. DEB sistem geneli kurulumu yonetici yetkisi ister.

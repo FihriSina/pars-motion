@@ -1,8 +1,12 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.38 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.39 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.39 — Etkin simge renkleri
+
+Simge Renkleri sayfasi kayitli ozel rengi veya yapilandirmadan okunan otomatik animasyon rengini gosterir. Her secicide onceki bes renk onerisi, ozel renk ve bagimsiz sifirlama bulunur. Okunamayan otomatik renk tahmin edilmez. v0.1.38 kullanicilari uygulamayi kapatip `bash upgrade.sh` ile guncelleyebilir; yerel Qt arayuz testleri gecerse yalnizca uygulama guncellenir. Plasma yeniden baslatilmaz. Geri donus: `bash install.sh --rollback`.
 
 ## v0.1.38 — Dock Wave / Launcher Motion / SDDM
 

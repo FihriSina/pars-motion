@@ -6,52 +6,100 @@ from PyQt6.QtCore import Qt, QSize, QProcess, QProcessEnvironment
 from PyQt6.QtGui import QColor, QPixmap, QIcon, QImageReader
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
     QPushButton, QComboBox, QColorDialog, QMessageBox, QSizePolicy)
-from .icon_colors import KEYS
+from .icon_colors import ColorDefaults
 from .sddm import THEMES
 from . import i18n, patches
 
 class ColorPage(QWidget):
     def __init__(self, window, manager):
-        super().__init__(); self.w=window;self.manager=manager;self.saved={};self.values={};self.buttons={};self.resets={}
+        super().__init__(); self.w=window; self.manager=manager; self.saved={}; self.values={}; self.buttons={}; self.resets={}; self.defaults=None; self.read_ok=True
         v=QVBoxLayout(self);v.setContentsMargins(0,0,0,0);v.setSpacing(12)
         v.addWidget(window.label(window.t('colors_intro'),small=True))
+        # The same five original recommendations are available independently in every row.
+        v.addWidget(window.label(window.t('colors_recommended'),14,True))
+        v.addWidget(window.label(' · '.join(window.t('palette_'+name) for name,color in patches.PALETTES.items() if color),small=True))
         for section,keys in [('apps',('folder','terminal','settings','launcher')),('tray',('wifi','sound','bluetooth','clipboard','control')),('clock_section',('clock',)),('colors_wave',('hover',))]:
             f,l=window.card();l.addWidget(window.label(window.t(section),14,True));v.addWidget(f)
             grid=QGridLayout();grid.setColumnStretch(0,1)
             for row,key in enumerate(keys):
                 title,description=i18n.feature(window.language,key)
                 label=window.label(title,bold=True);label.setToolTip(description);grid.addWidget(label,row,0)
-                b=QPushButton();b.setMinimumWidth(125);b.setAccessibleName(title+' — '+window.t('theme_choose_color'));b.clicked.connect(lambda _=False,k=key:self.pick(k));self.buttons[key]=b;grid.addWidget(b,row,1)
-                r=window.button('colors_auto',lambda _=False,k=key:self.reset_one(k));self.resets[key]=r;grid.addWidget(r,row,2)
+                b=QComboBox();b.setMinimumContentsLength(19);b.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);b.setAccessibleName(title+' — '+window.t('theme_choose_color'));b.setToolTip(window.t('colors_choice_hint'));b.activated.connect(lambda index,k=key:self.choose(k,index));self.buttons[key]=b;grid.addWidget(b,row,1)
+                r=window.button('colors_reset_one',lambda _=False,k=key:self.reset_one(k));self.resets[key]=r;grid.addWidget(r,row,2)
             l.addLayout(grid)
         row=QHBoxLayout();row.addWidget(window.button('colors_reset_all',self.reset_all));row.addStretch(1);v.addLayout(row)
         v.addWidget(window.label(window.t('colors_scope'),small=True));v.addStretch(1)
         self.reload()
-    def reload(self):
-        try:self.saved=self.manager.read();self.values=dict(self.saved)
-        except (OSError,ValueError) as e:self.saved={};self.values={};self.setEnabled(False);self.w.error(e)
+
+    @staticmethod
+    def swatch(color):
+        if not color:return QIcon()
+        pix=QPixmap(18,18);pix.fill(QColor(color));return QIcon(pix)
+
+    def refresh_defaults(self):
+        self.defaults=ColorDefaults(self.manager.path.parent,self.w.engine.home,
+            qt_highlight=self.palette().highlight().color().name(),qt_text=self.palette().windowText().color().name())
         self.render()
+
+    def reload(self, *, preserve=False):
+        # Never turn resolved fallback colors into saved overrides. Keep a pending
+        # edit intact if the user switches tabs; a stale save is still rejected.
+        if not preserve or not self.dirty():
+            try:
+                self.saved=self.manager.read();self.values=dict(self.saved);self.read_ok=True
+            except (OSError,ValueError) as e:
+                self.saved={};self.values={};self.read_ok=False;self.w.error(e)
+        self.refresh_defaults()
+
+    def effective(self,key):
+        return self.defaults.effective(key,self.values)
+
     def render(self):
         for key,b in self.buttons.items():
-            color=self.values.get(key)
-            pix=QPixmap(18,18);pix.fill(QColor(color or self.palette().highlight().color()))
-            b.setIcon(QIcon(pix));b.setText(color or self.w.t('colors_auto'));self.resets[key].setEnabled(bool(color))
-        # Animation preview widgets reuse existing small previews instead of creating new textures.
-        for key,row in self.w.rows.items():
-            preview=row.get('preview')
-            if preview is not None and hasattr(preview,'set_custom_color'):preview.set_custom_color(self.values.get(key))
+            color=self.values.get(key); automatic=self.defaults.automatic(key)
+            old=b.blockSignals(True)
+            try:
+                known=self.defaults.automatic_known(key)
+                b.clear();b.addItem(self.swatch(automatic if known else None),self.w.t('colors_auto')+' · '+(automatic if known and automatic else self.w.t('colors_unknown')),'auto')
+                for name,recommended in patches.PALETTES.items():
+                    if recommended:b.addItem(self.swatch(recommended),self.w.t('palette_'+name)+' · '+recommended,recommended)
+                if color and b.findData(color)<0:b.addItem(self.swatch(color),color,color)
+                b.addItem(self.w.t('theme_short_custom')+'…','custom')
+                b.setCurrentIndex(max(0,b.findData(color or 'auto')))
+            finally:b.blockSignals(old)
+            b.setEnabled(self.read_ok);self.resets[key].setEnabled(self.read_ok and bool(color))
+        # Keep resolved defaults separate from explicit overrides so multicolor
+        # artwork remains native and the preview reflects the panel's accent.
+        previews=[(key,row.get('preview')) for key,row in self.w.rows.items()]
+        previews.append(('folder',getattr(self.w,'colorPreview',None)))
+        for key,preview in previews:
+            if preview is not None and hasattr(preview,'set_custom_color'):
+                preview.set_default_color(self.defaults.text if key=='clock' else self.defaults.accent)
+                preview.set_custom_color(self.values.get(key))
         self.w.selection_changed()
+
+    def choose(self,key,index):
+        if not self.read_ok:return
+        color=self.buttons[key].itemData(index)
+        if color=='custom':self.pick(key)
+        elif color=='auto':self.reset_one(key)
+        elif color:self.values[key]=color;self.render()
+
     def pick(self,key):
-        current=QColor(self.values.get(key,'#00BFAE'));color=QColorDialog.getColor(current,self,self.w.t('theme_choose_color'))
-        if color.isValid():self.values[key]=color.name().upper();self.render()
+        current=QColor(self.effective(key) or self.palette().highlight().color().name())
+        color=QColorDialog.getColor(current,self,self.w.t('theme_choose_color'))
+        if color.isValid():self.values[key]=color.name().upper()
+        self.render()
+
     def reset_one(self,key):self.values.pop(key,None);self.render()
     def reset_all(self):self.values={};self.render()
-    def dirty(self):return self.saved!=self.values
+    def dirty(self):return self.read_ok and self.saved!=self.values
     def snapshot(self):return dict(self.values)
     def restore_snapshot(self,data):
-        if data is not None:self.values=dict(data);self.render()
+        if data is not None and self.read_ok:self.values=dict(data);self.render()
     def apply(self):
-        try:self.manager.save(self.values,self.saved);self.saved=dict(self.values);self.render()
+        if not self.dirty():return
+        try:self.manager.save(self.values,self.saved);self.reload()
         except (OSError,ValueError) as e:self.w.error(e)
     def discard(self):self.reload()
 

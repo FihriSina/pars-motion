@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.39 — Effective icon colors and recommended palettes
+
+- Resolve existing per-icon overrides, Pars Motion accent, KDE/Plasma palette and folder choice at startup and when returning to the application. Show automatic HEX values without writing them as custom overrides. Mark unreadable values rather than claiming the Qt fallback is active.
+- Restore the existing five recommended colors in each independent selector, with swatches and an optional custom color picker initialized to the effective color. Preserve staged edits and explicit reset behavior.
+- Keep the v0.1.38 panel and SDDM payloads byte-identical. Upgrade from v0.1.38 updates only the user-level application after local GUI checks; no Plasma restart or SDDM change.
+
 ## 0.1.38 — Immediate Dock Wave, live launcher/tray, SDDM 1.0.3
 
 - Wake on pointer entry and panel reveal; present each ready icon independently rather than waiting for all GPU readbacks. Refresh tray geometry and prefer live icon copies. Preserve native inputs and safety fallback.

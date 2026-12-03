@@ -1,10 +1,14 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.38 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.39 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.39 — Effective icon colors
+
+The Icon Colors page now shows the saved override or the resolved automatic animation tint. Each selector contains the original five recommendations, a custom color and a per-icon reset. If the active config color cannot be resolved, the UI marks it unavailable rather than reporting a guessed color. Upgrade from v0.1.38 using `bash upgrade.sh` after closing the old application; it verifies Qt GUI tests before installing and does not restart Plasma. Roll back the app with `bash install.sh --rollback`.
 
 ## v0.1.38 — Dock Wave / Launcher Motion / SDDM
 

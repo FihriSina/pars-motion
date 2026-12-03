@@ -13,13 +13,22 @@ elif command -v pars-motion >/dev/null 2>&1; then
     echo 'System-wide installation detected. Use the DEB package and the documented refresh command instead.'; exit 1
 fi
 printf 'Source app: '; /usr/bin/python3 "$DIR/launch.py" --version
+# v0.1.38 already contains exactly the same panel/SDDM payload. The color
+# hotfix changes only the control application; do not restart Plasma.
+case "$OLD_VERSION" in
+    0.1.38|0.1.39)
+        bash "$DIR/verify.sh" --gui-only
+        bash "$DIR/install.sh"
+        printf 'Installed app: '; "$BIN" --version
+        exit 0;;
+esac
 # Fail closed before changing any installed file if Qt/KDE preflight fails.
 bash "$DIR/verify.sh" --panel-qml
 bash "$DIR/install.sh"
 if ! "$BIN" refresh-icons --yes; then
     echo 'Panel refresh failed. Existing transaction recovery is handled by Pars Motion.'
     echo 'Restoring the previous app if available.'
-    if [ "$OLD_VERSION" != 0.1.38 ] && [ "$OLD_VERSION" != none ]; then bash "$DIR/install.sh" --rollback || true; fi
+    if [ "$OLD_VERSION" != 0.1.39 ] && [ "$OLD_VERSION" != none ]; then bash "$DIR/install.sh" --rollback || true; fi
     exit 1
 fi
 printf 'Dort SDDM temasi da guncellensin mi? [e/H] '

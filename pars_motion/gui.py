@@ -30,7 +30,7 @@ from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
 from .fast_shake import FastShakeController, SETTINGS
 from .sounds import SoundManager
 from .sound_page import SoundPage
-from .icon_colors import IconColors
+from .icon_colors import IconColors, ColorDefaults, folder_color
 from .sddm import SddmManager
 from .customization_page import ColorPage, SddmPage
 
@@ -223,6 +223,7 @@ class Window(QMainWindow):
         self.quickBar.setVisible(index==0); self.pageTitle.setText(self.tabs.tabText(index)); self.navButtons[index].setChecked(True)
         if not self._refreshing:
             if index==0:self.refresh_cursors()
+            if index in (0,1,4):self.refresh_color_display()
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
             if index==5:self.sddmPage.reload()
@@ -323,11 +324,11 @@ class Window(QMainWindow):
 
         f,c=self.card(); c.addWidget(self.label(self.t('theme_accent'),16,True)); accent_row=QHBoxLayout(); self.accentBox=QComboBox(); self.accentBox.setMinimumContentsLength(10); self.accentBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); self.accentBox.setAccessibleName(self.t('theme_accent'))
         self.accentBox.addItem(self.t('theme_accent_auto'),'auto')
-        for name,color in [('Turquoise','#00BFAE'),('Nord Blue','#81A1C1'),('Sage Green','#A3BE8C'),('Ocean Blue','#38A9DB'),('Soft Grey','#9CA3AF')]:
-            pix=QPixmap(22,22);pix.fill(QColor(color));self.accentBox.addItem(QIcon(pix),name+'  '+color,color)
+        for name,color in patches.PALETTES.items():
+            if color:self.accentBox.addItem(ColorPage.swatch(color),self.t('palette_'+name)+' · '+color,color)
         current_accent=self.theme_manager.current().get('accent','auto'); idx=self.accentBox.findData(current_accent)
-        if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
-        self.accentBox.setCurrentIndex(max(0,idx));self.accentBox.currentIndexChanged.connect(self.theme_selection_changed);accent_row.addWidget(self.accentBox,1)
+        if idx<0 and current_accent!='auto':self.accentBox.addItem(ColorPage.swatch(current_accent),current_accent,current_accent);idx=self.accentBox.findData(current_accent)
+        self.accentBox.setCurrentIndex(max(0,idx));self.update_accent_swatch(self.color_defaults());self.accentBox.currentIndexChanged.connect(self.theme_selection_changed);accent_row.addWidget(self.accentBox,1)
         self.customAccentButton=self.button('theme_short_custom',self.choose_custom_accent); self.customAccentButton.setToolTip(self.t('theme_choose_color'));accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);self.accentBox.setToolTip(self.t('theme_accent_help'));v.addWidget(f)
 
         f,c=self.card(); c.addWidget(self.label(self.t('theme_recommendations'),16,True)); f.setToolTip(self.t('theme_intro'))
@@ -440,8 +441,9 @@ class Window(QMainWindow):
         current_accent=self.theme_scan.get('current',{}).get('accent','auto')
         if preserve and pending_accent and pending_accent!=previous_current.get('accent','auto'):current_accent=pending_accent
         idx=self.accentBox.findData(current_accent)
-        if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
+        if idx<0 and current_accent!='auto':self.accentBox.addItem(ColorPage.swatch(current_accent),current_accent,current_accent);idx=self.accentBox.findData(current_accent)
         self.accentBox.setCurrentIndex(max(0,idx))
+        self.refresh_color_display()
         self.themeStatus.setText(self.t('theme_installed')+': '+', '.join(k for k,v in self.theme_scan.items() if isinstance(v,list)))
         self.update_controls(); self.refresh_capsule()
 
@@ -476,15 +478,39 @@ class Window(QMainWindow):
             raise ThemeError('Install these recommended components first: '+', '.join(missing))
         return values
 
+    def color_defaults(self):
+        return ColorDefaults(self.engine.config_dir,self.engine.home,qt_highlight=self.palette().highlight().color().name(),qt_text=self.palette().windowText().color().name())
+
+    def update_accent_swatch(self,defaults):
+        index=self.accentBox.findData('auto')
+        if index>=0:
+            self.accentBox.setItemIcon(index,ColorPage.swatch(defaults.system if defaults.system_known else None))
+            self.accentBox.setItemText(index,self.t('theme_accent_auto')+' · '+(defaults.system if defaults.system_known and defaults.system else self.t('colors_unknown')))
+        if hasattr(self,'paletteBox'):
+            index=self.paletteBox.findData('auto');color=folder_color(defaults.accent)
+            if index>=0:
+                self.paletteBox.setItemIcon(index,ColorPage.swatch(color if defaults.accent_known else None))
+                self.paletteBox.setItemText(index,self.t('palette_auto')+' · '+(color if defaults.accent_known and color else self.t('colors_unknown')))
+
+    def refresh_color_display(self):
+        if getattr(self,'_refreshing_colors',False):return
+        self._refreshing_colors=True
+        try:
+            if hasattr(self,'colorPage'):
+                self.colorPage.reload(preserve=True)
+                self.update_accent_swatch(self.colorPage.defaults)
+            else:self.update_accent_swatch(self.color_defaults())
+        finally:self._refreshing_colors=False
+
     def choose_custom_accent(self):
         current=self.accentBox.currentData() or 'auto'
-        initial=QColor(current if current.startswith('#') else '#00BFAE')
+        initial=QColor(current if current.startswith('#') else (self.color_defaults().system or self.palette().highlight().color().name()))
         color=QColorDialog.getColor(initial,self,self.t('theme_choose_color'))
         if not color.isValid():return
         value=color.name().upper()
         idx=self.accentBox.findData(value)
         if idx<0:
-            self.accentBox.addItem(value+'  '+value,value)
+            self.accentBox.addItem(ColorPage.swatch(value),value,value)
             idx=self.accentBox.findData(value)
         self.accentBox.setCurrentIndex(idx)
 
@@ -699,7 +725,7 @@ class Window(QMainWindow):
             combo=self.themeCombos.get(key)
             if combo is not None and combo.findData(value)>=0:combo.setCurrentIndex(combo.findData(value))
         accent=draft.get('accent')
-        if accent and self.accentBox.findData(accent)<0:self.accentBox.addItem(accent,accent)
+        if accent and self.accentBox.findData(accent)<0:self.accentBox.addItem(ColorPage.swatch(accent),accent,accent)
         if accent:self.accentBox.setCurrentIndex(self.accentBox.findData(accent))
         self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(draft.get('gear_style',self.info.get('gear_style','classic')))))
         self.waveStyleBox.setCurrentIndex(max(0,self.waveStyleBox.findData(draft.get('wave_style',self.info.get('wave_style','follow')))))
@@ -798,7 +824,7 @@ class Window(QMainWindow):
         else:
             for key,b in self.checks.items():
                 if not info.get('available',{}).get(key):b.setChecked(False)
-        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.refresh_cursors(); self.update_banner()
+        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.refresh_color_display(); self.refresh_cursors(); self.update_banner()
 
     def discard(self):
         self.refresh(True)
@@ -918,6 +944,12 @@ class Window(QMainWindow):
         if code==0 and self.operation=='upgrade-shake':
             QMessageBox.information(self,self.t('shake_upgrade'),self.t('shake_upgrade_login'))
         self.preserved_draft=None; self.update_banner()
+
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        if event.type()==QEvent.Type.ActivationChange and self.isActiveWindow() and hasattr(self,'colorPage') and not self._refreshing:
+            # Refresh when returning from KDE settings, without discarding edits.
+            self.refresh_color_display()
 
     def closeEvent(self,event):
         if self.process is not None:
