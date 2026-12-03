@@ -42,7 +42,7 @@ def parser():
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
-    refresh=sub.add_parser('refresh-icons',help='Update the three managed icon artworks without changing preferences');refresh.add_argument('--yes',action='store_true')
+    refresh=sub.add_parser('refresh-icons',help='Update the managed icon artworks without changing preferences');refresh.add_argument('--yes',action='store_true')
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
@@ -126,7 +126,7 @@ def main(argv=None):
             extra={'palette':args.palette} if args.live else {}
             print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray,**extra))
         elif args.command=='refresh-icons':
-            if not confirm(args,'Update installed settings, Konsole and clipboard artwork and restart the Plasma panel?'):return 0
+            if not confirm(args,'Update installed Dolphin, settings, Konsole and clipboard artwork and restart the Plasma panel?'):return 0
             print('Completed:',engine.refresh_icons())
         elif args.command=='normal-tray-size':
             if not confirm(args,'Restore normal KDE system tray sizing?'):return 0

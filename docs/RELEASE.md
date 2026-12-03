@@ -1,11 +1,11 @@
-# Publishing v0.1.10
+# Publishing v0.1.11
 
 This is an experimental alpha, not a stable or universally compatible KDE release. Validate on a real Plasma 6.3.6 installation before recommending it to other users.
 
 1. Create a GitHub repository (suggested name: `pars-motion`). Upload the contents of this source directory, including hidden files and the license. No account URL or author identity has been assumed.
 2. Review the project name, README, license and upstream notices. Set your real public project maintainer metadata for Debian packages. Build with `PARS_MAINTAINER='Your project name <your-public-email>' bash build-deb.sh`.
 3. Run the automatic tests and the [live KDE checklist](TESTING.md). Fix discovered QML compatibility problems before labeling the release stable.
-4. Create tag `v0.1.10` and mark the GitHub release as a **pre-release**. Attach the source ZIP and optional `.deb`, together with their SHA-256 checksums. Clearly label Plasma 6.3.6 only.
+4. Create tag `v0.1.11` and mark the GitHub release as a **pre-release**. Attach the source ZIP and optional `.deb`, together with their SHA-256 checksums. Clearly label Plasma 6.3.6 only.
 
 Suggested GitHub description: **State-aware KDE Plasma 6 panel animations with a Qt desktop manager, live accent palettes, and reversible QML patches.**
 
@@ -20,6 +20,6 @@ Suggested topics: `kde`, `plasma`, `qml`, `qt6`, `linux`, `pardus`, `animations`
 - Application icons remain from the selected icon theme; Pars Motion adds overlays. Capsule Scroll Smooth Morph replaces the Firefox-only experiment with a native KWin 6.3.6 Wayland effect; live loading, startup and fresh installation need real-session validation.
 - 79 headless tests passed; six Qt smoke tests skipped (PyQt6 unavailable). Live KDE, GUI, theme installer and authorization tests remain necessary. Publish as an alpha/pre-release for Plasma 6.3.6 only.
 
-## v0.1.10 release notes
+## v0.1.11 release notes
 
-Centered gear, larger aligned Konsole icon, 1.24 clipboard scale, targeted transactional artwork refresh. 96 headless tests passed; 9 optional Qt tests skipped. Live rendering requires verification.
+Restore the original full-size layered Dolphin folder and include it in targeted transactional artwork refresh. The gear, Konsole and clipboard refinements are retained. Live rendering requires verification.

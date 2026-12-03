@@ -4,30 +4,47 @@ Item {
     id: art
     property real progress: 0
     property color accent: "#00BFAE"
+    property bool ready: false
     Item {
-        anchors.fill: parent
+        width: 64; height: 64
+        anchors.centerIn: parent
+        scale: Math.min(art.width, art.height) / 64
         Canvas {
-            id: badge
+            id: back
             anchors.fill: parent
-            antialiasing: true
             onAvailableChanged: if (available) requestPaint()
             Component.onCompleted: requestPaint()
-            Connections { target: art; function onAccentChanged() { badge.requestPaint() } }
+            Connections { target: art; function onAccentChanged() { back.requestPaint() } }
             onPaint: {
-                var c=getContext("2d"); if(!c)return
-                c.clearRect(0,0,width,height); c.save(); c.scale(width/32,height/32)
-                var p=Math.max(0,Math.min(1,art.progress))
-                c.globalAlpha=.96
-                c.fillStyle=Qt.darker(art.accent,1.35)
-                c.beginPath();c.moveTo(2,10);c.lineTo(11,10);c.lineTo(14,13);c.lineTo(28,13);c.quadraticCurveTo(30,13,30,16);c.lineTo(30,27);c.quadraticCurveTo(30,30,27,30);c.lineTo(4,30);c.quadraticCurveTo(2,30,2,27);c.closePath();c.fill()
-                c.globalAlpha=.15+.85*p
-                c.fillStyle=art.accent
-                c.beginPath();c.moveTo(2,14);c.lineTo(30,14);c.lineTo(27,29);c.lineTo(4,29);c.closePath();c.fill()
-                c.globalAlpha=p
-                c.fillStyle="#EAF4F1"
-                c.save();c.translate(0,-5*p);c.fillRect(8,4,16,16);c.restore()
-                c.restore()
+                var c = getContext("2d"); if (!c) return
+                c.clearRect(0,0,width,height)
+                c.fillStyle = Qt.darker(art.accent,1.35)
+                c.beginPath(); c.moveTo(5,17); c.arc(11,17,6,Math.PI,1.5*Math.PI)
+                c.lineTo(28,11); c.lineTo(35,17); c.lineTo(53,17); c.arc(53,23,6,-Math.PI/2,0)
+                c.lineTo(59,52); c.lineTo(5,52); c.closePath(); c.fill()
+                c.fillStyle=Qt.lighter(art.accent,1.7)
+                c.beginPath(); c.moveTo(10,16); c.lineTo(29,16); c.lineTo(34,21); c.lineTo(10,21); c.closePath(); c.fill()
+                if (!art.ready) { art.ready=true; console.info("PARS_MOTION_READY folder") }
             }
+        }
+        Rectangle {
+            x:13; y:27-19*art.progress; width:38; height:35; radius:4
+            color: Qt.rgba(.85+art.accent.r*.15,.85+art.accent.g*.15,.85+art.accent.b*.15,1)
+            opacity: Math.min(1,art.progress*3)
+            Repeater {
+                model:[22,17,20]
+                delegate: Rectangle {
+                    required property int index
+                    required property var modelData
+                    x:8; y:8+index*7; width:modelData; height:2; radius:1
+                    color:Qt.darker(art.accent,1.4); opacity:.65
+                }
+            }
+        }
+        Rectangle {
+            x:4; y:22; width:56; height:34; radius:6; color:art.accent
+            transform: Scale { origin.x:28; origin.y:34; yScale:1-art.progress*.35 }
+            Rectangle { x:6; y:4; width:44; height:1.5; radius:.75; color:"white"; opacity:.28 }
         }
     }
 }

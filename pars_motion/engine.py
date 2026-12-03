@@ -253,10 +253,11 @@ class Engine:
     @staticmethod
     def icon_refresh_keys():
         return ('system/'+patches.TASK+'ParsMotionTask.qml',
+                'system/'+patches.TASK+'ParsMotionFolder.qml',
                 'system/'+patches.TASK+'ParsMotionGear.qml',
                 'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml')
     def refresh_icons(self):
-        """Update the three prepared artworks without changing any selection or layout."""
+        """Update the prepared icon artworks without changing any selection or layout."""
         self.check_session()
         with self.lock():
             if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')

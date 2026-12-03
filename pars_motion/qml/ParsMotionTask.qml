@@ -27,22 +27,24 @@ Item {
     Behavior on lift { NumberAnimation { duration: art.motionState ? art.motionState.duration(170) : 0; easing.type: Easing.OutCubic } }
     transform: Translate { y: art.lift }
 
-    // Keep the real application icon directly in the task item, as in 0.1.8.
-    // The Dolphin fallback is independent of whether its animation is enabled.
+    // A prepared Dolphin uses the full-size layered folder, not a badge.
+    // Use a known folder icon while its Canvas initializes.
+    readonly property bool folderDrawn: folder && folderLoader.status === Loader.Ready
+                                         && !!folderLoader.item && folderLoader.item.ready
     Kirigami.Icon {
         id: originalIcon
         anchors.fill: parent
         enabled: true
-        source: art.decoration || (art.isDolphin ? "system-file-manager" : "")
+        source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))
         fallback: art.isDolphin ? "folder" : "unknown"
         active: art.highlighted
-        visible: !art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready
-        scale: (art.terminal ? 1.12 : 1) + (art.folder ? .035 * Math.sin(Math.PI * art.folderProgress) : 0)
+        visible: !art.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready)
+        scale: art.terminal ? 1.12 : 1
         transformOrigin: Item.Center
         transform: Translate {
             y: art.terminal ? Math.min(art.height * .035, 1.5)
                               - 1.2 * Math.sin(Math.PI * art.terminalProgress)
-                            : art.folder ? -2.5 * Math.sin(Math.PI * art.folderProgress) : 0
+                            : 0
         }
     }
 
@@ -68,11 +70,11 @@ Item {
         }
     }
 
-    // Small folder/document accent in the corner; the Tela Dolphin icon stays visible.
+    // Restore the original V6/V7 layered folder in both launcher and window states.
     Loader {
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        width: Math.min(parent.width, parent.height) * .43
+        id: folderLoader
+        anchors.centerIn: parent
+        width: Math.min(parent.width, parent.height)
         height: width
         active: art.folder
         sourceComponent: ParsMotionFolder {

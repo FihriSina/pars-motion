@@ -177,11 +177,29 @@ class PatchTests(unittest.TestCase):
     def test_dolphin_theme_icon_fallback(self):
         task=patches.qml('ParsMotionTask.qml').decode()
         self.assertIn('readonly property bool isDolphin:',task)
-        self.assertIn('source: art.decoration || (art.isDolphin ? "system-file-manager" : "")',task)
+        self.assertIn('source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))',task)
         self.assertIn('fallback: art.isDolphin ? "folder" : "unknown"',task)
         self.assertIn('\n    Kirigami.Icon {\n        id: originalIcon',task)
-        self.assertIn('visible: !art.settings || settingsGear.status !== Loader.Ready',task)
+        self.assertIn('visible: !art.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready',task)
         self.assertNotIn('id: iconBody',task)
+    def test_dolphin_full_size_layered_folder(self):
+        task=patches.qml('ParsMotionTask.qml').decode()
+        folder=patches.qml('ParsMotionFolder.qml').decode()
+        state=patches.qml('ParsMotionState.qml').decode()
+        self.assertIn('id: folderLoader\n        anchors.centerIn: parent\n        width: Math.min(parent.width, parent.height)',task)
+        self.assertIn('active: art.folder',task)
+        self.assertIn('folderLoader.item.ready',task)
+        self.assertIn('progress: art.folderProgress',task)
+        self.assertIn('accent: art.motionState ? art.motionState.folderColor',task)
+        self.assertNotIn('* .43',task)
+        self.assertIn('y:27-19*art.progress',folder)
+        self.assertIn('yScale:1-art.progress*.35',folder)
+        self.assertIn('PARS_MOTION_READY folder',folder)
+        self.assertIn('motion.folderOpen ? 480 : 380',state)
+        self.assertIn('IsWindow',state)
+        self.assertIn('IsGroupParent',state)
+        self.assertIn('IsStartup',state)
+        self.assertIn('system/'+patches.TASK+'ParsMotionFolder.qml',Engine.icon_refresh_keys())
     def test_wrong_anchor_aborts(self):
         with self.assertRaises(patches.PatchError):patches.task_patch(TASK.replace('source: model.decoration','source: other'),MAIN,{'folder'})
     def test_multiple_anchors_abort(self):
@@ -288,6 +306,24 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.e.runtime_value(),runtime)
         self.assertEqual(self.e.panel.read_bytes(),panel)
         self.assertEqual({k:self.e.read_target(k) for k in old_files},old_files)
+    def test_refresh_folder_only_preserves_other_modules_and_preferences(self):
+        import json
+        self.e.apply_live({'folder','terminal','settings','clipboard','wifi'},google=False)
+        key='system/'+patches.TASK+'ParsMotionFolder.qml'
+        data=self.e.load(); old=self.e.read_target(key)+b'\n// old badge\n'
+        atomic(self.e.target(key),old); data['files'][key]['installed_sha']=sha(old)
+        atomic(self.e.manifest,json.dumps(data).encode())
+        before={k:self.e.read_target(k) for k in data['files']}
+        runtime=self.e.runtime_value();panel=self.e.panel.read_bytes();palette=self.e.palette()
+        self.assertTrue(self.e.status()['icon_update_available'])
+        self.e.refresh_icons()
+        self.assertEqual(self.e.read_target(key),patches.qml('ParsMotionFolder.qml'))
+        self.assertEqual({k:self.e.read_target(k) for k in before if k!=key},{k:v for k,v in before.items() if k!=key})
+        self.assertEqual(self.e.runtime_value(),runtime)
+        self.assertEqual(self.e.panel.read_bytes(),panel)
+        self.assertEqual(self.e.palette(),palette)
+        self.e.undo()
+        self.assertEqual(self.e.read_target(key),old)
     def test_refresh_icons_refuses_unmanaged_or_drifted_files(self):
         with self.assertRaises(MotionError):self.e.refresh_icons()
         self.e.apply({'settings','clipboard'},google=False)

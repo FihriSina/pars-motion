@@ -1,14 +1,14 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.10 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.11 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
 
-## Panel simgeleri (v0.1.10)
+## Panel simgeleri (v0.1.11)
 
-Dolphin simgesi önceki doğrudan çizim düzeni ve tema yedek simgesiyle korunur. Ayarlar efekti merkezlenmiş dişliyi kullanır; Konsole ve Pano büyütülmüştür. Var olan kurulumda **Simgeleri güncelle** kısayolunu veya `pars-motion refresh-icons --yes` komutunu kullan. Panel kısa süreli yeniden başlar, diğer ayarlar ve imleç efektleri korunur.
+V6/V7 katmanlı Dolphin klasörü tam boyutlu olarak geri getirildi. Dolphin açılırken kapak açılır ve belge yükselir; son pencere kapanırken belge geri çekilir (normal hızda 480/380 ms). Efekt açıkken başlatıcı ve çalışan pencere aynı özel çizimi kullanır. Ayarlar, Konsole ve Pano değişmedi. **Simgeleri güncelle** veya `pars-motion refresh-icons --yes` komutuyla uygula. Panel kısa süreli yeniden başlar; tercihler korunur.
 
 ## v0.1.8 yenilikleri
 

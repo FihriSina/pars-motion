@@ -120,12 +120,13 @@ class ThemeDiscoveryTests(unittest.TestCase):
         self.assertIn('Theme=Tela', target.read_text())
 
 
-    def test_task_icons_remain_from_selected_theme(self):
+    def test_task_icons_remain_from_selected_theme_except_active_custom_art(self):
         qml = Path(__file__).parents[1] / 'pars_motion/qml/ParsMotionTask.qml'
         text = qml.read_text()
-        self.assertIn('source: art.decoration', text)
-        self.assertIn('real application icon', text)
-        self.assertNotIn('visible: !(folderLoader.item', text)
+        self.assertIn('source: art.folder ? "folder" : (art.decoration ||', text)
+        self.assertIn('visible: !art.folderDrawn', text)
+        self.assertIn('folder && folderLoader.status === Loader.Ready', text)
+        self.assertIn('active: art.folder', text)
 
     def test_all_animation_colors_can_use_custom_accent(self):
         qml = Path(__file__).parents[1] / 'pars_motion/qml/ParsMotionPrefs.qml'

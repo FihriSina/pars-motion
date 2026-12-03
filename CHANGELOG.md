@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.11 — Restore animated Dolphin folder
+
+- Restore the original V6/V7 layered folder artwork from the 0.1.0 package at full centered task icon size, including document and cover motion. Remove the corner badge.
+- Include the folder QML itself in transactional icon refresh; keep existing preferences, panel layout, and native cursor effects.
+
 ## 0.1.10 — Dolphin icon hotfix
 
 - Restore the direct task icon layout and provide a theme folder fallback for Dolphin, independently of its animation toggle. Retain the 0.1.9 gear, Konsole and clipboard adjustments. Apply using the existing reversible icon refresh. Live KDE verification is still required.

@@ -87,3 +87,10 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 
 - 97 headless tests passed; 9 optional GUI tests skipped. Static regression checks verify the direct icon layout and Dolphin theme fallback.
 - Live verification: ensure the Dolphin icon remains visible with the folder effect enabled and disabled; open/close Dolphin and check its animation. Confirm gear, Konsole and clipboard geometry, and both native cursor effects.
+
+## 0.1.11 layered Dolphin restoration
+
+- The full-size layered folder artwork is identical to the original 0.1.0 QML. The existing task model tracks Dolphin startup, window and group state; the 480/380 ms transition and palette are retained.
+- Automated regression tests cover loader geometry, original icon visibility, palette and timing bindings, transactional folder-art updates and undo, plus existing behavior.
+- [ ] Real Plasma 6.3.6: confirm closed pinned folder and running folder have the same custom base, document rises and retracts, no corner badge or question mark while the effect is enabled, and rapid reopening works.
+- [ ] Confirm disabled folder effect returns to theme art; test other icons and cursor effects.

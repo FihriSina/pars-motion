@@ -1,6 +1,6 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.10 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.11 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -8,9 +8,9 @@
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-## Panel icon update (v0.1.10)
+## Panel icon update (v0.1.11)
 
-The Dolphin icon uses the original direct task-icon layout with a theme fallback. The enabled settings effect uses a centered custom gear. Konsole and clipboard are larger. For an existing installation, use **Update icons** when offered or `pars-motion refresh-icons --yes` to update only the prepared artworks. The panel briefly restarts; other settings and native cursor effects are untouched.
+The original V6/V7 layered Dolphin folder is restored at full size. The folder opens as its document rises when Dolphin starts, and closes when the last window exits (480/380 ms at normal motion speed). Both launcher and window states use the same custom artwork when the effect is enabled. The centered gear and enlarged Konsole and clipboard are unchanged. Use **Update icons** or `pars-motion refresh-icons --yes` to update managed artwork without changing settings. The panel briefly restarts.
 
 ## What's new in v0.1.8
 
@@ -102,6 +102,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.10:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
+**Validation for v0.1.11:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.
