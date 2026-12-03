@@ -237,11 +237,11 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
         p='system/'+TASK
         task,main=task_patch(read(p+'Task.qml'),read(p+'main.qml'),selected)
         put(p+'Task.qml',task);put(p+'main.qml',main)
-        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml'])
+        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionBridge.qml'])
     if panel_wave and "hover" in selected:
         p="system/"+PANEL
         put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
-        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml"])
+        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml"])
     for mode,plugin in TRAY.items():
         if mode not in selected: continue
         p='system/'+plugin+'/contents/ui/'
@@ -260,10 +260,10 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
 
 def allowed_keys() -> set[str]:
     """Hard allowlist, independent of manifests and caller input."""
-    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml']}
+    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionBridge.qml']}
     for mode,p in TRAY.items():
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
-    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml'))
+    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml'))
     return keys

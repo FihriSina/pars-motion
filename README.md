@@ -1,12 +1,20 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.27 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.29 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## v0.1.29 — Dock Wave V8
+
+Fixed-style shadows use painted icon sizes and overlap the icon edge. Pinned apps and KDE application launchers get a virtual anchor, without a false running indicator. Follow mode and V7 tray transforms are unchanged. The new shared bridge is covered by geometry and target Qt preflight checks; live theme rendering remains separate.
+
+## v0.1.28 — Dock Wave V7
+
+Visible tray icons now use live native QML transforms instead of captured pictures. The wave has an independent native fallback when the overflow surface is unavailable; tray height may constrain the zoom. **Fixed line + geometric shadow** connects both ends of the stationary marker to the moving icon corners with straight sides. Use `pars-motion wave-style fixed` or choose it in Dock Wave. The default moving line is unchanged. The target preflight also exercises real Qt scale and restoration in an isolated synthetic fixture; live Wayland appearance and interaction still need testing.
 
 ## v0.1.27 — Dock Wave V6
 

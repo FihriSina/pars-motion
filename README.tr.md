@@ -1,10 +1,18 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.27 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.29 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## v0.1.29 — Dock Wave V8
+
+Sabit çizgi modunda gölge gerçek simge çizim boyutunu kullanır ve simgenin altına kısa bir mesafe girer. Sabitlenmiş kapalı uygulamalar ve KDE uygulama menüsü için görünmez taban noktası kullanılır; sahte açık pencere göstergesi çizilmez. Hareketli çizgi modu ve V7 sistem tepsisi dönüşümleri korunmuştur. Canlı tema çizimi hedef sistemde doğrulanmalıdır.
+
+## v0.1.28 — Dock Wave V7
+
+Görünür sistem tepsisi simgeleri artık resim kopyalamak yerine canlı yerel QML dönüşümleri kullanır. Taşma yüzeyi başarısız olduğunda bağımsız yerel dalga devreye girer; panel yüksekliği büyümeyi sınırlayabilir. **Sabit çizgi + bağlantı gölgesi** seçeneği, sabit göstergenin iki ucunu hareketli simgenin alt köşelerine düz kenarlarla bağlar. `pars-motion wave-style fixed` veya Dock Wave kartından seçilebilir. Varsayılan hareketli çizgi değişmedi. Hedef ön kontrolünde gerçek Qt dönüşümü ve geri dönüş ayrı bir test sahnesinde sınanır; canlı Wayland görünümü ve tıklama davranışı hedef sistemde kontrol edilmelidir.
 
 ## v0.1.27 — Dock Wave V6
 

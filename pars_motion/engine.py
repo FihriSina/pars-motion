@@ -279,9 +279,11 @@ class Engine:
                 'system/'+patches.TASK+'ParsMotionGear.qml',
                 'system/'+patches.TASK+'ParsMotionState.qml',
                 'system/'+patches.TASK+'ParsMotionPrefs.qml',
+                'system/'+patches.TASK+'ParsMotionBridge.qml',
                 'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml',
                 'system/'+patches.PANEL+'ParsMotionPanelWave.qml',
-                'system/'+patches.PANEL+'ParsMotionPrefs.qml')
+                'system/'+patches.PANEL+'ParsMotionPrefs.qml',
+                'system/'+patches.PANEL+'ParsMotionBridge.qml')
     def refresh_icons(self):
         """Update the prepared icon artworks without changing any selection or layout."""
         self.check_session()
@@ -303,6 +305,12 @@ class Engine:
             task_key='system/'+patches.TASK+'Task.qml'
             main_key='system/'+patches.TASK+'main.qml'
             if task_key in before and main_key in before:
+                bridge_key='system/'+patches.TASK+'ParsMotionBridge.qml'
+                if bridge_key not in before:
+                    current=self.read_target(bridge_key)
+                    if current is not None:raise MotionError('Unmanaged task bridge source: '+bridge_key)
+                    before[bridge_key]=bases[bridge_key]=current
+                desired[bridge_key]=patches.qml('ParsMotionBridge.qml')
                 try:
                     task,_=patches.task_patch(bases[task_key].decode(),bases[main_key].decode(),set(data['features']))
                     desired[task_key]=task.encode()
@@ -311,7 +319,7 @@ class Engine:
                 panel_key='system/'+patches.PANEL+'main.qml'
                 if self.read_target(panel_key) is not None:
                     self.check_overrides({'hover'})
-                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml'):
+                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml','system/'+patches.PANEL+'ParsMotionBridge.qml'):
                         if key not in before:
                             current=self.read_target(key)
                             if current is not None and (key != panel_key or patches.MARK.encode() in current or LEGACY.search(current.decode('utf-8',errors='replace'))):
@@ -554,9 +562,9 @@ class Engine:
         config=self.panel.read_text(errors='replace') if self.panel.is_file() else ''
         require_panel=bool(changes.get(panel_key) and re.search(r'^plugin=org\.kde\.panel\s*$',config,re.M))
         task_key='system/'+patches.TASK+'ParsMotionState.qml'
-        task_marker='PARS_MOTION_TASK_WAVE_READY v6'
+        task_marker='PARS_MOTION_TASK_WAVE_READY v8'
         panel_marker='PARS_MOTION_PANEL_WAVE_READY'
-        if b'PARS_MOTION_PANEL_WAVE_READY v6' in (changes.get(panel_key) or b''):panel_marker+=' v6'
+        if b'PARS_MOTION_PANEL_WAVE_READY v8' in (changes.get(panel_key) or b''):panel_marker+=' v8'
         require_task=bool(task_marker.encode() in (changes.get(task_key) or b'') and re.search(r'^plugin=org\.kde\.plasma\.(?:icontasks|taskmanager)\s*$',config,re.M))
         if not shutil.which('journalctl'):
             if require_panel:raise MotionError('Cannot verify the new panel controller without journalctl; restoring original panel.')
@@ -571,7 +579,7 @@ class Engine:
             if pid.isdigit() and pid!='0':
                 log=run(['journalctl','--user','-u',SERVICE,'-b','_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
-                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml'))]
+                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml'))]
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))

@@ -71,10 +71,20 @@ class PanelWaveTests(unittest.TestCase):
             self.assertIn(marker,q)
     def test_tray_has_direct_hover_and_native_mouse_fallback(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('function trayTargets()', 'function syncTrayObservers()', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(item,4)', 'item.mouseX', 'a.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'r.trayEntry=true', 'cell.item.applet.compactRepresentationItem'):
+        for marker in ('function trayTargets()', 'function syncTrayObservers()', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(item,5)', 'item.mouseX', 'cell.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'trayEntry:true', 'trayMouseBridgeComponent.createObject', 'onPositionChanged(mouse)'):
             self.assertIn(marker,q)
         self.assertIn('if (!p && !group)',q)
         self.assertIn('interval: 200; repeat: true; running: wave.safe',q)
+
+    def test_tray_native_transform_without_capture_or_hide(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('visualTarget.transform.push(liveScale)', 'visualTarget.transform.push(liveShift)',
+                       'Binding.RestoreBindingOrValue', 'if (!slot || slot.taskCopy || slot.nativeTray',
+                       'else if (!s.nativeTray)', '!r.nativeTray && !r.pending',
+                       'if (v.nativeTray) applyTrayTransform', 'updateLocalTray(p,now)', 'resetTrayTransforms()',
+                       'cellRect.cx-size/2', 'TRAY_LIVE', 'trayLocalAmount'):
+            self.assertIn(marker,q)
+        self.assertLess(q.index('updateLocalTray(p,now)'),q.index('if (blockedUntilExit)'))
 
     def test_native_container_hover_and_screen_binding(self):
         updated=patches.panel_wave_patch(PANEL_SOURCE)
@@ -90,7 +100,7 @@ class PanelWaveTests(unittest.TestCase):
     def test_capture_failure_is_isolated_and_compact_fallback_is_available(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('failedItems=failedItems.filter','if (v.obstacle || excluded(v.item))',
-                       'compact.visible && !excluded(compact)', '(!excluded(cell.item.iconContainer)',
+                       'compact.visible && !excluded(compact)', 'nativeTray:true',
                        'markCaptureFailure(slot,"native widget cannot be captured")',
                        'markCaptureFailure(s,"widget image unavailable")'):
             self.assertIn(marker,q)
@@ -102,20 +112,20 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))',q)
     def test_runtime_diagnostics_distinguish_disabled_and_capture_failure(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('inactiveReason','PARS_MOTION_PANEL_WAVE_READY v6','report("STATE"',
+        for marker in ('inactiveReason','PARS_MOTION_PANEL_WAVE_READY v8','report("STATE"',
                        'report("HIT"','report("CAPTURE_SKIPPED"','invalid screen geometry',
                        'overflow surface not presented; requested '):
             self.assertIn(marker,q)
     def test_combined_task_widget_surface_uses_live_task_art(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         state=patches.qml('ParsMotionState.qml').decode()
-        for marker in ('state.panelTaskArts()', 'r.taskState=state', 'candidates=candidates.concat(tasks)', 'copy.taskCopy=v.taskState.makePanelCopy(copy,v.item)', 'if (!slot || slot.taskCopy', 'slot.nativeItem.panelWavePresented=false', 'claimedStates=states', 'releaseTasks()', 'a.taskState.syncPanelCopy(s.taskCopy,a.item)'):
+        for marker in ('state.panelTaskArts()', 'r.taskState=state', 'candidates=candidates.concat(tasks)', 'copy.taskCopy=v.taskState.makePanelCopy(copy,v.item)', 'if (!slot || slot.taskCopy || slot.nativeTray', 'slot.nativeItem.panelWavePresented=false', 'claimedStates=states', 'releaseTasks()', 'a.taskState.syncPanelCopy(s.taskCopy,a.item)'):
             self.assertIn(marker,q)
         self.assertIn('waveTracking: !panelWaveOwner && waveSafe',state)
         self.assertIn('enabled: motion.waveSafe',state)
         self.assertIn('syncIndicator(slot,a)',state)
         self.assertIn('panelWaveOwner.noteTaskActivation(art)',state)
-        self.assertIn('PARS_MOTION_TASK_WAVE_READY v6',state)
+        self.assertIn('PARS_MOTION_TASK_WAVE_READY v8',state)
 
     def test_combined_model_replacement_and_bounded_capture(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
@@ -161,6 +171,28 @@ class PanelWaveTransactionTests(unittest.TestCase):
         self.e.refresh_icons();self.assertIsNotNone(self.e.read_target(ART));self.assertEqual(runtime,self.e.runtime_value());self.assertEqual(layout,self.e.panel.read_bytes());self.assertNotIn('hover',self.e.load()['active'])
         self.e.set_dock_wave(True);self.assertIn('hover',self.e.load()['active'])
         self.e.set_dock_wave(False);self.assertEqual(self.e.runtime_value(),runtime)
+    def test_refresh_upgrades_old_manifest_with_bridge_and_undo(self):
+        self.e.apply_live({'hover','folder'},google=False,wave_style='fixed')
+        data=self.e.load()
+        keys=['system/'+prefix+'ParsMotionBridge.qml' for prefix in (patches.TASK,patches.PANEL)]
+        # Simulate a V7 manifest without the newly introduced shared component.
+        for key in keys:
+            self.e.target(key).unlink();del data['files'][key]
+        old_art=self.e.read_target(ART)+b'\n// V7 fixture'
+        atomic(self.e.target(ART),old_art);data['files'][ART]['installed_sha']=sha(old_art)
+        atomic(self.e.manifest,json.dumps(data).encode())
+        runtime=self.e.runtime_value();layout=self.e.panel.read_bytes()
+        self.e.refresh_icons()
+        for key in keys:
+            self.assertEqual(self.e.read_target(key),patches.qml('ParsMotionBridge.qml'))
+            self.assertIn(key,self.e.load()['files'])
+        self.assertEqual(self.e.runtime_value(),runtime)
+        self.assertEqual(self.e.panel.read_bytes(),layout)
+        self.assertEqual(self.e.wave_style(),'fixed')
+        self.e.undo()
+        for key in keys:self.assertIsNone(self.e.read_target(key))
+        self.assertEqual(self.e.read_target(ART),old_art)
+
     def test_foreign_panel_patch_refused_without_write(self):
         original=self.e.read_target(MAIN);broken=original.replace(b'id: currentLayout',b'id: foreignLayout')
         atomic(self.e.target(MAIN),broken)
@@ -187,11 +219,11 @@ class PanelWaveTransactionTests(unittest.TestCase):
     def test_new_version_requires_both_ready_markers(self):
         task_key='system/'+patches.TASK+'ParsMotionState.qml'
         changed={ART:patches.qml('ParsMotionPanelWave.qml'),task_key:patches.qml('ParsMotionState.qml')}
-        for log,expected in (('qml: PARS_MOTION_PANEL_WAVE_READY v4','panel controller'),('qml: PARS_MOTION_PANEL_WAVE_READY v6','task controller')):
+        for log,expected in (('qml: PARS_MOTION_PANEL_WAVE_READY v4','panel controller'),('qml: PARS_MOTION_PANEL_WAVE_READY v8','task controller')):
             def reply(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else log,stderr='')
             with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=reply):
                 with self.assertRaisesRegex(MotionError,expected):Engine.verify_logs(self.e,changed)
-        def good(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v6\nqml: PARS_MOTION_TASK_WAVE_READY v6',stderr='')
+        def good(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v8\nqml: PARS_MOTION_TASK_WAVE_READY v8',stderr='')
         with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=good):Engine.verify_logs(self.e,changed)
 
     def test_missing_ready_marker_blocks_panel_install(self):

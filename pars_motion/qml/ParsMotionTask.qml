@@ -27,7 +27,11 @@ Item {
     property real nativeOffsetX: 0
     readonly property bool fixedIndicator: indicatorEnabled && !!motionState && motionState.waveStyle === "fixed"
     readonly property bool hasIndicator: runningWindow || starting || attentionWindow
-    readonly property real fixedLift: overflowReplica && fixedIndicator && hasIndicator ? 5 * shadowStrength : 0
+    // A pinned launcher still moves even without a running-window marker.
+    // Displacement alone also produces a bridge when a neighbour pushes it.
+    property real replicaZoom: Math.max(1,scale)
+    readonly property real bridgeAmount: Math.max(shadowStrength,Math.min(.8,Math.abs(nativeOffsetX)*replicaZoom/Math.max(1,width*.65)))
+    readonly property real fixedLift: overflowReplica && fixedIndicator ? 8 * bridgeAmount : 0
     property real shadowStrength: overflowReplica ? Math.max(0, Math.min(1, (scale-1)/.7)) : 0
     property Component startupIndicator: null
     // Overflow replicas own their artwork; a native delegate can disappear
@@ -157,29 +161,34 @@ Item {
                     onVisibleChanged: if (visible) requestPaint()
                 }
             }
-            // A soft contact shadow bridges the lifted icon and its original
-            // marker. Its centre follows both the native and animated x positions.
-            Loader {
-                active: art.overflowReplica && art.fixedIndicator && art.hasIndicator
-                width: Math.max(10, Math.abs(art.nativeOffsetX) + parent.width*.78)
-                height: Math.max(8, art.fixedLift + 7)
-                x: (parent.width-width+art.nativeOffsetX)/2
-                y: art.indicatorAtTop ? -2 : parent.height-height+2
-                opacity: .82 * art.shadowStrength
-                sourceComponent: Canvas {
-                    onPaint: {
-                        var ctx=getContext("2d")
-                        if (!ctx || width<2 || height<2) return
-                        ctx.clearRect(0,0,width,height)
-                        ctx.save(); ctx.translate(width/2,height/2); ctx.scale(width/2,height/2)
-                        var g=ctx.createRadialGradient(0,0,0,0,0,1)
-                        g.addColorStop(0,"#ba000000"); g.addColorStop(.45,"#68000000"); g.addColorStop(1,"transparent")
-                        ctx.fillStyle=g; ctx.fillRect(-1,-1,2,2); ctx.restore()
-                    }
-                    onAvailableChanged: if (available) requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                }
+            // Kirigami rounds icons to a painted size that can be smaller
+            // than the allocated item. Custom folder/gear art has its own
+            // transparent margins. Join the painted geometry, not the slot.
+            ParsMotionBridge {
+                id: bridgeShadow
+                readonly property bool customGear: art.settings && settingsGear.status === Loader.Ready && !!settingsGear.item && settingsGear.item.ready
+                readonly property real square: Math.min(iconContent.width,iconContent.height)
+                readonly property real paintedW: painting.folderDrawn ? square*56/64 : customGear ? square*.89
+                    : (originalIcon.paintedWidth>0 ? originalIcon.paintedWidth : square)*(art.terminal?1.12:1)
+                readonly property real paintedH: painting.folderDrawn ? square : customGear ? square*.89
+                    : (originalIcon.paintedHeight>0 ? originalIcon.paintedHeight : square)*(art.terminal?1.12:1)
+                readonly property real terminalOffset: art.terminal ? Math.min(art.height*.035,1.5)-1.2*Math.sin(Math.PI*art.terminalProgress) : 0
+                readonly property real edgeDistance: painting.folderDrawn ? square*(art.indicatorAtTop ? .328125 : .375) : paintedH/2
+                // Extend a short distance under the artwork, including its
+                // transparent pixels. The icon covers the overlapping tip.
+                readonly property real underlap: Math.max(1.5,paintedH*.12)
+                readonly property real markerHeight: Math.min(3,Math.max(2,art.height*.065))
+                anchorMid: art.width/2+art.nativeOffsetX
+                anchorHalf: Math.min(art.width*.58,art.activeWindow?20:12)/(2*art.replicaZoom)
+                anchorEdge: art.indicatorAtTop ? (markerHeight-art.indicatorGap)/art.replicaZoom
+                    : art.height+(art.indicatorGap-markerHeight)/art.replicaZoom
+                iconMid: iconContent.x+iconContent.width/2
+                iconHalf: Math.max(1,paintedW*.48)
+                iconEdge: iconContent.y+iconContent.height/2+(art.indicatorAtTop?-1:1)*(edgeDistance-underlap)
+                    +(art.indicatorAtTop?art.fixedLift:-art.fixedLift)+terminalOffset
+                atTop: art.indicatorAtTop
+                amount: art.bridgeAmount
+                drawEnabled: art.overflowReplica && art.fixedIndicator
             }
             // Only reserve a tiny, identical strip in all task icons; the
             // marker is part of this same artwork and travels with the icon.

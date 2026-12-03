@@ -94,8 +94,21 @@ class MotionPreview(QWidget):
             mag=max(0.,min(1.,(g['scale']-1)/.7))
             baseline=top+cell_h-1
             marker_x=items[i]['cx'] if self.wave_style=='fixed' else g['cx']
-            if running and self.wave_style=='fixed':y-=4*mag
-            if running and mag>.01:
+            bridge_amount=max(mag,min(.8,abs(items[i]['cx']-g['cx'])/max(1.,native*.65)))
+            if i<4 and self.wave_style=='fixed':y-=8*bridge_amount*g['scale']
+            if i<4 and bridge_amount>.01 and self.wave_style=='fixed' and y+size<baseline:
+                mark_w=10 if i==3 else 7
+                tip=y+size-max(1.5,size*.12)
+                bridge=QPainterPath(QPointF(x+size*.02,tip))
+                bridge.lineTo(x+size*.98,tip)
+                bridge.lineTo(marker_x+mark_w/2,baseline)
+                bridge.lineTo(marker_x-mark_w/2,baseline);bridge.closeSubpath()
+                grad=QLinearGradient(0,baseline,0,tip)
+                alpha=min(1.,bridge_amount*1.45)
+                grad.setColorAt(0,QColor(0,0,0,int(163*alpha)))
+                grad.setColorAt(1,QColor(0,0,0,int(117*alpha)))
+                p.setPen(Qt.PenStyle.NoPen);p.setBrush(QBrush(grad));p.drawPath(bridge)
+            elif running and mag>.01 and self.wave_style=='follow':
                 cx=(marker_x+g['cx'])/2; radius=max(6.,size*.36+abs(marker_x-g['cx'])/2)
                 sy=baseline-3; p.save();p.translate(cx,sy);p.scale(1,.32)
                 grad=QRadialGradient(0.,0.,radius);grad.setColorAt(0,QColor(0,0,0,int(150*mag)));grad.setColorAt(1,QColor(0,0,0,0))

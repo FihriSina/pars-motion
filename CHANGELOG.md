@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.29 — Dock Wave V8
+
+- Use painted icon bounds and overlapping, darker straight-sided shadow tips instead of empty icon slots; custom folder and gear geometry are handled separately.
+- Fixed style includes pinned launchers and KDE application launchers, using invisible anchor points where no running-window indicator exists. Native indicators and follow mode are preserved.
+- Read the existing style preference in the panel coordinator; add shared bridge geometry preflight and transactional upgrade coverage. V7 live system-tray transforms are unchanged.
+
+## 0.1.28 — Dock Wave V7
+
+- Render visible tray delegates through live native transforms instead of image capture; use actual delegate mouse signals and a local wave if the shared overflow surface is unavailable.
+- Keep tray cell geometry fixed, preserve existing scale/press bindings via additive transforms or reversible binding fallback. Native panel bounds may limit enlargement.
+- Fixed indicator style now has a straight-edged quadrilateral from the stationary line to the moving icon corners, including a matching preview. Follow mode remains unchanged.
+- Add real offscreen Qt transform/restore smoke test to target preflight and new simulation checks. Live Wayland and third-party panel effects still require testing.
+
 ## 0.1.27 — Dock Wave V6
 
 - Observe each visible system-tray delegate directly, with a native nested mouse-area fallback and compact artwork capture.

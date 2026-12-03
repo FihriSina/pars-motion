@@ -212,6 +212,36 @@ class WaveTests(unittest.TestCase):
         self.assertIn('slot.replicaAudioOpacity=a.nativeAudioBadge',state)
         self.assertEqual(parser().parse_args(['wave-style','fixed']).value,'fixed')
 
+    def test_fixed_shadow_connects_exact_marker_and_icon_edges(self):
+        art=patches.qml('ParsMotionTask.qml').decode()
+        bridge=patches.qml('ParsMotionBridge.qml').decode()
+        preview=(Path(__file__).resolve().parents[1]/'pars_motion'/'preview.py').read_text()
+        for marker in ('art.width/2+art.nativeOffsetX','originalIcon.paintedWidth','originalIcon.paintedHeight',
+                       'paintedH*.12','edgeDistance-underlap','art.replicaZoom',
+                       'drawEnabled: art.overflowReplica && art.fixedIndicator'):
+            self.assertIn(marker,art)
+        for marker in ('iconMid-iconHalf-x,iconEdge-y','iconMid+iconHalf-x,iconEdge-y',
+                       'anchorMid+anchorHalf-x,anchorEdge-y','anchorMid-anchorHalf-x,anchorEdge-y',
+                       'ctx.closePath()', 'ctx.createLinearGradient','onAnchorMidChanged: requestPaint()',
+                       'onIconEdgeChanged: requestPaint()', 'Qt.rgba(0,0,0,.46)'):
+            self.assertIn(marker,bridge)
+        self.assertNotIn('createRadialGradient',bridge)
+        self.assertIn('bridge.lineTo(marker_x+mark_w/2,baseline)',preview)
+        self.assertIn('bridge.lineTo(marker_x-mark_w/2,baseline)',preview)
+
+    def test_fixed_shadow_does_not_require_a_running_window(self):
+        art=patches.qml('ParsMotionTask.qml').decode()
+        panel=patches.qml('ParsMotionPanelWave.qml').decode()
+        # The bridge and lift work for closed pinned launchers. Only the marker
+        # depends on running-window state; the original audio and input remain.
+        self.assertIn('fixedLift: overflowReplica && fixedIndicator ? 8 * bridgeAmount : 0',art)
+        self.assertIn('active: !art.overflowReplica && art.fixedIndicator && art.hasIndicator',art)
+        self.assertIn('readWaveStyle: true',panel)
+        for marker in ('org.kde.plasma.kickoff','org.kde.plasma.kicker','launcherArtworkRect',
+                       'launcherShadowRect','launcherPaint','drawEnabled: copy.launcherBridge && copy.ready',
+                       'copy.launcherPaint.height*.12','prefs.waveStyle==="fixed" && !nativeTray && !taskCopy'):
+            self.assertIn(marker,panel)
+
     def test_same_feature_id_and_translations(self):
         for lang in i18n.LANGUAGES:
             self.assertEqual(i18n.feature(lang,'hover')[0],'Dock Wave')

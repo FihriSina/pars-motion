@@ -29,25 +29,35 @@ function container(app){return {isAppletContainer:true,visible:true,applet:app,w
 let panelLayout={children:[launcher,tasks,widget,clock].map(container),mapToGlobal:(x,y)=>({x:x+42,y:y+650})};
 let pointer={hovered:false,point:{position:{x:0,y:0}}};
 let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect:screen,safe:true,above:true,widgetHoverActive:true,
- wave:{},trayObservers:[],trayFocus:"",failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
+ wave:{},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
  prefs:{duration:()=>140},Qt:{rect:(x,y,width,height)=>({x,y,width,height}),size:(width,height)=>({width,height}),WindowTransparentForInput:1},
  surfaceComponent:{createObject(){return {flags:1,host:{},get visible(){return ctx.showing}}}},
- replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get ready(){return this.taskCopy?this.taskCopy.artworkReady:!!this.result},destroy(){this.destroyed=true}}}},
+ replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get ready(){return this.nativeTray|| (this.taskCopy?this.taskCopy.artworkReady:!!this.result)},destroy(){this.destroyed=true}}}},
+ trayMouseBridgeComponent:{createObject(_parent,props){return {...props,destroy(){this.destroyed=true}}}},
+ trayTransformComponent:{createObject(_parent,props){return {...props,attachedScale:true,magnification:1,shiftX:0,shiftY:0,destroy(){this.destroyed=true}}}},
  trayHoverComponent:{createObject(item){return {hovered:false,point:{position:{x:0,y:0}},destroy(){this.destroyed=true}}}},
  hiderComponent:{createObject(_parent,props){hides++;return {...props,destroy(){assert.equal(this.sourceItem,null);restored++}}}}
 };
 vm.createContext(ctx);
-const names=['report','trayTargets','syncTrayObservers','nativeMousePosition','trayPointerPosition','pointerPosition','excluded','markCaptureFailure','nativeRect','isTaskManager','trayItems','nativeArtwork','groups','hitGroup','sameGroup','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','start','capture','finishPresentation','tick'];
+const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','excluded','markCaptureFailure','nativeRect','isTaskManager','trayItems','allLiveTrayItems','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','start','capture','finishPresentation','tick'];
 vm.runInContext(names.map(extract).join('\n'),ctx);
 function tick(ms=16,present=true){now+=ms;ctx.tick();if(present&&ctx.showing)ctx.finishPresentation()}
 check(ctx.pointerPosition()===null,'idle pointer');
 nativePointer={x:118,y:672};check(ctx.pointerPosition().x===118,'native task hover fallback');
 let g=ctx.groups(screen);check(g.length===1&&g[0].items.length===5,'mixed tasks/widgets are one group');
 check(g[0].items.filter(i=>i.taskState).length===2,'both task delegates recognized');
+check(g[0].items[0].launcherPaint.width>0,'launcher receives virtual shadow geometry');
+check(!g[0].items[3].launcherPaint,'ordinary applets are unchanged');
+const paintedIcon=item(50,658,30,30,'icon',{paintedWidth:24,paintedHeight:20});
+launcher.children=[paintedIcon];
+let l=ctx.groups(screen)[0].items[0].launcherPaint;
+check(l.width===24&&l.height===20&&l.x===11&&l.y===13,'launcher shadow uses actual painted icon dimensions');
+launcher.children=[];
 check(ctx.hitGroup(g,101,651)===g[0],'native hit area, not just artwork');
 check(ctx.hitGroup(g,214,672)===g[0],'widget shares the same group');
 tick(16,false);check(state.panelWaveOwner===ctx.wave,'single owner claims native row');
 check(created===2&&captures===3,'only generic widgets captured; task copies live');
+check(ctx.replicas[0].launcherPaint.width>0,'launcher shadow geometry copied to independent layer');
 check(!a.panelWavePresented&&!b.panelWavePresented&&hides===0,'no native hidden before frame');
 ctx.finishPresentation();check(ctx.presented&&a.panelWavePresented&&b.panelWavePresented&&hides===3,'first frame hides originals');
 for(let i=0;i<20;i++)tick();
@@ -87,17 +97,27 @@ widget.grabToImage=function(cb){captures++;cb({url:"image://mock/"+captures});re
 const trayArt=item(342,654,24,36,'wifi');const trayCell=item(338,650,32,44,'trayCell',{iconContainer:trayArt,children:[]});
 const trayArt2=item(376,654,24,36,'sound');const trayCell2=item(372,650,32,44,'trayCell2',{iconContainer:trayArt2,children:[]});
 const compact=item(343,659,22,22,'compact',{parent:trayArt});trayCell.applet={compactRepresentationItem:compact};
-const nested=item(339,651,30,42,'nativeMouse',{containsMouse:true,mouseX:12,mouseY:18});trayCell.children=[nested];
-const rows=[{visible:true,item:trayCell},{visible:true,item:trayCell2}];const grid={visible:true,count:2,itemAtIndex:i=>rows[i],parent:{children:[]}};
+const nested=item(339,651,30,42,'nativeMouse',{containsMouse:true,mouseX:12,mouseY:18,hoverEnabled:true});trayCell.children=[nested];
+const rows=[{visible:true,item:trayCell},{visible:true,item:trayCell2}];const grid={visible:true,count:2,itemSize:24,itemAtIndex:i=>rows[i],parent:{children:[]}};
 const tray=item(338,650,66,44,'org.kde.plasma.systemtray',{internalSystray:{visibleLayout:grid,oneRowOrColumn:true}});
 panelLayout.children.push(container(tray));ctx.syncTrayObservers();check(ctx.trayObservers.length===2,'observe visible tray cells individually');
 check(ctx.pointerPosition().x===351,'nested native MouseArea fallback supplies actual pointer');
-let trayGroup=ctx.groups(screen)[0];check(trayGroup.items.some(v=>v.item===compact&&v.trayEntry),'capture actual compact artwork');
+let trayGroup=ctx.groups(screen)[0];check(trayGroup.items.some(v=>v.item===trayArt&&v.nativeTray),'live iconContainer, stable native delegate geometry');
 check(trayGroup.items.filter(v=>v.trayEntry).length===2,'both tray entries participate');
 for(let i=0;i<25;i++)tick();check(ctx.presented&&ctx.group.items.filter(v=>v.taskState).length===2,'tray hover presents combined surface with tasks');
-let wi=ctx.group.items.findIndex(v=>v.item===compact);check(ctx.replicas[wi].scale>1.3,'wifi artwork magnifies');
+let wi=ctx.group.items.findIndex(v=>v.item===trayArt);check(ctx.replicas[wi].scale>1.3,'wifi slot magnifies');check(ctx.trayObservers[0].effect.magnification>1.3,'actual native wifi transform magnifies');check(ctx.replicas[wi].result===null&&!ctx.replicas[wi].hider,'native tray never captured or hidden');
 nested.containsMouse=false;let h=ctx.trayObservers[1].handler;h.hovered=true;h.point.position={x:16,y:22};
-for(let i=0;i<20;i++)tick();let si=ctx.group.items.findIndex(v=>v.item===trayArt2);check(ctx.replicas[si].scale>1.3,'second tray artwork magnifies through passive observer');
+for(let i=0;i<20;i++)tick();let si=ctx.group.items.findIndex(v=>v.item===trayArt2);check(ctx.replicas[si].scale>1.3,'second tray artwork magnifies through passive observer');check(ctx.trayObservers[1].effect.magnification>1.3,'native second tray icon magnifies');
 check(ctx.trayFocus==='systemtray[1]','tray focus diagnostic');
-ctx.stop("");const removed=ctx.trayObservers[1].handler;rows.pop();grid.count=1;ctx.syncTrayObservers();check(removed.destroyed&&ctx.trayObservers.length===1,'removed tray entry observer is released');
+// Explicit mouse-event bridge has priority over a stale passive observer.
+nested.containsMouse=true;ctx.noteTrayEvent(trayCell,nested,{x:14,y:19});check(ctx.pointerPosition().x===353,'native position event wins over stale observer');
+ctx.forgetTrayEvent(nested);nested.containsMouse=false;
+ctx.stop("");check(ctx.trayObservers.every(o=>!o.effect||o.effect.magnification===1),'stop restores native transformations');
+// A rejected overlay cannot block the live tray path.
+ctx.blockedUntilExit=true;for(let i=0;i<20;i++)tick();
+check(!ctx.presented&&ctx.trayObservers[1].effect.magnification>1.3,'native fallback animates with overlay blocked');
+check(ctx.trayObservers[0].effect.magnification>1.1,'fallback affects the neighbouring tray icon');
+// Idle fade restores both native icons; no overlay needed.
+h.hovered=false;for(let i=0;i<30;i++)tick();check(ctx.trayObservers.every(o=>!o.effect||o.effect.magnification===1),'native fallback fades to idle');
+ctx.stop("");const removed=ctx.trayObservers[1].handler;const removedEffect=ctx.trayObservers[1].effect;rows.pop();grid.count=1;ctx.syncTrayObservers();check(removed.destroyed&&ctx.trayObservers.length===1,'removed tray entry observer is released');check(removedEffect.destroyed,'removed delegate transform released');
 console.log(`${checks}/${checks} mixed-panel QML JavaScript checks passed (mock renderer, not Qt/Wayland).`);

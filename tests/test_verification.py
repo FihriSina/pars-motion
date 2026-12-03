@@ -98,8 +98,9 @@ class VerificationTests(unittest.TestCase):
             self.assertEqual(main.read_text(),patches.panel_wave_patch(original))
             self.assertEqual(component.read_bytes(),patches.qml(component.name))
             self.assertEqual((main.parent/'ParsMotionPrefs.qml').read_bytes(),patches.qml('ParsMotionPrefs.qml'))
+            self.assertEqual((main.parent/'ParsMotionBridge.qml').read_bytes(),patches.qml('ParsMotionBridge.qml'))
             self.assertEqual((main.parent/'LayoutManager.js').read_text(),'// native helper')
-            for name in ('ParsMotionTask.qml','ParsMotionState.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml'):
+            for name in ('ParsMotionTask.qml','ParsMotionState.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionBridge.qml'):
                 self.assertEqual((main.parent/'pars-motion-task-preflight'/name).read_bytes(),patches.qml(name))
             self.assertNotIn('blocking: false',main.read_text())
 

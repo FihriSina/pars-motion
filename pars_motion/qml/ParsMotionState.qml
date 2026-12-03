@@ -160,6 +160,7 @@ Item {
         if (!slot) return null
         slot.anchors.fill=host
         slot.visible=true
+        slot.replicaZoom=Qt.binding(function() { return Math.max(1,host.scale) })
         slot.shadowStrength=Qt.binding(function() { return Math.max(0,Math.min(1,(host.scale-1)/.7)) })
         slot.nativeOffsetX=Qt.binding(function() { return (host.nativeX-host.x)/Math.max(1,host.scale) })
         syncPanelCopy(slot,a)
@@ -519,6 +520,6 @@ Item {
     onTaskModelChanged: if (scanTimer) scanTimer.restart()
     Component.onCompleted: {
         scanTimer.start()
-        console.warn("PARS_MOTION_TASK_WAVE_READY v6")
+        console.warn("PARS_MOTION_TASK_WAVE_READY v8")
     }
 }

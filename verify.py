@@ -51,7 +51,7 @@ def classify_native_qml(base_ready, patched_ready, base_error, patched_error,
 
 # Compile the controller and exact injected fragments. Compare pristine and patched
 # native roots; Plasma-only registration is not a standalone Qt capability.
-# Do not instantiate components or touch the running session.
+# Instantiate only a synthetic QtQuick fixture for the tray transform; never touch the live session.
 PANEL_QML_PROBE = r'''
 import resource
 import sys
@@ -108,11 +108,108 @@ if not syntax.isError() or not any('expected' in e.description().lower() for e i
 
 controller, integration, baseline, patched = sys.argv[1:]
 task_ui = Path(controller).parent / "pars-motion-task-preflight"
-for filename in (controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
+for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
     component = compile_file(filename)
     if not component.isReady():
         fail(filename, component)
     print('QML compiled:', filename, flush=True)
+
+# Exercise the shared bridge with a real QML component, including an anchor
+# outside the icon's nominal slot and top/bottom panel directions.
+bridge_fixture = QQmlComponent(engine)
+bridge_fixture.setData(b"""import QtQuick
+Item {
+    width: 140; height: 100
+    property bool passed: false
+    ParsMotionBridge {
+        id: shadow
+        drawEnabled: true; amount: .65
+        anchorMid: -8; anchorHalf: 5; anchorEdge: 42
+        iconMid: 20; iconHalf: 13; iconEdge: 23
+    }
+    function near(a,b) { return Math.abs(a-b)<.01 }
+    Component.onCompleted: {
+        var p=shadow.corners()
+        var bottom=shadow.visible && near(p[0][0]+shadow.x,7) && near(p[0][1]+shadow.y,23)
+            && near(p[3][0]+shadow.x,-13) && near(p[3][1]+shadow.y,42)
+            && shadow.x<=-13 && shadow.x+shadow.width>=33
+        shadow.atTop=true; shadow.anchorEdge=2; shadow.iconEdge=18
+        p=shadow.corners()
+        var top=shadow.visible && near(p[0][1]+shadow.y,18) && near(p[2][1]+shadow.y,2)
+        shadow.amount=0
+        passed=bottom && top && !shadow.visible
+    }
+}""", QUrl.fromLocalFile(controller + '.bridge-probe.qml'))
+wait_for_compile(bridge_fixture)
+if not bridge_fixture.isReady():
+    fail('bridge fixture', bridge_fixture)
+bridge_object = bridge_fixture.create()
+if bridge_object is None or not bridge_object.property('passed'):
+    print('BLOCKED: real Qt bridge geometry fixture failed.', file=sys.stderr)
+    sys.exit(1)
+print('QML bridge geometry: fixed endpoints, top/bottom edge and idle visibility OK', flush=True)
+
+# Instantiate the exact tray-transform component in a synthetic offscreen
+# scene. This exercises Qt list append (or its restore-binding fallback), not
+# just mock JavaScript. It never creates a native KDE panel or edits a file.
+controller_source = Path(controller).read_text(encoding='utf-8')
+start = controller_source.index('    Component {\n        id: trayTransformComponent')
+end = controller_source.index('    Component {\n        id: hiderComponent', start)
+fixture = r"""import QtQuick
+Item {
+    id: wave
+    width: 120; height: 80
+    property string testResult: "pending"
+    property var effect: null
+    function report(code, detail) {}
+    Item { id: nativeDelegate; property bool effectivePressed: false }
+    Item {
+        id: nativeIcon
+        x: 30; y: 20; width: 20; height: 20
+        scale: nativeDelegate.effectivePressed ? .8 : 1
+        transform: Translate { x: 2 }
+    }
+    function span() {
+        return Math.abs(nativeIcon.mapToItem(wave,20,0).x-nativeIcon.mapToItem(wave,0,0).x)
+    }
+""" + controller_source[start:end] + r"""
+    Component.onCompleted: {
+        effect=trayTransformComponent.createObject(wave,{visualTarget:nativeIcon,delegateItem:nativeDelegate})
+        if (!effect) {testResult="create failed";return}
+        effect.magnification=1.5
+        Qt.callLater(function() {
+            if (Math.abs(span()-30)>.2) {testResult="live magnification failed: "+span();return}
+            effect.magnification=1
+            Qt.callLater(function() {
+                if (Math.abs(span()-20)>.2) {testResult="idle scale failed: "+span();return}
+                nativeDelegate.effectivePressed=true
+                Qt.callLater(function() {
+                    if (Math.abs(span()-16)>.2) {testResult="native press binding not restored: "+span();return}
+                    testResult="passed"
+                })
+            })
+        })
+    }
+}
+"""
+tray_probe = QQmlComponent(engine)
+tray_probe.setData(fixture.encode('utf-8'), QUrl.fromLocalFile(controller + '.tray-transform-probe.qml'))
+wait_for_compile(tray_probe)
+if not tray_probe.isReady():
+    fail('tray transform fixture', tray_probe)
+tray_object = tray_probe.create()
+if tray_object is None:
+    fail('tray transform fixture creation', tray_probe)
+deadline = time.monotonic() + 3
+while tray_object.property('testResult') == 'pending' and time.monotonic() < deadline:
+    app.processEvents()
+    time.sleep(.01)
+if tray_object.property('testResult') != 'passed':
+    print('PANEL QML TRAY TRANSFORM FAILED:', tray_object.property('testResult'), file=sys.stderr)
+    sys.exit(1)
+print('QML tray transform smoke test passed: real scale, idle restore, native press binding.', flush=True)
+tray_object.deleteLater()
+app.processEvents()
 
 base_component = compile_file(baseline)
 patched_component = compile_file(patched)
@@ -124,7 +221,7 @@ classification = classify_native_qml(base_component.isReady(), patched_component
                                      base_component.isError(), patched_component.isError(),
                                      base_errors, patched_errors)
 if classification == 'compiled':
-    print('PANEL QML COMPILE PASSED (real Qt ' + qVersion() + ', both native roots; no component instantiated).')
+    print('PANEL QML COMPILE PASSED (real Qt ' + qVersion() + ', both native roots; tray fixture instantiated only).')
     sys.exit(0)
 if classification == 'deferred':
     print('NATIVE ROOT DEFERRED: pristine and patched panels report the same Plasma-only import at line', base_errors[0][0])
@@ -205,11 +302,11 @@ def stage_panel_qml(engine, destination):
     pristine.write_text(original, encoding='utf-8')
     integration = ui / 'ParsMotionIntegrationProbe.qml'
     integration.write_text(panel_integration_source(original), encoding='utf-8')
-    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml'):
+    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml'):
         (ui / name).write_bytes(patches.qml(name))
     task_ui = ui / 'pars-motion-task-preflight'
     task_ui.mkdir(exist_ok=True)
-    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml'):
+    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml', 'ParsMotionBridge.qml'):
         (task_ui / name).write_bytes(patches.qml(name))
     return ui / 'ParsMotionPanelWave.qml', integration, pristine, ui / 'main.qml'
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One panel-wide coordinator: live task artwork plus captured native widgets.
+// One panel-wide coordinator: live task artwork, live tray transforms and captured widgets.
 // The standalone task controller remains the fallback when a group cannot be presented.
 import QtQuick
 import QtQuick.Window
@@ -31,6 +31,15 @@ Item {
     })
     property var trayObservers: []
     property string trayFocus: ""
+    property var trayEventPoint: null
+    property Item trayEventDelegate: null
+    property Item trayEventSource: null
+    property double trayEventAt: 0
+    property real trayLocalAmount: 0
+    property real trayLocalX: 0
+    property real trayLocalY: 0
+    property double trayLocalTime: 0
+    property bool trayLiveReported: false
     property var failedItems: []
     property var claimedStates: []
     property double startedAt: 0
@@ -54,7 +63,7 @@ Item {
     property double shownAt: 0
     property double nextGrab: 0
     property double lastHover: 0
-    ParsMotionPrefs { id: prefs }
+    ParsMotionPrefs { id: prefs; readWaveStyle: true }
     HoverHandler {
         id: pointer
         parent: wave.panelLayout || wave
@@ -89,22 +98,64 @@ Item {
         }
         return out
     }
+    function trayNativeMouseAreas(item, depth, out) {
+        if (!item || depth<0 || !item.visible) return
+        if (typeof item.mouseX === "number" && typeof item.mouseY === "number"
+                && typeof item.containsMouse === "boolean" && item.hoverEnabled === true) out.push(item)
+        var children=item.children || []
+        for (var i=0;i<children.length;++i) trayNativeMouseAreas(children[i],depth-1,out)
+    }
+    function noteTrayEvent(delegateItem, mouseSource, mouse) {
+        if (!safe || !delegateItem || !delegateItem.visible || !mouseSource || !mouseSource.containsMouse) return
+        var x=mouse && isFinite(mouse.x) ? mouse.x : mouseSource.mouseX
+        var y=mouse && isFinite(mouse.y) ? mouse.y : mouseSource.mouseY
+        var p=mouseSource.mapToGlobal(x,y), r=nativeRect(delegateItem)
+        if (!r || !pointInRect(p,r)) return
+        trayEventPoint=p; trayEventDelegate=delegateItem; trayEventSource=mouseSource; trayEventAt=Date.now()
+    }
+    function forgetTrayEvent(mouseSource) {
+        if (trayEventSource===mouseSource) {
+            trayEventPoint=null; trayEventDelegate=null; trayEventSource=null; trayEventAt=0
+        }
+    }
     function syncTrayObservers() {
         var targets=trayTargets(), next=[]
         for (var i=0;i<targets.length;++i) {
             var item=targets[i], existing=trayObservers.find(function(o){return o.item===item})
-            if (existing) next.push(existing)
-            else {
+            if (!existing) {
                 var handler=null
                 try { handler=trayHoverComponent.createObject(item) } catch(e) { report("TRAY_OBSERVER_FALLBACK","native mouse tracking") }
-                next.push({item:item,handler:handler})
+                existing={item:item,handler:handler,bridges:[],effect:null}
             }
+            // The real Plasma delegate's MouseArea has its own signal path,
+            // independent of any ancestor HoverHandler or the overflow window.
+            var areas=[]; trayNativeMouseAreas(item,5,areas)
+            var bridges=[]
+            for (var a=0;a<areas.length;++a) {
+                var area=areas[a], bridge=existing.bridges.find(function(b){return b && b.mouseSource===area})
+                if (!bridge) try { bridge=trayMouseBridgeComponent.createObject(wave,{delegateItem:item,mouseSource:area}) } catch(e) { report("TRAY_OBSERVER_FALLBACK","mouse signal bridge unavailable") }
+                if (bridge) bridges.push(bridge)
+            }
+            for (var b=0;b<existing.bridges.length;++b) {
+                var previous=existing.bridges[b]
+                if (previous && bridges.indexOf(previous)<0) previous.destroy()
+            }
+            existing.bridges=bridges
+            next.push(existing)
         }
         for (var j=0;j<trayObservers.length;++j) {
             var old=trayObservers[j]
-            if (next.indexOf(old)<0 && old.handler) old.handler.destroy()
+            if (next.indexOf(old)>=0) continue
+            if (old.handler) old.handler.destroy()
+            for (var k=0;k<old.bridges.length;++k) if (old.bridges[k]) old.bridges[k].destroy()
+            if (old.effect) old.effect.destroy()
+            if (trayEventDelegate===old.item) forgetTrayEvent(trayEventSource)
         }
         trayObservers=next
+    }
+    function pointInRect(p,r) {
+        return !!p && !!r && isFinite(p.x) && isFinite(p.y)
+            && p.x>=r.x-1 && p.x<=r.x+r.w+1 && p.y>=r.y-2 && p.y<=r.y+r.h+2
     }
     function nativeMousePosition(item, depth) {
         if (!item || !item.visible) return null
@@ -122,22 +173,26 @@ Item {
         return null
     }
     function trayPointerPosition() {
+        // Use the most recent native delegate event first, but only while its
+        // MouseArea still contains the pointer and it lies in the native cell.
+        if (trayEventPoint && trayEventSource && trayEventSource.containsMouse
+                && Date.now()-trayEventAt<350 && pointInRect(trayEventPoint,nativeRect(trayEventDelegate))) return trayEventPoint
+        // Prefer actual native MouseArea coordinates over passive ancestor data.
         for (var i=0;i<trayObservers.length;++i) {
-            var o=trayObservers[i], item=o.item, h=o.handler
+            var o=trayObservers[i], item=o.item
             if (!item || !item.visible) continue
+            var p=nativeMousePosition(item,5)
+            if (pointInRect(p,nativeRect(item))) return p
+        }
+        for (var j=0;j<trayObservers.length;++j) {
+            var ob=trayObservers[j], cell=ob.item, h=ob.handler
+            if (!cell || !cell.visible) continue
             if (h && h.hovered) {
                 var pt=h.point.position
-                if (isFinite(pt.x) && isFinite(pt.y) && pt.x>=0 && pt.x<=item.width && pt.y>=0 && pt.y<=item.height)
-                    return item.mapToGlobal(pt.x,pt.y)
+                if (isFinite(pt.x) && isFinite(pt.y) && pt.x>=0 && pt.x<=cell.width && pt.y>=0 && pt.y<=cell.height)
+                    return cell.mapToGlobal(pt.x,pt.y)
             }
-            var p=nativeMousePosition(item,4)
-            if (p) return p
-        }
-        // ToolTipArea may know it contains the pointer even if a nested
-        // representation consumes the move. Use its centre only as last resort.
-        for (var j=0;j<trayObservers.length;++j) {
-            var a=trayObservers[j].item
-            if (a && a.visible && a.containsMouse===true) return a.mapToGlobal(a.width/2,a.height/2)
+            if (cell.containsMouse===true) return cell.mapToGlobal(cell.width/2,cell.height/2)
         }
         return null
     }
@@ -192,32 +247,24 @@ Item {
         return plugin === "org.kde.plasma.icontasks" || plugin === "org.kde.plasma.taskmanager"
     }
     function trayItems(applet) {
-        // Plasma 6.3.6 exposes the actual internal containment and its visible GridView.
-        // Never traverse a hidden or expanded popup, nor infer entries by icon name.
+        // Read the actual visible GridView. The delegate stays fixed while its
+        // iconContainer receives a separate live transform. Geometry comes
+        // from the *untransformed cell*, never from its moving artwork.
         var tray=applet.internalSystray
         var grid=tray ? tray.visibleLayout : null
-        if (!grid || !grid.visible || !tray.oneRowOrColumn) return null
+        if (!grid || !grid.visible) return null
         var out=[]
         for (var i=0;i<grid.count;++i) {
             var cell=grid.itemAtIndex(i)
-            if (!cell || !cell.visible || !cell.item) continue
-            var cellRect=nativeRect(cell.item)
-            var artwork=cell.item.iconContainer
-            // Plasma applet icons are nested in their compact representation.
-            // Prefer that live subtree, but retain the whole cell as fallback.
-            var compact=cell.item.applet ? cell.item.applet.compactRepresentationItem : null
-            if (compact && compact.visible && !excluded(compact)) {
-                var parentItem=compact
-                while (parentItem && parentItem!==artwork) parentItem=parentItem.parent
-                if (parentItem===artwork) artwork=compact
-            }
-            var r=(!excluded(artwork) ? nativeRect(artwork) : null) || (!excluded(cell.item.iconContainer) ? nativeRect(cell.item.iconContainer) : null) || cellRect
-            if (r && cellRect) {
-                r.hit=cellRect; r.pitch=Math.max(1,cellRect.w); r.plugin="systemtray["+i+"]"; r.trayEntry=true
-                out.push(r)
-            }
+            if (!cell || !cell.visible || !cell.item || !cell.item.visible) continue
+            var cellRect=nativeRect(cell.item), artwork=cell.item.iconContainer
+            if (!cellRect || !artwork || !artwork.visible || artwork.width<2 || artwork.height<2) continue
+            var size=typeof grid.itemSize==="number" && grid.itemSize>1 ? grid.itemSize : Math.min(artwork.width,artwork.height)
+            size=Math.max(2,Math.min(size,cellRect.w,cellRect.h))
+            out.push({item:artwork, x:cellRect.cx-size/2, y:cellRect.y+(cellRect.h-size)/2,
+                w:size,h:size,cx:cellRect.cx,pitch:Math.max(1,cellRect.w),extra:1,hit:cellRect,
+                plugin:"systemtray["+i+"]",trayEntry:true,nativeTray:true,trayDelegate:cell.item})
         }
-        // The native ExpanderArrow is a sibling of the visible grid in mainLayout.
         var siblings=grid.parent ? grid.parent.children : []
         for (var j=0;j<siblings.length;++j) {
             var arrow=siblings[j]
@@ -228,6 +275,70 @@ Item {
         }
         return out.length ? out : null
     }
+    function allLiveTrayItems() {
+        var result=[], children=panelLayout ? panelLayout.children : []
+        for (var i=0;i<children.length;++i) {
+            var c=children[i], app=c && c.applet
+            if (!c || !c.visible || !app || !app.plasmoid || String(app.plasmoid.pluginName)!=="org.kde.plasma.systemtray") continue
+            var items=trayItems(app) || []
+            result=result.concat(items.filter(function(v){return v.nativeTray}))
+        }
+        return result
+    }
+    function resetTrayTransforms() {
+        for (var i=0;i<trayObservers.length;++i) {
+            var effect=trayObservers[i].effect
+            if (effect) {effect.magnification=1;effect.shiftX=0;effect.shiftY=0}
+        }
+        trayLocalAmount=0; trayLocalTime=0; trayLiveReported=false
+    }
+    function applyTrayTransform(v, factor, deltaX) {
+        var o=trayObservers.find(function(ob){return ob.item===v.trayDelegate})
+        if (!o || !v.item || !v.item.visible) return false
+        if (o.effect && o.effect.visualTarget!==v.item) {o.effect.destroy();o.effect=null}
+        if (!o.effect && factor>1.005) {
+            o.effect=trayTransformComponent.createObject(wave,{visualTarget:v.item,delegateItem:v.trayDelegate})
+            if (!o.effect) return false
+        }
+        if (!o.effect) return true
+        // Centre the native icon inside the panel window. It cannot draw
+        // outside that window on Wayland, so cap the zoom by available height.
+        var limit=Math.max(1,Math.min(1.7,v.hit.h/Math.max(1,v.h)))
+        var scale=Math.max(1,Math.min(limit,factor))
+        o.effect.magnification=scale
+        // Preserve idle positions; cap displacement at a fraction of a cell
+        // to avoid pushing native tray icons beyond their panel's edge.
+        o.effect.shiftX=Math.max(-v.pitch*.45,Math.min(v.pitch*.45,deltaX))
+        var lift=Math.max(0,Math.min((v.hit.h-v.h*scale)/2,(scale-1)*v.h*.22))
+        o.effect.shiftY=above ? -lift : lift
+        if (factor>1.10 && limit<=1.03) report("TRAY_SIZE_LIMIT",v.plugin+" cell="+v.hit.h+" icon="+v.h)
+        if (!trayLiveReported && scale>1.03) {
+            trayLiveReported=true;report("TRAY_LIVE",v.plugin+" scale="+scale.toFixed(2)+" mode="+(o.effect.attachedScale?"transform":"binding"))
+        }
+        return true
+    }
+    function updateLocalTray(p, now) {
+        // This independent native path is also active while an overflow
+        // surface is preparing or rejected. No grabToImage is needed.
+        var items=allLiveTrayItems()
+        var hit=p && items.find(function(v){return pointInRect(p,v.hit)})
+        if (presented && group && group.items.some(function(v){return v.nativeTray})) return
+        if (!hit && !trayLocalAmount) return
+        if (!items.length) {resetTrayTransforms();return}
+        if (!trayLocalTime) {trayLocalTime=now-16;if (hit) {trayLocalX=p.x;trayLocalY=p.y}}
+        var dt=Math.min(50,Math.max(1,now-trayLocalTime));trayLocalTime=now
+        var ease=1-Math.exp(-dt/Math.max(12,prefs.duration(140)/3.3))
+        if (hit) {trayLocalX+=(p.x-trayLocalX)*ease;trayLocalY+=(p.y-trayLocalY)*ease}
+        trayLocalAmount+=((hit?1:0)-trayLocalAmount)*ease
+        if (!hit && trayLocalAmount<.012) {resetTrayTransforms();return}
+        if (hit && trayFocus!==hit.plugin) {trayFocus=hit.plugin;report("TRAY_FOCUS",trayFocus)}
+        for (var i=0;i<items.length;++i) {
+            var v=items[i], dy=(v.hit.y+v.hit.h/2-trayLocalY)/Math.max(1,v.hit.h)
+            var dx=(v.cx-trayLocalX)/Math.max(1,v.pitch)
+            var f=1+.7*trayLocalAmount*weight(Math.sqrt(dx*dx+dy*dy))
+            applyTrayTransform(v,f,0)
+        }
+    }
     function nativeArtwork(applet) {
         var compact=applet.compactRepresentationItem
         if (compact && compact.visible && !excluded(compact)) {
@@ -236,6 +347,39 @@ Item {
             if (p===applet) return nativeRect(compact) || nativeRect(applet)
         }
         return nativeRect(applet)
+    }
+    function isApplicationLauncher(plugin) {
+        return plugin === "org.kde.plasma.kickoff" || plugin === "org.kde.plasma.kicker"
+            || plugin === "org.kde.plasma.kickerdash"
+    }
+    function launcherArtworkRect(item, depth) {
+        // The compact representation may itself be Kirigami.Icon, or contain
+        // one (including the Image fallback used by custom launcher artwork).
+        // Search only the captured compact subtree, never its popup.
+        if (!item || !item.visible) return null
+        var w=item.paintedWidth, h=item.paintedHeight, best=null
+        if (typeof w==="number" && typeof h==="number" && w>0 && h>0) {
+            var p=item.mapToGlobal((item.width-w)/2,(item.height-h)/2)
+            best={x:p.x,y:p.y,w:w,h:h}
+        }
+        if (depth>0) {
+            var children=item.children || []
+            for (var i=0;i<children.length;++i) {
+                var a=launcherArtworkRect(children[i],depth-1)
+                if (a && (!best || a.w*a.h>best.w*best.h)) best=a
+            }
+        }
+        return best
+    }
+    function launcherShadowRect(artwork) {
+        var box=launcherArtworkRect(artwork.item,4)
+        if (box && box.x>=artwork.x-1 && box.y>=artwork.y-1
+                && box.x+box.w<=artwork.x+artwork.w+1 && box.y+box.h<=artwork.y+artwork.h+1)
+            return Qt.rect(box.x-artwork.x,box.y-artwork.y,box.w,box.h)
+        // A custom launcher may expose no painted-size property. Use a
+        // centred, inset square and overlap the shadow with its inner edge.
+        var size=Math.min(artwork.w,artwork.h)*.82
+        return Qt.rect((artwork.w-size)/2,(artwork.h-size)/2,size,size)
     }
     function groups(screen) {
         var candidates=[]
@@ -270,11 +414,13 @@ Item {
                 }
             } else if (plugin === "org.kde.plasma.systemtray") {
                 var tray=trayItems(app)
-                if (tray) candidates=candidates.concat(tray)
-                else candidates.push(a) // multi-row or unavailable tray: whole compact widget
+                if (tray && app.internalSystray.oneRowOrColumn) candidates=candidates.concat(tray)
+                else if (tray) candidates.push({obstacle:true,x:a.x,w:a.w,cx:a.cx}) // live local multi-row path
+                else candidates.push(a) // unavailable tray structure: whole compact widget
             } else {
                 var artwork=nativeArtwork(app) || a
                 artwork.hit=a; artwork.pitch=Math.max(1,Math.min(a.w,a.h*1.35)); artwork.plugin=plugin
+                if (isApplicationLauncher(plugin)) artwork.launcherPaint=launcherShadowRect(artwork)
                 candidates.push(artwork)
             }
         }
@@ -401,6 +547,7 @@ Item {
         replicas=[]; showing=false; presented=false; firstFrameSeen=false; group=null; strength=0; lastTick=0; lastHover=0
         startedAt=0; clickHoldUntil=0; modelGapAt=0
         releaseTasks()
+        resetTrayTransforms()
         if (reason) {
             blockedUntilExit=true
             console.warn("PARS_MOTION_PANEL_WAVE_FALLBACK", reason)
@@ -408,7 +555,7 @@ Item {
     }
     onSafeChanged: {
         report("STATE",safe?"enabled":inactiveReason)
-        if (!safe && group) stop("")
+        if (!safe) {if (group) stop(""); else resetTrayTransforms()}
         if (safe) blockedUntilExit=false
     }
     onWidgetHoverActiveChanged: if (widgetHoverActive && safe) report("POINTER","native applet observer active")
@@ -434,7 +581,7 @@ Item {
         var made=[]
         for (var j=0;j<g.items.length;++j) {
             var v=g.items[j]
-            var copy=replicaComponent.createObject(surface.host,{nativeItem:v.item, plugin:v.plugin || "widget", x:v.x-left, nativeX:v.x-left, y:v.y-top, width:v.w, height:v.h})
+            var copy=replicaComponent.createObject(surface.host,{nativeItem:v.item, nativeTray:!!v.nativeTray, plugin:v.plugin || "widget", launcherPaint:v.launcherPaint || Qt.rect(0,0,0,0), x:v.x-left, nativeX:v.x-left, y:v.y-top, width:v.w, height:v.h})
             if (!copy) { replicas=made; stop("replica creation failed"); return }
             made.push(copy)
             replicas=made.slice() // ensure exception cleanup owns every created replica
@@ -446,7 +593,7 @@ Item {
         replicas=made
     }
     function capture(slot, now) {
-        if (!slot || slot.taskCopy || !slot.nativeItem || slot.pending) return
+        if (!slot || slot.taskCopy || slot.nativeTray || !slot.nativeItem || slot.pending) return
         var token=generation, targetItem=slot.nativeItem
         slot.pending=true; slot.requestedAt=now
         // Small in-memory item image only. No desktop/window grabs, files, clipboard data or input injection.
@@ -468,7 +615,7 @@ Item {
         for (var i=0;i<replicas.length;++i) {
             var s=replicas[i]
             if (s.taskCopy) s.nativeItem.panelWavePresented=true
-            else {
+            else if (!s.nativeTray) {
                 s.hider=hiderComponent.createObject(wave,{sourceItem:s.nativeItem})
                 if (!s.hider) { markCaptureFailure(s,"native hide guard unavailable"); return }
             }
@@ -477,18 +624,22 @@ Item {
         console.warn("PARS_MOTION_PANEL_WAVE_PRESENTED",replicas.length,"tasks="+replicas.filter(function(s){return !!s.taskCopy}).length,"tray="+replicas.filter(function(s){return s.plugin.indexOf("systemtray[")===0}).length)
     }
     function tick() {
-        if (!safe) { stop(""); return }
+        if (!safe) { if (group) stop(""); else resetTrayTransforms(); return }
         var now=Date.now(), screen=screenRect
         if (!screen || screen.width<2 || screen.height<2) {
             report("BLOCKED","invalid screen geometry"); if (group) stop(""); return
         }
         var p=pointerPosition()
+        updateLocalTray(p,now)
         if (!p && !group) { trayFocus=""; blockedUntilExit=false; return }
         var all=groups(screen), hit=p?hitGroup(all,p.x,p.y):null
         var focusedTray=hit && hit.items.find(function(v) {
             var r=v.hit || v
             return v.trayEntry && p.x>=r.x && p.x<=r.x+r.w && p.y>=r.y-2 && p.y<=r.y+r.h+2
         })
+        // Multi-row tray entries use the local path and may not be in a
+        // shared overflow group. Keep their focus diagnostic stable too.
+        if (!focusedTray && p) focusedTray=allLiveTrayItems().find(function(v){return pointInRect(p,v.hit)})
         var nextTrayFocus=focusedTray ? focusedTray.plugin : ""
         if (trayFocus!==nextTrayFocus) {
             trayFocus=nextTrayFocus
@@ -543,6 +694,7 @@ Item {
             // Small native width jitter (e.g. clock/tray layout) does not
             // repeatedly destroy the whole prepared surface.
             s.width=a.w; s.height=a.h; s.nativeX=a.x-extent.x
+            if (a.launcherPaint) s.launcherPaint=a.launcherPaint
             if ((s.pending && now-s.requestedAt>700) || s.failed) { markCaptureFailure(s,"widget image unavailable"); return }
         }
         var pending=replicas.filter(function(s){return s.pending}).length
@@ -550,7 +702,7 @@ Item {
             // Bound concurrent GPU readbacks during initial preparation.
             for (var j=0;j<replicas.length && pending<3;++j) {
                 var r=replicas[j]
-                if (!r.taskCopy && !r.pending && !r.result) {capture(r,now);pending++;if (!group)return}
+                if (!r.taskCopy && !r.nativeTray && !r.pending && !r.result) {capture(r,now);pending++;if (!group)return}
             }
             if (replicas.every(function(s){return s.ready})) {
                 shownAt=now; firstFrameSeen=false
@@ -580,6 +732,7 @@ Item {
         for (var k=0;k<replicas.length;++k) {
             var slot=replicas[k], v=group.items[k]
             slot.x=placements[k].cx-extent.x-v.w/2; slot.y=v.y-extent.y; slot.scale=placements[k].scale
+            if (v.nativeTray) applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)
         }
         // Geometry runs at frame cadence; content updates are throttled to avoid continuous GPU readbacks.
         // Prefer the hovered widget, with fair refreshes for its neighbours.
@@ -588,13 +741,13 @@ Item {
             for (var l=0;l<replicas.length;++l) {
                 var q=replicas[l], item=group.items[l]
                 var priority=(now-q.capturedAt)*(Math.abs(item.cx-waveFocusX)<item.pitch/2?3:1)
-                if (!q.taskCopy && !q.pending && priority>age) {best=q;age=priority}
+                if (!q.taskCopy && !q.nativeTray && !q.pending && priority>age) {best=q;age=priority}
             }
             if (best && age>100) { nextGrab=now+35;capture(best,now) }
         }
     }
     Timer {
-        interval: (pointer.hovered || wave.widgetHoverActive || !!wave.group || wave.trayObservers.some(function(o){return o.handler && o.handler.hovered})) ? 16 : 100
+        interval: (pointer.hovered || wave.widgetHoverActive || !!wave.group || wave.trayLocalAmount>.012 || wave.trayObservers.some(function(o){return o.handler && o.handler.hovered})) ? 16 : 100
         repeat:true
         running: wave.safe
         onTriggered: { try { wave.tick() } catch (e) { wave.stop(String(e)) } }
@@ -613,6 +766,65 @@ Item {
         }
     }
     Component {
+        id: trayMouseBridgeComponent
+        Connections {
+            property Item delegateItem: null
+            property Item mouseSource: null
+            target: mouseSource
+            ignoreUnknownSignals: true
+            function onPositionChanged(mouse) { wave.noteTrayEvent(delegateItem,mouseSource,mouse) }
+            function onEntered() { wave.noteTrayEvent(delegateItem,mouseSource,null) }
+            function onExited() { wave.forgetTrayEvent(mouseSource) }
+        }
+    }
+    Component {
+        id: trayTransformComponent
+        Item {
+            id: liveEffect
+            property Item visualTarget: null
+            property Item delegateItem: null
+            property real magnification: 1
+            property real shiftX: 0
+            property real shiftY: 0
+            property bool attachedScale: false
+            property bool attachedShift: false
+            property bool initialized: false
+            // Additional native transforms compose with Plasma's own press
+            // scale, and never overwrite the iconContainer layout bindings.
+            Scale {
+                id: liveScale
+                origin.x: liveEffect.visualTarget ? liveEffect.visualTarget.width/2 : 0
+                origin.y: liveEffect.visualTarget ? liveEffect.visualTarget.height/2 : 0
+                xScale: liveEffect.magnification
+                yScale: liveEffect.magnification
+            }
+            Translate { id: liveShift; x: liveEffect.shiftX; y: liveEffect.shiftY }
+            // Compatibility fallback for an implementation that rejects list
+            // append; release the binding at idle and restore the KDE binding.
+            Binding {
+                target: liveEffect.visualTarget
+                property: "scale"
+                when: liveEffect.initialized && !!liveEffect.visualTarget && !liveEffect.attachedScale && liveEffect.magnification>1.001
+                value: liveEffect.magnification * (liveEffect.delegateItem && liveEffect.delegateItem.effectivePressed===true ? .8 : 1)
+                restoreMode: Binding.RestoreBindingOrValue
+            }
+            Component.onCompleted: {
+                if (visualTarget) {
+                    try {
+                        visualTarget.transform.push(liveScale)
+                        for (var i=0;i<visualTarget.transform.length;++i) if (visualTarget.transform[i]===liveScale) attachedScale=true
+                    } catch(e) {wave.report("TRAY_TRANSFORM_FALLBACK","scale binding")}
+                    if (attachedScale) try {
+                        visualTarget.transform.push(liveShift)
+                        for (var j=0;j<visualTarget.transform.length;++j) if (visualTarget.transform[j]===liveShift) attachedShift=true
+                    } catch(e) {wave.report("TRAY_TRANSFORM_FALLBACK","scale only")}
+                }
+                initialized=true
+            }
+            Component.onDestruction: {magnification=1;shiftX=0;shiftY=0}
+        }
+    }
+    Component {
         id: hiderComponent
         ShaderEffectSource { visible:false; width:1; height:1; live:false; hideSource:true }
     }
@@ -621,8 +833,13 @@ Item {
         Item {
             id: copy
             property Item nativeItem: null
+            property bool nativeTray: false
             property real nativeX: 0
             property string plugin: "widget"
+            property rect launcherPaint: Qt.rect(0,0,0,0)
+            readonly property bool launcherBridge: launcherPaint.width>0 && prefs.waveStyle==="fixed" && !nativeTray && !taskCopy
+            readonly property real launcherAmount: Math.max(Math.max(0,Math.min(1,(scale-1)/.7)),Math.min(.8,Math.abs(nativeX-x)/Math.max(1,width*.65)))
+            readonly property real launcherLift: launcherBridge ? 8*launcherAmount : 0
             property var hider: null
             property Item taskCopy: null
             property var result: null
@@ -630,18 +847,33 @@ Item {
             property bool pending:false
             property double requestedAt:0
             property double capturedAt:0
-            readonly property bool ready: taskCopy ? taskCopy.artworkReady : picture.status===Image.Ready
-            readonly property bool failed: !taskCopy && picture.status===Image.Error
+            readonly property bool ready: nativeTray || (taskCopy ? taskCopy.artworkReady : picture.status===Image.Ready)
+            readonly property bool failed: !nativeTray && !taskCopy && picture.status===Image.Error
             transformOrigin: wave.above?Item.Bottom:Item.Top
+            // Kickoff is a panel applet, not a running task. It gets a
+            // virtual fixed anchor, never a fabricated running indicator.
+            ParsMotionBridge {
+                drawEnabled: copy.launcherBridge && copy.ready
+                amount: copy.launcherAmount
+                atTop: !wave.above
+                anchorMid: copy.width/2+(copy.nativeX-copy.x)/Math.max(1,copy.scale)
+                anchorHalf: Math.min(12,copy.width*.58)/(2*Math.max(1,copy.scale))
+                anchorEdge: atTop ? 2/Math.max(1,copy.scale) : copy.height-2/Math.max(1,copy.scale)
+                iconMid: copy.launcherPaint.x+copy.launcherPaint.width/2
+                iconHalf: Math.max(1,copy.launcherPaint.width*.48)
+                iconEdge: atTop ? copy.launcherPaint.y+Math.max(1.5,copy.launcherPaint.height*.12)+copy.launcherLift
+                    : copy.launcherPaint.y+copy.launcherPaint.height-Math.max(1.5,copy.launcherPaint.height*.12)-copy.launcherLift
+            }
             Image {
                 id: picture
                 anchors.fill: parent
-                visible: !copy.taskCopy
+                visible: !copy.taskCopy && !copy.nativeTray
                 source: copy.imageUrl
                 asynchronous:false
                 retainWhileLoading:true
                 fillMode: Image.PreserveAspectFit
                 smooth:true
+                transform: Translate { y: wave.above ? -copy.launcherLift : copy.launcherLift }
             }
         }
     }
@@ -664,11 +896,17 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v6")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v8")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {
         if (group) stop("")
-        for (var i=0;i<trayObservers.length;++i) if (trayObservers[i].handler) trayObservers[i].handler.destroy()
+        resetTrayTransforms()
+        for (var i=0;i<trayObservers.length;++i) {
+            var o=trayObservers[i]
+            if (o.handler) o.handler.destroy()
+            for (var j=0;j<o.bridges.length;++j) if (o.bridges[j]) o.bridges[j].destroy()
+            if (o.effect) o.effect.destroy()
+        }
     }
 }
