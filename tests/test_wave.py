@@ -76,10 +76,10 @@ class WaveTests(unittest.TestCase):
         art=patches.qml('ParsMotionTask.qml').decode()
         for marker in ('PlasmaCore.Dialog.Tooltip','PlasmaCore.Dialog.NoBackground','Qt.WindowTransparentForInput','Qt.WindowDoesNotAcceptFocus','transformOrigin: motion.waveAbove ? Item.Bottom : Item.Top','waveDialogComponent.createObject(motion)','motion.waveShowing','waveWindow.x=left; waveWindow.y=top'):
             self.assertIn(marker,state)
-        self.assertIn('opacity: art.waveCloneReady && !art.pressed ? 0 : 1',art)
+        self.assertIn('opacity: art.waveCloneReady ? 0 : 1',art)
         self.assertIn('sourceComponent: art.waveArtwork',art)
         self.assertIn('sourceComponent: modelData ? modelData.waveArtwork : null',state)
-        self.assertIn('onPressedChanged: if (pressed && registeredState) registeredState.cancelWave()',art)
+        self.assertIn('onPressedChanged: if (registeredState) registeredState.noteWavePress(art, pressed)',art)
         self.assertNotIn('var rest =',state)
         self.assertNotIn('scale: art.wave.scale',art)
 
@@ -100,9 +100,54 @@ class WaveTests(unittest.TestCase):
         self.assertNotIn('MouseArea {',art)
         self.assertNotIn('xScale:',art)
         t,m=patches.task_patch(TASK,MAIN,{'hover','folder','settings'})
-        self.assertIn('TapHandler { id: leftTapHandler }',t)
+        self.assertIn('id: leftTapHandler',t)
+        self.assertIn('nativeActivate()',t)
         self.assertIn('hoverEnabled: true',m)
         self.assertIn('settingsEnabled: true',m)
+
+    def test_press_and_release_keep_existing_magnification(self):
+        state=patches.qml('ParsMotionState.qml').decode()
+        art=patches.qml('ParsMotionTask.qml').decode()
+        self.assertNotIn('registeredState.cancelWave()',art)
+        self.assertNotIn('art.waveCloneReady && !art.pressed',art)
+        self.assertNotIn('if (a.pressed ||',state)
+        self.assertIn('var active = pointerActive || clickBridge',state)
+        self.assertIn('if (pointerActive) {',state)
+        self.assertIn('now < wavePressUntil || now < waveClickUntil',state)
+        self.assertIn('waveClickUntil = Date.now() + 220',state)
+        self.assertIn('onWaveTrackingChanged: if (!waveTracking) cancelWave()',state)
+        self.assertNotIn('if (changed && waveShowing)',state)
+        self.assertIn('if (!waveShowing || changed)',state)
+
+    def test_real_activation_precedes_native_launch_and_startup_indicator_follows_art(self):
+        t,_=patches.task_patch(TASK,MAIN,{'hover','folder','settings'})
+        self.assertLess(t.index('icon.noteActivation()'),t.index('nativeActivate()'))
+        self.assertEqual(t.count('nativeActivate()'),1)
+        self.assertIn('launcher: !!task.model?.IsLauncher',t)
+        self.assertIn('starting: !!task.model?.IsStartup',t)
+        self.assertIn('startupIndicator: busyIndicator',t)
+        self.assertIn('active: model.IsStartup && !icon.waveCloneReady',t)
+        art=patches.qml('ParsMotionTask.qml').decode()
+        self.assertIn('sourceComponent: art.startupIndicator',art)
+        self.assertIn('painting.parent.overflowCopy && art.starting',art)
+        self.assertIn('!(painting.folderDrawn || art.terminal || (art.settings',art)
+        self.assertIn('catch (e) { console.warn("PARS_MOTION Dock Wave activation:", e) }',art)
+
+    def test_anticipation_starts_only_for_accepted_launcher_and_expires(self):
+        state=patches.qml('ParsMotionState.qml').decode()
+        self.assertIn('if (!art.launcher || !initialized) return',state)
+        for kind,role,actual in [('folder','folder','f'),('terminal','terminal','t'),('settings','settings','s')]:
+            self.assertIn(f'if (art.{role} && !{kind}Open) {{ {kind}LaunchPending = true; {kind}LaunchTimeout.restart() }}',state)
+            self.assertIn(f'{kind}Progress: {kind}Open || {kind}LaunchPending ? 1 : 0',state)
+            self.assertIn(f'id: {kind}LaunchTimeout; interval: 1800; onTriggered: motion.{kind}LaunchPending = false',state)
+            self.assertLess(state.index('folderOpen = f; terminalOpen = t; settingsOpen = s'),state.index(f'if ({actual}) {{ {kind}LaunchPending = false;'))
+        press=state.split('function noteWavePress(art, down) {',1)[1].split('function noteActivation(art)',1)[0]
+        self.assertNotIn('LaunchPending',press)
+
+    def test_incompatible_native_startup_or_click_hook_refused(self):
+        for source in [TASK.replace('function leftClick(): void','function otherClick(): void'),
+                       TASK.replace('sourceComponent: busyIndicator','sourceComponent: otherIndicator')]:
+            with self.assertRaises(patches.PatchError):patches.task_patch(source,MAIN,{'hover'})
 
     def test_same_feature_id_and_translations(self):
         for lang in i18n.LANGUAGES:
@@ -151,6 +196,27 @@ class WaveTransactionTests(unittest.TestCase):
         self.assertEqual(self.e.target(key).read_bytes(),patches.qml('ParsMotionTask.qml'))
         self.assertEqual(self.e.panel.read_bytes(),old_panel);self.assertEqual(self.e.runtime_value(),old_runtime)
         self.e.undo(False);self.assertEqual(self.e.target(key).read_bytes(),old)
+
+    def test_gui_icon_refresh_upgrades_native_click_hook_with_rollback(self):
+        self.e.apply_live({'folder','hover','settings','clipboard'},google=False,gear_style='cogwheel')
+        key='system/'+patches.TASK+'Task.qml'
+        art_key='system/'+patches.TASK+'ParsMotionTask.qml'
+        # A valid managed older installation must upgrade hooks and artwork atomically.
+        old=self.e.read_target(key).replace(b'            icon.noteActivation() // PARS_MOTION_PATCH\n',b'').replace(b'active: model.IsStartup && !icon.waveCloneReady',b'active: model.IsStartup')
+        old_art=b'// previous managed artwork\n'
+        atomic(self.e.target(key),old);atomic(self.e.target(art_key),old_art)
+        data=self.e.load()
+        data['files'][key]['installed_sha']=sha(old);data['files'][art_key]['installed_sha']=sha(old_art)
+        import json
+        atomic(self.e.manifest,json.dumps(data).encode())
+        panel=self.e.panel.read_bytes();runtime=self.e.runtime_value();gear=self.e.gear_config.read_bytes()
+        self.e.refresh_icons()
+        self.assertIn(b'icon.noteActivation()',self.e.read_target(key))
+        self.assertIn(b'active: model.IsStartup && !icon.waveCloneReady',self.e.read_target(key))
+        self.assertEqual(self.e.read_target(art_key),patches.qml('ParsMotionTask.qml'))
+        self.assertEqual(self.e.panel.read_bytes(),panel);self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.gear_config.read_bytes(),gear)
+        self.assertFalse(self.e.status()['icon_update_available'])
+        self.e.undo(False);self.assertEqual(self.e.read_target(key),old);self.assertEqual(self.e.read_target(art_key),old_art)
 
     def test_off_fresh_is_noop_and_external_drift_is_refused(self):
         self.assertEqual(self.e.set_dock_wave(False),'Dock Wave is already off.')

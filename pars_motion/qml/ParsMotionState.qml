@@ -43,6 +43,31 @@ Item {
     property double waveTime: 0
     property bool waveFailed: false
     property double waveShownAt: 0
+    // Native pointer grabs and startup delegates can briefly interrupt hover.
+    // Preserve the existing focus/strength, never reinitialize on a click.
+    property Item wavePressedArt: null
+    property double wavePressUntil: 0
+    property double waveClickUntil: 0
+    function noteWavePress(art, down) {
+        if (down && waveTracking && waveShowing && placementFor(art)) {
+            wavePressedArt = art
+            wavePressUntil = Date.now() + 1500
+        } else if (!down && wavePressedArt === art) {
+            wavePressedArt = null
+            wavePressUntil = 0
+            waveClickUntil = Date.now() + 220
+        }
+    }
+    function noteActivation(art) {
+        if (!waveTracking || !waveShowing || !placementFor(art)) return
+        waveClickUntil = Date.now() + 220
+        // Begin the custom motion at the accepted click. Actual task-model
+        // startup/window state takes over; a failed launch returns to idle.
+        if (!art.launcher || !initialized) return
+        if (art.folder && !folderOpen) { folderLaunchPending = true; folderLaunchTimeout.restart() }
+        if (art.terminal && !terminalOpen) { terminalLaunchPending = true; terminalLaunchTimeout.restart() }
+        if (art.settings && !settingsOpen) { settingsLaunchPending = true; settingsLaunchTimeout.restart() }
+    }
     function noteNativeHover(task, inside) {
         if (inside && task && task.parent === waveContainer) waveFallbackTask = task
         else if (waveFallbackTask === task) waveFallbackTask = null
@@ -55,9 +80,14 @@ Item {
     }
     function unregisterWaveArt(art) {
         waveArts = waveArts.filter(function(a) { return a && a !== art })
+        if (wavePressedArt === art) {
+            wavePressedArt = null; wavePressUntil = 0
+            waveClickUntil = Date.now() + 220
+        }
     }
     function cancelWave() {
         waveShowing = false; waveLayout = []; waveStrength = 0; waveTime = 0; waveShownAt = 0
+        wavePressedArt = null; wavePressUntil = 0; waveClickUntil = 0
     }
     onWaveTrackingChanged: if (!waveTracking) cancelWave()
     HoverHandler {
@@ -115,7 +145,7 @@ Item {
         for (var i=0;i<waveArts.length;++i) {
             var a=waveArts[i]
             if (!a || !a.inPanel || !a.visible || !a.nativeTask || a.nativeTask.parent !== waveContainer || a.width <= 0 || a.height <= 0) continue
-            if (a.pressed || (a.nativeTask.contextMenu && a.nativeTask.contextMenu.status === PlasmaExtras.Menu.Open)) { cancelWave(); return }
+            if (a.nativeTask.contextMenu && a.nativeTask.contextMenu.status === PlasmaExtras.Menu.Open) { cancelWave(); return }
             var pos=a.mapToGlobal(0,0)
             if (!isFinite(pos.x) || !isFinite(pos.y)) continue
             items.push({art:a, cx:pos.x+a.width/2, y:pos.y, w:a.width, h:a.height, pitch:a.nativeTask.width, extra:a.terminal?1.12:1})
@@ -125,12 +155,17 @@ Item {
         var target = waveContainer.mapToGlobal(waveX,0).x
         var near=false
         for (var z=0;z<items.length;++z) if (Math.abs(target-items[z].cx)<items[z].pitch) near=true
-        var active = waveActive && near
+        var now=Date.now()
+        var pointerActive = waveActive && near
+        // Never override a known live pointer position. Bridge only temporary
+        // hover loss during a native click, then ease back normally.
+        var clickBridge = waveShowing && !waveActive && (now < wavePressUntil || now < waveClickUntil)
+        var active = pointerActive || clickBridge
         if (!active && waveStrength <= .012) { cancelWave(); return }
-        var now=Date.now(), dt=waveTime ? Math.min(50,Math.max(1,now-waveTime)) : 16
+        var dt=waveTime ? Math.min(50,Math.max(1,now-waveTime)) : 16
         waveTime=now
         var ease=1-Math.exp(-dt/42)
-        if (active) {
+        if (pointerActive) {
             if (waveStrength <= .012) waveFocus=target
             else waveFocus+=(target-waveFocus)*ease
         }
@@ -150,7 +185,8 @@ Item {
         if (right-left<1 || bottom-top<1) { cancelWave(); return }
         var rect=Qt.rect(left,top,right-left,bottom-top)
         var changed=rect.x!==waveRect.x || rect.y!==waveRect.y || rect.width!==waveRect.width || rect.height!==waveRect.height
-        if (changed && waveShowing) { waveShowing=false; waveLayout=[] }
+        // A launcher becoming a startup/window can change the native bounds.
+        // Update the existing surface instead of hiding and reopening it.
         if (changed) waveRect=rect
         var placements=wavePositions(items,waveFocus,waveStrength,left+1,right-1)
         waveLayout=items.map(function(a,i) { return {art:a.art,x:placements[i].cx-left-a.w/2,y:a.y-top,scale:placements[i].scale} })
@@ -160,7 +196,7 @@ Item {
             if (!waveWindow) { waveFailed=true; cancelWave(); return }
             console.info("PARS_MOTION_WAVE_SURFACE_CREATED")
         }
-        if (!waveShowing) {
+        if (!waveShowing || changed) {
             if (!(waveWindow.flags & Qt.WindowTransparentForInput)) {
                 console.warn("PARS_MOTION Dock Wave: transparent input flag unavailable")
                 waveFailed=true; cancelWave(); return
@@ -210,6 +246,7 @@ Item {
                     delegate: Loader {
                         id: clone
                         required property var modelData
+                        property bool overflowCopy: true
                         readonly property var placement: motion.placementFor(modelData)
                         active: !!modelData && !!placement && motion.waveShowing
                         sourceComponent: modelData ? modelData.waveArtwork : null
@@ -241,12 +278,18 @@ Item {
     function duration(ms) { return prefs.duration(ms) }
     readonly property string settingsStyle: prefs.gearStyle
     ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled }
-    property real folderProgress: folderOpen ? 1 : 0
-    property real terminalProgress: terminalOpen ? 1 : 0
-    property real settingsProgress: settingsOpen ? 1 : 0
-    Behavior on folderProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.folderOpen ? 480 : 380); easing.type: Easing.InOutCubic } }
-    Behavior on terminalProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.terminalOpen ? 420 : 360); easing.type: Easing.InOutCubic } }
-    Behavior on settingsProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.settingsStyle === "classic" ? (motion.settingsOpen ? 480 : 380) : 1250); easing.type: Easing.InOutCubic } }
+    property bool folderLaunchPending: false
+    property bool terminalLaunchPending: false
+    property bool settingsLaunchPending: false
+    Timer { id: folderLaunchTimeout; interval: 1800; onTriggered: motion.folderLaunchPending = false }
+    Timer { id: terminalLaunchTimeout; interval: 1800; onTriggered: motion.terminalLaunchPending = false }
+    Timer { id: settingsLaunchTimeout; interval: 1800; onTriggered: motion.settingsLaunchPending = false }
+    property real folderProgress: folderOpen || folderLaunchPending ? 1 : 0
+    property real terminalProgress: terminalOpen || terminalLaunchPending ? 1 : 0
+    property real settingsProgress: settingsOpen || settingsLaunchPending ? 1 : 0
+    Behavior on folderProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration((motion.folderOpen || motion.folderLaunchPending) ? 480 : 380); easing.type: Easing.InOutCubic } }
+    Behavior on terminalProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration((motion.terminalOpen || motion.terminalLaunchPending) ? 420 : 360); easing.type: Easing.InOutCubic } }
+    Behavior on settingsProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.settingsStyle === "classic" ? ((motion.settingsOpen || motion.settingsLaunchPending) ? 480 : 380) : 1250); easing.type: Easing.InOutCubic } }
     function scan() {
         var m = taskModel
         if (!m) return
@@ -266,6 +309,11 @@ Item {
             return
         }
         folderOpen = f; terminalOpen = t; settingsOpen = s
+        // Set confirmed state before clearing anticipation: progress target
+        // remains 1 throughout startup -> real window handoff.
+        if (f) { folderLaunchPending = false; folderLaunchTimeout.stop() }
+        if (t) { terminalLaunchPending = false; terminalLaunchTimeout.stop() }
+        if (s) { settingsLaunchPending = false; settingsLaunchTimeout.stop() }
         initialized = true
     }
     Timer { id: scanTimer; interval: 40; repeat: false; onTriggered: motion.scan() }

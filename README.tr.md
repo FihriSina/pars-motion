@@ -1,16 +1,16 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.17 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.18 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
 
-## v0.1.17 — Dock Wave
+## v0.1.18 — Kesintisiz Dock Wave
 
-Normal simgeler artık küçültülmez veya yerinden oynatılmaz. Dock Wave, aynı canlı çizimleri şeffaf ve tıklamaları geçiren ayrı bir Plasma yüzeyinde alt panelin üstüne (üst panelin altına) doğru %70’e kadar büyütür. Üç simge mesafesine yayılan dalga ve gerektiğinde açılan simge aralıkları vardır. Panel boyutu ve yerel tıklama bölgeleri değişmez; panelin dışına çıkan bölüm yalnızca görseldir. Desteklenmeyen düzende, azaltılmış hareket ayarında veya yüzey hatasında normal çizimlere dönülür. Canlı Plasma entegrasyonu henüz doğrulanmamış deneysel sürümdür.
+Normal simge boyutu, panel dışına doğru %70'e kadar büyütme ve dalga aralıkları korunur. Sol tıklama artık büyütmeyi sıfırlamaz. Geçici fare yakalamaları için en fazla 220 ms bırakma toleransı ve 1500 ms basılı tutma toleransı kullanılır. Dolphin, Konsole ve Ayarlar'ın etkin özel animasyonu kabul edilen başlatıcı tıklamasıyla başlar. Gerçek başlatma durumu devralır; 1800 ms içinde doğrulama gelmezse ön animasyon geri döner. Diğer uygulamaların yerel yükleme göstergesi büyütülen çizimle birlikte görünür. Sağ tık, sürükleme ve desteklenmeyen panel durumlarında normal simgeler geri gelir. Panel ve yerel tıklama bölgeleri değişmez.
 
-Güncelleme: `~/.local/bin/pars-motion dock-wave on --yes`. Eski normal görünümü geri almak için `~/.local/bin/pars-motion dock-wave off --yes`. Mevcut yedekleme ve geri alma korunur. Kurulumdan önce `bash verify.sh --install-deps` çalıştırın. 131 çekirdek testi başarılı; 18 GUI testi gerçek PyQt6 ortamını gerektiriyor. Canlı Wayland doğrulaması ayrıca gerekli.
+Güncelleme: `~/.local/bin/pars-motion dock-wave on --yes` veya uygulamadaki **Simgeleri güncelle**. İkisi de yerel tıklama kancalarını ve QML çizimlerini birlikte günceller; mevcut tercihler ve panel düzeni korunur. Kurulumdan önce `bash verify.sh --install-deps` çalıştırın. 136 çekirdek testi ve 12 QML JavaScript simülasyon kontrolü başarılı; 18 GUI testi bu ortamda PyQt6 olmadığı için çalıştırılamadı. Canlı Plasma/Wayland doğrulaması ayrıca gerekli.
 
 ## v0.1.15 — Qt testlerini hazırlama ve çalıştırma
 

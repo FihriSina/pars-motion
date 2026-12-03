@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.18 — Continuous Dock Wave activation
+
+- Remove press-triggered wave reset and native icon reveal; retain current focus and scale across temporary hover loss.
+- Start custom opening art on accepted launcher activation with bounded anticipation and model confirmation. Move ordinary startup feedback into the overflow artwork; retain native fallback.
+- Update native activation hooks and artwork together, including the GUI Update icons transaction. Preserve all other choices and panel geometry.
+- 136 core tests and 12 simulated QML JavaScript transition checks passed; 18 GUI tests blocked by missing PyQt6. Live Plasma validation remains required.
+
 ## 0.1.17 — Overflow Dock Wave (experimental)
 
 - Restore exact normal-size native icon geometry; remove idle reservation.

@@ -43,3 +43,7 @@ Candidate only: core tests passed, Qt test execution and real Plasma validation 
 ## v0.1.17 release status
 
 Experimental overflow implementation, not a stable release. 131 core tests passed; run 18 GUI tests and the live Wayland checklist. Idle icon size is preserved, overlay uses Plasma 6.3.6 tooltip-role dialog and Qt transparent input. Native click regions stay fixed.
+
+## v0.1.18 release status
+
+Experimental click-continuity update. 136 core tests and 12 JavaScript transition simulations passed; 18 GUI tests and live Wayland integration remain outstanding.

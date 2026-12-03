@@ -128,3 +128,10 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - [ ] Verify smaller panel height and 100%/fractional display scale; idle icons must retain their previous size. Hover should enlarge the artwork beyond the panel, preserve proportions and keep the native panel height. Verify no duplicate or misplaced surface. Check artwork of Dolphin, Konsole and all four gears, with and without Dock Wave.
 - [ ] Test top panel, vertical/multi-row and global reduced-motion settings; normal artwork should remain in unsupported configurations. Verify icon state after logout/login.
 - [ ] Verify click-through outside the panel, no focus stealing or wrong activation, and inspect `journalctl --user -u plasma-plasmashell.service -b --no-pager | grep -E "PARS_MOTION|ParsMotion"`. Turn Dock Wave off and on without touching other features; undo the last transaction and check existing settings remain intact.
+
+## v0.1.18 continuous activation validation
+
+- Run all 154 automated tests using `bash verify.sh --install-deps` with zero skips. The separate developer simulation `node tests/check_wave_click.js` exercises the extracted QML JavaScript (not a Qt runtime test).
+- Hover a closed Dolphin, Konsole and System Settings launcher, press and release without moving the mouse. Verify size and overflow position do not reset and custom art begins on the enlarged icon.
+- Test a slow or unsuccessful launch, a canceled click, quick pointer departure, a native startup-to-window delegate replacement, and other applications with loading indicators. Check native fallback, dragging, right click and group popups.
+- Apply the update using both CLI and GUI Update icons, confirm preferences and panel layout unchanged, and test transaction undo.

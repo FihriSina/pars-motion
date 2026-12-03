@@ -290,6 +290,15 @@ class Engine:
                 raise MotionError('No managed task or clipboard artwork is installed. Install the desired panel effects first.')
             desired=before.copy()
             for key in managed:desired[key]=patches.qml(key.rsplit('/',1)[1])
+            # Artwork and the native startup/click hooks must be upgraded together.
+            # Recreate only the managed Task.qml from its verified baseline.
+            task_key='system/'+patches.TASK+'Task.qml'
+            main_key='system/'+patches.TASK+'main.qml'
+            if task_key in before and main_key in before:
+                try:
+                    task,_=patches.task_patch(bases[task_key].decode(),bases[main_key].decode(),set(data['features']))
+                    desired[task_key]=task.encode()
+                except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
             plan=Plan(set(data['features']),desired,before,bases,data.get('google',False),
                       active=set(data['active']) if 'active' in data else None,
                       live_google=data.get('live_google',False),preserve_runtime=True)

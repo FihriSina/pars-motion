@@ -11,6 +11,9 @@ Item {
     property bool inPanel: true
     property bool hovered: false
     property bool pressed: false
+    property bool launcher: false
+    property bool starting: false
+    property Component startupIndicator: null
 
     readonly property bool isDolphin: /(^|[^a-z0-9])dolphin([^a-z0-9]|$)/i.test(appKey)
     readonly property bool folder: inPanel && !!motionState && motionState.folderActive && isDolphin
@@ -42,7 +45,12 @@ Item {
     onMotionStateChanged: attachWaveRoot()
     onInPanelChanged: attachWaveRoot()
     onHoveredChanged: if (inPanel && nativeTask && motionState) motionState.noteNativeHover(nativeTask, hovered)
-    onPressedChanged: if (pressed && registeredState) registeredState.cancelWave()
+    onPressedChanged: if (registeredState) registeredState.noteWavePress(art, pressed)
+    function noteActivation() {
+        // A visual effect must never prevent the native launcher action.
+        try { if (registeredState) registeredState.noteActivation(art) }
+        catch (e) { console.warn("PARS_MOTION Dock Wave activation:", e) }
+    }
     Component.onCompleted: attachWaveRoot()
     Component.onDestruction: if (registeredState) registeredState.unregisterWaveArt(art)
 
@@ -52,7 +60,8 @@ Item {
         id: nativeArtwork
         anchors.fill: parent
         sourceComponent: art.waveArtwork
-        opacity: art.waveCloneReady && !art.pressed ? 0 : 1
+        property bool overflowCopy: false
+        opacity: art.waveCloneReady ? 0 : 1
     }
     readonly property Component waveArtwork: Component {
         Item {
@@ -123,6 +132,18 @@ Item {
                     progress: art.settingsProgress
                     accent: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
                 }
+            }
+            // For ordinary applications the native startup indicator travels
+            // with the magnified icon. Custom opening art itself is feedback.
+            // If custom art is not ready, retain the native loading feedback.
+            Loader {
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height)
+                height: width
+                active: !!painting.parent && painting.parent.overflowCopy && art.starting
+                        && !(painting.folderDrawn || art.terminal || (art.settings
+                            && settingsGear.status === Loader.Ready && settingsGear.item && settingsGear.item.ready))
+                sourceComponent: art.startupIndicator
             }
         }
     }

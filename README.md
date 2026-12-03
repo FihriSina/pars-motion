@@ -1,6 +1,6 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.17 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.18 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -8,11 +8,11 @@
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-## v0.1.17 — Dock Wave
+## v0.1.18 — Continuous Dock Wave
 
-Idle icons are never reduced or moved. Dock Wave now draws the same live artwork in a transparent, click-through Plasma tooltip-role surface above a bottom panel (below a top panel), with up to 70% magnification, smooth three-pitch falloff and automatic extra spacing. The panel and native click regions do not resize; the area above the panel is visual only. Unsupported arrangements, reduced motion or overlay failures restore the native icons. This is experimental, not a verified live Plasma integration.
+Keep exact idle geometry, overflow magnification up to 70%, and the existing wave spacing. Left-button presses no longer reset the wave. A short 220 ms release grace (and bounded 1500 ms press bridge) covers temporary hover loss. Enabled Dolphin, Konsole and System Settings opening artwork starts at an accepted launcher activation; the real startup/window state takes over, or the anticipation expires after 1800 ms. Native loading indicators for other applications travel with the enlarged artwork. Context menus, dragging, unsupported arrangements, reduced motion and overlay failures still restore native icons. Panel height and native click regions remain unchanged.
 
-Upgrade with `pars-motion dock-wave on --yes`. To restore native icon appearance, `pars-motion dock-wave off --yes`. The existing transaction and undo system remains intact. Run `bash verify.sh --install-deps` before installing. 131 core tests passed; 18 GUI tests require the real PyQt6 environment. Live Wayland validation remains outstanding.
+Update via `pars-motion dock-wave on --yes` or the GUI **Update icons** action. Native click hooks and artwork are upgraded together from verified backups. Existing selections and panel layout stay intact. Run `bash verify.sh --install-deps` before installation. 136 core tests and 12 simulated QML JavaScript transition checks passed. 18 GUI tests require PyQt6; real Plasma/Wayland verification remains outstanding.
 
 ## v0.1.15 — Prepare and execute mandatory Qt tests
 

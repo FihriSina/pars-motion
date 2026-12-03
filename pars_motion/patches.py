@@ -45,8 +45,19 @@ def task_patch(task: str, main: str, selected: set[str]) -> tuple[str,str]:
             inPanel: task.isIcon && !task.inPopup
             hovered: task.containsMouse
             pressed: leftTapHandler.pressed
+            launcher: !!task.model?.IsLauncher
+            starting: !!task.model?.IsStartup
+            startupIndicator: busyIndicator
         }'''
     task = replace_pattern(task, pattern, new, 'Task.qml icon')
+    # Keep the original native activation path. Only a real accepted left click
+    # (not a press, drag or canceled gesture) starts speculative artwork.
+    task = replace_once(task, '        function leftClick(): void {\n',
+                        '        function leftClick(): void {\n            icon.noteActivation() // PARS_MOTION_PATCH\n', 'Task.qml left click')
+    # The native busy indicator belongs to the same icon as the overflow copy.
+    # Hide it only once the overflow copy is actually presented.
+    task = replace_pattern(task, r'^            active: model\.IsStartup\s*\n            sourceComponent: busyIndicator\s*$',
+                           '            active: model.IsStartup && !icon.waveCloneReady\n            sourceComponent: busyIndicator', 'Task.qml startup indicator')
     options = '\n'.join(f'        {feature}Enabled: {str(feature in selected).lower()}' for feature in ('folder','terminal','settings','hover'))
     main = replace_once(main, '    id: tasks\n', '    id: tasks\n\n    // PARS_MOTION_PATCH\n    readonly property Item parsMotionState: ParsMotionState {\n        taskModel: tasks.tasksModel\n'+options+'\n    }\n', 'Task manager root')
     return task,main

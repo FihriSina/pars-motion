@@ -12,7 +12,12 @@ from pars_motion.panel import pin_settings, arrange_system_tray, normal_tray_siz
 TASK = '''import QtQuick
 Item {
     id: task
-    TapHandler { id: leftTapHandler }
+    TapHandler {
+        id: leftTapHandler
+        function leftClick(): void {
+            nativeActivate()
+        }
+    }
     Item {
         Kirigami.Icon {
             id: icon
@@ -23,6 +28,10 @@ Item {
             enabled: true
 
             source: model.decoration
+        }
+        Loader {
+            active: model.IsStartup
+            sourceComponent: busyIndicator
         }
     }
 }
@@ -195,7 +204,7 @@ class PatchTests(unittest.TestCase):
         self.assertIn('y:27-19*art.progress',folder)
         self.assertIn('yScale:1-art.progress*.35',folder)
         self.assertIn('PARS_MOTION_READY folder',folder)
-        self.assertIn('motion.folderOpen ? 480 : 380',state)
+        self.assertIn('(motion.folderOpen || motion.folderLaunchPending) ? 480 : 380',state)
         self.assertIn('IsWindow',state)
         self.assertIn('IsGroupParent',state)
         self.assertIn('IsStartup',state)
