@@ -185,7 +185,32 @@ class WaveTests(unittest.TestCase):
         self.assertIn('top=waveRect.y; bottom=waveRect.y+waveRect.height',state)
         self.assertIn('if (!items.length) { if (!hold) cancelWave(); return }',state)
         self.assertIn('if (!waveEligible) { if (!hold) cancelWave(); return }',state)
-        self.assertIn('waveTracking: waveSafe && (waveEligible ||',state)
+        self.assertIn('waveTracking: !panelWaveOwner && waveSafe && (waveEligible ||',state)
+
+    def test_running_marker_and_shadow_are_shared_artwork(self):
+        art=patches.qml('ParsMotionTask.qml').decode()
+        t,_=patches.task_patch(TASK,MAIN,{'hover'})
+        for marker in ('runningWindow: !!task.model?.IsWindow || !!task.model?.IsGroupParent','activeWindow: !!task.model?.IsActive','minimizedWindow: !!task.model?.IsMinimized','indicatorEnabled: inPanel','opacity: icon.waveCloneReady || (icon.indicatorEnabled','id: leftTapHandler'):
+            self.assertIn(marker,t)
+        for marker in ('property bool panelWavePresented','id: runningMarker','id: dockShadow','createRadialGradient','art.overflowReplica && art.shadowStrength > .01','Math.max(0,4-art.indicatorGap)','art.runningWindow || art.starting || art.attentionWindow'):
+            self.assertIn(marker,art)
+        self.assertNotIn('MouseArea {',art)
+        self.assertIn('opacity: art.waveCloneReady ? 0 : 1',art)
+        with self.assertRaises(patches.PatchError):patches.task_patch(TASK.replace('id: frame','id: otherFrame'),MAIN,{'hover'})
+
+    def test_audio_badge_and_fixed_marker_implementation(self):
+        task,_=patches.task_patch(TASK,MAIN,{'hover'})
+        art=patches.qml('ParsMotionTask.qml').decode()
+        state=patches.qml('ParsMotionState.qml').decode()
+        self.assertIn('nativeAudioBadge: task.audioStreamIcon ?? null',task)
+        self.assertIn('audioMuted: !!task.muted',task)
+        self.assertIn('sourceItem: art.waveCloneReady ? art.nativeAudioBadge : null',art)
+        self.assertIn('source: art.audioMuted ? "audio-volume-muted-symbolic"',art)
+        self.assertIn('!art.overflowReplica && art.fixedIndicator && art.hasIndicator',art)
+        self.assertIn('active: !art.fixedIndicator && art.indicatorEnabled',art)
+        self.assertIn('nativeOffsetX',art)
+        self.assertIn('slot.replicaAudioOpacity=a.nativeAudioBadge',state)
+        self.assertEqual(parser().parse_args(['wave-style','fixed']).value,'fixed')
 
     def test_same_feature_id_and_translations(self):
         for lang in i18n.LANGUAGES:
@@ -205,6 +230,27 @@ class WaveTransactionTests(unittest.TestCase):
         self.palette_value=['auto']
         self.palette_patch=patch.object(self.e,'palette',side_effect=lambda:self.palette_value[0]);self.palette_patch.start();self.addCleanup(self.palette_patch.stop)
         self.set_palette_patch=patch.object(self.e,'set_palette',side_effect=lambda v:self.palette_value.__setitem__(0,v));self.set_palette_patch.start();self.addCleanup(self.set_palette_patch.stop)
+
+    def test_wave_style_user_only_and_undo(self):
+        self.e.apply_live({'folder','hover','wifi'},google=False)
+        files=self.e.load()['files'].copy();runtime=self.e.runtime_value();panel=self.e.panel.read_bytes()
+        self.assertEqual(self.e.wave_style(),'follow')
+        with patch.object(self.e,'auth',side_effect=AssertionError('unexpected privilege')),patch.object(self.e,'service',side_effect=AssertionError('unexpected restart')):
+            self.e.apply_preferences(wave_style='fixed')
+            self.assertEqual(self.e.status()['wave_style'],'fixed')
+            self.assertEqual(self.e.load()['files'],files)
+            self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.panel.read_bytes(),panel)
+        self.e.undo();self.assertEqual(self.e.wave_style(),'follow');self.assertFalse(self.e.wave_config.exists())
+
+    def test_wave_style_rejects_symlink_and_drift(self):
+        self.e.apply_live({'hover'},google=False,wave_style='fixed')
+        self.assertEqual(self.e.wave_style(),'fixed')
+        self.e.write_wave_preference('follow')
+        with self.assertRaisesRegex(MotionError,'Wave preference changed'):self.e.undo()
+        self.e.wave_config.unlink(); self.e.wave_config.symlink_to(self.e.panel)
+        before=self.e.panel.read_bytes()
+        with self.assertRaises(MotionError):self.e.apply_preferences(wave_style='fixed')
+        self.assertEqual(self.e.panel.read_bytes(),before)
 
     def test_enable_disable_preserves_other_effects_preferences_and_layout(self):
         self.e.apply_live({'folder','settings','clock','wifi'},google=False,palette='nord',gear_style='cogwheel')

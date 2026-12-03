@@ -3,12 +3,16 @@
 import argparse
 from contextlib import contextmanager
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+from pars_motion import patches
+from pars_motion.engine import Engine, MotionError, sha
 
 ROOT = Path(__file__).resolve().parent
 QT_PROBE = r'''
@@ -30,6 +34,106 @@ QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 assert clicked == [True], 'QtTest click was not delivered'
 assert not button.grab().isNull(), 'Qt widget rendering failed'
 print(f'Qt probe OK: PyQt {PYQT_VERSION_STR}, Qt headers {QT_VERSION_STR}, runtime {qVersion()}, offscreen rendering and click')
+'''
+
+
+def classify_native_qml(base_ready, patched_ready, base_error, patched_error,
+                        base_errors, patched_errors):
+    """Only defer the identical single Plasma runtime-registration diagnostic."""
+    if base_ready and patched_ready:
+        return 'compiled'
+    expected = 'module "org.kde.plasma.plasmoid" is not installed'
+    if (base_error and patched_error and len(base_errors) == 1 and
+            base_errors == patched_errors and base_errors[0][2] == expected):
+        return 'deferred'
+    return 'failed'
+
+
+# Compile the controller and exact injected fragments. Compare pristine and patched
+# native roots; Plasma-only registration is not a standalone Qt capability.
+# Do not instantiate components or touch the running session.
+PANEL_QML_PROBE = r'''
+import resource
+import sys
+import time
+from pathlib import Path
+from verify import classify_native_qml
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+try:
+    from PyQt6.QtCore import QUrl, qVersion
+    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtQml import QQmlEngine, QQmlComponent
+except ImportError as error:
+    print('Qt QML bindings unavailable:', error, file=sys.stderr)
+    sys.exit(3)
+app = QApplication([])
+assert app.platformName() == 'offscreen', app.platformName()
+engine = QQmlEngine()
+def wait_for_compile(component):
+    deadline = time.monotonic() + 12
+    while component.isLoading() and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(.02)
+# Verify that this compiler rejects the exact regression, rather than just
+# accepting a file path or running a JavaScript-only simulation.
+invalid = QQmlComponent(engine)
+invalid.setData(b'import QtQuick\nItem { property real focus: 0 }', QUrl.fromLocalFile(sys.argv[1] + '.negative-control.qml'))
+wait_for_compile(invalid)
+if not invalid.isError() or not any('final' in e.description().lower() for e in invalid.errors()):
+    print('QML compiler control check failed:', invalid.errorString(), file=sys.stderr)
+    sys.exit(1)
+# This separate negative control reproduces the versioned native-panel import.
+versioned = QQmlComponent(engine)
+versioned.setData(b'import QtQuick 2.15\nItem { HoverHandler { blocking: false } }', QUrl.fromLocalFile(sys.argv[1] + '.version-control.qml'))
+wait_for_compile(versioned)
+if not versioned.isError() or not any('blocking' in e.description().lower() for e in versioned.errors()):
+    print('Versioned HoverHandler negative control failed:', versioned.errorString(), file=sys.stderr)
+    sys.exit(1)
+def compile_file(filename):
+    component = QQmlComponent(engine)
+    component.loadUrl(QUrl.fromLocalFile(filename))
+    wait_for_compile(component)
+    return component
+
+def fail(filename, component):
+    print('PANEL QML COMPILE FAILED:', filename, component.errorString() or str(component.status()), file=sys.stderr)
+    sys.exit(1)
+
+# Ensure missing imports cannot hide a syntax error in this Qt parser.
+syntax = QQmlComponent(engine)
+syntax.setData(b'import QtQuick\nimport org.kde.plasma.plasmoid 2.0\nItem { property int x: }', QUrl.fromLocalFile(sys.argv[1] + '.syntax-control.qml'))
+wait_for_compile(syntax)
+if not syntax.isError() or not any('expected' in e.description().lower() for e in syntax.errors()):
+    fail('syntax negative control', syntax)
+
+controller, integration, baseline, patched = sys.argv[1:]
+task_ui = Path(controller).parent / "pars-motion-task-preflight"
+for filename in (controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
+    component = compile_file(filename)
+    if not component.isReady():
+        fail(filename, component)
+    print('QML compiled:', filename, flush=True)
+
+base_component = compile_file(baseline)
+patched_component = compile_file(patched)
+def diagnostics(component):
+    return [(e.line(), e.column(), e.description()) for e in component.errors()]
+base_errors = diagnostics(base_component)
+patched_errors = diagnostics(patched_component)
+classification = classify_native_qml(base_component.isReady(), patched_component.isReady(),
+                                     base_component.isError(), patched_component.isError(),
+                                     base_errors, patched_errors)
+if classification == 'compiled':
+    print('PANEL QML COMPILE PASSED (real Qt ' + qVersion() + ', both native roots; no component instantiated).')
+    sys.exit(0)
+if classification == 'deferred':
+    print('NATIVE ROOT DEFERRED: pristine and patched panels report the same Plasma-only import at line', base_errors[0][0])
+    print('PANEL QML PREFLIGHT PASSED: controller and injected fragments compiled; syntax checked. Native root compilation and live rendering are NOT verified.')
+    print('The transactional live Plasma journal/rollback check is still mandatory.')
+    sys.exit(0)
+if not base_component.isReady():
+    print('Native baseline diagnostics:', base_component.errorString(), file=sys.stderr)
+fail(patched, patched_component if not patched_component.isReady() else base_component)
 '''
 
 
@@ -71,7 +175,78 @@ def probe_qt():
     return result.returncode == 0, detail or f'Qt probe exited with code {result.returncode}'
 
 
-def install_qt():
+def stage_panel_qml(engine, destination):
+    """Make a private package copy from the real native panel and checked baseline.
+
+    Read the user's manifest before isolating HOME; never edit the live package.
+    Reject drift or unmanaged patches rather than preflight a different source.
+    """
+    key = 'system/' + patches.PANEL + 'main.qml'
+    current = engine.read_target(key)
+    if current is None:
+        raise MotionError('Native panel main.qml is missing; cannot verify the real panel.')
+    record = engine.load()['files'].get(key)
+    if record:
+        if sha(current) != record['installed_sha']:
+            raise MotionError('Native panel changed outside Pars Motion; preflight refused.')
+        baseline = engine.base_bytes(key, record)
+    else:
+        baseline = current
+    if baseline is None or patches.MARK in baseline.decode('utf-8'):
+        raise MotionError('No clean native panel baseline for QML verification.')
+    updated = patches.panel_wave_patch(baseline.decode('utf-8'))
+    package = engine.target(key).parents[2]
+    copy = destination / 'org.kde.panel'
+    shutil.copytree(package, copy, symlinks=False)
+    ui = copy / 'contents' / 'ui'
+    (ui / 'main.qml').write_text(updated, encoding='utf-8')
+    original = baseline.decode('utf-8')
+    pristine = ui / 'ParsMotionNativeBaseline.qml'
+    pristine.write_text(original, encoding='utf-8')
+    integration = ui / 'ParsMotionIntegrationProbe.qml'
+    integration.write_text(panel_integration_source(original), encoding='utf-8')
+    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml'):
+        (ui / name).write_bytes(patches.qml(name))
+    task_ui = ui / 'pars-motion-task-preflight'
+    task_ui.mkdir(exist_ok=True)
+    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml'):
+        (task_ui / name).write_bytes(patches.qml(name))
+    return ui / 'ParsMotionPanelWave.qml', integration, pristine, ui / 'main.qml'
+
+
+def panel_integration_source(original):
+    """Use the real injection fragments and native QtQuick import, not fake QML types.
+
+    Only the Plasma-specific attached property is substituted with a QtObject
+    fixture. This checks the added declarations/bindings, not the native host.
+    """
+    imports = re.findall(r'^import QtQuick(?: [0-9.]+)?[ \t]*$', original, re.M)
+    if len(imports) != 1:
+        raise MotionError('Cannot determine the native QtQuick import for the integration probe.')
+    root_fragment = patches.PANEL_WAVE_ROOT.replace('root.Plasmoid', 'root.testContainment')
+    return (imports[0] + '\nItem {\n    id: root\n'
+            '    property QtObject testContainment: QtObject {}\n'
+            '    property rect screenGeometry: Qt.rect(0, 0, 640, 480)\n'
+            + root_fragment + '    Item {\n        id: currentLayout\n'
+            '        Component { Loader {\n' + patches.PANEL_WAVE_HOVER +
+            '        } }\n    }\n}\n')
+
+
+def probe_panel_qml():
+    try:
+        with tempfile.TemporaryDirectory(prefix='pars-panel-qml-') as directory:
+            files = stage_panel_qml(Engine(), Path(directory))
+            with isolated_environment():
+                result = subprocess.run([sys.executable, '-c', PANEL_QML_PROBE,
+                                         *(str(file) for file in files)],
+                                        capture_output=True, text=True, timeout=90)
+    except (MotionError, patches.PatchError, OSError, UnicodeError, subprocess.TimeoutExpired) as error:
+        return 1, f'Panel QML probe could not complete: {error}'
+    detail = '\n'.join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
+    return result.returncode, detail or f'Panel QML probe exited with code {result.returncode}'
+
+
+def install_qt(packages=('python3-pyqt6',)):
     """Only invoked after explicit --install-deps; uses distribution packages."""
     apt = shutil.which('apt-get')
     if (not apt or sys.prefix != sys.base_prefix or
@@ -85,7 +260,7 @@ def install_qt():
         return False
     prefix = [sudo] if sudo else []
     try:
-        for command in ([apt, 'update'], [apt, 'install', 'python3-pyqt6']):
+        for command in ([apt, 'update'], [apt, 'install', *packages]):
             if subprocess.run(prefix + command).returncode != 0:
                 print('Dependency installation failed. Tests remain blocked; nothing was marked passed.', file=sys.stderr)
                 return False
@@ -113,7 +288,10 @@ def main(argv=None):
     scope.add_argument('--gui-only', action='store_true', help='Run all Qt GUI tests only; not a full verification.')
     parser.add_argument('--install-deps', action='store_true', help='If Qt probe fails, install python3-pyqt6 through apt (administrator approval required).')
     parser.add_argument('--probe-qt', action='store_true', help='Check actual Qt rendering and clicks without running the suite.')
+    parser.add_argument('--panel-qml', action='store_true', help='Compile real controller and injected QML, compare native baseline, defer only the Plasma-registered import (run on target Plasma).')
     args = parser.parse_args(argv)
+    if args.panel_qml and (args.core_only or args.gui_only or args.probe_qt):
+        parser.error('--panel-qml requires the full verification scope')
     if args.core_only and (args.install_deps or args.probe_qt):
         parser.error('--core-only cannot be combined with Qt preparation/probe options')
     if args.gui_only and args.probe_qt:
@@ -136,11 +314,22 @@ def main(argv=None):
         if args.probe_qt:
             print('QT PREFLIGHT PASSED; no application tests run.')
             return 0
+    if args.panel_qml:
+        code, detail = probe_panel_qml()
+        print(detail, flush=True)
+        if code == 3 and args.install_deps:
+            print('Preparing Qt QML bindings via apt.', flush=True)
+            if install_qt(('python3-pyqt6.qtqml',)):
+                code, detail = probe_panel_qml()
+                print(detail, flush=True)
+        if code != 0:
+            print('BLOCKED: Panel Wave QML preflight failed. Do not install or apply this update.', file=sys.stderr)
+            return 2
     with isolated_environment():
         suite = load_suite(selected)
         count = suite.countTestCases()
         # Missing or undiscoverable tests must not lead to a false green result.
-        minimum = {'core': 160, 'gui': 20, 'full': 180}[selected]
+        minimum = {'core': 188, 'gui': 21, 'full': 209}[selected]
         if count < minimum:
             print(f'FAIL: only {count} tests discovered; expected at least {minimum}.', file=sys.stderr)
             return 1

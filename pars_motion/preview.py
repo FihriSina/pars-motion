@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QFont, QPalette, QPixmap
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap
 from PyQt6.QtWidgets import QWidget
 from . import patches, wave_math
 
@@ -24,7 +24,7 @@ class MotionPreview(QWidget):
         self.level_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.level_animation.valueChanged.connect(self._level)
         self.minute=35; self.previous_minute=34; self.clock_rolling=False
-        self.wave_pointer=None; self.wave_strength=0.
+        self.wave_pointer=None; self.wave_strength=0.; self.wave_style="follow"
         if key=='hover':
             self.setMouseTracking(True)
             self.wave_fade=QVariantAnimation(self); self.wave_fade.setDuration(140)
@@ -66,6 +66,10 @@ class MotionPreview(QWidget):
             self.wave_fade.start()
         super().leaveEvent(event)
 
+    def set_wave_style(self,style):
+        if style not in patches.WAVE_STYLES:raise ValueError('Unknown wave style')
+        self.wave_style=style; self.update()
+
     def paint_wave(self,p):
         left,pitch=self.wave_slots()
         cell_h=max(1.,min(45.,self.height()*.44))
@@ -86,6 +90,22 @@ class MotionPreview(QWidget):
             g=geometry[i]
             size=native*g['scale']; x=g['cx']-size/2
             y=top+cell_h/2+native/2-size
+            running=i in (1,2,3)
+            mag=max(0.,min(1.,(g['scale']-1)/.7))
+            baseline=top+cell_h-1
+            marker_x=items[i]['cx'] if self.wave_style=='fixed' else g['cx']
+            if running and self.wave_style=='fixed':y-=4*mag
+            if running and mag>.01:
+                cx=(marker_x+g['cx'])/2; radius=max(6.,size*.36+abs(marker_x-g['cx'])/2)
+                sy=baseline-3; p.save();p.translate(cx,sy);p.scale(1,.32)
+                grad=QRadialGradient(0.,0.,radius);grad.setColorAt(0,QColor(0,0,0,int(150*mag)));grad.setColorAt(1,QColor(0,0,0,0))
+                p.setPen(Qt.PenStyle.NoPen);p.setBrush(QBrush(grad));p.drawEllipse(QPointF(0,0),radius,radius);p.restore()
+            if running:
+                mark_y=baseline if self.wave_style=='fixed' else y+size+2
+                p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#00bfae' if i==3 else '#b8c7d2'))
+                mark_w=10 if i==3 else 7
+                if self.wave_style=='follow':mark_w*=g['scale']
+                p.drawRoundedRect(QRectF(marker_x-mark_w/2,mark_y,mark_w,2),1,1)
             p.save();p.translate(x,y);p.scale(size/32,size/32)
             p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(color))
             p.drawRoundedRect(QRectF(0,0,32,32),7,7)

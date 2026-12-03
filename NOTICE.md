@@ -32,3 +32,7 @@ The three selectable designs are vector reconstructions of the previously approv
 ## Panel Wave (0.1.21)
 
 Original generic overlay code uses the native KDE Plasma 6.3.6 panel and system tray structure; no additional icon artwork is copied. References: https://invent.kde.org/plasma/plasma-desktop/-/tree/v6.3.6/containments/panel and https://invent.kde.org/plasma/plasma-workspace/-/tree/v6.3.6/applets/systemtray ; Qt Quick ShaderEffectSource and Item.grabToImage documentation.
+
+## Panel Wave V2 (0.1.22)
+
+Native applet container hover observers and explicit screen geometry follow the Plasma 6.3.6 panel containment API. The geometry/observer simulation in docs/panel-wave-v2-simulation.cjs is a snapshot of the tested QML JavaScript functions, with mock applets; it is not a KDE or Qt integration test.

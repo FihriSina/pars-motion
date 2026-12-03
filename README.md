@@ -1,12 +1,28 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.21 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.27 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## v0.1.27 — Dock Wave V6
+
+Choose Moving line + shadow (default) or Fixed line + shadow in the Dock Wave card and Apply, or use `pars-motion wave-style fixed` / `pars-motion wave-style follow`. Preference-only changes do not restart Plasma and can be undone. Visible tray items have individual passive observers with native mouse-area fallback. The playing/muted badge follows the moving application icon, while native input stays fixed. Live rendering must be verified on the target Wayland session.
+
+## v0.1.26 — Unified Dock Wave V5
+
+Task icons and compatible panel widgets now share one sorted geometry and one input-transparent overflow surface. Task copies use live artwork (not captured images); other visible widgets use bounded in-memory captures. A compact running indicator follows each application, accent for the active window, muted for minimized, amber for attention. Soft shadows increase with magnification. Native frame and native input remain intact when Dock Wave is disabled; incompatible rows or failed captures fall back. A small native icon margin is used for the indicator where available. Native Qt preflight now also compiles the task artwork and controller, and the journal must report the V5 readiness markers after upgrade. Actual compositor presentation and third-party applets require target Wayland testing.
+
+## v0.1.25 — Plasma-context-aware Panel Wave preflight
+
+KDE registers `org.kde.plasma.plasmoid` at runtime inside its native applet host. The standalone Qt engine cannot always compile the native containment, even when unmodified. `bash verify.sh --install-deps --panel-qml` compiles the controller and the exact injected fragments (native QtQuick version; attached Plasmoid replaced by a QtObject fixture only in the integration probe), checks syntax, and compares pristine and patched roots. Only the identical single runtime-registration error defers native compilation; other errors block. The full automated suite still runs. After success run `bash install.sh` and `~/.local/bin/pars-motion dock-wave on --yes`. Live readiness and rollback remain mandatory; visual validation is separate.
+
+## v0.1.22 — Panel Wave V2
+
+Native applet containers now have separate passive hover observers. The controller binds the actual panel screen geometry, isolates failed widget image captures, and gives visual replicas a bounded overflow margin outside their native group. Normal icons and native input remain unchanged. The task-manager wave and Fast Shake sources are unchanged. The journal reports controller state, detected widget groups, presentation and capture fallbacks. On a dense panel the overlay may visually extend toward a neighbouring group; the mouse input remains native. Live widget rendering must still be checked on the target Wayland session.
 
 ## v0.1.21 — Panel Wave
 

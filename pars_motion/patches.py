@@ -13,6 +13,7 @@ CONTROL = 'KdeControlStation/contents/ui/'
 FEATURES = ('folder', 'terminal', 'settings', 'hover', 'wifi', 'sound', 'bluetooth', 'clipboard', 'clock', 'control')
 TASK_FEATURES = frozenset(FEATURES[:4])
 PALETTES = {'auto':None,'teal':'#00BFAE','nord':'#81A1C1','green':'#A3BE8C','blue':'#38A9DB','grey':'#9CA3AF'}
+WAVE_STYLES = ("follow", "fixed")
 GEAR_STYLES = ("classic", "gear", "cogwheel", "settings")
 QML = Path(__file__).parent/'qml'
 
@@ -49,8 +50,21 @@ def task_patch(task: str, main: str, selected: set[str]) -> tuple[str,str]:
             launcher: !!task.model?.IsLauncher
             starting: !!task.model?.IsStartup
             startupIndicator: busyIndicator
+            nativeAudioBadge: task.audioStreamIcon ?? null
+            audioMuted: !!task.muted
+            indicatorEnabled: inPanel && task.tasksRoot.iconsOnly && !task.tasksRoot.vertical && hoverEffect && !task.tasksRoot.plasmoid.userConfiguring
+            runningWindow: !!task.model?.IsWindow || !!task.model?.IsGroupParent
+            activeWindow: !!task.model?.IsActive
+            minimizedWindow: !!task.model?.IsMinimized
+            attentionWindow: !!task.model?.IsDemandingAttention || !!task.smartLauncherItem?.urgent
+            indicatorAtTop: task.tasksRoot.plasmoid.location === PlasmaCore.Types.TopEdge
+            indicatorGap: Math.max(0, Math.min(4, indicatorAtTop ? parent.y : task.height-parent.y-height))
         }'''
     task = replace_pattern(task, pattern, new, 'Task.qml icon')
+    # Replace only the visual task frame while the new indicator is active.
+    # Opacity does not disable the frame's native DragHandler or change margins.
+    task = replace_pattern(task, r'^    KSvg\.FrameSvgItem \{\s*\n        id: frame\s*$',
+                           '    KSvg.FrameSvgItem {\n        id: frame\n        opacity: icon.waveCloneReady || (icon.indicatorEnabled && (icon.runningWindow || icon.starting || icon.attentionWindow)) ? 0 : 1 // PARS_MOTION_PATCH', 'Task.qml native frame')
     # Keep the original native activation path. Only a real accepted left click
     # (not a press, drag or canceled gesture) starts speculative artwork.
     task = replace_once(task, '        function leftClick(): void {\n',
@@ -63,17 +77,35 @@ def task_patch(task: str, main: str, selected: set[str]) -> tuple[str,str]:
     main = replace_once(main, '    id: tasks\n', '    id: tasks\n\n    // PARS_MOTION_PATCH\n    readonly property Item parsMotionState: ParsMotionState {\n        taskModel: tasks.tasksModel\n'+options+'\n    }\n', 'Task manager root')
     return task,main
 
+PANEL_WAVE_ROOT = """    // PARS_MOTION_PATCH - generic panel widgets
+    ParsMotionPanelWave {
+        id: parsPanelWave
+        anchors.fill: parent
+        panelRoot: root
+        panelLayout: currentLayout
+        panelContainment: root.Plasmoid
+        screenRect: root.screenGeometry
+    }
+"""
+PANEL_WAVE_HOVER = """                // PARS_MOTION_PATCH - observe only; native mouse input is untouched.
+                readonly property alias parsMotionHover: parsWidgetHover
+                HoverHandler {
+                    id: parsWidgetHover
+                    target: null
+                    enabled: parsPanelWave.safe
+                    // Non-blocking by default; do not set Qt 6.3-only blocking in QtQuick 2.15.
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                }
+"""
+
 def panel_wave_patch(text: str) -> str:
     # Version-gated, single-anchor extension of the installed panel containment.
     if 'id: currentLayout' not in text or 'property bool isAppletContainer: true' not in text or 'required property Item applet' not in text:
         raise PatchError('Panel widget wave: incompatible Plasma panel layout.')
     marker = 'ContainmentItem {\n    id: root\n'
-    return replace_once(text, marker, marker + '''    // PARS_MOTION_PATCH — generic panel widgets
-    ParsMotionPanelWave {
-        panelRoot: root
-        panelLayout: currentLayout
-    }
-''', 'Panel containment')
+    text = replace_once(text, marker, marker + PANEL_WAVE_ROOT, 'Panel containment')
+    anchor = '                property bool isAppletContainer: true\n'
+    return replace_once(text, anchor, anchor + PANEL_WAVE_HOVER, 'Panel applet hover observer')
 
 def compact_patch(text: str) -> str:
     text = replace_once(text, 'Kirigami.Icon {', 'Item {', 'Default compact root')

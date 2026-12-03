@@ -19,6 +19,9 @@ Item {
     // A separate, transparent Plasma surface is necessary: Wayland clips
     // ordinary QML children at the panel window boundary.
     property Item waveRoot: null
+    // Only one compositor surface may own a task row at a time. The panel
+    // coordinator claims it while preparing a combined group, releases on failure.
+    property var panelWaveOwner: null
     readonly property Item waveContainer: waveRoot ? waveRoot.taskList : null
     readonly property bool waveSafe: hoverActive && !!waveRoot && !!waveContainer
                                          && waveRoot.iconsOnly && !waveRoot.vertical && duration(140) > 0
@@ -28,7 +31,7 @@ Item {
     readonly property bool waveEligible: waveSafe && waveContainer.rows === 1
     // A momentary rows change during launcher replacement is not an actual
     // drag or menu. Keep the existing surface until the bounded click hold ends.
-    readonly property bool waveTracking: waveSafe && (waveEligible || (waveShowing
+    readonly property bool waveTracking: !panelWaveOwner && waveSafe && (waveEligible || (waveShowing
                                          && (wavePressUntil > 0 || waveClickUntil > 0 || waveActivationUntil > 0)))
     property Item waveFallbackTask: null
     readonly property bool waveFallbackActive: !!waveFallbackTask && waveFallbackTask.parent === waveContainer
@@ -56,6 +59,7 @@ Item {
     property double wavePressUntil: 0
     property double waveClickUntil: 0
     function noteWavePress(art, down) {
+        if (panelWaveOwner) { panelWaveOwner.noteTaskPress(art, down); return }
         if (down && waveTracking && waveShowing && placementFor(art)) {
             wavePressedArt = art
             wavePressUntil = Date.now() + 1500
@@ -68,7 +72,9 @@ Item {
         }
     }
     function noteActivation(art) {
-        if (!waveTracking || !waveShowing || !(placementFor(art) || presentedSlotFor(art))) return
+        if (panelWaveOwner) {
+            if (!panelWaveOwner.noteTaskActivation(art)) return
+        } else if (!waveTracking || !waveShowing || !(placementFor(art) || presentedSlotFor(art))) return
         waveClickUntil = Date.now() + 450
         waveFocusHoldUntil = Date.now() + 100
         waveActivationUntil = Date.now() + 1200
@@ -108,9 +114,56 @@ Item {
         id: wavePointer
         parent: motion.waveContainer || motion
         target: null
-        enabled: motion.waveTracking
+        enabled: motion.waveSafe
         blocking: false
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+    }
+    // Expose real delegate geometry and live artwork to the panel controller.
+    // Do not export popup delegates, multi-row managers or native menu/drag states.
+    function panelTaskArts() {
+        if (!waveEligible) return []
+        var result=waveArts.filter(function(a) {
+            return a && a.inPanel && a.visible && a.nativeTask && a.nativeTask.parent === waveContainer
+                   && a.width>1 && a.height>1
+        })
+        if (result.some(function(a) { return a.nativeTask.contextMenu && a.nativeTask.contextMenu.status === PlasmaExtras.Menu.Open })) return []
+        return result
+    }
+    function panelPointerPosition() {
+        if (!waveEligible) return null
+        if (wavePointer.hovered && waveContainer) {
+            var p=wavePointer.point.position
+            if (isFinite(p.x) && isFinite(p.y)) return waveContainer.mapToGlobal(p.x,p.y)
+        }
+        var a=panelTaskArts().find(function(v) { return v.hovered })
+        return a ? a.mapToGlobal(a.width/2,a.height/2) : null
+    }
+    function syncPanelCopy(slot,a) {
+        slot.sourceArt=a
+        if (waveKeys(a.appKey).length) slot.appKey=a.appKey
+        if (a.decoration && a.decoration !== "unknown") slot.decoration=a.decoration
+        slot.highlighted=a.highlighted
+        slot.launcher=a.launcher; slot.starting=a.starting
+        slot.startupIndicator=a.startupIndicator || null
+        syncIndicator(slot,a)
+    }
+    function syncIndicator(slot,a) {
+        slot.indicatorEnabled=a.indicatorEnabled
+        slot.runningWindow=a.runningWindow; slot.activeWindow=a.activeWindow
+        slot.minimizedWindow=a.minimizedWindow; slot.attentionWindow=a.attentionWindow
+        slot.indicatorAtTop=a.indicatorAtTop; slot.indicatorGap=a.indicatorGap
+        slot.replicaAudioOpacity=a.nativeAudioBadge && a.nativeAudioBadge.visible ? a.nativeAudioBadge.opacity : 0
+        slot.audioMuted=!!a.audioMuted
+    }
+    function makePanelCopy(host,a) {
+        var slot=waveCloneComponent.createObject(host)
+        if (!slot) return null
+        slot.anchors.fill=host
+        slot.visible=true
+        slot.shadowStrength=Qt.binding(function() { return Math.max(0,Math.min(1,(host.scale-1)/.7)) })
+        slot.nativeOffsetX=Qt.binding(function() { return (host.nativeX-host.x)/Math.max(1,host.scale) })
+        syncPanelCopy(slot,a)
+        return slot
     }
     function waveWeight(distance) {
         var d = Math.abs(distance)
@@ -221,11 +274,13 @@ Item {
             slot.highlighted=a.highlighted
             slot.launcher=a.launcher; slot.starting=a.starting
             slot.startupIndicator=a.startupIndicator || null
+            syncIndicator(slot,a)
             slot.nativeCenter=item.cx; slot.lastSeen=now
             slot.width=item.w; slot.height=item.h
             slot.x=placements[j].cx-left-item.w/2; slot.y=item.y-top
             slot.globalLeft=placements[j].cx-item.w/2; slot.globalTop=item.y
             slot.scale=placements[j].scale
+            slot.nativeOffsetX=(item.cx-placements[j].cx)/Math.max(1,slot.scale)
             slot.visible=true
         }
         // During a click, the model can remove a launcher before inserting its
@@ -236,6 +291,7 @@ Item {
             if (hold && now-orphan.lastSeen<1200) {
                 orphan.sourceArt=null
                 orphan.startupIndicator=null
+                orphan.replicaAudioOpacity=0
                 orphan.x=orphan.globalLeft-left; orphan.y=orphan.globalTop-top
                 chosen.push(orphan)
             } else { orphan.visible=false; orphan.destroy() }
@@ -292,7 +348,7 @@ Item {
         // the Wayland surface for each animation frame. Use actual screen bounds.
         var left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,maxPitch=1
         for (var t=0;t<items.length;++t) {
-            var v=items[t], ext=v.h*v.extra*.7+8
+            var v=items[t], ext=v.h*v.extra*.7+18
             left=Math.min(left,v.cx-v.w*v.extra/2); right=Math.max(right,v.cx+v.w*v.extra/2)
             top=Math.min(top,v.y-(waveAbove?ext:8)); bottom=Math.max(bottom,v.y+v.h+(waveAbove?8:ext))
             maxPitch=Math.max(maxPitch,v.pitch)
@@ -408,7 +464,8 @@ Item {
     readonly property color folderColor: prefs.folderColor
     function duration(ms) { return prefs.duration(ms) }
     readonly property string settingsStyle: prefs.gearStyle
-    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled }
+    readonly property string waveStyle: prefs.waveStyle
+    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled }
     property bool folderLaunchPending: false
     property bool terminalLaunchPending: false
     property bool settingsLaunchPending: false
@@ -460,5 +517,8 @@ Item {
         function onLayoutChanged() { scanTimer.restart() }
     }
     onTaskModelChanged: if (scanTimer) scanTimer.restart()
-    Component.onCompleted: scanTimer.start()
+    Component.onCompleted: {
+        scanTimer.start()
+        console.warn("PARS_MOTION_TASK_WAVE_READY v6")
+    }
 }

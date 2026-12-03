@@ -13,6 +13,22 @@ Item {
     property bool pressed: false
     property bool launcher: false
     property bool starting: false
+    property bool indicatorEnabled: false
+    property bool runningWindow: false
+    property bool activeWindow: false
+    property bool minimizedWindow: false
+    property bool attentionWindow: false
+    property bool indicatorAtTop: false
+    property real indicatorGap: 0
+    property bool panelWavePresented: false
+    property Item nativeAudioBadge: null
+    property bool audioMuted: false
+    property real replicaAudioOpacity: 0
+    property real nativeOffsetX: 0
+    readonly property bool fixedIndicator: indicatorEnabled && !!motionState && motionState.waveStyle === "fixed"
+    readonly property bool hasIndicator: runningWindow || starting || attentionWindow
+    readonly property real fixedLift: overflowReplica && fixedIndicator && hasIndicator ? 5 * shadowStrength : 0
+    property real shadowStrength: overflowReplica ? Math.max(0, Math.min(1, (scale-1)/.7)) : 0
     property Component startupIndicator: null
     // Overflow replicas own their artwork; a native delegate can disappear
     // without destroying the magnified copy.
@@ -32,8 +48,8 @@ Item {
     readonly property Item nativeTask: !overflowReplica && parent && parent.parent && parent.parent.tasksRoot
                                       ? parent.parent : null
     property var registeredState: null
-    readonly property bool waveCloneReady: !overflowReplica && !!registeredState
-                                          && registeredState.presentedSlotFor(art)
+    readonly property bool waveCloneReady: !overflowReplica && (panelWavePresented || (!!registeredState
+                                          && registeredState.presentedSlotFor(art)))
     function attachWaveRoot() {
         if (registeredState && (registeredState !== motionState || !inPanel || !nativeTask)) {
             registeredState.unregisterWaveArt(art)
@@ -68,87 +84,209 @@ Item {
         property bool overflowCopy: art.overflowReplica
         opacity: art.waveCloneReady ? 0 : 1
     }
+    // Hide the native badge visually only after a replacement frame exists.
+    // Its original TapHandler, state machine and mute hit region remain intact.
+    ShaderEffectSource {
+        visible: false
+        width: 1; height: 1
+        live: false
+        hideSource: true
+        sourceItem: art.waveCloneReady ? art.nativeAudioBadge : null
+    }
+    // A stationary marker is outside the artwork Loader, so it stays visible
+    // even when the native icon is replaced by the overflow artwork.
+    Loader {
+        anchors.fill: parent
+        active: !art.overflowReplica && art.fixedIndicator && art.hasIndicator
+        sourceComponent: markerComponent
+    }
+    Component {
+        id: markerComponent
+        Item {
+            Rectangle {
+                id: runningMarker
+                visible: art.indicatorEnabled && art.hasIndicator
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: art.indicatorAtTop ? -art.indicatorGap/(1+.7*art.shadowStrength) : parent.height-height+art.indicatorGap/(1+.7*art.shadowStrength)
+                width: Math.min(parent.width*.58, art.activeWindow ? 20 : 12)
+                height: Math.min(3,Math.max(2,parent.height*.065))
+                radius: height/2
+                color: art.attentionWindow ? "#f5bc67" : art.activeWindow
+                       ? (art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor)
+                       : "#b8c7d2"
+                opacity: art.minimizedWindow ? .48 : art.activeWindow || art.attentionWindow ? 1 : .78
+                border.width: .5
+                border.color: "#45000000"
+            }
+        }
+    }
     readonly property Component waveArtwork: Component {
         Item {
             id: painting
             readonly property bool folderDrawn: art.folder && folderLoader.status === Loader.Ready
                                                  && !!folderLoader.item && folderLoader.item.ready
-            Kirigami.Icon {
-                id: originalIcon
+            // Soft ambient/contact shadow, behind the icon and scaled with it.
+            // Canvas is repainted only for size changes, not for every wave frame.
+            Loader {
                 anchors.fill: parent
-                enabled: true
-                source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))
-                fallback: art.isDolphin ? "folder" : "unknown"
-                active: art.highlighted
-                visible: !painting.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready)
-                scale: art.terminal ? 1.12 : 1
-                transformOrigin: Item.Center
-                transform: Translate {
-                    y: art.terminal ? Math.min(art.height * .035, 1.5)
-                                      - 1.2 * Math.sin(Math.PI * art.terminalProgress)
-                                    : 0
+                active: art.overflowReplica && !art.fixedIndicator
+                sourceComponent: Canvas {
+                    id: dockShadow
+                    anchors.fill: parent
+                    visible: art.overflowReplica && art.shadowStrength > .01
+                    opacity: .78 * art.shadowStrength
+                    onPaint: {
+                        var ctx=getContext("2d")
+                        if (!ctx) return
+                        ctx.clearRect(0,0,width,height)
+                        if (width < 2 || height < 2) return
+                        ctx.save()
+                        ctx.translate(width*.5,height*.67)
+                        ctx.scale(width*.51,height*.34)
+                        var g=ctx.createRadialGradient(0,0,0,0,0,1)
+                        g.addColorStop(0,"#ad000000")
+                        g.addColorStop(.55,"#63000000")
+                        g.addColorStop(1,"transparent")
+                        ctx.fillStyle=g
+                        ctx.fillRect(-1,-1,2,2)
+                        ctx.restore()
+                    }
+                    onAvailableChanged: if (available) requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onVisibleChanged: if (visible) requestPaint()
                 }
             }
-
-            // Match the Konsole overlay to its enlarged icon without wrapping other icons.
+            // A soft contact shadow bridges the lifted icon and its original
+            // marker. Its centre follows both the native and animated x positions.
+            Loader {
+                active: art.overflowReplica && art.fixedIndicator && art.hasIndicator
+                width: Math.max(10, Math.abs(art.nativeOffsetX) + parent.width*.78)
+                height: Math.max(8, art.fixedLift + 7)
+                x: (parent.width-width+art.nativeOffsetX)/2
+                y: art.indicatorAtTop ? -2 : parent.height-height+2
+                opacity: .82 * art.shadowStrength
+                sourceComponent: Canvas {
+                    onPaint: {
+                        var ctx=getContext("2d")
+                        if (!ctx || width<2 || height<2) return
+                        ctx.clearRect(0,0,width,height)
+                        ctx.save(); ctx.translate(width/2,height/2); ctx.scale(width/2,height/2)
+                        var g=ctx.createRadialGradient(0,0,0,0,0,1)
+                        g.addColorStop(0,"#ba000000"); g.addColorStop(.45,"#68000000"); g.addColorStop(1,"transparent")
+                        ctx.fillStyle=g; ctx.fillRect(-1,-1,2,2); ctx.restore()
+                    }
+                    onAvailableChanged: if (available) requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                }
+            }
+            // Only reserve a tiny, identical strip in all task icons; the
+            // marker is part of this same artwork and travels with the icon.
             Item {
+                id: iconContent
                 anchors.fill: parent
-                visible: art.terminal
-                scale: art.terminal ? 1.12 : 1
-                transformOrigin: Item.Center
-                transform: Translate {
-                    y: Math.min(art.height * .035, 1.5)
-                       - 1.2 * Math.sin(Math.PI * art.terminalProgress)
+                transform: Translate { y: art.indicatorAtTop ? art.fixedLift : -art.fixedLift }
+                anchors.topMargin: art.indicatorEnabled && art.indicatorAtTop ? Math.max(0,4-art.indicatorGap) : 0
+                anchors.bottomMargin: art.indicatorEnabled && !art.indicatorAtTop ? Math.max(0,4-art.indicatorGap) : 0
+                Kirigami.Icon {
+                    id: originalIcon
+                    anchors.fill: parent
+                    enabled: true
+                    source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))
+                    fallback: art.isDolphin ? "folder" : "unknown"
+                    active: art.highlighted
+                    visible: !painting.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready)
+                    scale: art.terminal ? 1.12 : 1
+                    transformOrigin: Item.Center
+                    transform: Translate {
+                        y: art.terminal ? Math.min(art.height * .035, 1.5)
+                                          - 1.2 * Math.sin(Math.PI * art.terminalProgress)
+                                        : 0
+                    }
                 }
-                Rectangle {
-                    x: parent.width * (.69 + .10 * art.terminalProgress)
-                    y: parent.height * .66
-                    width: Math.max(2, parent.width * .075)
-                    height: Math.max(4, parent.height * .17)
-                    radius: 1.5
-                    color: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
-                    opacity: art.terminalProgress
-                    scale: .45 + .55 * art.terminalProgress
-                }
-            }
 
-            // Restore the original V6/V7 layered folder in both launcher and window states.
-            Loader {
-                id: folderLoader
-                anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height)
-                height: width
-                active: art.folder
-                sourceComponent: ParsMotionFolder {
-                    progress: art.folderProgress
-                    accent: art.motionState ? art.motionState.folderColor : Kirigami.Theme.highlightColor
+                // Match the Konsole overlay to its enlarged icon without wrapping other icons.
+                Item {
+                    anchors.fill: parent
+                    visible: art.terminal
+                    scale: art.terminal ? 1.12 : 1
+                    transformOrigin: Item.Center
+                    transform: Translate {
+                        y: Math.min(art.height * .035, 1.5)
+                           - 1.2 * Math.sin(Math.PI * art.terminalProgress)
+                    }
+                    Rectangle {
+                        x: parent.width * (.69 + .10 * art.terminalProgress)
+                        y: parent.height * .66
+                        width: Math.max(2, parent.width * .075)
+                        height: Math.max(4, parent.height * .17)
+                        radius: 1.5
+                        color: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
+                        opacity: art.terminalProgress
+                        scale: .45 + .55 * art.terminalProgress
+                    }
                 }
-            }
 
-            // A single centered gear: no offset secondary gear or displaced hub.
-            Loader {
-                id: settingsGear
-                anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height)
-                height: width
-                active: art.settings
-                sourceComponent: ParsMotionGear {
-                    gearStyle: art.motionState ? art.motionState.settingsStyle : "classic"
-                    progress: art.settingsProgress
-                    accent: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
+                // Restore the original V6/V7 layered folder in both launcher and window states.
+                Loader {
+                    id: folderLoader
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, parent.height)
+                    height: width
+                    active: art.folder
+                    sourceComponent: ParsMotionFolder {
+                        progress: art.folderProgress
+                        accent: art.motionState ? art.motionState.folderColor : Kirigami.Theme.highlightColor
+                    }
+                }
+
+                // A single centered gear: no offset secondary gear or displaced hub.
+                Loader {
+                    id: settingsGear
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, parent.height)
+                    height: width
+                    active: art.settings
+                    sourceComponent: ParsMotionGear {
+                        gearStyle: art.motionState ? art.motionState.settingsStyle : "classic"
+                        progress: art.settingsProgress
+                        accent: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
+                    }
+                }
+                // For ordinary applications the native startup indicator travels
+                // with the magnified icon. Custom opening art itself is feedback.
+                // If custom art is not ready, retain the native loading feedback.
+                Loader {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, parent.height)
+                    height: width
+                    active: !!painting.parent && painting.parent.overflowCopy && art.starting
+                            && !(painting.folderDrawn || art.terminal || (art.settings
+                                && settingsGear.status === Loader.Ready && settingsGear.item && settingsGear.item.ready))
+                    sourceComponent: art.startupIndicator
                 }
             }
-            // For ordinary applications the native startup indicator travels
-            // with the magnified icon. Custom opening art itself is feedback.
-            // If custom art is not ready, retain the native loading feedback.
             Loader {
-                anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height)
+                anchors.fill: parent
+                active: !art.fixedIndicator && art.indicatorEnabled && (art.runningWindow || art.starting || art.attentionWindow)
+                sourceComponent: markerComponent
+            }
+            // The native audio state supplies opacity (including KDE's delay)
+            // and mute state. The replacement is visual only, never a second button.
+            Item {
+                visible: art.overflowReplica && art.replicaAudioOpacity > .01
+                opacity: art.replicaAudioOpacity
+                width: Math.max(9, Math.min(20, Math.min(parent.width,parent.height)*.38))
                 height: width
-                active: !!painting.parent && painting.parent.overflowCopy && art.starting
-                        && !(painting.folderDrawn || art.terminal || (art.settings
-                            && settingsGear.status === Loader.Ready && settingsGear.item && settingsGear.item.ready))
-                sourceComponent: art.startupIndicator
+                x: parent.width-width*.83
+                y: -height*.06 + (art.indicatorAtTop ? art.fixedLift : -art.fixedLift)
+                Rectangle { anchors.fill: parent; radius: width/2; color: "#c8263038"; border.color: "#55ffffff"; border.width: .5 }
+                Kirigami.Icon {
+                    anchors.fill: parent
+                    anchors.margins: Math.max(1,parent.width*.10)
+                    source: art.audioMuted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic"
+                }
             }
         }
     }

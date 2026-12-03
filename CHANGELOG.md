@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.1.27 — Dock Wave V6
+
+- Observe each visible system-tray delegate directly, with a native nested mouse-area fallback and compact artwork capture.
+- Transfer native playing/muted audio badges into both wave renderers after presentation; preserve original input and native fade timing.
+- Add reversible optional fixed running lines with a soft contact shadow, a matching preview, and `wave-style fixed|follow`. Default remains follow.
+- Record tray focus and presented tray counts; live Wayland rendering still requires target verification.
+
+## 0.1.26 — Unified Dock Wave V5
+
+- One panel-wide wave for supported task delegates and widgets; exclusive task ownership and native fallback. Live task copies preserve model replacement, with bounded hold through click gaps.
+- Replace the stationary native running line while Dock Wave is enabled with a compact moving indicator and soft shadow on magnification. Native click and drag handlers remain unchanged.
+- Handle small native layout jitter; distinguish group resets, prepared copies, presentation, and capture failures.
+- Compile task artwork/controller in target Qt preflight; require versioned panel and task readiness on new live startup. Simulated tests do not verify compositor rendering.
+
+## 0.1.25 — Plasma-context-aware QML preflight
+
+- Compile the controller and exact injected QML fragments under the native QtQuick import version; compare pristine and patched native roots. Defer only the identical single runtime-registered plasmoid import failure, never claim full native compilation in that case.
+- Preserve strict negative controls, full automated suite, and mandatory live startup/rollback. Ready marker uses warning severity and failed-attempt panel journal diagnostics survive rollback in command output.
+- No change to wave geometry, existing icons, other effects, or native click behavior.
+
+## 0.1.24 — Native panel import compatibility
+
+- Remove the redundant `HoverHandler.blocking` assignment from injected QtQuick 2.15 code; the Qt 6 default is non-blocking.
+- Preflight both the packaged controller and an isolated, patched copy of the actual installed panel package; preserve its native imports and helpers. Refuse unmanaged patches and checksum drift.
+- Recognize versioned-property QML errors in live rollback diagnostics. Retain previous task Dock Wave and other effects.
+- Target KDE compilation and live widget behavior still require verification.
+
+## 0.1.23 — Panel Wave QML FINAL-property hotfix
+
+- Rename the QQuickItem-conflicting `focus` coordinate to `waveFocusX`. The geometry, native input observers, task Dock Wave V4 and pointer effects are unchanged.
+- Add a regression check against inherited Item property names and recognize the explicit FINAL-property diagnostic during rollback verification.
+- `bash verify.sh --install-deps --panel-qml` requires the target Qt engine to reject a known invalid control and compile the actual Panel Wave QML with the installed KDE modules before running the full suite. Missing Qt QML bindings are installed only with explicit approval. Compilation is not live rendering.
+
+## 0.1.22 — Panel Wave V2
+- Native passive hover observer in each applet container; explicit panel containment and screen rectangle bindings.
+- Isolate failed captures, retry compact-to-native artwork, and preserve other groups.
+- Bounded visual overflow uses screen geometry rather than the native task-slot boundary.
+- Journal state, hover, capture and presentation diagnostics. No changes to the proven task wave or native cursor plugin.
+- Real Plasma Wayland validation remains necessary.
+
 ## 0.1.21 — Panel Wave
 - Automatically discover visible native panel widgets and single-row tray entries; preserve independent task-manager wave V4.
 - Uniform overflow scaling, dynamic spacing, native click targets and fail-safe restoration; horizontal panels only.

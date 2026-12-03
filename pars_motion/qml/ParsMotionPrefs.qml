@@ -7,6 +7,9 @@ Item {
     id: prefs
     property bool readPalette: false
     property bool readGear: false
+    property bool readWaveStyle: false
+    property string waveStyle: "follow"
+    readonly property string waveStyleCommand: "kreadconfig6 --file pars-motion-wave.rc --group DockWave --key Indicator --default follow"
     property string gearStyle: "classic"
     readonly property string gearCommand: "kreadconfig6 --file pars-motion-gear.rc --group Settings --key Style --default classic"
     property string runtimeFeatures: "all"
@@ -41,6 +44,7 @@ Item {
     Behavior on folderColor { ColorAnimation { duration: prefs.duration(320); easing.type: Easing.InOutCubic } }
     function refresh() {
         if (!reader.connectedSources.includes(runtimeCommand)) reader.connectSource(runtimeCommand)
+        if (readWaveStyle && !reader.connectedSources.includes(waveStyleCommand)) reader.connectSource(waveStyleCommand)
         if (!prefs.visible) return
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
         if (!reader.connectedSources.includes(customAccentCommand)) reader.connectSource(customAccentCommand)
@@ -56,6 +60,9 @@ Item {
             if (sourceName === prefs.runtimeCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.runtimeFeatures = output || "all"
+            } else if (sourceName === prefs.waveStyleCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0)
+                    prefs.waveStyle = output === "fixed" ? "fixed" : "follow"
             } else if (sourceName === prefs.gearCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.gearStyle = ["classic","gear","cogwheel","settings"].indexOf(output) >= 0 ? output : "classic"

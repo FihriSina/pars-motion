@@ -43,6 +43,15 @@ class GuiTests(unittest.TestCase):
         self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake());self.w.show();self.app.processEvents()
     def tearDown(self):
         self.w.discard();self.w.refresh_themes(preserve=False);self.w.close();self.app.processEvents();self.tmp.cleanup()
+    def test_wave_style_picker_is_staged_and_discardable(self):
+        self.assertEqual(self.w.waveStyleBox.currentData(),'follow')
+        self.w.waveStyleBox.setCurrentIndex(self.w.waveStyleBox.findData('fixed'))
+        self.assertTrue(self.w.draft()['wave_changed'])
+        self.assertEqual(self.w.rows['hover']['preview'].wave_style,'fixed')
+        self.assertTrue(self.w.draft()['preferences_only'])
+        with patch.object(self.w,'launch') as launch:
+            self.w.apply();launch.assert_called_once_with(['preferences','--wave-style','fixed'])
+        self.w.discard();self.assertEqual(self.w.waveStyleBox.currentData(),'follow');self.assertFalse(self.w.draft()['dirty'])
     def test_capsule_controls(self):
         self.w.tabs.setCurrentIndex(0);self.app.processEvents()
         self.assertTrue(self.w.capsuleToggle.isEnabled());self.assertFalse(self.w.capsuleToggle.isChecked())

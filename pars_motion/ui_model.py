@@ -55,7 +55,7 @@ def changes(info, selected):
     return set(selected)-installed, installed-set(selected), set(selected)&installed
 
 
-def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False, gear_style=None):
+def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False, gear_style=None, wave_style=None):
     """Describe pending user choices independently of Qt. A staged toggle isn't active.
 
     Setup still has to be explicitly confirmed; maintenance requests are never
@@ -69,17 +69,18 @@ def draft_state(info, selected, palette, google, *, pin=False, arrange=False, mi
     google=bool(google and 'clock' in selected and info.get('google_available'))
     palette_changed=palette!=info.get('palette','auto')
     gear_changed=gear_style is not None and gear_style!=info.get('gear_style','classic')
+    wave_changed=wave_style is not None and wave_style!=info.get('wave_style','follow')
     font_changed=google!=bool(info.get('google'))
     layout=bool((pin and 'settings' in selected) or arrange)
     migration=bool(migrate and info.get('legacy') and selected)
     setup=bool(selected and (not info.get('live') or not selected<=prepared))
     feature_changes=len(selected ^ active)
-    count=feature_changes+int(palette_changed)+int(gear_changed)+int(font_changed)+int(layout)+int(migration)
-    preferences_only=bool((palette_changed or gear_changed) and not (feature_changes or font_changed or layout or migration or setup or (gear_changed and info.get('icon_update_available'))))
+    count=feature_changes+int(palette_changed)+int(gear_changed)+int(wave_changed)+int(font_changed)+int(layout)+int(migration)
+    preferences_only=bool((palette_changed or gear_changed or wave_changed) and not (feature_changes or font_changed or layout or migration or setup or ((gear_changed or wave_changed) and info.get('icon_update_available'))))
     return {'selected':selected, 'setup':setup, 'count':count,
-            'dirty':bool(count or setup), 'palette_changed':palette_changed, 'gear_changed':gear_changed,
+            'dirty':bool(count or setup), 'palette_changed':palette_changed, 'gear_changed':gear_changed, 'wave_changed':wave_changed,
             'font_changed':font_changed, 'layout':layout, 'migration':migration,
-            'preferences_only':preferences_only, 'palette_only':preferences_only and not gear_changed}
+            'preferences_only':preferences_only, 'palette_only':preferences_only and not gear_changed and not wave_changed}
 
 
 GALLERY_CATEGORIES = ('all','apps','tray','mouse','clock_section')

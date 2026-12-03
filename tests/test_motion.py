@@ -18,6 +18,9 @@ Item {
             nativeActivate()
         }
     }
+    KSvg.FrameSvgItem {
+        id: frame
+    }
     Item {
         Kirigami.Icon {
             id: icon

@@ -1,5 +1,6 @@
 """Panel containment extension: reversible upgrade, native input and geometry contracts."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,16 @@ ART=PREFIX+'ParsMotionPanelWave.qml'
 PREF=PREFIX+'ParsMotionPrefs.qml'
 
 class PanelWaveTests(unittest.TestCase):
+    def test_custom_item_properties_do_not_shadow_qt_item_members(self):
+        # Real Qt 6.8 QQuickItem member names, including FINAL properties.
+        inherited = set("objectName parent data resources children x y z width height opacity enabled visible palette visibleChildren states transitions state childrenRect anchors left right horizontalCenter top bottom verticalCenter baseline baselineOffset clip focus activeFocus activeFocusOnTab focusPolicy rotation scale transformOrigin transformOriginPoint transform smooth antialiasing implicitWidth implicitHeight containmentMask layer window screen".split())
+        q = patches.qml('ParsMotionPanelWave.qml').decode()
+        names = set(re.findall(r'^\s*(?:(?:required|readonly)\s+)*property\s+\w+\s+(\w+)\b', q, re.M))
+        self.assertFalse(names & inherited, f'Inherited QML property collision: {names & inherited}')
+        self.assertIn('property real waveFocusX: 0', q)
+        self.assertIn('waveFocusX+=(p.x-waveFocusX)*easing', q)
+        self.assertNotRegex(q, r'\bproperty\s+\w+\s+focus\b')
+
     def test_panel_patch_keeps_native_applet_loader_and_layout(self):
         updated=patches.panel_wave_patch(PANEL_SOURCE)
         self.assertEqual(updated.count('ParsMotionPanelWave {'),1)
@@ -23,6 +34,14 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('property bool isAppletContainer: true',updated)
         with self.assertRaises(patches.PatchError):patches.panel_wave_patch(PANEL_SOURCE.replace('id: currentLayout','id: otherLayout'))
         with self.assertRaises(patches.PatchError):patches.panel_wave_patch(PANEL_SOURCE+PANEL_SOURCE)
+    def test_qtquick_215_native_hover_observer(self):
+        source=PANEL_SOURCE.replace('import QtQuick\n','import QtQuick 2.15\n',1)
+        updated=patches.panel_wave_patch(source)
+        self.assertIn('import QtQuick 2.15\n',updated)
+        self.assertIn('HoverHandler {',updated)
+        self.assertNotRegex(updated,r'(?m)^\s*blocking\s*:')
+        self.assertIn('acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad',updated)
+
     def test_runtime_discovery_not_icon_name_list(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('panelLayout.children','c.isAppletContainer !== true','c.applet.plasmoid','applet.internalSystray','tray.visibleLayout','grid.itemAtIndex(i)','cell.item.iconContainer','arrow.iconSize','nativeArtwork(app)','compactRepresentationItem'):
@@ -48,8 +67,62 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('token!==generation',q)
     def test_idle_and_fallback_guards(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('if (!n || amount<=0)','Math.max(0,Math.min(1,amount))','if (now-shownAt>750)','now-s.requestedAt>700','prefs.duration(140) > 0','!panelRoot.plasmoid.userConfiguring','running: wave.safe && (pointer.hovered || !!wave.group)','transformOrigin: wave.above?Item.Bottom:Item.Top','nextGrab=now+35','pending<3'):
+        for marker in ('if (!n || amount<=0)','Math.max(0,Math.min(1,amount))','if (!presented && now-shownAt>750)','now-s.requestedAt>700','prefs.duration(140) <= 0','panelContainment.userConfiguring','running: wave.safe','transformOrigin: wave.above?Item.Bottom:Item.Top','nextGrab=now+35','pending<3'):
             self.assertIn(marker,q)
+    def test_tray_has_direct_hover_and_native_mouse_fallback(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('function trayTargets()', 'function syncTrayObservers()', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(item,4)', 'item.mouseX', 'a.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'r.trayEntry=true', 'cell.item.applet.compactRepresentationItem'):
+            self.assertIn(marker,q)
+        self.assertIn('if (!p && !group)',q)
+        self.assertIn('interval: 200; repeat: true; running: wave.safe',q)
+
+    def test_native_container_hover_and_screen_binding(self):
+        updated=patches.panel_wave_patch(PANEL_SOURCE)
+        for marker in ('id: parsPanelWave','anchors.fill: parent','panelContainment: root.Plasmoid',
+                       'screenRect: root.screenGeometry','readonly property alias parsMotionHover: parsWidgetHover',
+                       'enabled: parsPanelWave.safe','target: null'):
+            self.assertIn(marker,updated)
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('widgetHoverActive','c.parsMotionHover.hovered','function pointerPosition()',
+                       'c.mapToGlobal(pos.x,pos.y)','panelLayout.mapToGlobal(pt.x,pt.y)',
+                       'var p=pointerPosition()','screen=screenRect'):
+            self.assertIn(marker,q)
+    def test_capture_failure_is_isolated_and_compact_fallback_is_available(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('failedItems=failedItems.filter','if (v.obstacle || excluded(v.item))',
+                       'compact.visible && !excluded(compact)', '(!excluded(cell.item.iconContainer)',
+                       'markCaptureFailure(slot,"native widget cannot be captured")',
+                       'markCaptureFailure(s,"widget image unavailable")'):
+            self.assertIn(marker,q)
+    def test_screen_overflow_is_not_limited_to_native_task_boundary(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        self.assertIn('function surfaceBounds(g, screen)',q)
+        self.assertIn('left:Math.max(screen.x,Math.floor(first.x-margin))',q)
+        self.assertIn('right:Math.min(screen.x+screen.width,Math.ceil(last.x+last.w+margin))',q)
+        self.assertIn('positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))',q)
+    def test_runtime_diagnostics_distinguish_disabled_and_capture_failure(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('inactiveReason','PARS_MOTION_PANEL_WAVE_READY v6','report("STATE"',
+                       'report("HIT"','report("CAPTURE_SKIPPED"','invalid screen geometry',
+                       'overflow surface not presented; requested '):
+            self.assertIn(marker,q)
+    def test_combined_task_widget_surface_uses_live_task_art(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        state=patches.qml('ParsMotionState.qml').decode()
+        for marker in ('state.panelTaskArts()', 'r.taskState=state', 'candidates=candidates.concat(tasks)', 'copy.taskCopy=v.taskState.makePanelCopy(copy,v.item)', 'if (!slot || slot.taskCopy', 'slot.nativeItem.panelWavePresented=false', 'claimedStates=states', 'releaseTasks()', 'a.taskState.syncPanelCopy(s.taskCopy,a.item)'):
+            self.assertIn(marker,q)
+        self.assertIn('waveTracking: !panelWaveOwner && waveSafe',state)
+        self.assertIn('enabled: motion.waveSafe',state)
+        self.assertIn('syncIndicator(slot,a)',state)
+        self.assertIn('panelWaveOwner.noteTaskActivation(art)',state)
+        self.assertIn('PARS_MOTION_TASK_WAVE_READY v6',state)
+
+    def test_combined_model_replacement_and_bounded_capture(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('sameWaveKey(v.taskKey,other.taskKey)', 'now-modelGapAt<180', 'now-startedAt>1800', 'initial capture timed out', 'report("PREPARED"', 'firstFrameSeen', 'replicas=made.slice()', 's.width=a.w; s.height=a.h'):
+            self.assertIn(marker,q)
+        self.assertLess(q.index('slot.nativeItem.panelWavePresented=false'),q.index('releaseTasks()',q.index('function stop(')))
+
     def test_build_only_installs_when_hover_prepared(self):
         # Pure patch test with a minimal fake installed panel.
         with tempfile.TemporaryDirectory() as tmp:
@@ -111,9 +184,35 @@ class PanelWaveTransactionTests(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY', stderr='')
         with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=reply):
             Engine.verify_logs(self.e,{ART:b'new'})
+    def test_new_version_requires_both_ready_markers(self):
+        task_key='system/'+patches.TASK+'ParsMotionState.qml'
+        changed={ART:patches.qml('ParsMotionPanelWave.qml'),task_key:patches.qml('ParsMotionState.qml')}
+        for log,expected in (('qml: PARS_MOTION_PANEL_WAVE_READY v4','panel controller'),('qml: PARS_MOTION_PANEL_WAVE_READY v6','task controller')):
+            def reply(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else log,stderr='')
+            with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=reply):
+                with self.assertRaisesRegex(MotionError,expected):Engine.verify_logs(self.e,changed)
+        def good(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v6\nqml: PARS_MOTION_TASK_WAVE_READY v6',stderr='')
+        with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=good):Engine.verify_logs(self.e,changed)
+
     def test_missing_ready_marker_blocks_panel_install(self):
         def reply(cmd, **kwargs):
             return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else 'qml: other',stderr='')
         with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=reply):
             with self.assertRaisesRegex(MotionError,'panel controller was not observed'):
                 Engine.verify_logs(self.e,{ART:b'new'})
+
+    def test_final_property_error_blocks_even_without_outer_type_error(self):
+        def reply(cmd, **kwargs):
+            log = f'{self.e.target(ART)}:40:5: Cannot override FINAL property'
+            return SimpleNamespace(returncode=0, stdout='1234' if cmd[0]=='systemctl' else log, stderr='')
+        with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'), patch('pars_motion.engine.run',side_effect=reply):
+            with self.assertRaisesRegex(MotionError,'Cannot override FINAL property'):
+                Engine.verify_logs(self.e,{ART:b'new'})
+
+    def test_versioned_hover_error_is_reported_not_just_missing_ready(self):
+        log = f'error when loading applet "org.kde.panel" {self.e.target(MAIN)}:231:21: "HoverHandler.blocking" is not available in QtQuick 2.15.'
+        def reply(cmd, **kwargs):
+            return SimpleNamespace(returncode=0, stdout='1234' if cmd[0]=='systemctl' else log, stderr='')
+        with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'), patch('pars_motion.engine.run',side_effect=reply):
+            with self.assertRaisesRegex(MotionError,'HoverHandler.blocking'):
+                Engine.verify_logs(self.e,{ART:b'new',MAIN:b'new'})

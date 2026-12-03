@@ -22,14 +22,14 @@ const ctx={console, Date:{now:()=>now}, Math, isFinite,
 const container={mapToGlobal:(x,y)=>({x,y})};
 const task={parent:container,width:44,contextMenu:null};
 const a={inPanel:true,visible:true,nativeTask:task,width:36,height:36,terminal:false,folder:true,settings:false,launcher:true,appKey:"org.kde.dolphin applications:org.kde.dolphin.desktop",decoration:"folder",mapToGlobal:()=>({x:282,y:600})};
-const b={...a,nativeTask:{...task},folder:false,appKey:"org.kde.konsole applications:org.kde.konsole.desktop",decoration:"terminal",mapToGlobal:()=>({x:326,y:600})};
+const b={...a,nativeAudioBadge:{visible:true,opacity:.7},audioMuted:true,nativeTask:{...task},folder:false,appKey:"org.kde.konsole applications:org.kde.konsole.desktop",decoration:"terminal",mapToGlobal:()=>({x:326,y:600})};
 function timer(){return {running:false,restart(){this.running=true},stop(){this.running=false}}}
 const wnd={flags:1,x:172,y:566,visible:true,presented:true,cloneHost:{}};
 let created=0,destroyed=0;
 const waveCloneComponent={createObject(){created++;return {artworkReady:true,presentedOnce:false,visible:false,appKey:'',sourceArt:null,destroy(){destroyed++;this.destroyed=true}}}};
-Object.assign(ctx,{waveRoot:{plasmoid:{containment:{screenGeometry:{x:0,y:0,width:1000,height:700}},location:1}},waveContainer:container,waveArts:[a,b],waveLayout:[],waveSlots:[],waveCloneComponent,waveActivationUntil:0,waveFocusHoldUntil:0,waveTracking:true,waveEligible:true,waveFailed:false,waveShowing:false,waveActive:true,waveX:300,waveStrength:0,waveFocus:300,waveTime:0,waveShownAt:0,wavePressUntil:0,waveClickUntil:0,wavePressedArt:null,waveRect:ctx.Qt.rect(0,0,1,1),waveWindow:wnd,initialized:true,folderOpen:false,terminalOpen:false,settingsOpen:false,folderLaunchPending:false,terminalLaunchPending:false,settingsLaunchPending:false,folderLaunchTimeout:timer(),terminalLaunchTimeout:timer(),settingsLaunchTimeout:timer()});
+Object.assign(ctx,{panelWaveOwner:null,waveRoot:{plasmoid:{containment:{screenGeometry:{x:0,y:0,width:1000,height:700}},location:1}},waveContainer:container,waveArts:[a,b],waveLayout:[],waveSlots:[],waveCloneComponent,waveActivationUntil:0,waveFocusHoldUntil:0,waveTracking:true,waveEligible:true,waveFailed:false,waveShowing:false,waveActive:true,waveX:300,waveStrength:0,waveFocus:300,waveTime:0,waveShownAt:0,wavePressUntil:0,waveClickUntil:0,wavePressedArt:null,waveRect:ctx.Qt.rect(0,0,1,1),waveWindow:wnd,initialized:true,folderOpen:false,terminalOpen:false,settingsOpen:false,folderLaunchPending:false,terminalLaunchPending:false,settingsLaunchPending:false,folderLaunchTimeout:timer(),terminalLaunchTimeout:timer(),settingsLaunchTimeout:timer()});
 vm.createContext(ctx);
-vm.runInContext(['noteWavePress','noteActivation','unregisterWaveArt','cancelWave','waveWeight','wavePositions','placementFor','waveKeys','sameWaveKey','clearWaveSlots','presentedSlotFor','markWavePresented','syncWaveSlots','updateWave','scan'].map(extract).join('\n'),ctx);
+vm.runInContext(['noteWavePress','noteActivation','unregisterWaveArt','cancelWave','waveWeight','wavePositions','placementFor','waveKeys','sameWaveKey','syncIndicator','clearWaveSlots','presentedSlotFor','markWavePresented','syncWaveSlots','updateWave','scan'].map(extract).join('\n'),ctx);
 function tick(ms=16){now+=ms;ctx.updateWave();if(ctx.waveShowing)ctx.markWavePresented()}
 function check(cond,msg){assert.ok(cond,msg);checks++}
 for(let i=0;i<30;i++)tick();
@@ -37,6 +37,9 @@ check(ctx.waveShowing && ctx.waveStrength>.99,'hover reaches near-full strength'
 const before=ctx.placementFor(a).scale;
 const oldSlot=ctx.waveSlots[0], otherSlot=ctx.waveSlots[1];
 check(created===2 && ctx.presentedSlotFor(a),'two independent replicas are presented');
+check(otherSlot.replicaAudioOpacity===.7&&otherSlot.audioMuted,'audio badge copies native fade and mute state');
+b.nativeAudioBadge.opacity=.3;b.audioMuted=false;tick();check(otherSlot.replicaAudioOpacity===.3&&!otherSlot.audioMuted,'live audio state refreshes');
+b.nativeAudioBadge.visible=false;tick();check(otherSlot.replicaAudioOpacity===0,'native hidden badge disappears from replica');
 ctx.noteWavePress(a,true);ctx.waveActive=false;tick();
 check(ctx.waveShowing && ctx.placementFor(a).scale>=before-1e-6,'mouse press and transient hover loss never shrink');
 check(!ctx.folderLaunchPending,'press alone does not anticipate launch');

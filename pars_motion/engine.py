@@ -75,6 +75,7 @@ class Engine:
         self.manifest=self.state/'manifest.json';self.pending=self.state/'pending.json'
         self.live_config=self.config_dir/'pars-motion-live.rc'
         self.gear_config=self.config_dir/'pars-motion-gear.rc'
+        self.wave_config=self.config_dir/'pars-motion-wave.rc'
     def target(self,key:str)->Path:
         if key not in patches.allowed_keys(): raise MotionError('Unexpected target path: '+key)
         scope,rel=key.split('/',1);root=self.system if scope=='system' else self.local
@@ -228,11 +229,11 @@ class Engine:
         plan.notes.append('Prepared components: '+', '.join(sorted(prepared)))
         plan.notes.append('Enabled animations: '+(', '.join(sorted(selected)) or '(none)'))
         return plan
-    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False,palette=None,gear_style=None):
+    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False,palette=None,gear_style=None,wave_style=None):
         self.check_session()
         with self.lock():
             plan=self.live_plan(selected,google=google,migrate=migrate)
-            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate,palette=palette,gear_style=gear_style)
+            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate,palette=palette,gear_style=gear_style,wave_style=wave_style)
     def set_dock_wave(self,enabled):
         """Toggle/upgrade only the existing hover feature; retain all other choices."""
         self.check_session()
@@ -248,7 +249,7 @@ class Engine:
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
     def apply_palette(self,value):
         return self.apply_preferences(palette=value)
-    def apply_preferences(self,*,palette=None,gear_style=None):
+    def apply_preferences(self,*,palette=None,gear_style=None,wave_style=None):
         # Preference-only changes never install QML or restart Plasma.
         self.check_session()
         with self.lock():
@@ -259,7 +260,7 @@ class Engine:
                 if sha(before[key])!=rec['installed_sha']:raise MotionError('A managed file changed outside Pars Motion: '+key)
                 bases[key]=self.base_bytes(key,rec)
             plan=Plan(set(data['features']),before.copy(),before,bases,data.get('google',False),active=set(data['active']) if 'active' in data else None,live_google=data.get('live_google',False),preserve_runtime=True)
-            return self.commit(plan,pin=False,arrange_tray=False,migrate=False,palette=palette,gear_style=gear_style)
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False,palette=palette,gear_style=gear_style,wave_style=wave_style)
     def normalize_tray(self):
         self.check_session()
         with self.lock():
@@ -335,8 +336,8 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or ('hover' in data['features'] and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style()}
-        except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'gear_style':self.gear_style(),'pending':self.pending.exists()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or ('hover' in data['features'] and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style()}
+        except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'pending':self.pending.exists()}
     def gear_style(self):
         # This dedicated KConfig file contains just one user preference.
         try:
@@ -365,6 +366,22 @@ class Engine:
         if os.geteuid()==0:raise MotionError('Run as the desktop user, not root.')
         with self.lock():
             self.write_gear_preference(value)
+    def wave_style(self):
+        try:return self.wave_preference() or 'follow'
+        except (MotionError,OSError):return 'follow'
+    def wave_preference(self):
+        if self.wave_config.is_symlink():raise MotionError('Symlinked wave preference is unsupported.')
+        if not self.wave_config.exists():return None
+        try:match=re.fullmatch(r'\[DockWave\]\s+Indicator=([a-z]+)\s*',self.wave_config.read_text(encoding='utf-8'))
+        except (OSError,UnicodeError) as e:raise MotionError('Unreadable wave preference.') from e
+        if not match or match[1] not in patches.WAVE_STYLES:raise MotionError('Invalid wave preference.')
+        return match[1]
+    def write_wave_preference(self,value):
+        if value is not None and value not in patches.WAVE_STYLES:raise MotionError('Unknown wave style.')
+        if self.wave_config.is_symlink():raise MotionError('Symlinked wave preference is unsupported.')
+        if value is None:self.wave_config.unlink(missing_ok=True)
+        else:atomic(self.wave_config,('[DockWave]\nIndicator='+value+'\n').encode('utf-8'))
+        if self.wave_preference()!=value:raise MotionError('Wave preference write verification failed.')
     def palette(self):
         try:
             if shutil.which('kreadconfig6'):
@@ -445,13 +462,16 @@ class Engine:
         with self.lock():
             plan=self.plan(set(),google=False)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
-    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False,palette=None,gear_style=None):
+    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False,palette=None,gear_style=None,wave_style=None):
         if palette is not None and palette not in patches.PALETTES:raise MotionError('Unknown palette.')
         palette_before=self.palette() if palette is not None else None
         palette_changed=palette is not None and palette_before!=palette
         if gear_style is not None and gear_style not in patches.GEAR_STYLES:raise MotionError('Unknown gear style.')
         gear_before=self.gear_preference() if gear_style is not None else None
         gear_changed=gear_style is not None and gear_style!=(gear_before or 'classic')
+        if wave_style is not None and wave_style not in patches.WAVE_STYLES:raise MotionError('Unknown wave style.')
+        wave_before=self.wave_preference() if wave_style is not None else None
+        wave_changed=wave_style is not None and wave_style!=(wave_before or 'follow')
         changes=plan.changed
         old_runtime=self.runtime_value()
         new_runtime=old_runtime if plan.preserve_runtime else None if plan.active is None else ','.join(sorted(plan.active|({'clockfont'} if plan.live_google else set()))) or 'none'
@@ -459,7 +479,7 @@ class Engine:
         if panel_edit:
             old_panel,new_panel,_=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray,normal_size=normal_size)
             panel_edit=old_panel!=new_panel
-        if not changes and not panel_edit and old_runtime==new_runtime and not palette_changed and not gear_changed:return 'No changes needed.'
+        if not changes and not panel_edit and old_runtime==new_runtime and not palette_changed and not gear_changed and not wave_changed:return 'No changes needed.'
         restart=bool(changes or panel_edit)
         if changes:self.auth(changes)
         tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
@@ -468,6 +488,7 @@ class Engine:
         journal={'schema':1,'transaction':tx.name,'files':{},'panel':False,'manifest_existed':old_manifest is not None,'runtime_before':old_runtime,'runtime_after':new_runtime}
         if palette_changed:journal.update(palette_before=palette_before,palette_after=palette)
         if gear_changed:journal.update(gear_before=gear_before,gear_after=gear_style)
+        if wave_changed:journal.update(wave_before=wave_before,wave_after=wave_style)
         for key,after in changes.items():
             before=plan.before[key]
             if before is not None:atomic(tx/'before'/key,before)
@@ -502,6 +523,9 @@ class Engine:
             if gear_changed:
                 if self.gear_preference()!=gear_before:raise MotionError('Gear preference changed outside the transaction.')
                 self.write_gear_preference(gear_style)
+            if wave_changed:
+                if self.wave_preference()!=wave_before:raise MotionError('Wave preference changed outside the transaction.')
+                self.write_wave_preference(wave_style)
             if restart:
                 self.service('start');stopped=False
                 time.sleep(3)
@@ -527,30 +551,42 @@ class Engine:
         return str(tx)
     def verify_logs(self,changes,require_gear=False):
         panel_key='system/'+patches.PANEL+'ParsMotionPanelWave.qml'
-        require_panel=bool(changes.get(panel_key) and self.panel.is_file() and re.search(r'^plugin=org\.kde\.panel\s*$',self.panel.read_text(errors='replace'),re.M))
+        config=self.panel.read_text(errors='replace') if self.panel.is_file() else ''
+        require_panel=bool(changes.get(panel_key) and re.search(r'^plugin=org\.kde\.panel\s*$',config,re.M))
+        task_key='system/'+patches.TASK+'ParsMotionState.qml'
+        task_marker='PARS_MOTION_TASK_WAVE_READY v6'
+        panel_marker='PARS_MOTION_PANEL_WAVE_READY'
+        if b'PARS_MOTION_PANEL_WAVE_READY v6' in (changes.get(panel_key) or b''):panel_marker+=' v6'
+        require_task=bool(task_marker.encode() in (changes.get(task_key) or b'') and re.search(r'^plugin=org\.kde\.plasma\.(?:icontasks|taskmanager)\s*$',config,re.M))
         if not shutil.which('journalctl'):
             if require_panel:raise MotionError('Cannot verify the new panel controller without journalctl; restoring original panel.')
+            if require_task:raise MotionError('Cannot verify the new task controller without journalctl; restoring original files.')
             if require_gear:raise MotionError('Cannot verify the new gear before removing the legacy widget.')
             return
-        fatal=re.compile(r'Expected token|is not a type|Type .* unavailable|Cannot assign to non-existent property|module .* is not installed|SyntaxError|ReferenceError: ParsMotion',re.I)
+        fatal=re.compile(r'Expected token|is not a type|Type .* unavailable|Cannot assign to non-existent property|Cannot override FINAL property|is not available in QtQuick|module .* is not installed|SyntaxError|ReferenceError: ParsMotion',re.I)
         paths=[str(self.target(k)) for k in changes if k.endswith('.qml')]
         log=''
-        for _ in range(8 if (require_gear or require_panel) else 1):
+        for _ in range(8 if (require_gear or require_panel or require_task) else 1):
             pid=run(['systemctl','--user','show',SERVICE,'-p','MainPID','--value'],check=False).stdout.strip()
             if pid.isdigit() and pid!='0':
-                log=run(['journalctl','--user','-u',SERVICE,'_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
+                log=run(['journalctl','--user','-u',SERVICE,'-b','_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
                 wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml'))]
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))
-                if (not require_gear or 'PARS_MOTION_READY settings' in log) and (not require_panel or 'PARS_MOTION_PANEL_WAVE_READY' in log):break
-            if require_gear or require_panel:time.sleep(1)
+                if (not require_gear or 'PARS_MOTION_READY settings' in log) and (not require_panel or panel_marker in log) and (not require_task or task_marker in log):break
+            if require_gear or require_panel or require_task:time.sleep(1)
         if require_gear and 'PARS_MOTION_READY settings' not in log:
             raise MotionError('The new Soft Gear was not observed in the journal. Restoring the old widget and panel layout.')
-        if require_panel and 'PARS_MOTION_PANEL_WAVE_READY' not in log:
-            raise MotionError('The new panel controller was not observed in the Plasma journal. Restoring original panel files.')
-        ready=[line for line in log.splitlines() if 'PARS_MOTION_READY' in line or 'PARS_MOTION_PANEL_WAVE_READY' in line]
+        if require_panel and panel_marker not in log:
+            relevant=[line for line in log.splitlines() if 'org.kde.panel' in line or 'ParsMotionPanelWave' in line or 'PARS_MOTION_PANEL_WAVE' in line]
+            detail='\n'.join(relevant[-20:]) or '(no matching panel log lines from the attempted Plasma process)'
+            raise MotionError('The new panel controller was not observed in the Plasma journal. Restoring original panel files.\n'
+                              'Attempted process PID: '+str(pid)+'\n'+detail)
+        if require_task and task_marker not in log:
+            raise MotionError('The new task controller was not observed in the Plasma journal. Restoring original task and panel files.')
+        ready=[line for line in log.splitlines() if 'PARS_MOTION_READY' in line or 'PARS_MOTION_PANEL_WAVE_READY' in line or task_marker in line]
         if ready:print('\n'.join(ready[-15:]),flush=True)
         print('Plasma service is active. Visual behavior still needs testing on this machine.',flush=True)
     def rollback_pending(self,*,allow_panel=False,already_stopped=False):
@@ -568,6 +604,8 @@ class Engine:
             raise MotionError('Folder palette changed outside the saved transaction.')
         if 'gear_before' in data and self.gear_preference() not in (data['gear_before'],data['gear_after']):
             raise MotionError('Gear preference changed outside the saved transaction.')
+        if 'wave_before' in data and self.wave_preference() not in (data['wave_before'],data['wave_after']):
+            raise MotionError('Wave preference changed outside the saved transaction.')
         if data.get('panel') and not allow_panel:
             raise MotionError('Interrupted operation included panel layout. Run recover --restore-panel to explicitly restore the backed-up layout.')
         restart=bool(files or data.get('panel') or already_stopped)
@@ -583,6 +621,8 @@ class Engine:
                 if self.palette()!=data['palette_before']:raise MotionError('Palette recovery verification failed.')
             if 'gear_before' in data and self.gear_preference()!=data['gear_before']:
                 self.write_gear_preference(data['gear_before'])
+            if 'wave_before' in data and self.wave_preference()!=data['wave_before']:
+                self.write_wave_preference(data['wave_before'])
             if data.get('manifest_existed'):atomic(self.manifest,(tx/'manifest.before.json').read_bytes())
             else:self.manifest.unlink(missing_ok=True)
         finally:
@@ -606,6 +646,7 @@ class Engine:
             data=json.loads((tx/'transaction.json').read_text())
             if 'palette_after' in data and self.palette()!=data['palette_after']:raise MotionError('Folder palette changed after the last transaction.')
             if 'gear_after' in data and self.gear_preference()!=data['gear_after']:raise MotionError('Gear preference changed after the last transaction.')
+            if 'wave_after' in data and self.wave_preference()!=data['wave_after']:raise MotionError('Wave preference changed after the last transaction.')
             if data.get('panel') and not restore_panel:raise MotionError('This transaction changed the panel layout. Use undo --restore-panel only if you want to restore the full pre-transaction layout.')
             for key,rec in data['files'].items():
                 if sha(self.read_target(key))!=rec['after']:raise MotionError('File changed after the last transaction: '+key)

@@ -45,6 +45,12 @@ class SelectionTests(unittest.TestCase):
         self.info['icon_update_available']=True
         draft=ui_model.draft_state(self.info,{'settings'},'auto',False,gear_style='gear')
         self.assertFalse(draft['preferences_only'])
+    def test_wave_style_is_a_staged_preference(self):
+        self.info.update(managed=True,features=['hover'],prepared=['hover'],live=True,palette='auto')
+        draft=ui_model.draft_state(self.info,{'hover'},'auto',False,wave_style='fixed')
+        self.assertTrue(draft['dirty']);self.assertTrue(draft['wave_changed']);self.assertTrue(draft['preferences_only']);self.assertFalse(draft['palette_only']);self.assertEqual(draft['count'],1)
+        self.info['icon_update_available']=True
+        self.assertFalse(ui_model.draft_state(self.info,{'hover'},'auto',False,wave_style='fixed')['preferences_only'])
     def test_combined_palette_and_gear(self):
         self.info.update(managed=True,features=[],prepared=[],live=True,gear_style='classic',palette='auto')
         draft=ui_model.draft_state(self.info,set(),'nord',False,gear_style='settings')

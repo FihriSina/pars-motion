@@ -39,6 +39,7 @@ def parser():
         if name=='apply':
             a.add_argument('--yes',action='store_true')
             a.add_argument('--palette',choices=list(patches.PALETTES),help='Save the folder palette in the same reversible transaction (requires --live)')
+            a.add_argument('--wave-style',choices=patches.WAVE_STYLES,help='Dock indicator style (requires --live)')
             a.add_argument('--gear-style',choices=patches.GEAR_STYLES,help='Save Settings artwork in the same transaction (requires --live)')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
@@ -49,6 +50,8 @@ def parser():
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
     gear=sub.add_parser('gear-style',help='Read or save the Settings icon style');gear.add_argument('value',nargs='?',choices=patches.GEAR_STYLES)
     prefs=sub.add_parser('preferences',help='Save artwork preferences together, with undo');prefs.add_argument('--gear-style',choices=patches.GEAR_STYLES);prefs.add_argument('--palette',choices=list(patches.PALETTES))
+    prefs.add_argument('--wave-style',choices=patches.WAVE_STYLES)
+    wstyle=sub.add_parser('wave-style',help='Read or save the Dock Wave indicator style');wstyle.add_argument('value',nargs='?',choices=patches.WAVE_STYLES)
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     capsule=sub.add_parser('capsule',help='Control the native Capsule Scroll effect'); capsule.add_argument('action',choices=['status','on','off','startup-on','startup-off'])
     cap_install=sub.add_parser('install-capsule',help='Compile and install Capsule Scroll without activating it'); cap_install.add_argument('--yes',action='store_true')
@@ -56,7 +59,7 @@ def parser():
     shake_install=sub.add_parser('install-shake',help='Compile the Vector effect and optional private SVG assets'); shake_install.add_argument('--yes',action='store_true')
     shake_upgrade=sub.add_parser('upgrade-shake',help='Build the trigger-duration update and back up the existing user-local library'); shake_upgrade.add_argument('--yes',action='store_true')
     vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
-    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES))
+    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES)
     return p
 
 def show_plan(engine,args):
@@ -83,7 +86,7 @@ def main(argv=None):
     try:
         if args.command=='all-effects':
             if not confirm(args,'Apply all compatible Pars Motion effects? Missing native effects may be compiled; panel changes may require authentication.'):return 0
-            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette)
+            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette,wave_style=args.wave_style)
             if problems:
                 print('Some operations could not be completed:\n'+'\n'.join(problems),file=sys.stderr)
                 return 1
@@ -124,9 +127,12 @@ def main(argv=None):
         elif args.command=='gear-style':
             if args.value:engine.set_gear_style(args.value)
             print('Settings icon style:',engine.gear_style())
+        elif args.command=='wave-style':
+            if args.value is not None:engine.apply_preferences(wave_style=args.value)
+            print('Dock Wave indicator:',engine.wave_style())
         elif args.command=='preferences':
-            if args.gear_style is None and args.palette is None:raise MotionError('Select at least one preference.')
-            print('Completed:',engine.apply_preferences(palette=args.palette,gear_style=args.gear_style))
+            if args.gear_style is None and args.palette is None and args.wave_style is None:raise MotionError('Select at least one preference.')
+            print('Completed:',engine.apply_preferences(palette=args.palette,gear_style=args.gear_style,wave_style=args.wave_style))
         elif args.command=='palette':
             if args.value:
                 if args.transaction:engine.apply_palette(args.value)
@@ -140,9 +146,9 @@ def main(argv=None):
         elif args.command=='apply':
             show_plan(engine,args)
             if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
-            if (args.palette is not None or args.gear_style is not None) and not args.live:raise MotionError('Artwork preferences require --live.')
+            if (args.palette is not None or args.gear_style is not None or args.wave_style is not None) and not args.live:raise MotionError('Artwork preferences require --live.')
             apply=engine.apply_live if args.live else engine.apply
-            extra={'palette':args.palette,'gear_style':args.gear_style} if args.live else {}
+            extra={'palette':args.palette,'gear_style':args.gear_style,'wave_style':args.wave_style} if args.live else {}
             print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray,**extra))
         elif args.command=='refresh-icons':
             if not confirm(args,'Update installed Dolphin, Settings, Konsole, Dock Wave and clipboard artwork and restart the Plasma panel?'):return 0
@@ -151,6 +157,7 @@ def main(argv=None):
             if args.action=='status':
                 info=engine.status()
                 if info.get('error'):raise MotionError(info['error'])
+                print('Indicator style:',info.get('wave_style','follow'))
                 print('Dock Wave:', 'on' if 'hover' in info.get('features',()) else 'off')
                 print('Panel widget support:', 'prepared' if info.get('panel_wave_prepared') else 'update required' if info.get('panel_wave_available') else 'panel source unavailable')
                 if info.get('icon_update_available'):print('Managed artwork update available: run pars-motion dock-wave on to update.')

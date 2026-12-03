@@ -1,10 +1,26 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.21 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.27 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## v0.1.27 — Dock Wave V6
+
+Dock Wave kartında **Hareketli çizgi + gölge** (varsayılan) ve **Sabit çizgi + gölge** seçenekleri bulunur. Uygula ile kaydet veya `pars-motion wave-style fixed` / `pars-motion wave-style follow` kullan. Tercih tek başına Plasma yeniden başlatılmadan kaydedilir ve geri alınabilir. Görünür sistem tepsisi simgelerine ayrı pasif gözlemci eklendi; uygulamanın ses/sessiz rozeti büyüyen simgeye taşınır, yerel tıklama alanı korunur. Gerçek çizim hedef Wayland oturumunda doğrulanmalıdır.
+
+## v0.1.26 — Birlesik Dock Wave V5
+
+Gorev simgeleri ve uyumlu panel widget'lari ayni geometriyi ve tek tiklama-gecirgen tasma yuzeyini kullanir. Gorev simgeleri canli cizimdir; diger gorunur widget'lar sinirli bellek ici yakalama kullanir. Acik uygulama isareti simgeyle birlikte hareket eder; etkin pencerede vurgu rengi, simge durumuna kucultulmus pencerede soluk renk, dikkat gerektiren pencerede amber kullanilir. Buyutme ile yumusak golge belirginlesir. Yerel tiklama alanlari korunur. Dock Wave kapatildiginda yerel cizgi geri gelir; uyumsuz satirlar ve yakalama hatalari yerel gosterime doner. Qt on kontrolu artik gorev cizimini ve denetleyicisini de derler; kurulum V5 hazir mesajlarini kontrol eder. Gercek Wayland cizimi ve ucuncu taraf widget'lar hedef bilgisayarda denenmelidir.
+
+## v0.1.25 — Plasma bağlamına duyarlı Panel Wave ön kontrolü
+
+KDE, `org.kde.plasma.plasmoid` türlerini kendi çalışma ortamında kaydeder. Bağımsız Qt motoru, değiştirilmemiş paneli bile derleyemeyebilir. `bash verify.sh --install-deps --panel-qml` denetleyiciyi ve gerçek eklenen QML parçalarını (yerel QtQuick sürümü; yalnızca testte Plasmoid yerine QtObject) derler, sözdizimini denetler ve özgün/yamalı paneli karşılaştırır. Yalnızca birebir aynı tek çalışma zamanı import hatası yerel panel derlemesini erteler; diğer hatalar engeller. Tam otomatik test paketi yine çalışır. Başarılı olursa `bash install.sh` ve `~/.local/bin/pars-motion dock-wave on --yes` ile uygula. Canlı hazır mesajı ve otomatik geri alma zorunludur; görsel davranış ayrı doğrulanır.
+
+## v0.1.22 — Panel Wave V2
+
+Her panel widget kapsayıcısına ayrı pasif fare gözlemcisi eklendi. Denetleyici gerçek panel ekran geometrisini kullanır; bir widget yakalama hatası diğerlerinin dalgasını iptal etmez. Görsel katmana sınırlı taşma alanı bırakılır. Normal simgeler ve yerel tıklama alanları değişmez; görev simgesi dalgası ve Fast Shake kaynakları korunur. Sıkışık panelde görsel katman komşu gruba taşabilir. Günlükte denetleyici durumu, algılanan bileşenler, çizim ve hata nedenleri ayrıştırılır. Gerçek Wayland görünümü hedef bilgisayarda doğrulanmalıdır.
 
 ## v0.1.21 — Panel Wave
 
