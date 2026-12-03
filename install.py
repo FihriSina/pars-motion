@@ -16,13 +16,13 @@ home=Path.home();data=Path(os.environ.get('XDG_DATA_HOME',str(home/'.local/share
 app=data/'pars-motion/app';bin_dir=home/'.local/bin';desktop=data/'applications';icons=data/'icons/hicolor/scalable/apps'
 for directory in (app.parent,bin_dir,desktop,icons):directory.mkdir(parents=True,exist_ok=True)
 if app.is_symlink():raise SystemExit('Refusing a symlinked app installation path.')
-backup=app.parent/'app.before-0.1.39'
+backup=app.parent/'app.before-0.1.41'
 if backup.is_symlink() or (backup.exists() and not backup.is_dir()):
     raise SystemExit('Unsafe app backup path.')
 if sys.argv[1:]==['--rollback']:
     if not backup.is_dir() or not app.is_dir():raise SystemExit('No previous app installation to restore.')
     current_version=(app/'pars_motion/__init__.py').read_text(encoding='utf-8')
-    if '__version__ = "0.1.39"' not in current_version:raise SystemExit('Current app is not v0.1.39; no changes made.')
+    if '__version__ = "0.1.41"' not in current_version:raise SystemExit('Current app is not v0.1.41; no changes made.')
     with tempfile.TemporaryDirectory(dir=app.parent,prefix='rollback-') as tmp:
         current=Path(tmp)/'current';app.rename(current)
         try:backup.rename(app)
@@ -68,3 +68,18 @@ for command in (['gtk-update-icon-cache','-f','-t',str(data/'icons/hicolor')], [
 print('Pars Motion installed for your account. Open it from the application menu.\nCommand:',wrapper)
 if backup.exists():print('Previous application backup:',backup)
 if not importlib.util.find_spec('PyQt6'):print('GUI dependency missing: sudo apt install python3-pyqt6 sudo\nThe command-line interface is available without PyQt6.')
+
+# Import optional source wallpapers outside the app directory: upgrades and
+# rollbacks must never remove the user's library or active slideshow links.
+try:
+    from pars_motion.wallpapers import WallpaperManager
+    manager=WallpaperManager(home=home)
+    folder=manager.ensure_library()
+    source=root/'wallpapers'
+    if source.is_dir():
+        added,duplicates,errors=manager.import_paths([source])
+        print(f'Wallpapers imported: {len(added)}; duplicates: {duplicates}; errors: {len(errors)}')
+        for error in errors: print(error,file=sys.stderr)
+    print('Wallpaper library:',folder)
+except (OSError,RuntimeError) as error:
+    print('Application installed; optional wallpaper import failed:',error,file=sys.stderr)

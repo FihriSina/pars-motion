@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.41 — Wallpaper library and native slideshow
+
+- Seventh page for desktop wallpapers; single image and selected native Plasma slideshow.
+- Interval presets and 5–86400-second custom duration, shuffle/name sorting, image positioning, per-display scope.
+- Search, bounded thumbnail pages, preview, selection retention, explicit Apply and live configuration readback.
+- Persistent user library, optional `wallpapers/` source import, SHA-256 deduplication and 80 friendly names.
+- No wallpaper gallery assets in the release archive; SDDM 1.0.4 and panel assets unchanged.
+
+## 0.1.40 — Pardus Fluent and Pardus Flow
+
+- Add two SDDM Qt6 themes based on approved concept images. Preserve four existing theme payloads and native authentication, user/session models, power confirmation and Turkish layout initialization. Flow hides the keyboard selector; Alt+K opens it.
+- Migrate only the known previous recovery helper, without changing the active theme or user configuration. Local greeter tests are required before privileged installation.
+- No panel or color changes from 0.1.39.
+
 ## 0.1.39 — Effective icon colors and recommended palettes
 
 - Resolve existing per-icon overrides, Pars Motion accent, KDE/Plasma palette and folder choice at startup and when returning to the application. Show automatic HEX values without writing them as custom overrides. Mark unreadable values rather than claiming the Qt fallback is active.

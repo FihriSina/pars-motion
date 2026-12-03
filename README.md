@@ -1,10 +1,22 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.39 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.41 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.41 — Wallpaper library and native slideshow
+
+The Wallpapers page supports a single image or a selected slideshow, interval presets and custom seconds (5–86400), shuffle or name ordering, fit/crop/stretch/center, connected-display selection, search, paginated thumbnails and preview. The native Plasma plugin continues rotating with Pars Motion closed. Explicit Apply changes the current activity only and reads back the configuration; the login screen is not affected.
+
+Place optional PNG/JPG/JPEG/WebP/BMP files (including subfolders) in the extracted project's `wallpapers/` directory before running `bash upgrade.sh`. They are copied, renamed and content-deduplicated into the persistent `~/.local/share/pars-motion/wallpapers/` library (respecting XDG_DATA_HOME). The optional gallery image archive is not included. Add files or folders from the app later, or copy files directly into the library and refresh; direct copies retain their disk filenames. The original files and the library survive application updates and rollback. Selected slides are linked, not duplicated. Do not delete files used by a running slideshow. The release DEB build deliberately excludes the optional source gallery; use the in-app import after installing a system-wide package.
+
+See `docs/VERIFICATION-v0.1.41.txt` for test scope and limitations.
+
+## v0.1.40 — Pardus Fluent and Pardus Flow
+
+Two Qt6 SDDM themes based on approved concepts; four earlier themes are unchanged. Login Screen > Install collection > select > Apply. Flow hides the keyboard selector (Alt+K), with session and power controls at the upper right. Static preview images are concepts; use live preview to inspect the actual theme. `bash upgrade.sh` performs local GUI checks and optionally twelve SDDM greeter tests. No Plasma restart when updating from 0.1.38/39; no SDDM restart.
 
 ## v0.1.39 — Effective icon colors
 

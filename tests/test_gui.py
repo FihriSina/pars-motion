@@ -115,7 +115,7 @@ class GuiTests(unittest.TestCase):
                 page.combo.setCurrentIndex(page.combo.findData(slug));self.assertTrue(page.dirty());self.assertTrue(self.w.applyButton.isEnabled())
                 self.assertFalse(self.w.grab().isNull())
             with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
-                self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate','pars-minimal','--yes'])
+                self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate','pars-flow','--yes'])
             self.w.discardButton.click();self.assertFalse(page.dirty())
     def test_launcher_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
@@ -182,7 +182,7 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.iconUpdate.click();launch.assert_called_once_with(['refresh-icons','--yes'],preserve_draft=True)
     def test_direct_animation_tab_and_selection(self):
-        self.assertEqual(self.w.tabs.count(),6);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
+        self.assertEqual(self.w.tabs.count(),7);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')
     def test_preview_and_palette(self):
         for key,row in self.w.rows.items():
@@ -294,6 +294,24 @@ class GuiTests(unittest.TestCase):
         self.w.checks['hover'].click()
         self.assertIn('hover',self.w.selected())
         self.w.discard();self.assertNotIn('hover',self.w.selected())
+
+    def test_wallpaper_gallery_native_draft_and_import(self):
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtGui import QImage, QColor
+        from pars_motion.wallpapers import WallpaperManager, IMAGE, SLIDESHOW
+        from test_wallpapers import FakePlasma
+        root=Path(self.tmp.name);plasma=FakePlasma();manager=WallpaperManager(data_dir=root/'wall-data',runner=plasma)
+        manager.ensure_library()
+        for i in range(40):
+            image=QImage(64,36,QImage.Format.Format_RGB32);image.fill(QColor(i,80,110));self.assertTrue(image.save(str(manager.library/f'Wallpaper {i:02d}.png')))
+        page=self.w.wallpaperPage;page.manager=manager;self.w.navButtons[6].click();self.app.processEvents()
+        self.assertEqual(self.w.tabs.tabText(6),'Arka Planlar');self.assertFalse(self.w.applyButton.isEnabled());self.assertEqual(page.list.count(),36)
+        page.list.setCurrentRow(0);self.assertTrue(self.w.applyButton.isEnabled());self.w.applyButton.click();self.assertEqual(plasma.rows[0]['plugin'],IMAGE)
+        page.mode.setCurrentIndex(page.mode.findData('slideshow'));page.list.item(0).setCheckState(Qt.CheckState.Checked);self.assertFalse(self.w.applyButton.isEnabled())
+        page.next.click();page.list.item(0).setCheckState(Qt.CheckState.Checked);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(len(page.values.selected),2)
+        page.interval.setValue(73);page.order.setCurrentIndex(page.order.findData(1));self.w.applyButton.click();self.assertEqual(plasma.rows[0]['plugin'],SLIDESHOW);self.assertEqual(plasma.rows[0]['interval'],73);self.assertFalse(page.dirty())
+        page.search.setText('Wallpaper 01');page.select_filtered();self.assertEqual(len(page.values.selected),3);self.w.discardButton.click();self.assertEqual(len(page.values.selected),2)
+        self.w.navButtons[0].click();self.w.navButtons[6].click();self.assertEqual(page.interval.value(),73);self.assertFalse(page.dirty())
 
     def test_all_pages_render_all_locales_and_sizes(self):
         for lang in i18n.LANGUAGES:

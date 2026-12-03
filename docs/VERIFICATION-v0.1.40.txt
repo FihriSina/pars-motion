@@ -1,0 +1,46 @@
+PARS MOTION v0.1.40 / SDDM 1.0.4
+2026-12-03
+Temel kaynak: pars-motion-0.1.39.zip. Hedef bilgisayara dogrudan erisim yok.
+
+YENILIKLER
+- Pardus Fluent: ilk onayli akrilik/cam kart konsepti, turkuaz dalgalar,
+  sol pars silueti, canli saat, kullanici, parola, oturum, klavye, guc.
+- Pardus Flow: son onayli mavi dalga konsepti, merkezde kart olmadan
+  profil, parola ve giris oku; oturum ve guc islemleri sag ustte.
+  Onaylanan son gorselde bulunan pars amblemi dekoratif olarak korunur;
+  klavye secici ana ekranda yoktur, Alt+K ile gercek duzenler acilir.
+- 2560x1440 temiz duvar kagitlari, arayuz ogeleri QML ile ayri cizilir.
+  Konsept JPG'ler orijinal referanslari korur; bunlar canli ekran goruntusu
+  degildir. Tasarim QML ortaminda yeniden kuruldu, piksel piksel ayni degil.
+- Gercek kullanici/oturum/klavye modelleri, avatar kirpmasi, hata durumu,
+  sifrenin yalnizca SDDM proxy'sine gonderilmesi, guc onayi korunur.
+- Diger dort tema ve panel QML dosyalari v0.1.39 ile byte-identical.
+- Altı tema uygulama secicisine eklendi, on izleme ve uygulama destegi.
+- Bilinen 1.0.3 kurtarma araci guvenli gecisle yenilenir; taninmayan
+  dosyalar degistirilmez. Aktif tema ve theme.conf.user korunur.
+- Yalnizca acik onayla SDDM koleksiyonu kurulur. Etkin tema otomatik secilmez.
+  SDDM, PAM, sanal klavye ve panel ayarlari degistirilmez.
+
+CALISTIRILAN TESTLER
+- Core: 233/233; 0 hata, 0 basarisiz, 0 atlama.
+- Node.js davranis: 4/4; Turkce Q baslangic testi alti temada calisti.
+- Koleksiyon: 108 dosya SHA256 manifestiyle eslesti.
+- Dort mevcut tema + panel QML: 83 dosya, eski ZIP ile birebir eslesti.
+- Gecici sistem agacinda eski kurtarma araci gecisi, kurulum tekrari,
+  aktif tema/ayar koruma, yeni tema secimi, onceki temaya donme,
+  degistirilmis dosyalari reddetme testleri gecti.
+- Python compileall, shell betigi sozdizimi, surum kontrolu: basarili.
+- Duvar kagitlari gorsel olarak incelendi.
+- Gercek Qt GUI ve SDDM/QML greeter: BLOKE. Bu ortamda PyQt6 ve
+  sddm-greeter-qt6 yok. Canli Pardus/Wayland gorunumu, giris ve guc
+  fonksiyonlari burada dogrulanmadi. Hedefte 12 yerel greeter testi
+  (6 tema x native/mock) gecmeden yetkili koleksiyon kurulumu baslamaz.
+
+KURULUM: ZIP dosyasini cikar; masaustu kullanicisi olarak bash upgrade.sh.
+0.1.38/39 -> 0.1.40: Plasma yeniden baslatilmaz. SDDM kurulumu icin e
+ile onay ve yonetici yetkisi gerekir. Temayi uygulama icinden sec ve Uygula.
+Yeni tema bir sonraki normal SDDM baslangicinda gorunur; servis yeniden
+baslatilmaz. Canli on izleme izole test modudur, gercek parolayi yazma.
+GERI DONUS: Once yeni tema seciliyse eski temayi sec veya
+pars-motion sddm-themes restore --yes; sonra bash install.sh --rollback.
+Yeni temalar otomatik silinmez. Eski ayarlara dokunulmaz.

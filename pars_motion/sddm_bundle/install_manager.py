@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit, narrowly scoped install/select/restore for the verified 1.0.3 collection.
+"""Explicit, narrowly scoped install/select/restore for the 1.0.4 collection.
 No daemon, login, PAM, keyboard, session or auto-login configuration is changed.
 """
 from pathlib import Path
@@ -58,8 +58,15 @@ def install(root=Path('/')):
     base,plan=check_collection(root)
     helper=root/'usr/share/pars-sddm/restore.py'
     helper_data=(HERE/'manage.py').read_bytes()
-    if helper.is_symlink() or (helper.exists() and (not helper.is_file() or helper.read_bytes()!=helper_data)):
-        raise RuntimeError('Existing recovery helper differs; no files changed.')
+    helper_previous=None
+    if helper.is_symlink() or (helper.exists() and not helper.is_file()):
+        raise RuntimeError('Unsafe recovery helper; no files changed.')
+    if helper.exists() and helper.read_bytes()!=helper_data:
+        old=helper.read_bytes()
+        # Accept only the byte-identical recovery helper shipped in 1.0.3.
+        if hashlib.sha256(old).hexdigest()!='7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac':
+            raise RuntimeError('Existing recovery helper differs; no files changed.')
+        helper_previous=(old,stat.S_IMODE(helper.stat().st_mode))
     # No configuration writes, including no change of current theme.
     safe_directory(base); safe_directory(helper.parent)
     stage=Path(tempfile.mkdtemp(prefix='.pars-motion-sddm-',dir=base)); created=[]; modified=[]; helper_created=False
@@ -79,14 +86,17 @@ def install(root=Path('/')):
                 atomic_write(target,(src/'Main.qml').read_bytes(),mode); modified.append((target,old,mode))
         if not helper.exists():
             atomic_write(helper,helper_data,0o644);helper_created=True
+        elif helper_previous is not None:
+            atomic_write(helper,helper_data,helper_previous[1])
         check_collection(root,False)
     except BaseException:
         for target,old,mode in reversed(modified): atomic_write(target,old,mode)
         for path in reversed(created): shutil.rmtree(path)
         if helper_created:helper.unlink()
+        elif helper_previous is not None:atomic_write(helper,*helper_previous)
         raise
     finally: shutil.rmtree(stage)
-    print('Four Pars SDDM 1.0.3 themes installed or already current. Active theme unchanged.')
+    print('Six Pars SDDM 1.0.4 themes installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):

@@ -1,8 +1,28 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.39 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.41 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.41 — Arka Planlar
+
+Yeni **Arka Planlar** sayfası masaüstü duvar kâğıtlarını tek görsel veya KDE'nin yerleşik slayt gösterisi olarak yönetir. Hazır süreler: 30, 60, 120 saniye; 5, 10, 15, 30 dakika; 1 ve 24 saat. Özel süre 5–86.400 saniye. Karışık veya ada göre A–Z / Z–A, ekranı doldur/sığdır/esnet/ortala ve ekran seçimi vardır. Seçimler arama ve galeri sayfalarında korunur. Uygula öncesi masaüstüne yazılmaz; yerel oturum D-Bus üzerinden değiştirilir ve okunarak doğrulanır. Slayt gösterisi Pars Motion kapalıyken de KDE tarafından sürdürülür.
+
+### Görselleri nereye koyacağım?
+
+1. ZIP'i çıkar ve `pars-motion-0.1.41/wallpapers/` klasörüne PNG, JPG, JPEG, WebP veya BMP dosyalarını kopyala (alt klasörler de taranır). ZIP yeni galeri görsellerini içermez; önceki SDDM tema varlıkları korunmuştur.
+2. Pars Motion'u kapat; çıkarılan proje klasöründe `bash upgrade.sh` komutunu normal kullanıcı olarak çalıştır. Kurulum Qt testlerini yapar ve kaynak görsellerini kalıcı `~/.local/share/pars-motion/wallpapers/` kütüphanesine aktarır (XDG_DATA_HOME varsa onun altındaki `pars-motion/wallpapers/`).
+3. **Arka Planlar** sayfasından görsel seç, slayt için en az iki tanesini işaretle, süre/sıralama seç ve **Uygula**.
+
+Sonradan eklemek için Arka Planlar > **Görsel ekle** veya **Klasör ekle** kullan. Bunlar kaynağı değiştirmez, kopyaları SHA-256 ile ayıklar. Kütüphaneyi doğrudan açıp dosyaları oraya da kopyalayabilirsin; doğrudan kopyalanan dosyaların disk adı değiştirilmez, arayüzde temiz ad gösterilir. Tanınan 80 görselin içerik özeti ve dostça Türkçe adı pakettedir; diğer yapay zekâ/otomatik dosya adları numaralı nötr adlara dönüşür. Görsellerin tamamı yeniden kodlanmadan aktarılır. Kaynak klasörden aktarım ikinci bir disk kopyası oluşturur; yer kısıtlıysa doğrudan kütüphaneye kopyalama yöntemini tercih et.
+
+Arka plan kütüphanesi ve slayt bağlantıları uygulama dizininin dışındadır. Uygulama güncellemelerinde, geri dönüşte ve kaldırmada korunur. Etkin bir slaytın kaynak dosyasını silme veya taşıma. Slaytı durdurmak için tek görsel moduna geç. Bu özellik yalnızca açık KDE etkinliğindeki seçili ekranları değiştirir; SDDM giriş ekranı ve panel ayrı kalır. Çoklu ekranlarda KDE her ekranın slayt sıralamasını kendi yönetebilir. Yerel Plasma zamanlayıcısının ilk geçişi tam aralık dolmadan gerçekleşebilir.
+
+KDE Plasma 6.3.6 kaynakları: `wallpapers/image/imagepackage/contents/config/main.xml`, `wallpapers/image/plugin/imagebackend.cpp`, `wallpapers/image/plugin/slidemodel.cpp` ve Plasma scripting API. D-Bus / Qt çalışma testi gerçek KDE oturumunda yapılmalıdır; bu sürümün doğrulama raporu `docs/VERIFICATION-v0.1.41.txt` içindedir.
+
+## v0.1.40 — Pardus Fluent ve Pardus Flow
+
+İki yeni SDDM teması eklendi; mevcut dört tema korunur. Oturum Açma Ekranı > Koleksiyonu kur > tema seç > Uygula. İlk cam kartlı tema Pardus Fluent, son sade tema Pardus Flow. Flow’da klavye menüsü Alt+K ile açılır; oturum ve güç işlemleri sağ üsttedir. Tasarım görseli gerçek greeter ekran görüntüsü değildir; canlı ön izlemeyi kullan. `bash upgrade.sh` yerel GUI testini ve isteğe bağlı 12 SDDM greeter testini çalıştırır; 0.1.38/39 üzerinden Plasma yeniden yüklenmez. SDDM servisi yeniden başlatılmaz.
 
 ## v0.1.39 — Etkin simge renkleri
 

@@ -9,7 +9,7 @@
                 checkNative(card.width > 0 && card.height > 0, "card")
                 checkNative(sessions.count === sessionModel.count, "session model")
                 checkNative(users.count === userModel.count, "user model")
-                checkNative(layouts.visible === root.keyboardAvailable, "layout availability")
+                checkNative(layouts.visible === (root.variant !== 6 && root.keyboardAvailable), "layout availability")
                 if (root.keyboardAvailable) checkNative(layouts.count === keyboard.layouts.length, "layout model")
                 if (sessions.count > 1) {
                     root.openChoices(sessions)

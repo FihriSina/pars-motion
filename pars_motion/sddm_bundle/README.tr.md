@@ -1,3 +1,7 @@
+# Pars SDDM 1.0.4 — Altı tema
+
+Pardus Fluent ve Pardus Flow eklendi. Dört eski tema dosyası değişmedi. Kurulum için `pars-motion sddm-themes install`; önce 12 yerel Qt greeter testi. Etkin tema değişmez. Flow klavye menüsü: Alt+K. Geri dönüş: önce eski temayı seç veya `pars-motion sddm-themes restore --yes`. Yeni temalar geri dönüş sırasında silinmez. Statik ön izlemeler tasarım konseptidir.
+
 # Pars SDDM 1.0.3 — Klavye seçimi ve Pardus markalaması
 
 Dört tema güncellendi. SDDM tarafından sunuluyorsa başlangıçta Türkçe Q, yoksa mevcut Türkçe düzen tercih edilir. Kullanıcının elle seçimi korunur. Satırlar fareyle seçilebilir; görünür Seç düğmesi ve klavye ile seçim desteklenir. Ekranda Pardus markası kullanılır. Greeter klavye arka ucu düzen değiştirmeyi desteklemiyorsa tema bunu etkinleştiremez; sistem ayarlarına dokunulmaz. Pars Motion içinden `pars-motion sddm-themes install` ile ön kontrol ve kurulum, `pars-motion sddm-themes rollback` ile bilinen önceki dosyaların geri yüklenmesi yapılabilir. Yedek eki `.pars-sddm-1.0.3.bak` olur. SDDM servisinin yeniden başlatılması gerekmez. Aşağıdaki 1.0.2 açıklaması tarihsel referanstır; eski kurulum komutlarını bu sürüm için kullanmayın.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run all four QML themes in isolated, noninteractive SDDM greeter test mode."""
+"""Run all six QML themes in isolated, noninteractive SDDM greeter test mode."""
 import os, re, shutil, struct, subprocess, tempfile, time, uuid, zlib
 from pathlib import Path
 from update import SLUGS, HERE, manifest, sha
@@ -58,7 +58,7 @@ def main():
                 if kind=='mock':
                     png(dest/'assets/test-square.png',180,180); png(dest/'assets/test-wide.png',300,160)
                 run_greeter(binary,dest,kind,base)
-        print('4 tema x 2 Qt test kosusu basarili. Oturum, SDDM servisi ve aktif tema degismedi.')
+        print(f'{len(SLUGS)} tema x 2 Qt test kosusu basarili. Oturum, SDDM servisi ve aktif tema degismedi.')
 if __name__=='__main__':
     try: main()
     except Exception as e: raise SystemExit('HATA: '+str(e))

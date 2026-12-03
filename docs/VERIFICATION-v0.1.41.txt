@@ -1,0 +1,38 @@
+PARS MOTION v0.1.41 - ARKA PLANLAR / WALLPAPERS
+2026-12-03
+
+Base: pars-motion-0.1.40.zip; existing six SDDM themes and panel code retained.
+
+PASS: 247/247 non-GUI tests, zero errors, failures or skips (233 existing + 14 new).
+PASS: Node execution of generated Plasma scripts with mock desktop/configuration
+      API: monitor scope, separate image and slideshow config groups, selected
+      directory, preserved previous rotation and activity-change guard.
+PASS: catalog import of 80 actual generated image files; 122.4 MiB copied
+      in a temporary library, 0 errors, all 80 duplicates skipped on repeat.
+PASS: library scans do not write desktop configuration; rejected invalid
+      intervals, missing images and out-of-library selections; per-monitor
+      readback and immutable slideshow folders covered in automated tests.
+PASS: syntax compilation of new Python source and shell scripts.
+
+BLOCKED: PyQt6 unavailable in development container; actual Qt GUI tests and
+         visual/layout verification not performed. An attempted dependency
+         installation could not locate the package. A new Qt integration test
+         is included in tests/test_gui.py and runs before installation via
+         upgrade.sh. No live KDE session / real slideshow timing test occurred.
+
+Implementation: KDE Plasma v6.3.6 built-in org.kde.image and org.kde.slideshow
+using its documented session scripting API, no separate timer service.
+KDE sources consulted:
+https://develop.kde.org/docs/plasma/scripting/api/
+https://raw.githubusercontent.com/KDE/plasma-workspace/v6.3.6/wallpapers/image/imagepackage/contents/config/main.xml
+https://raw.githubusercontent.com/KDE/plasma-workspace/v6.3.6/wallpapers/image/plugin/sortingmode.h
+https://raw.githubusercontent.com/KDE/plasma-workspace/v6.3.6/wallpapers/image/plugin/imagebackend.cpp
+https://raw.githubusercontent.com/KDE/plasma-workspace/v6.3.6/wallpapers/image/plugin/slidemodel.cpp
+https://raw.githubusercontent.com/KDE/plasma-workspace/v6.3.6/wallpapers/image/plugin/finder/imagefinder.cpp
+
+Optional gallery files not bundled; only the naming catalog and empty source
+folder with instructions. Existing SDDM theme art remains in the project.
+On the target, verify first with bash verify.sh, then apply a single image
+and a two-image slideshow at 30 seconds, close Pars Motion and observe two
+changes. Reopen and confirm the live selection and interval. The first
+transition may align to KDE's wall-clock schedule rather than a full interval.

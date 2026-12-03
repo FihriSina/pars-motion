@@ -140,7 +140,9 @@ class SddmPage(QWidget):
                     size.scale(QSize(min(640,max(120,self.w.tabs.widget(5).viewport().width()-65)),330),Qt.AspectRatioMode.KeepAspectRatio);reader.setScaledSize(size)
                 img=reader.read()
                 if not img.isNull():self.image.setPixmap(QPixmap.fromImage(img))
-            self.detail.setText(self.w.t('sddm_installed') if self.ready.get(slug) else self.w.t('sddm_not_installed'))
+            detail=self.w.t('sddm_installed') if self.ready.get(slug) else self.w.t('sddm_not_installed')
+            if slug in ('pars-fluent','pars-flow'):detail+='\n'+self.w.t('sddm_concept_preview')
+            self.detail.setText(detail)
         else:self.detail.setText(self.w.t('sddm_choose'))
         self.w.selection_changed()
     def install(self):

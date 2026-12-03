@@ -52,7 +52,7 @@ let items=[{cx:50,w:32,pitch:36,extra:1},{cx:86,w:32,pitch:36,extra:1},{cx:122,w
 let first=positions(items,86,.22,0,250);assert(first[1].scale>1.1);assert(first[1].scale>first[0].scale);assert(first[1].scale>first[2].scale);
 let idle=positions(items,86,0,0,250);assert.deepEqual(idle.map(x=>x.scale),[1,1,1]);assert.deepEqual(idle.map(x=>x.cx),[50,86,122]);
 ''')
-    def test_all_four_themes_prefer_real_turkish_q_once(self):
+    def test_all_six_themes_prefer_real_turkish_q_once(self):
         for slug in THEMES:
             with self.subTest(theme=slug):
                 self.js(['initializeKeyboard'],r'''

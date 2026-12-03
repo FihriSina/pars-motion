@@ -4,7 +4,7 @@ from pathlib import Path
 from .engine import run, MotionError
 
 BUNDLE=Path(__file__).resolve().parent/'sddm_bundle'
-THEMES={'pars-glass':'Pars Glass','pars-neon':'Pars Neon','pars-anadolu':'Anadolu Ufku','pars-minimal':'Pars Minimal'}
+THEMES={'pars-glass':'Pars Glass','pars-neon':'Pars Neon','pars-anadolu':'Anadolu Ufku','pars-minimal':'Pars Minimal','pars-fluent':'Pardus Fluent','pars-flow':'Pardus Flow'}
 
 class SddmManager:
     def __init__(self,root=Path('/')): self.root=Path(root)
@@ -40,7 +40,7 @@ class SddmManager:
         if os.geteuid()==0: raise MotionError('Run Pars Motion as the normal desktop user.')
         if action=='install':
             # Full local Qt checks, before the only privileged write step.
-            try:result=subprocess.run([sys.executable,str(BUNDLE/'preflight.py')],cwd=BUNDLE,timeout=240)
+            try:result=subprocess.run([sys.executable,str(BUNDLE/'preflight.py')],cwd=BUNDLE,timeout=360)
             except (OSError,subprocess.TimeoutExpired) as e:raise MotionError('SDDM preflight could not finish: '+str(e)) from e
             if result.returncode:raise MotionError('SDDM preflight failed; no installation attempted.')
         args=['sudo','-A' if os.environ.get('PARS_MOTION_GUI_AUTH')=='1' else '-v']
