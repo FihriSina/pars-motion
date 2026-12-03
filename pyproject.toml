@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pars-motion"
-version = "0.1.20"
+version = "0.1.21"
 description = "Version-gated, state-aware KDE Plasma panel animation manager"
 readme = "README.md"
 requires-python = ">=3.10"

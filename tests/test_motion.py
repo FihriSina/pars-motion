@@ -95,6 +95,22 @@ CONTROL = '''Item {
     }
 }
 '''
+PANEL_SOURCE = """import QtQuick
+import org.kde.plasma.plasmoid
+ContainmentItem {
+    id: root
+    property bool isHorizontal: true
+    Item {
+        id: currentLayout
+        Component {
+            Item {
+                required property Item applet
+                property bool isAppletContainer: true
+            }
+        }
+    }
+}
+"""
 PANEL = '''[Containments][1]
 plugin=org.kde.panel
 
@@ -142,7 +158,8 @@ class FakeEngine(Engine):
         self.fail_on=None;self.active=True
         self.home.mkdir();self.compact.write_text(COMPACT)
         files={'system/'+patches.TASK+'Task.qml':TASK,'system/'+patches.TASK+'main.qml':MAIN,
-               'system/'+patches.CLOCK+'DigitalClock.qml':CLOCK,'user/'+patches.CONTROL+'CompactRepresentation.qml':CONTROL}
+               'system/'+patches.CLOCK+'DigitalClock.qml':CLOCK,'user/'+patches.CONTROL+'CompactRepresentation.qml':CONTROL,
+               'system/'+patches.PANEL+'main.qml':PANEL_SOURCE}
         for mode,plugin in patches.TRAY.items():
             files['system/'+plugin+'/contents/ui/main.qml']=SOUND if mode=='sound' else 'Item {\n    id: '+{'wifi':'mainWindow','bluetooth':'root','clipboard':'main'}[mode]+'\n}\n'
         for key,value in files.items():atomic(self.target(key),value.encode())
@@ -287,7 +304,7 @@ class TransactionTests(unittest.TestCase):
     def test_dry_run_all_does_not_write(self):
         key='system/'+patches.TASK+'Task.qml';before=self.e.read_target(key)
         plan=self.e.plan(set(patches.FEATURES))
-        self.assertEqual(len(plan.changed),28);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
+        self.assertEqual(len(plan.changed),31);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
     def test_gear_style_persists_across_engine_instances(self):
         self.assertEqual(self.e.gear_style(),'classic')

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.21 — Panel Wave
+- Automatically discover visible native panel widgets and single-row tray entries; preserve independent task-manager wave V4.
+- Uniform overflow scaling, dynamic spacing, native click targets and fail-safe restoration; horizontal panels only.
+- Existing Dock Wave switch and CLI also control the panel extension. Reversible upgrade, QML readiness check and mixed-icon preview.
+- Live widget capture and rendering require validation on Plasma 6.3.6 Wayland.
+
 ## 0.1.20 — Fast Shake trigger timing
 - New `TriggerDuration` setting, 50–600 ms, default 120 ms, independent of grow, shrink and hold times.
 - Native Fast Shake Vector 0.1.3 detects fast reversals while rejecting straight movement, small jitter and separate gestures across pauses. Existing cursor artwork and scale animation are unchanged.

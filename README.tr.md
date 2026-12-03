@@ -1,10 +1,16 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.20 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.21 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## v0.1.21 — Panel Wave
+
+Dock Wave artık uyumlu yatay Plasma 6.3.6 panellerindeki görünür widget'ları otomatik tanır: uygulama başlatıcı, saat, masaüstünü göster ve diğer bileşenler. Tek sıralı sistem tepsisinde Wi-Fi, Bluetooth, ses ve pano gibi simgeler ayrı büyür; çok sıralı tepsi bütün olarak ele alınır. Çalışan görev simgesi Dock Wave V4 ayrı bir dalga grubu olarak aynen korunur. Büyütme %70'e kadar olup ekran kenarlarında ve sıkışık alanlarda sınırlanır. Normal boyutlar, panel düzeni ve yerel tıklama alanları korunur. Genel katman küçük widget görsellerini yalnızca bellekte yakalar ve sınırlı sıklıkla yeniler; desteklenmeyen bileşenlerde veya çizim hatasında yerel gösterime dönülür. Gizli açılır pencere içerikleri yakalanmaz. Üçüncü taraf widget'lar ve canlı Wayland görünümü hedef sistemde doğrulanmalıdır.
+
+Mevcut Dock Wave anahtarı veya güncelleme sonrası `pars-motion dock-wave on --yes` kullanılır. `pars-motion dock-wave status` panel desteğinin hazır olup olmadığını gösterir. Kurulum yeni denetleyicinin günlükte hazır olmasını kontrol eder; QML hatasında veya hazır işaretinin gelmemesi halinde geri alır. Kapatmak için `pars-motion dock-wave off --yes` kullan.
 
 ## v0.1.20 — İmleç sallama tetikleme süresi
 

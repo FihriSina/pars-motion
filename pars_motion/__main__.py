@@ -152,6 +152,7 @@ def main(argv=None):
                 info=engine.status()
                 if info.get('error'):raise MotionError(info['error'])
                 print('Dock Wave:', 'on' if 'hover' in info.get('features',()) else 'off')
+                print('Panel widget support:', 'prepared' if info.get('panel_wave_prepared') else 'update required' if info.get('panel_wave_available') else 'panel source unavailable')
                 if info.get('icon_update_available'):print('Managed artwork update available: run pars-motion dock-wave on to update.')
             else:
                 if not confirm(args,'Change Dock Wave while preserving your other effects and panel layout?'):return 0

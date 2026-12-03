@@ -8,6 +8,7 @@ MARK = 'PARS_MOTION_PATCH'
 TASK = 'org.kde.plasma.taskmanager/contents/ui/'
 TRAY = {'wifi': 'org.kde.plasma.networkmanagement', 'sound': 'org.kde.plasma.volume', 'bluetooth': 'org.kde.plasma.bluetooth', 'clipboard': 'org.kde.plasma.clipboard'}
 CLOCK = 'org.kde.plasma.digitalclock/contents/ui/'
+PANEL = 'org.kde.panel/contents/ui/'
 CONTROL = 'KdeControlStation/contents/ui/'
 FEATURES = ('folder', 'terminal', 'settings', 'hover', 'wifi', 'sound', 'bluetooth', 'clipboard', 'clock', 'control')
 TASK_FEATURES = frozenset(FEATURES[:4])
@@ -61,6 +62,18 @@ def task_patch(task: str, main: str, selected: set[str]) -> tuple[str,str]:
     options = '\n'.join(f'        {feature}Enabled: {str(feature in selected).lower()}' for feature in ('folder','terminal','settings','hover'))
     main = replace_once(main, '    id: tasks\n', '    id: tasks\n\n    // PARS_MOTION_PATCH\n    readonly property Item parsMotionState: ParsMotionState {\n        taskModel: tasks.tasksModel\n'+options+'\n    }\n', 'Task manager root')
     return task,main
+
+def panel_wave_patch(text: str) -> str:
+    # Version-gated, single-anchor extension of the installed panel containment.
+    if 'id: currentLayout' not in text or 'property bool isAppletContainer: true' not in text or 'required property Item applet' not in text:
+        raise PatchError('Panel widget wave: incompatible Plasma panel layout.')
+    marker = 'ContainmentItem {\n    id: root\n'
+    return replace_once(text, marker, marker + '''    // PARS_MOTION_PATCH — generic panel widgets
+    ParsMotionPanelWave {
+        panelRoot: root
+        panelLayout: currentLayout
+    }
+''', 'Panel containment')
 
 def compact_patch(text: str) -> str:
     text = replace_once(text, 'Kirigami.Icon {', 'Item {', 'Default compact root')
@@ -182,7 +195,7 @@ def control_patch(text: str) -> str:
 def qml(name: str) -> bytes:
     return (QML/name).read_bytes()
 
-def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],str], use_google: bool) -> dict[str,bytes]:
+def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],str], use_google: bool, *, panel_wave: bool=False) -> dict[str,bytes]:
     """Build only selected modules from trusted local baseline files."""
     out: dict[str,bytes]={}
     def put(key,text): out[key]=text.encode('utf-8')
@@ -193,6 +206,10 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
         task,main=task_patch(read(p+'Task.qml'),read(p+'main.qml'),selected)
         put(p+'Task.qml',task);put(p+'main.qml',main)
         add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml'])
+    if panel_wave and "hover" in selected:
+        p="system/"+PANEL
+        put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
+        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml"])
     for mode,plugin in TRAY.items():
         if mode not in selected: continue
         p='system/'+plugin+'/contents/ui/'
@@ -216,4 +233,5 @@ def allowed_keys() -> set[str]:
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
+    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml'))
     return keys

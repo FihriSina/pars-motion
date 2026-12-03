@@ -1,12 +1,18 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.20 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.21 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## v0.1.21 — Panel Wave
+
+Dock Wave now also discovers visible applets automatically on compatible horizontal Plasma 6.3.6 panels: application launcher, clock, show desktop and other widgets. Visible single-row system tray entries (Wi-Fi, Bluetooth, volume, clipboard, etc.) are separate wave targets; a multi-row tray is treated as one widget. Native task-manager Dock Wave V4 remains unchanged and forms a separate wave group. Magnification is up to 70%; dense groups and screen edges constrain it automatically. Idle sizes, panel layout, and native click targets are unchanged. The generic overlay captures small widget images in memory and refreshes them at a limited rate; unsupported widgets or failed overlays fall back to native drawing. Third-party widgets and live Wayland rendering require target-system verification. No hidden popup contents are captured.
+
+Use the existing Dock Wave toggle, or `pars-motion dock-wave on --yes` after installing the update. `pars-motion dock-wave status` reports whether panel support is prepared. Installation checks the new controller's journal readiness marker and rolls back on detected QML errors or missing readiness. Disable with `pars-motion dock-wave off --yes`.
 
 ## v0.1.20 — Faster shake-to-magnify response
 

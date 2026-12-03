@@ -41,9 +41,9 @@ class MotionPreview(QWidget):
         self.wave_pointer=float(value); self.update()
 
     def wave_slots(self):
-        # Fixed five native click slots, just as in the real panel.
-        pitch=max(1.,min(48.,(self.width()-32)/6.5))
-        return (self.width()-5*pitch)/2,pitch
+        # Mixed task and widget artwork, shown at normal panel size.
+        pitch=max(1.,min(42.,(self.width()-24)/9.5))
+        return (self.width()-8*pitch)/2,pitch
 
     def mouseMoveEvent(self,event):
         if self.key=='hover':
@@ -71,17 +71,17 @@ class MotionPreview(QWidget):
         cell_h=max(1.,min(45.,self.height()*.44))
         top=self.height()-cell_h-7
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor('#34434f'))
-        p.drawRoundedRect(QRectF(left-3,top-2,5*pitch+6,cell_h+4),12,12)
+        p.drawRoundedRect(QRectF(left-3,top-2,8*pitch+6,cell_h+4),12,12)
         if self.animation.state()==QVariantAnimation.State.Running:
-            focus=-2+8*self.phase
+            focus=-2+11*self.phase
             strength=min(1., self.phase*8, (1-self.phase)*8)
         else:
             focus=self.wave_pointer if self.wave_pointer is not None else 2.
             strength=self.wave_strength
         native=max(1.,min(pitch-4,cell_h-7))
-        items=[dict(cx=left+(i+.5)*pitch,w=native,extra=1,pitch=pitch) for i in range(5)]
+        items=[dict(cx=left+(i+.5)*pitch,w=native,extra=1,pitch=pitch) for i in range(8)]
         geometry=wave_math.positions(items,left+(focus+.5)*pitch,strength,3,self.width()-3)
-        colors=('#00bfae','#647480','#62adf5','#e98540','#91a5bc')
+        colors=('#546886','#00bfae','#647480','#62adf5','#1b7676','#247a99','#667784','#8597a1')
         for i,color in enumerate(colors):
             g=geometry[i]
             size=native*g['scale']; x=g['cx']-size/2
@@ -91,20 +91,31 @@ class MotionPreview(QWidget):
             p.drawRoundedRect(QRectF(0,0,32,32),7,7)
             p.setBrush(QColor('#e4edf0'))
             if i==0:
-                p.drawRoundedRect(QRectF(5,9,22,17),3,3);p.drawRoundedRect(QRectF(5,6,11,8),2,2)
+                for row in range(2):
+                    for col in range(2):p.drawRoundedRect(QRectF(7+col*10,7+row*10,8,8),2,2)
             elif i==1:
+                p.drawRoundedRect(QRectF(5,9,22,17),3,3);p.drawRoundedRect(QRectF(5,6,11,8),2,2)
+            elif i==2:
                 p.setPen(QPen(QColor('#e4edf0'),2.5,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap))
                 p.drawLine(QPointF(7,10),QPointF(13,16));p.drawLine(QPointF(13,16),QPointF(7,22));p.drawLine(QPointF(17,22),QPointF(24,22))
-            elif i==2:
+            elif i==3:
                 p.drawEllipse(QPointF(16,16),10,10);p.setBrush(QColor(color));p.drawEllipse(QPointF(16,16),4,4)
                 p.setBrush(QColor('#e4edf0'))
                 for j in range(8):
                     p.save();p.translate(16,16);p.rotate(j*45);p.drawRoundedRect(QRectF(-2,-13,4,6),1,1);p.restore()
-            elif i==3:
-                p.drawEllipse(QPointF(16,16),11,11);p.setBrush(QColor('#496ba0'));p.drawEllipse(QPointF(16,16),7,7)
+            elif i==4:
+                p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor('#e4edf0'),2.4,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap))
+                for radius in (6,11,16):
+                    p.drawArc(QRectF(16-radius,27-radius,radius*2,radius*2),45*16,90*16)
+                p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#e4edf0'));p.drawEllipse(QPointF(16,27),1.8,1.8)
+            elif i==5:
+                p.setPen(QPen(QColor('#e4edf0'),2.4,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
+                path=QPainterPath(QPointF(16,4));path.lineTo(16,28);path.lineTo(23,21);path.lineTo(9,9);path.moveTo(16,4);path.lineTo(23,11);path.lineTo(9,23);p.drawPath(path)
+            elif i==6:
+                path=QPainterPath(QPointF(5,12));path.lineTo(10,12);path.lineTo(17,6);path.lineTo(17,26);path.lineTo(10,20);path.lineTo(5,20);path.closeSubpath();p.drawPath(path)
+                p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor('#e4edf0'),2,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawArc(QRectF(11,8,16,16),-65*16,130*16)
             else:
-                p.drawRoundedRect(QRectF(8,5,16,23),2,2)
-                p.setPen(QPen(QColor(color),1.5));p.drawLine(QPointF(11,12),QPointF(21,12));p.drawLine(QPointF(11,17),QPointF(21,17));p.drawLine(QPointF(11,22),QPointF(18,22))
+                p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor('#e4edf0'),2.2,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawEllipse(QPointF(16,16),10,10);p.drawLine(QPointF(16,16),QPointF(16,9));p.drawLine(QPointF(16,16),QPointF(22,19))
             p.restore()
 
 

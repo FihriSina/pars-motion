@@ -28,3 +28,7 @@ The three selectable designs are vector reconstructions of the previously approv
 - [Gear](https://www.flaticon.com/free-icon/gear_4360914) — IconMarketPK / Flaticon.
 - [Cogwheel](https://www.flaticon.com/free-icon/cogwheel_3953226) — Flaticon (see source page for author).
 - [Settings](https://www.flaticon.com/free-icon/settings_9461943) — Pop Vectors / Flaticon.
+
+## Panel Wave (0.1.21)
+
+Original generic overlay code uses the native KDE Plasma 6.3.6 panel and system tray structure; no additional icon artwork is copied. References: https://invent.kde.org/plasma/plasma-desktop/-/tree/v6.3.6/containments/panel and https://invent.kde.org/plasma/plasma-workspace/-/tree/v6.3.6/applets/systemtray ; Qt Quick ShaderEffectSource and Item.grabToImage documentation.

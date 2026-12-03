@@ -119,7 +119,7 @@ class Engine:
         if sha(data)!=record['base_sha']:raise MotionError('Backup checksum mismatch: '+key)
         return data
     def source_keys(self):
-        return ['system/'+patches.TASK+'Task.qml','system/'+patches.TASK+'main.qml']+['system/'+p+'/contents/ui/main.qml' for p in patches.TRAY.values()]+['system/'+patches.CLOCK+'DigitalClock.qml','user/'+patches.CONTROL+'CompactRepresentation.qml']
+        return ['system/'+patches.TASK+'Task.qml','system/'+patches.TASK+'main.qml','system/'+patches.PANEL+'main.qml']+['system/'+p+'/contents/ui/main.qml' for p in patches.TRAY.values()]+['system/'+patches.CLOCK+'DigitalClock.qml','user/'+patches.CONTROL+'CompactRepresentation.qml']
     def legacy_sources(self):
         found=[]
         for key in self.source_keys():
@@ -152,6 +152,7 @@ class Engine:
         if selected & patches.TASK_FEATURES:plugins.update(('org.kde.plasma.taskmanager','org.kde.plasma.icontasks'))
         plugins.update(p for k,p in patches.TRAY.items() if k in selected)
         if 'clock' in selected:plugins.add('org.kde.plasma.digitalclock')
+        if 'hover' in selected and (self.system/patches.PANEL/'main.qml').is_file():plugins.add('org.kde.panel')
         for plugin in sorted(plugins):
             if (self.local/plugin).exists():raise MotionError('A local override would shadow the system patch: '+plugin)
     def plan(self,selected:set[str],*,google:bool=True,migrate:bool=False)->Plan:
@@ -185,7 +186,11 @@ class Engine:
         use_google=bool(google and 'clock' in selected and self.google_available())
         if google and 'clock' in selected and not use_google:notes.append('Google Sans not installed: retain the existing clock font.')
         try:
-            desired=patches.build(selected,read,lambda:self.compact.read_text(),use_google)
+            panel_source='system/'+patches.PANEL+'main.qml'
+            has_panel='hover' in selected and self.read_target(panel_source) is not None
+            if 'hover' in selected and not has_panel:
+                notes.append('Panel containment source not found: Dock Wave remains task-only.')
+            desired=patches.build(selected,read,lambda:self.compact.read_text(),use_google,panel_wave=has_panel)
         except (patches.PatchError,OSError,UnicodeError,ValueError) as e:raise MotionError(str(e)) from e
         for key in list(desired):
             if key not in bases:
@@ -273,7 +278,9 @@ class Engine:
                 'system/'+patches.TASK+'ParsMotionGear.qml',
                 'system/'+patches.TASK+'ParsMotionState.qml',
                 'system/'+patches.TASK+'ParsMotionPrefs.qml',
-                'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml')
+                'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml',
+                'system/'+patches.PANEL+'ParsMotionPanelWave.qml',
+                'system/'+patches.PANEL+'ParsMotionPrefs.qml')
     def refresh_icons(self):
         """Update the prepared icon artworks without changing any selection or layout."""
         self.check_session()
@@ -299,6 +306,19 @@ class Engine:
                     task,_=patches.task_patch(bases[task_key].decode(),bases[main_key].decode(),set(data['features']))
                     desired[task_key]=task.encode()
                 except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
+            if 'hover' in data['features']:
+                panel_key='system/'+patches.PANEL+'main.qml'
+                if self.read_target(panel_key) is not None:
+                    self.check_overrides({'hover'})
+                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml'):
+                        if key not in before:
+                            current=self.read_target(key)
+                            if current is not None and (key != panel_key or patches.MARK.encode() in current or LEGACY.search(current.decode('utf-8',errors='replace'))):
+                                raise MotionError('Unmanaged panel wave source: '+key)
+                            before[key]=bases[key]=current
+                        try:
+                            desired[key]=patches.panel_wave_patch(bases[key].decode()).encode() if key==panel_key else patches.qml(key.rsplit('/',1)[1])
+                        except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
             plan=Plan(set(data['features']),desired,before,bases,data.get('google',False),
                       active=set(data['active']) if 'active' in data else None,
                       live_google=data.get('live_google',False),preserve_runtime=True)
@@ -315,7 +335,7 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'icon_update_available':any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or ('hover' in data['features'] and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style()}
         except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'gear_style':self.gear_style(),'pending':self.pending.exists()}
     def gear_style(self):
         # This dedicated KConfig file contains just one user preference.
@@ -506,26 +526,31 @@ class Engine:
         for note in plan.notes:print(note,flush=True)
         return str(tx)
     def verify_logs(self,changes,require_gear=False):
+        panel_key='system/'+patches.PANEL+'ParsMotionPanelWave.qml'
+        require_panel=bool(changes.get(panel_key) and self.panel.is_file() and re.search(r'^plugin=org\.kde\.panel\s*$',self.panel.read_text(errors='replace'),re.M))
         if not shutil.which('journalctl'):
+            if require_panel:raise MotionError('Cannot verify the new panel controller without journalctl; restoring original panel.')
             if require_gear:raise MotionError('Cannot verify the new gear before removing the legacy widget.')
             return
         fatal=re.compile(r'Expected token|is not a type|Type .* unavailable|Cannot assign to non-existent property|module .* is not installed|SyntaxError|ReferenceError: ParsMotion',re.I)
         paths=[str(self.target(k)) for k in changes if k.endswith('.qml')]
         log=''
-        for _ in range(8 if require_gear else 1):
+        for _ in range(8 if (require_gear or require_panel) else 1):
             pid=run(['systemctl','--user','show',SERVICE,'-p','MainPID','--value'],check=False).stdout.strip()
             if pid.isdigit() and pid!='0':
                 log=run(['journalctl','--user','-u',SERVICE,'_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
-                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml'))]
+                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml'))]
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))
-                if not require_gear or 'PARS_MOTION_READY settings' in log:break
-            if require_gear:time.sleep(1)
+                if (not require_gear or 'PARS_MOTION_READY settings' in log) and (not require_panel or 'PARS_MOTION_PANEL_WAVE_READY' in log):break
+            if require_gear or require_panel:time.sleep(1)
         if require_gear and 'PARS_MOTION_READY settings' not in log:
             raise MotionError('The new Soft Gear was not observed in the journal. Restoring the old widget and panel layout.')
-        ready=[line for line in log.splitlines() if 'PARS_MOTION_READY' in line]
+        if require_panel and 'PARS_MOTION_PANEL_WAVE_READY' not in log:
+            raise MotionError('The new panel controller was not observed in the Plasma journal. Restoring original panel files.')
+        ready=[line for line in log.splitlines() if 'PARS_MOTION_READY' in line or 'PARS_MOTION_PANEL_WAVE_READY' in line]
         if ready:print('\n'.join(ready[-15:]),flush=True)
         print('Plasma service is active. Visual behavior still needs testing on this machine.',flush=True)
     def rollback_pending(self,*,allow_panel=False,already_stopped=False):
