@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.42 — Two minimal Flow login themes
+
+- Add Pardus Flow Signature (small upper-left branding) and Pardus Flow Pure (no decorative branding).
+- Preserve the six existing SDDM theme directories and active theme; extend the verified recovery helper migration from 1.0.4.
+- Share a reconstructed clean background; all login and power controls remain native QML/SDDM, with Alt+K, Alt+S, Alt+U shortcuts.
+- Require 16 local greeter test runs. No wallpaper library, slideshow, panel or animation changes.
+
 ## 0.1.41 — Wallpaper library and native slideshow
 
 - Seventh page for desktop wallpapers; single image and selected native Plasma slideshow.

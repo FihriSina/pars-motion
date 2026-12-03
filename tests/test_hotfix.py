@@ -39,7 +39,7 @@ class SddmHotfixTests(unittest.TestCase):
             original=(themes/'pars-anadolu/Main.qml').read_bytes()
             user_conf=themes/'pars-anadolu/theme.conf.user';user_conf.write_text('[General]\ncustom=1\n')
             helper=root/'usr/share/pars-sddm/restore.py'
-            old=helper.read_bytes().replace(b"'pars-minimal', 'pars-fluent', 'pars-flow')",b"'pars-minimal')")
+            old=helper.read_bytes().replace(b"'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure')",b"'pars-minimal')")
             self.assertEqual(hashlib.sha256(old).hexdigest(),'7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac')
             helper.write_bytes(old)
             for slug in ('pars-fluent','pars-flow'):shutil.rmtree(themes/slug)
@@ -82,9 +82,47 @@ class SddmHotfixTests(unittest.TestCase):
     def test_collection_assets_and_manifest(self):
         from manage import verify_payload, SLUGS
         self.assertEqual(tuple(THEMES),SLUGS)
-        self.assertEqual(len(SLUGS),6)
+        self.assertEqual(len(SLUGS),8)
         self.assertGreater(verify_payload(BUNDLE),100)
         approved=sdm.manifest()
         self.assertEqual(set(approved),set(THEMES))
         for slug in THEMES:
             self.assertEqual(hashlib.sha256((BUNDLE/'themes'/slug/'Main.qml').read_bytes()).hexdigest(),approved[slug]['new_sha256'])
+
+    def test_six_to_eight_preserves_installed_theme_assets_and_recovery_state(self):
+        new_slugs=('pars-flow-signature','pars-flow-pure')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);conf=root/'etc/sddm.conf';conf.parent.mkdir();conf.write_text('[Theme]\nCurrent=breeze\n[General]\nInputMethod=\n')
+            before=conf.read_bytes();sdm.install(root);themes=root/'usr/share/sddm/themes'
+            (themes/'breeze').mkdir();(themes/'breeze/metadata.desktop').write_text('[SddmGreeterTheme]\nName=Breeze\n')
+            sdm.activate('pars-flow',root)
+            helper=root/'usr/share/pars-sddm/restore.py'
+            old=helper.read_bytes().replace(b", 'pars-flow-signature', 'pars-flow-pure'",b'')
+            self.assertEqual(hashlib.sha256(old).hexdigest(),'0dd341b8cf7cf7e8a9fad64361d14800ad249bb2729684cf67df2ffdfd922050')
+            helper.write_bytes(old)
+            for slug in new_slugs:shutil.rmtree(themes/slug)
+            (themes/'pars-flow/theme.conf.user').write_text('[General]\ncustom=1\n')
+            old_files={f.relative_to(themes):f.read_bytes() for slug in set(THEMES)-set(new_slugs) for f in (themes/slug).rglob('*') if f.is_file()}
+            saved=(root/'var/lib/pars-sddm/previous-theme.json').read_bytes();active=conf.read_bytes()
+            sdm.install(root);sdm.install(root)
+            self.assertEqual(conf.read_bytes(),active)
+            for f,data in old_files.items():self.assertEqual((themes/f).read_bytes(),data)
+            for slug in new_slugs:
+                self.assertTrue((themes/slug/'Main.qml').is_file());sdm.activate(slug,root)
+                self.assertEqual(sdm.effective_theme(root)[0],slug)
+                self.assertEqual((root/'var/lib/pars-sddm/previous-theme.json').read_bytes(),saved)
+            sdm.restore(root);self.assertEqual(conf.read_bytes(),before)
+
+    def test_new_flow_variants_have_distinct_branding_and_native_controls(self):
+        signature=BUNDLE/'themes/pars-flow-signature';pure=BUNDLE/'themes/pars-flow-pure'
+        a=(signature/'Main.qml').read_text();b=(pure/'Main.qml').read_text()
+        self.assertIn('id: cornerBrand',a);self.assertIn('width: 30; height: 30',a)
+        self.assertNotIn('cornerBrand',b);self.assertNotIn('assets/pardus.svg',b);self.assertNotIn('text: "Pardus"',b)
+        self.assertFalse((pure/'assets/pardus.svg').exists())
+        self.assertEqual((signature/'assets/background.jpg').read_bytes(),(pure/'assets/background.jpg').read_bytes())
+        for q in (a,b):
+            for sequence in ('Alt+K','Alt+S','Alt+U'):self.assertIn('sequence: "'+sequence+'"',q)
+            self.assertIn('sddm.login(username, secret, sessions.currentIndex)',q)
+            self.assertIn('parent: stage; x: 1125; y: 20; width: 234; height: 40\n                visible: false',q)
+            self.assertIn('id: cornerPower',q);self.assertIn('confirmOverlay.visible = true',q)
+            self.assertIn('password.clear()',q)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit, narrowly scoped install/select/restore for the 1.0.4 collection.
+"""Explicit, narrowly scoped install/select/restore for the 1.0.5 collection.
 No daemon, login, PAM, keyboard, session or auto-login configuration is changed.
 """
 from pathlib import Path
@@ -63,8 +63,8 @@ def install(root=Path('/')):
         raise RuntimeError('Unsafe recovery helper; no files changed.')
     if helper.exists() and helper.read_bytes()!=helper_data:
         old=helper.read_bytes()
-        # Accept only the byte-identical recovery helper shipped in 1.0.3.
-        if hashlib.sha256(old).hexdigest()!='7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac':
+        # Accept only the byte-identical recovery helper shipped in 1.0.3 or 1.0.4.
+        if hashlib.sha256(old).hexdigest() not in ('7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac', '0dd341b8cf7cf7e8a9fad64361d14800ad249bb2729684cf67df2ffdfd922050'):
             raise RuntimeError('Existing recovery helper differs; no files changed.')
         helper_previous=(old,stat.S_IMODE(helper.stat().st_mode))
     # No configuration writes, including no change of current theme.
@@ -96,7 +96,7 @@ def install(root=Path('/')):
         elif helper_previous is not None:atomic_write(helper,*helper_previous)
         raise
     finally: shutil.rmtree(stage)
-    print('Six Pars SDDM 1.0.4 themes installed or already current. Active theme unchanged.')
+    print('Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):

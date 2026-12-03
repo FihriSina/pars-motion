@@ -1,0 +1,28 @@
+PARS MOTION 0.1.42 / SDDM COLLECTION 1.0.5
+Base: pars-motion-0.1.41.zip
+
+PASS: 249/249 core tests, zero failures, errors or skips.
+PASS: 4/4 separate QML JavaScript behaviour tests (Node.js).
+PASS: 8/8 SDDM source/transaction tests included in the 249 core tests.
+PASS: six-to-eight theme installation in an isolated test root; known 1.0.4
+      recovery helper migrates, previous non-Pars theme is preserved, all
+      six earlier themes and user config files unchanged, repeat installation
+      is idempotent, both new themes selectable, restore works.
+PASS: all 108 old theme assets byte-identical to 0.1.41; 34 additional
+      files in the two new themes; complete payload hash validation.
+PASS: Python compilation, shell syntax and CLI version.
+PASS: clean shared background visually inspected. Concept artwork is not a
+      login screen screenshot; username, avatar, password and power controls
+      are native QML. Background reconstructed from approved concept using
+      previous clean image as guide, then resized to 2560 x 1440.
+
+BLOCKED: PyQt6 and sddm-greeter-qt6 not installed in development container.
+The live Qt layout, actual login, physical display and keyboard shortcuts
+were not tested. upgrade.sh runs the app's mandatory Qt tests on the target;
+SDDM installation requires 16 local native/mock greeter runs before privilege
+or system-theme writes. Active theme and SDDM service are not changed.
+Preview the new theme before applying; never use real passwords in preview.
+
+Scope: app selection, packaging, two new SDDM themes and helper migration.
+No desktop wallpaper or slideshow changes. User wallpaper library stays in
+~/.local/share/pars-motion/wallpapers (or XDG_DATA_HOME equivalent).

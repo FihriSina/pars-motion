@@ -12,7 +12,7 @@ import stat
 import sys
 import tempfile
 
-SLUGS = ('pars-glass', 'pars-neon', 'pars-anadolu', 'pars-minimal', 'pars-fluent', 'pars-flow')
+SLUGS = ('pars-glass', 'pars-neon', 'pars-anadolu', 'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure')
 HERE = Path(__file__).resolve().parent
 
 

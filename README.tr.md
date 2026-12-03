@@ -1,8 +1,12 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.41 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.42 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.42 — Pardus Flow Signature ve Pure
+
+Son iki onaylanan tasarim, mevcut alti temaya ek olarak iki ayri tema olarak sunulur. Signature sol ustte kucuk Pardus amblemi ve yazisi tasir; Pure dekoratif logo ve marka yazisi icermez. Her ikisinde ayni temiz mavi arka plan, gercek kullanici adi/fotografi, parola alani ve sag ust guc dugmeleri vardir. Alt+K klavye, Alt+S oturum, Alt+U diger kullanici secimi icindir. Tasarim on izlemeleri konsepttir; gercek greeter icin canli on izlemeyi kullanin. `bash upgrade.sh` ile guncelleyin, sekiz temanin kurulmasini onaylayin veya uygulamadan Oturum Acma Ekrani > Koleksiyonu kur secin. Etkin tema, galeri, slayt gosterisi ve panel ayarlari degismez. SDDM kurulumundan once 16 yerel greeter testi gerekir.
 
 ## v0.1.41 — Arka Planlar
 

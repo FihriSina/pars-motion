@@ -1,10 +1,14 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.41 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.42 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.42 — Pardus Flow Signature and Pure
+
+Two separately selectable SDDM themes based on the approved concepts. Signature uses a small upper-left wordmark; Pure has no decorative branding. Both use native SDDM user, login and power controls. Alt+K keyboard, Alt+S session, Alt+U manual user. Upgrade with `bash upgrade.sh` and explicitly install the eight-theme collection. Six existing theme folders are byte-identical; the active theme, wallpaper gallery and panel preferences are unchanged. The 16 local greeter checks are required before privileged installation. Concept previews are not live screenshots.
 
 ## v0.1.41 — Wallpaper library and native slideshow
 

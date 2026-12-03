@@ -115,7 +115,7 @@ class GuiTests(unittest.TestCase):
                 page.combo.setCurrentIndex(page.combo.findData(slug));self.assertTrue(page.dirty());self.assertTrue(self.w.applyButton.isEnabled())
                 self.assertFalse(self.w.grab().isNull())
             with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
-                self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate','pars-flow','--yes'])
+                self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate','pars-flow-pure','--yes'])
             self.w.discardButton.click();self.assertFalse(page.dirty())
     def test_launcher_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')

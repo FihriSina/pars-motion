@@ -11,6 +11,10 @@
                 checkNative(users.count === userModel.count, "user model")
                 checkNative(layouts.visible === (root.variant !== 6 && root.keyboardAvailable), "layout availability")
                 if (root.keyboardAvailable) checkNative(layouts.count === keyboard.layouts.length, "layout model")
+                if (root.themeTitle === "Pardus Flow Signature" || root.themeTitle === "Pardus Flow Pure") {
+                    checkNative(!sessions.visible && !layouts.visible, "minimal controls hidden")
+                    checkNative(cornerPower.visible && login.visible && password.visible, "minimal native controls")
+                }
                 if (sessions.count > 1) {
                     root.openChoices(sessions)
                     checkNative(root.choiceControl === sessions && choicePanel.width > 0 && choicePanel.height > 0, "session menu")

@@ -14,7 +14,7 @@ elif command -v pars-motion >/dev/null 2>&1; then
 fi
 printf 'Source app: '; /usr/bin/python3 "$DIR/launch.py" --version
 case "$OLD_VERSION" in
-    0.1.38|0.1.39|0.1.40|0.1.41)
+    0.1.38|0.1.39|0.1.40|0.1.41|0.1.42)
         bash "$DIR/verify.sh"
         bash "$DIR/install.sh";;
     *)
@@ -27,8 +27,8 @@ case "$OLD_VERSION" in
         fi;;
 esac
 printf 'Installed app: '; "$BIN" --version
-if [ "$OLD_VERSION" != 0.1.40 ] && [ "$OLD_VERSION" != 0.1.41 ]; then
-    printf 'Alti SDDM temasi test edilip kurulsun mu? [e/H] '
+if [ "$OLD_VERSION" != 0.1.42 ]; then
+    printf 'Sekiz SDDM temasi test edilip kurulsun mu? [e/H] '
     read -r answer || answer=n
     case "$answer" in y|Y|yes|YES|e|E|evet|EVET) "$BIN" sddm-themes install --yes;; esac
 fi

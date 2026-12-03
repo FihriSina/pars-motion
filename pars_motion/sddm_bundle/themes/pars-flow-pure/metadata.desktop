@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Pardus Flow Pure
+Description=Pardus — Pardus Flow Pure
+Author=Pars Motion
+Version=1.0.5
+MainScript=Main.qml
+ConfigFile=theme.conf
+Screenshot=preview.jpg
+Theme-Id=pars-flow-pure
+Theme-API=2.0
+QtVersion=6

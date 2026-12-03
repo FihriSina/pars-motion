@@ -141,7 +141,7 @@ class SddmPage(QWidget):
                 img=reader.read()
                 if not img.isNull():self.image.setPixmap(QPixmap.fromImage(img))
             detail=self.w.t('sddm_installed') if self.ready.get(slug) else self.w.t('sddm_not_installed')
-            if slug in ('pars-fluent','pars-flow'):detail+='\n'+self.w.t('sddm_concept_preview')
+            if slug in ('pars-fluent','pars-flow','pars-flow-signature','pars-flow-pure'):detail+='\n'+self.w.t('sddm_concept_preview')
             self.detail.setText(detail)
         else:self.detail.setText(self.w.t('sddm_choose'))
         self.w.selection_changed()

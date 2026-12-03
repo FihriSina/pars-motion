@@ -1,3 +1,7 @@
+# Pars SDDM 1.0.5 — Sekiz tema
+
+Pardus Flow Signature ve Pardus Flow Pure eklendi. Mevcut alti tema aynen korunur. `pars-motion sddm-themes install --yes` oncesinde 16 yerel greeter testi. Alt+K klavye, Alt+S oturum, Alt+U diger kullanici. Aktif tema ve SDDM servisi degistirilmez. Canli on izleme ve onceki temaya donme secenegi korunur.
+
 # Pars SDDM 1.0.4 — Altı tema
 
 Pardus Fluent ve Pardus Flow eklendi. Dört eski tema dosyası değişmedi. Kurulum için `pars-motion sddm-themes install`; önce 12 yerel Qt greeter testi. Etkin tema değişmez. Flow klavye menüsü: Alt+K. Geri dönüş: önce eski temayı seç veya `pars-motion sddm-themes restore --yes`. Yeni temalar geri dönüş sırasında silinmez. Statik ön izlemeler tasarım konseptidir.
