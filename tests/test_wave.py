@@ -78,7 +78,9 @@ class WaveTests(unittest.TestCase):
             self.assertIn(marker,state)
         self.assertIn('opacity: art.waveCloneReady ? 0 : 1',art)
         self.assertIn('sourceComponent: art.waveArtwork',art)
-        self.assertIn('sourceComponent: modelData ? modelData.waveArtwork : null',state)
+        self.assertIn('overflowReplica: true',state)
+        self.assertIn('waveCloneComponent.createObject(waveWindow.cloneHost)',state)
+        self.assertNotIn('model: motion.waveArts',state)
         self.assertIn('onPressedChanged: if (registeredState) registeredState.noteWavePress(art, pressed)',art)
         self.assertNotIn('var rest =',state)
         self.assertNotIn('scale: art.wave.scale',art)
@@ -95,8 +97,8 @@ class WaveTests(unittest.TestCase):
         self.assertIn('waveFallbackTask.containsMouse',state)
         self.assertIn('motionState.registerWaveRoot(nativeTask.tasksRoot)',art)
         self.assertIn('a.nativeTask.parent !== waveContainer',state)
-        self.assertIn('x: placement ? placement.x : 0',state)
-        self.assertIn('scale: placement ? placement.scale : 1',state)
+        self.assertIn('slot.x=placements[j].cx-left-item.w/2',state)
+        self.assertIn('slot.scale=placements[j].scale',state)
         self.assertNotIn('MouseArea {',art)
         self.assertNotIn('xScale:',art)
         t,m=patches.task_patch(TASK,MAIN,{'hover','folder','settings'})
@@ -112,9 +114,11 @@ class WaveTests(unittest.TestCase):
         self.assertNotIn('art.waveCloneReady && !art.pressed',art)
         self.assertNotIn('if (a.pressed ||',state)
         self.assertIn('var active = pointerActive || clickBridge',state)
-        self.assertIn('if (pointerActive) {',state)
+        self.assertIn('if (pointerActive && now >= waveFocusHoldUntil) {',state)
         self.assertIn('now < wavePressUntil || now < waveClickUntil',state)
-        self.assertIn('waveClickUntil = Date.now() + 220',state)
+        self.assertIn('waveClickUntil = Date.now() + 450',state)
+        self.assertIn('var clickBridge = hold && !pointerActive',state)
+        self.assertIn('waveActivationUntil = Date.now() + 1200',state)
         self.assertIn('onWaveTrackingChanged: if (!waveTracking) cancelWave()',state)
         self.assertNotIn('if (changed && waveShowing)',state)
         self.assertIn('if (!waveShowing || changed)',state)
@@ -148,6 +152,40 @@ class WaveTests(unittest.TestCase):
         for source in [TASK.replace('function leftClick(): void','function otherClick(): void'),
                        TASK.replace('sourceComponent: busyIndicator','sourceComponent: otherIndicator')]:
             with self.assertRaises(patches.PatchError):patches.task_patch(source,MAIN,{'hover'})
+
+    def test_independent_replicas_survive_model_replacement(self):
+        state=patches.qml('ParsMotionState.qml').decode()
+        art=patches.qml('ParsMotionTask.qml').decode()
+        self.assertIn('property var waveSlots: []',state)
+        self.assertIn('old.find(function(s) { return s && s.sourceArt === items[i].art })',state)
+        self.assertIn('sameWaveKey(candidate.appKey,a.appKey)',state)
+        self.assertIn('slot=best || waveCloneComponent.createObject(waveWindow.cloneHost)',state)
+        self.assertIn('if (a.decoration && a.decoration !== "unknown") slot.decoration=a.decoration',state)
+        self.assertIn('orphan.sourceArt=null',state)
+        self.assertIn('hold && now-orphan.lastSeen<1200',state)
+        self.assertIn('!overflowReplica && parent',art)
+        self.assertIn('property bool overflowCopy: art.overflowReplica',art)
+        self.assertNotIn('Repeater {',state)
+
+    def test_no_native_reveal_until_independent_copy_presented(self):
+        state=patches.qml('ParsMotionState.qml').decode()
+        art=patches.qml('ParsMotionTask.qml').decode()
+        self.assertIn('!slot.artworkReady || !slot.presentedOnce',state)
+        self.assertIn('motion.markWavePresented()',state)
+        self.assertIn('registeredState.presentedSlotFor(art)',art)
+        self.assertIn('sameWaveKey(slot.appKey,art.appKey)',state)
+        self.assertIn('slot.sourceArt === art',state)
+        self.assertIn('!waveWindow.visible || !waveWindow.presented',state)
+
+    def test_click_holds_existing_window_and_missing_row_geometry(self):
+        state=patches.qml('ParsMotionState.qml').decode()
+        self.assertIn('hold && waveSlots.some(function(slot)',state)
+        self.assertIn('now-slot.lastSeen < 180',state)
+        self.assertIn('left=waveRect.x; right=waveRect.x+waveRect.width',state)
+        self.assertIn('top=waveRect.y; bottom=waveRect.y+waveRect.height',state)
+        self.assertIn('if (!items.length) { if (!hold) cancelWave(); return }',state)
+        self.assertIn('if (!waveEligible) { if (!hold) cancelWave(); return }',state)
+        self.assertIn('waveTracking: waveSafe && (waveEligible ||',state)
 
     def test_same_feature_id_and_translations(self):
         for lang in i18n.LANGUAGES:

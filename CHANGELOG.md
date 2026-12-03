@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.20 — Fast Shake trigger timing
+- New `TriggerDuration` setting, 50–600 ms, default 120 ms, independent of grow, shrink and hold times.
+- Native Fast Shake Vector 0.1.3 detects fast reversals while rejecting straight movement, small jitter and separate gestures across pauses. Existing cursor artwork and scale animation are unchanged.
+- Trigger slider and numeric input in the Fast Shake settings dialog. Old local libraries show an explicit update button instead of an inactive setting.
+- `upgrade-shake --yes` builds the local plugin, checks the library, backs up the old inode and replaces it atomically without reloading KWin. Log out/in once to activate new code. `shake trigger-ms [milliseconds]` reads or saves just that preference.
+- Dock Wave V4, all panel QML, the Capsule Scroll plugin and theme assets are unchanged. Mandatory C++ detector regression is added to the Python test suite; it needs a C++ compiler.
+- Full GUI and KWin plugin compilation/live-session verification must be performed on the target KDE system.
+
+## 0.1.19 — Persistent overflow artwork
+
+- Keep independent artwork instances across native launcher, startup and window delegate replacement; avoid rebuilding neighbours.
+- Preserve last valid decoration, click focus and surface geometry across short model gaps, transient row changes and invalid pointer coordinates.
+- Suppress native icons only after the matching replica has been presented; retain native fallback for overlay failure, menus and dragging.
+- 139 core tests and 23 extracted-QML JavaScript checks passed; 18 GUI tests and live Plasma rendering remain unverified.
+
 ## 0.1.18 — Continuous Dock Wave activation
 
 - Remove press-triggered wave reset and native icon reveal; retain current focus and scale across temporary hover loss.

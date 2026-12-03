@@ -22,6 +22,8 @@
 #endif
 #include "scene/workspacescene.h"
 #include <KConfigGroup>
+#include <QDebug>
+#include "shake_detector.h"
 #include <QDir>
 #include <QPointer>
 #include <QSignalBlocker>
@@ -345,6 +347,7 @@ class ParsFastShake final : public Effect, public InputEventSpy
 public:
     ParsFastShake() : m_mouse(Cursors::self()->mouse())
     {
+        qInfo("PARS_FAST_SHAKE_TRIGGER_V1");
         reconfigure(ReconfigureAll);
         m_hold.setSingleShot(true);
         connect(&m_hold, &QTimer::timeout, this, [this] { animateTo(1.0); });
@@ -397,12 +400,13 @@ public:
     void reconfigure(ReconfigureFlags) override
     {
         const KConfigGroup g(effects->config(), QStringLiteral("Effect-parsfastshake"));
-        m_threshold = std::clamp(g.readEntry("Sensitivity", 2.5), 1.5, 8.0);
+        m_detector.configure(g.readEntry("TriggerDuration", ParsShake::DefaultTriggerMs),
+                             g.readEntry("Sensitivity", 2.5));
         m_grow = std::clamp(g.readEntry("GrowDuration", 110), 50, 500);
         m_shrink = std::clamp(g.readEntry("ShrinkDuration", 200), 50, 500);
         m_holdMs = std::clamp(g.readEntry("HoldDuration", 2000), 250, 5000);
         m_initial = std::clamp(g.readEntry("Magnification", 3.0), 1.2, 6.0);
-        m_history.clear();
+        m_detector.clear();
     }
     void pointerMotion(PointerMotionEvent *e) override
     {
@@ -411,10 +415,10 @@ public:
             stop(); return;
         }
         if (e->warp || e->buttons != Qt::NoButton || e->timestamp < m_ignoreUntil) {
-            m_history.clear(); return;
+            m_detector.clear(); return;
         }
         if (!m_item && (effects->isCursorHidden() || !validCursor())) {
-            m_history.clear(); return;
+            m_detector.clear(); return;
         }
         if (!detectShake(e)) return;
         if (!m_item && !validCursor()) return;
@@ -432,47 +436,14 @@ public:
     }
 private:
     using Micros = std::chrono::microseconds;
-    struct Sample { QPointF pos; Micros time; };
     bool validCursor() const
     {
         return m_mouse && Cursors::self()->currentCursor() == m_mouse.data()
             && m_mouse->source() && !m_mouse->source()->isBlank();
     }
-    static qreal length(QPointF p) { return std::hypot(p.x(), p.y()); }
     bool detectShake(PointerMotionEvent *e)
     {
-        const QPointF p = e->position;
-        const auto now = e->timestamp;
-        while (!m_history.empty() && now - m_history.front().time > std::chrono::seconds(1))
-            m_history.pop_front();
-        // Keep turning points rather than every event, limiting work at high polling rates.
-        if (m_history.size() >= 2) {
-            const QPointF a = m_history.back().pos - m_history[m_history.size()-2].pos;
-            const QPointF b = p - m_history.back().pos;
-            if (length(b) < 1.0) return false;
-            if (QPointF::dotProduct(a, b) >= 0.0) {
-                m_history.back() = {p, now};
-                return false;
-            }
-        }
-        m_history.push_back({p, now});
-        if (m_history.size() > 128) m_history.pop_front();
-        if (m_history.size() < 3) return false;
-        qreal x0 = m_history.front().pos.x(), x1 = x0;
-        qreal y0 = m_history.front().pos.y(), y1 = y0;
-        qreal path = 0;
-        for (size_t i = 1; i < m_history.size(); ++i) {
-            const QPointF q = m_history[i].pos;
-            x0 = std::min(x0, q.x()); x1 = std::max(x1, q.x());
-            y0 = std::min(y0, q.y()); y1 = std::max(y1, q.y());
-            path += length(q - m_history[i-1].pos);
-        }
-        const qreal span = std::hypot(x1-x0, y1-y0);
-        if (span >= 100.0 && path / span > m_threshold) {
-            m_history.clear();
-            return true;
-        }
-        return false;
+        return m_detector.update(e->position.x(), e->position.y(), std::chrono::duration_cast<Micros>(e->timestamp).count());
     }
     void animateTo(qreal target)
     {
@@ -519,7 +490,7 @@ private:
     }
     void stop()
     {
-        m_anim.stop(); m_hold.stop(); m_history.clear();
+        m_anim.stop(); m_hold.stop(); m_detector.clear();
         m_target = m_scale = 1.0;
         releaseItem();
     }
@@ -530,9 +501,9 @@ private:
     std::unique_ptr<SharpCursorItem> m_item;
     QTimer m_hold;
     QVariantAnimation m_anim;
-    std::deque<Sample> m_history;
+    ParsShake::Detector m_detector;
     Micros m_ignoreUntil{0};
-    qreal m_threshold = 2.5, m_initial = 3.0;
+    qreal m_initial = 3.0;
     qreal m_scale = 1.0, m_target = 1.0;
     int m_grow = 110, m_shrink = 200, m_holdMs = 2000;
     bool m_ownsHide = false;

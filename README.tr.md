@@ -1,10 +1,24 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.18 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.20 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## v0.1.20 — İmleç sallama tetikleme süresi
+
+**Efektler → Fare ve imleç → Fast Shake Vector → Ayarlar** bölümünde **Tetikleme süresi** kaydırıcısı bulunur (50–600 ms, varsayılan 120 ms). Bu değer büyüme animasyonu süresi değil, gereken en kısa uygun sallama süresidir. Hızlı ve yeterince geniş yön değişimi şartı devam eder; kesin tetikleme anı harekete bağlıdır.
+
+Eski 0.1.2 eklentisi kuruluysa Ayarlar içindeki **Fast Shake’i güncelle** düğmesini kullan veya masaüstü kullanıcısı olarak `pars-motion upgrade-shake --yes` çalıştır. Eşleşen `kwin-dev`, Qt6 geliştirme paketleri, CMake ve C++ derleyicisi gerekir. Eski kullanıcı eklentisi yedeklenir; derleme başarısızsa dosya değiştirilmez. Bir kez oturumu kapatıp aç; KWin otomatik yeniden başlatılmaz. Başlangıç tercihlerin korunur. Yeni eklenti kurulduktan sonra `pars-motion shake trigger-ms 120` yalnızca bu değeri kaydeder. Efekt oturum başlangıcına ayarlı değilse yeniden etkinleştir. Değeri okumak için `pars-motion shake trigger-ms` kullan. Mevcut `vector-0.1.2` HD görsel dizini korunur.
+
+Tam doğrulama için gerçek C++ algılayıcı testi ve Qt testleri zorunludur; derleyici yoksa `build-essential` kur. Canlı KWin 6.3.6 Wayland doğrulaması ayrıca gerekir. Dock Wave V4 ve tüm panel QML dosyaları aynen korunmuştur.
+
+## v0.1.19 — Kalici Dock Wave cizimleri
+
+Tasima katmani artik KDE baslaticisi, yukleme ogesi veya pencere ogesi degistiginde yeniden olusturulmayan bagimsiz cizimler kullaniyor. Uygulama kimligi ve konumuyla eslestirerek ayni buyutulmus simgeyi korur; kisa model boslugunda komsular da yerlerini korur. Gecersiz fare koordinatlari ve gecici satir degisiklikleri sinirli sureyle koprulenir. Surukleme, sag tik ve desteklenmeyen duzenlerde normal simgeler geri gelir. Tiklama sonrasi tolerans 450 ms, kabul edilen etkinlestirme toleransi en fazla 1200 ms. Panel boyutu, tercihler ve yerel tiklama alanlari degismez.
+
+139 çekirdek testi ve 23 QML JavaScript simülasyon kontrolü başarılı. 18 GUI testi için PyQt6 gerekli; gerçek Wayland görsel geçişi henüz doğrulanmadı. Güncelleme: `bash verify.sh --install-deps`, `bash install.sh`, `~/.local/bin/pars-motion dock-wave on --yes`.
 
 ## v0.1.18 — Kesintisiz Dock Wave
 
@@ -42,7 +56,7 @@ V6/V7 katmanlı Dolphin klasörü tam boyutlu olarak geri getirildi. Dolphin aç
 ## v0.1.8 yenilikleri
 
 - **Efektler:** Fare ve imleç, uygulamalar, sistem tepsisi ve saat için küçük önizlemeli kartlar; arama, bölüm kısayolları ve sabit toplu işlem düğmeleri. Açıklamalar araç ipuçlarında.
-- **Fast Shake Vector 0.1.2:** Kurulu çalışan eklentiye dokunulmaz. Eksikse paket içindeki C++ kaynaklarıyla kurulabilir. Material Cursors için özel 256 px SVG tabanlı görseller hazırlanabilir; uygulamaya göre imleç şekli değişimi korunur. Ayarlar penceresinde sallama eşiği, büyüme/küçülme süresi, büyük kalma süresi ve büyütme oranı düzenlenir.
+- **Fast Shake Vector 0.1.3:** Kurulu çalışan eklenti yalnızca açık güncelleme isteğiyle değiştirilir. Eksikse paket içindeki C++ kaynaklarıyla kurulabilir. Material Cursors için özel 256 px SVG tabanlı görseller hazırlanabilir; uygulamaya göre imleç şekli değişimi korunur. Ayarlar penceresinde sallama eşiği, büyüme/küçülme süresi, büyük kalma süresi ve büyütme oranı düzenlenir.
 - **Tümünü kur ve aç / Tümünü kapat:** Uyumlu panel ve imleç efektleri birlikte yönetilir. Tema ve panel yerleşimi değişmez. Eksik yerel eklenti derlenebilir; ilk kurulumda yeniden giriş gerekebilir. Yeni yerel efektlerde oturum açılışı ayrıca seçilir; var olan başlangıç tercihleri korunur, toplu kapatma bunları kapatır. Kısmi hatalar bildirilir.
 
 ### Günlük kullanım

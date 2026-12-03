@@ -1,8 +1,10 @@
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import unittest
-from pars_motion.fast_shake import FastShakeController, SETTINGS
+from unittest.mock import patch
+from pars_motion.fast_shake import FastShakeController, SETTINGS, TRIGGER_MARKER
 from pars_motion.scroll_cursor import ScrollCursorError
 
 class FakeSession:
@@ -13,6 +15,8 @@ class FakeSession:
         self.calls.append(args); cmd=args[0];out=''
         if cmd=='kwin_wayland':out='kwin 6.3.6'
         elif cmd=='dpkg-architecture':out='x86_64-linux-gnu'
+        elif cmd=='dpkg-query':out='6.3.6-1'
+        elif cmd=='ldd':out='resolved'
         elif cmd=='kreadconfig6':out=self.cfg.get((args[args.index('--group')+1],args[args.index('--key')+1]),args[args.index('--default')+1])
         elif cmd=='kwriteconfig6':
             k=(args[args.index('--group')+1],args[args.index('--key')+1])
@@ -70,3 +74,80 @@ class FastShakeTests(unittest.TestCase):
             self.assertIn(marker,src)
         self.assertIn('size = 256',(root/'render_vectors.py').read_text())
         self.assertIn('QT_NO_CREATE_VERSIONLESS_TARGETS ON',(root/'CMakeLists.txt').read_text())
+
+    def local_plugin(self, data=b'\x7fELFold-shake'):
+        plugin=self.controller.plugin_path();plugin.parent.mkdir(parents=True,exist_ok=True);plugin.write_bytes(data);return plugin
+
+    def test_trigger_setting_defaults_and_bounds(self):
+        self.assertEqual(self.controller.settings()['TriggerDuration'],120)
+        for raw, expected in [('20',50),('2000',600),('bad',120),('180',180)]:
+            self.fake.cfg['Effect-parsfastshake','TriggerDuration']=raw
+            self.assertEqual(self.controller.settings()['TriggerDuration'],expected)
+
+    def test_trigger_only_preserves_other_preferences_and_runtime(self):
+        self.local_plugin(b'\x7fELF'+TRIGGER_MARKER)
+        self.fake.loaded.add('parsfastshake'); self.fake.cfg['Effect-parsfastshake','GrowDuration']='240'
+        before=self.fake.cfg.copy(); self.fake.calls.clear()
+        self.assertEqual(self.controller.set_trigger_duration(80),80)
+        self.assertEqual(self.fake.cfg,{**before,('Effect-parsfastshake','TriggerDuration'):'80'})
+        self.assertTrue(any('org.kde.kwin.Effects.reconfigureEffect' in c for c in self.fake.calls))
+        self.assertFalse(any('org.kde.kwin.Effects.unloadEffect' in c for c in self.fake.calls))
+        for value in (49,601,True,80.5):
+            with self.assertRaises(ValueError):self.controller.set_trigger_duration(value)
+
+    def test_old_library_cannot_claim_trigger_support(self):
+        self.local_plugin();self.assertFalse(self.controller.trigger_supported());self.assertTrue(self.controller.upgrade_available())
+        with self.assertRaises(ScrollCursorError):self.controller.set_trigger_duration(100)
+        self.assertNotIn(('Effect-parsfastshake','TriggerDuration'),self.fake.cfg)
+
+    def test_upgrade_backs_up_old_inode_and_keeps_runtime_and_startup(self):
+        plugin=self.local_plugin(); original=plugin.read_bytes(); self.fake.loaded.add('parsfastshake')
+        self.fake.cfg['Plugins','parsfastshakeEnabled']='true'; before=self.fake.cfg.copy(); self.fake.calls.clear()
+        def compile_fake(build):
+            build.mkdir(); target=build/'parsfastshake.so';target.write_bytes(b'\x7fELF'+TRIGGER_MARKER);return target
+        # Bypass only the desktop UID/path check in the isolated test fixture.
+        with patch('pars_motion.fast_shake.os.geteuid',return_value=1000),patch.object(self.controller,'local_upgrade_path',return_value=plugin),patch.object(self.controller,'_compile_upgrade',side_effect=compile_fake):
+            with plugin.open('rb') as old_inode:
+                backup=self.controller.upgrade();self.assertEqual(old_inode.read(),original)
+            self.assertEqual(backup.read_bytes(),original)
+        self.assertEqual(plugin.read_bytes(),b'\x7fELF'+TRIGGER_MARKER)
+        self.assertEqual(self.fake.cfg,before);self.assertIn('parsfastshake',self.fake.loaded)
+        self.assertFalse(any(c[0]=='kwriteconfig6' or 'org.kde.kwin.Effects.unloadEffect' in c or 'org.kde.kwin.Effects.loadEffect' in c for c in self.fake.calls))
+
+    def test_failed_native_build_keeps_original_library(self):
+        plugin=self.local_plugin();before=plugin.read_bytes()
+        with patch('pars_motion.fast_shake.os.geteuid',return_value=1000),patch.object(self.controller,'local_upgrade_path',return_value=plugin),patch.object(self.controller,'_compile_upgrade',side_effect=ScrollCursorError('build failed')):
+            with self.assertRaisesRegex(ScrollCursorError,'build failed'):self.controller.upgrade()
+        self.assertEqual(plugin.read_bytes(),before)
+        self.assertFalse(list(self.controller.state_dir.glob('plugin-backup-*')))
+
+    def test_concurrent_library_change_aborts_upgrade(self):
+        plugin=self.local_plugin(); changed=b'\x7fELFother-version'
+        def compile_fake(build):
+            plugin.write_bytes(changed);build.mkdir();target=build/'parsfastshake.so';target.write_bytes(b'\x7fELF'+TRIGGER_MARKER);return target
+        with patch('pars_motion.fast_shake.os.geteuid',return_value=1000),patch.object(self.controller,'local_upgrade_path',return_value=plugin),patch.object(self.controller,'_compile_upgrade',side_effect=compile_fake):
+            with self.assertRaisesRegex(ScrollCursorError,'changed during the build'):self.controller.upgrade()
+        self.assertEqual(plugin.read_bytes(),changed)
+
+    def test_symlinked_native_library_refused(self):
+        plugin=self.local_plugin(); other=plugin.with_name('original.so');plugin.rename(other);plugin.symlink_to(other)
+        self.assertFalse(self.controller.trigger_supported());self.assertFalse(self.controller.upgrade_available())
+        with self.assertRaises(ScrollCursorError):self.controller.local_upgrade_path()
+
+    def test_native_detector_used_by_effect(self):
+        root=Path(__file__).resolve().parents[1]/'pars_motion/shake_native'
+        src=(root/'parsfastshake.cpp').read_text(); header=(root/'shake_detector.h').read_text()
+        self.assertIn('g.readEntry("TriggerDuration", ParsShake::DefaultTriggerMs)',src)
+        self.assertIn('m_detector.update(',src);self.assertIn(TRIGGER_MARKER.decode(),src)
+        self.assertIn('DefaultTriggerMs = 120',header);self.assertIn('MinTriggerMs = 50',header);self.assertIn('MaxTriggerMs = 600',header)
+
+    def test_compiled_native_detector(self):
+        compiler=shutil.which('c++') or shutil.which('g++')
+        self.assertIsNotNone(compiler,'Install build-essential to verify the actual C++ detector.')
+        source=Path(__file__).resolve().parent/'check_shake_detector.cpp'
+        target=Path(self.tmp.name)/'shake-detector-test'
+        build=subprocess.run([compiler,'-std=c++23','-Wall','-Wextra','-Werror',str(source),'-o',str(target)],capture_output=True,text=True,timeout=60)
+        self.assertEqual(build.returncode,0,build.stderr)
+        run=subprocess.run([str(target)],capture_output=True,text=True,timeout=10)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        self.assertIn('Native detector checks passed.',run.stdout)

@@ -14,6 +14,10 @@ Item {
     property bool launcher: false
     property bool starting: false
     property Component startupIndicator: null
+    // Overflow replicas own their artwork; a native delegate can disappear
+    // without destroying the magnified copy.
+    property bool overflowReplica: false
+    readonly property bool artworkReady: nativeArtwork.status === Loader.Ready
 
     readonly property bool isDolphin: /(^|[^a-z0-9])dolphin([^a-z0-9]|$)/i.test(appKey)
     readonly property bool folder: inPanel && !!motionState && motionState.folderActive && isDolphin
@@ -25,10 +29,11 @@ Item {
     readonly property real settingsProgress: settings ? motionState.settingsProgress : 0
 
     // Native task and native click region never change size.
-    readonly property Item nativeTask: parent && parent.parent && parent.parent.tasksRoot
+    readonly property Item nativeTask: !overflowReplica && parent && parent.parent && parent.parent.tasksRoot
                                       ? parent.parent : null
     property var registeredState: null
-    property bool waveCloneReady: false
+    readonly property bool waveCloneReady: !overflowReplica && !!registeredState
+                                          && registeredState.presentedSlotFor(art)
     function attachWaveRoot() {
         if (registeredState && (registeredState !== motionState || !inPanel || !nativeTask)) {
             registeredState.unregisterWaveArt(art)
@@ -60,7 +65,7 @@ Item {
         id: nativeArtwork
         anchors.fill: parent
         sourceComponent: art.waveArtwork
-        property bool overflowCopy: false
+        property bool overflowCopy: art.overflowReplica
         opacity: art.waveCloneReady ? 0 : 1
     }
     readonly property Component waveArtwork: Component {

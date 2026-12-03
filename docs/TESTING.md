@@ -135,3 +135,10 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - Hover a closed Dolphin, Konsole and System Settings launcher, press and release without moving the mouse. Verify size and overflow position do not reset and custom art begins on the enlarged icon.
 - Test a slow or unsuccessful launch, a canceled click, quick pointer departure, a native startup-to-window delegate replacement, and other applications with loading indicators. Check native fallback, dragging, right click and group popups.
 - Apply the update using both CLI and GUI Update icons, confirm preferences and panel layout unchanged, and test transaction undo.
+
+## v0.1.19 stable artwork handoff
+
+- Run `bash verify.sh --install-deps` (157 tests; zero skips). Run `node tests/check_wave_click.js` when Node is available: exercises the actual extracted QML JavaScript with simulated native delegates, not a real compositor.
+- Check repeated cold starts of Dolphin, Konsole, Settings and ordinary pinned apps with the pointer held in place. Verify no one-frame idle-size icon, duplicate icon, neighbour jump or loading indicator on the native layer.
+- Check rapid pointer movement, cancellation, genuine pointer departure, grouped tasks, identical app identities, drag, right-click, top panel, multiple rows and external surface loss.
+- If the problem persists, collect `journalctl --user -u plasma-plasmashell.service -b --no-pager | grep -E 'PARS_MOTION_WAVE|Dock Wave|ParsMotionState.qml|ParsMotionTask.qml' | tail -n 80`.

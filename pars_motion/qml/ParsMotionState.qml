@@ -20,12 +20,16 @@ Item {
     // ordinary QML children at the panel window boundary.
     property Item waveRoot: null
     readonly property Item waveContainer: waveRoot ? waveRoot.taskList : null
-    readonly property bool waveEligible: hoverActive && !!waveRoot && !!waveContainer
-                                         && waveRoot.iconsOnly && !waveRoot.vertical
-                                         && waveContainer.rows === 1 && duration(140) > 0
-    readonly property bool waveTracking: waveEligible && !waveRoot.dragSource
+    readonly property bool waveSafe: hoverActive && !!waveRoot && !!waveContainer
+                                         && waveRoot.iconsOnly && !waveRoot.vertical && duration(140) > 0
+                                         && !waveRoot.dragSource
                                          && !(waveRoot.groupDialog && waveRoot.groupDialog.visible)
                                          && (!waveRoot.plasmoid || !waveRoot.plasmoid.userConfiguring)
+    readonly property bool waveEligible: waveSafe && waveContainer.rows === 1
+    // A momentary rows change during launcher replacement is not an actual
+    // drag or menu. Keep the existing surface until the bounded click hold ends.
+    readonly property bool waveTracking: waveSafe && (waveEligible || (waveShowing
+                                         && (wavePressUntil > 0 || waveClickUntil > 0 || waveActivationUntil > 0)))
     property Item waveFallbackTask: null
     readonly property bool waveFallbackActive: !!waveFallbackTask && waveFallbackTask.parent === waveContainer
                                               && waveFallbackTask.containsMouse
@@ -34,6 +38,9 @@ Item {
         : waveFallbackActive ? waveFallbackTask.x + waveFallbackTask.width / 2 : 0
     property var waveArts: []
     property var waveLayout: []
+    property var waveSlots: []
+    property double waveActivationUntil: 0
+    property double waveFocusHoldUntil: 0
     property var waveWindow: null
     property rect waveRect: Qt.rect(0,0,1,1)
     property bool waveShowing: false
@@ -52,15 +59,19 @@ Item {
         if (down && waveTracking && waveShowing && placementFor(art)) {
             wavePressedArt = art
             wavePressUntil = Date.now() + 1500
+            waveFocusHoldUntil = wavePressUntil
         } else if (!down && wavePressedArt === art) {
             wavePressedArt = null
             wavePressUntil = 0
-            waveClickUntil = Date.now() + 220
+            waveClickUntil = Date.now() + 450
+            waveFocusHoldUntil = Date.now() + 100
         }
     }
     function noteActivation(art) {
-        if (!waveTracking || !waveShowing || !placementFor(art)) return
-        waveClickUntil = Date.now() + 220
+        if (!waveTracking || !waveShowing || !(placementFor(art) || presentedSlotFor(art))) return
+        waveClickUntil = Date.now() + 450
+        waveFocusHoldUntil = Date.now() + 100
+        waveActivationUntil = Date.now() + 1200
         // Begin the custom motion at the accepted click. Actual task-model
         // startup/window state takes over; a failed launch returns to idle.
         if (!art.launcher || !initialized) return
@@ -82,12 +93,15 @@ Item {
         waveArts = waveArts.filter(function(a) { return a && a !== art })
         if (wavePressedArt === art) {
             wavePressedArt = null; wavePressUntil = 0
-            waveClickUntil = Date.now() + 220
+            waveClickUntil = Date.now() + 450
+            waveFocusHoldUntil = Date.now() + 100
         }
     }
     function cancelWave() {
         waveShowing = false; waveLayout = []; waveStrength = 0; waveTime = 0; waveShownAt = 0
         wavePressedArt = null; wavePressUntil = 0; waveClickUntil = 0
+        waveActivationUntil = 0; waveFocusHoldUntil = 0
+        clearWaveSlots()
     }
     onWaveTrackingChanged: if (!waveTracking) cancelWave()
     HoverHandler {
@@ -138,8 +152,104 @@ Item {
         for (var i=0;i<waveLayout.length;++i) if (waveLayout[i].art === art) return waveLayout[i]
         return null
     }
+    function waveKeys(key) {
+        return String(key || "").toLowerCase().split(/\s+/).map(function(v) {
+            return v.replace(/^applications:/, "").replace(/^file:\/\//, "").split(/[?#]/)[0]
+                    .replace(/^.*\//, "").replace(/\.desktop$/, "")
+        }).filter(function(v) { return v && v !== "undefined" && v !== "null" })
+    }
+    function sameWaveKey(a, b) {
+        var aa=waveKeys(a), bb=waveKeys(b)
+        return aa.some(function(k) { return bb.indexOf(k) !== -1 })
+    }
+    function clearWaveSlots() {
+        var old=waveSlots || []
+        waveSlots=[]
+        for (var i=0;i<old.length;++i) if (old[i]) { old[i].visible=false; old[i].destroy() }
+    }
+    function presentedSlotFor(art) {
+        if (!waveShowing || !waveWindow || !waveWindow.visible || !waveWindow.presented || !art.inPanel) return false
+        for (var i=0;i<waveSlots.length;++i) {
+            var slot=waveSlots[i]
+            if (!slot || !slot.visible || !slot.artworkReady || !slot.presentedOnce) continue
+            if (slot.sourceArt === art) return true
+            // A replacement delegate may be constructed before the next timer tick.
+            // Hide its native artwork immediately only if the old slot has no live
+            // owner and matches both the application identity and its location.
+            if ((!slot.sourceArt || waveArts.indexOf(slot.sourceArt) < 0)
+                    && sameWaveKey(slot.appKey,art.appKey) && art.nativeTask && art.width > 0) {
+                var pos=art.mapToGlobal(0,0)
+                if (Math.abs(slot.nativeCenter-(pos.x+art.width/2)) <= Math.max(1,art.nativeTask.width)*.65)
+                    return true
+            }
+        }
+        return false
+    }
+    function markWavePresented() {
+        for (var i=0;i<waveSlots.length;++i) {
+            var slot=waveSlots[i]
+            if (slot && slot.visible && slot.artworkReady && !slot.presentedOnce) slot.presentedOnce=true
+        }
+    }
+    function syncWaveSlots(items, placements, now, left, top, hold) {
+        var old=waveSlots.slice(), used=[], chosen=[]
+        // Reserve surviving delegates first, including duplicate app identities.
+        for (var i=0;i<items.length;++i) {
+            var existing=old.find(function(s) { return s && s.sourceArt === items[i].art })
+            chosen.push(existing || null)
+            if (existing) used.push(existing)
+        }
+        for (var j=0;j<items.length;++j) {
+            var item=items[j], a=item.art, slot=chosen[j]
+            if (!slot) {
+                var best=null, bestDistance=Infinity
+                for (var k=0;k<old.length;++k) {
+                    var candidate=old[k]
+                    if (!candidate || used.indexOf(candidate)>=0 || !sameWaveKey(candidate.appKey,a.appKey)) continue
+                    var distance=Math.abs(candidate.nativeCenter-item.cx)
+                    if (distance<=Math.max(1,item.pitch)*1.1 && distance<bestDistance) { best=candidate; bestDistance=distance }
+                }
+                slot=best || waveCloneComponent.createObject(waveWindow.cloneHost)
+                if (!slot) throw Error("Dock Wave: could not create independent artwork")
+                used.push(slot); chosen[j]=slot
+            }
+            // Refresh data, not the component itself. Keep the old valid icon
+            // through the launcher's brief empty decoration / startup model.
+            slot.sourceArt=a
+            if (waveKeys(a.appKey).length) slot.appKey=a.appKey
+            if (a.decoration && a.decoration !== "unknown") slot.decoration=a.decoration
+            slot.highlighted=a.highlighted
+            slot.launcher=a.launcher; slot.starting=a.starting
+            slot.startupIndicator=a.startupIndicator || null
+            slot.nativeCenter=item.cx; slot.lastSeen=now
+            slot.width=item.w; slot.height=item.h
+            slot.x=placements[j].cx-left-item.w/2; slot.y=item.y-top
+            slot.globalLeft=placements[j].cx-item.w/2; slot.globalTop=item.y
+            slot.scale=placements[j].scale
+            slot.visible=true
+        }
+        // During a click, the model can remove a launcher before inserting its
+        // startup/window delegate. Retain only the short-lived orphan replica.
+        for (var m=0;m<old.length;++m) {
+            var orphan=old[m]
+            if (!orphan || used.indexOf(orphan)>=0) continue
+            if (hold && now-orphan.lastSeen<1200) {
+                orphan.sourceArt=null
+                orphan.startupIndicator=null
+                orphan.x=orphan.globalLeft-left; orphan.y=orphan.globalTop-top
+                chosen.push(orphan)
+            } else { orphan.visible=false; orphan.destroy() }
+        }
+        if (chosen.length !== old.length || chosen.some(function(slot,i) { return slot !== old[i] })) waveSlots=chosen
+    }
     function updateWave() {
         if (!waveTracking || waveFailed) { cancelWave(); return }
+        var now=Date.now()
+        var hold = waveShowing && (now < wavePressUntil || now < waveClickUntil || now < waveActivationUntil)
+        if (!waveEligible) { if (!hold) cancelWave(); return }
+        if (wavePressUntil && now >= wavePressUntil) { wavePressUntil=0; wavePressedArt=null }
+        if (waveClickUntil && now >= waveClickUntil) waveClickUntil=0
+        if (waveActivationUntil && now >= waveActivationUntil) waveActivationUntil=0
         var items = [], screen = waveRoot.plasmoid && waveRoot.plasmoid.containment ? waveRoot.plasmoid.containment.screenGeometry : null
         if (!screen || screen.width < 1 || screen.height < 1) { cancelWave(); return }
         for (var i=0;i<waveArts.length;++i) {
@@ -150,22 +260,29 @@ Item {
             if (!isFinite(pos.x) || !isFinite(pos.y)) continue
             items.push({art:a, cx:pos.x+a.width/2, y:pos.y, w:a.width, h:a.height, pitch:a.nativeTask.width, extra:a.terminal?1.12:1})
         }
-        if (!items.length) { cancelWave(); return }
+        if (!items.length) { if (!hold) cancelWave(); return }
         items.sort(function(a,b) { return a.cx-b.cx })
+        // During the remove/insert gap keep the complete previously presented
+        // row, so neighbours do not jump into the vacated launcher's space.
+        if (hold && waveSlots.some(function(slot) {
+            return slot && now-slot.lastSeen < 180 && !items.some(function(item) {
+                return item.art === slot.sourceArt || (sameWaveKey(slot.appKey,item.art.appKey)
+                    && Math.abs(slot.nativeCenter-item.cx) <= Math.max(1,item.pitch)*1.1)
+            })
+        })) return
         var target = waveContainer.mapToGlobal(waveX,0).x
         var near=false
         for (var z=0;z<items.length;++z) if (Math.abs(target-items[z].cx)<items[z].pitch) near=true
-        var now=Date.now()
         var pointerActive = waveActive && near
-        // Never override a known live pointer position. Bridge only temporary
-        // hover loss during a native click, then ease back normally.
-        var clickBridge = waveShowing && !waveActive && (now < wavePressUntil || now < waveClickUntil)
+        // Bridge invalid/absent pointer positions during the native click.
+        // Freeze focus only briefly; genuine pointer movement resumes afterwards.
+        var clickBridge = hold && !pointerActive
         var active = pointerActive || clickBridge
         if (!active && waveStrength <= .012) { cancelWave(); return }
         var dt=waveTime ? Math.min(50,Math.max(1,now-waveTime)) : 16
         waveTime=now
         var ease=1-Math.exp(-dt/42)
-        if (pointerActive) {
+        if (pointerActive && now >= waveFocusHoldUntil) {
             if (waveStrength <= .012) waveFocus=target
             else waveFocus+=(target-waveFocus)*ease
         }
@@ -183,6 +300,20 @@ Item {
         left=Math.max(screen.x,Math.floor(left-maxPitch*2.5)); right=Math.min(screen.x+screen.width,Math.ceil(right+maxPitch*2.5))
         top=Math.max(screen.y,Math.floor(top)); bottom=Math.min(screen.y+screen.height,Math.ceil(bottom))
         if (right-left<1 || bottom-top<1) { cancelWave(); return }
+        // Keep the compositor surface at the same position/size throughout
+        // activation. Enlarge only when real geometry needs more room, never
+        // shrink/reposition for a temporary missing launcher during a click.
+        if (hold && waveRect.x >= screen.x && waveRect.y >= screen.y
+                 && waveRect.x+waveRect.width <= screen.x+screen.width
+                 && waveRect.y+waveRect.height <= screen.y+screen.height) {
+            left=waveRect.x; right=waveRect.x+waveRect.width
+            top=waveRect.y; bottom=waveRect.y+waveRect.height
+        } else if (waveShowing) {
+            left=Math.max(screen.x,Math.min(left,waveRect.x))
+            right=Math.min(screen.x+screen.width,Math.max(right,waveRect.x+waveRect.width))
+            top=Math.max(screen.y,Math.min(top,waveRect.y))
+            bottom=Math.min(screen.y+screen.height,Math.max(bottom,waveRect.y+waveRect.height))
+        }
         var rect=Qt.rect(left,top,right-left,bottom-top)
         var changed=rect.x!==waveRect.x || rect.y!==waveRect.y || rect.width!==waveRect.width || rect.height!==waveRect.height
         // A launcher becoming a startup/window can change the native bounds.
@@ -196,6 +327,7 @@ Item {
             if (!waveWindow) { waveFailed=true; cancelWave(); return }
             console.info("PARS_MOTION_WAVE_SURFACE_CREATED")
         }
+        syncWaveSlots(items, placements, now, left, top, hold)
         if (!waveShowing || changed) {
             if (!(waveWindow.flags & Qt.WindowTransparentForInput)) {
                 console.warn("PARS_MOTION Dock Wave: transparent input flag unavailable")
@@ -221,6 +353,22 @@ Item {
         }
     }
     Component {
+        id: waveCloneComponent
+        ParsMotionTask {
+            overflowReplica: true
+            motionState: motion
+            inPanel: true
+            visible: false
+            property Item sourceArt: null
+            property real nativeCenter: 0
+            property double lastSeen: 0
+            property bool presentedOnce: false
+            property real globalLeft: 0
+            property real globalTop: 0
+            transformOrigin: motion.waveAbove ? Item.Bottom : Item.Top
+        }
+    }
+    Component {
         id: waveDialogComponent
         PlasmaCore.Dialog {
             id: waveDialog
@@ -233,39 +381,22 @@ Item {
             color: "transparent"
             hideOnWindowDeactivate: false
             property bool presented: false
-            onVisibleChanged: if (!visible) presented=false
-            onFrameSwapped: if (visible && !presented) presented=true
+            onVisibleChanged: if (!visible) {
+                presented=false
+                if (motion.waveShowing) console.info("PARS_MOTION_WAVE_SURFACE_HIDDEN_DURING_HOVER")
+            }
+            onFrameSwapped: if (visible) {
+                motion.markWavePresented()
+                if (!presented) presented=true
+            }
             visible: motion.waveShowing
             width: motion.waveRect.width
             height: motion.waveRect.height
+            property alias cloneHost: overlayHost
             mainItem: Item {
+                id: overlayHost
                 width: motion.waveRect.width
                 height: motion.waveRect.height
-                Repeater {
-                    model: motion.waveArts
-                    delegate: Loader {
-                        id: clone
-                        required property var modelData
-                        property bool overflowCopy: true
-                        readonly property var placement: motion.placementFor(modelData)
-                        active: !!modelData && !!placement && motion.waveShowing
-                        sourceComponent: modelData ? modelData.waveArtwork : null
-                        width: modelData ? modelData.width : 0
-                        height: modelData ? modelData.height : 0
-                        x: placement ? placement.x : 0
-                        y: placement ? placement.y : 0
-                        scale: placement ? placement.scale : 1
-                        transformOrigin: motion.waveAbove ? Item.Bottom : Item.Top
-                        visible: active && status === Loader.Ready
-                        Binding {
-                            target: clone.modelData || null
-                            property: "waveCloneReady"
-                            value: clone.visible && waveDialog.visible && waveDialog.presented
-                            when: !!clone.modelData
-                            restoreMode: Binding.RestoreBindingOrValue
-                        }
-                    }
-                }
             }
         }
     }

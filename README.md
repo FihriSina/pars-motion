@@ -1,12 +1,26 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.18 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.20 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## v0.1.20 — Faster shake-to-magnify response
+
+In **Effects → Mouse & cursor → Fast Shake Vector → Settings**, set **Trigger time** with a slider (50–600 ms, default 120 ms). This is the minimum qualifying gesture duration, not the grow-animation duration or a guarantee of activation after an exact time. Motion must still be rapid and reverse direction over a sufficient distance. The remaining cursor artwork and animation settings stay unchanged.
+
+Existing Vector 0.1.2 users: select **Update Fast Shake** in that dialog, or run `pars-motion upgrade-shake --yes` as the desktop user. Matching `kwin-dev`, Qt6 development libraries, CMake and a C++ compiler are needed. The previous local library is backed up; a failed build does not replace it. Log out/in once (no automatic compositor restart). Startup preferences are retained. After the upgrade `pars-motion shake trigger-ms 120` saves the setting independently; enable Fast Shake again if it was not set to start at login. To inspect the stored value use `pars-motion shake trigger-ms`. The old HD image directory remains `vector-0.1.2`.
+
+The verification suite includes a compiled, dependency-free C++ detector test; install `build-essential` if the compiler is missing. Qt tests remain mandatory for a full pass. Native KWin integration requires real KWin 6.3.6 Wayland.
+
+## v0.1.19 — Persistent Dock Wave artwork
+
+The overflow surface now owns independent, stable artwork slots, rather than recreating its whole repeater when KDE replaces a launcher with a startup or window delegate. Reattach a matching application by identity and position; preserve valid artwork and the enlarged row during a bounded model gap. Brief invalid pointer coordinates and temporary row changes are bridged, while dragging, context menus and unsupported arrangements still restore native icons. The click hold is bounded (450 ms release, 1200 ms accepted activation); the surface geometry is held stable through activation. No changes to panel size, saved selections or native click targets.
+
+139 core tests and 23 extracted-QML JavaScript checks passed. 18 GUI tests require PyQt6; the real Wayland visual handoff remains unverified. Update with `bash verify.sh --install-deps`, `bash install.sh`, and `pars-motion dock-wave on --yes`.
 
 ## v0.1.18 — Continuous Dock Wave
 
@@ -37,7 +51,7 @@ The original V6/V7 layered Dolphin folder is restored at full size. The folder o
 ## What's new in v0.1.8
 
 - **Compact Effects screen:** mouse, application, system tray and clock sections; animated previews, search, category shortcuts and fixed bulk buttons. Long explanations are in tooltips or dialogs.
-- **Fast Shake Vector 0.1.2:** reuse the tested native library, or optionally build the bundled exact C++ source and private 256 px SVG-derived Material Cursors set. Dynamic application cursor tracking is preserved. Configure sensitivity, grow/shrink/hold times and magnification in a small dialog. The original KDE Shake Cursor is disabled when needed to prevent conflicts; its previous preference is restored only if Pars Motion changed it.
+- **Fast Shake Vector 0.1.3:** reuse an existing native library until an explicit update, or optionally build the bundled C++ source and private 256 px SVG-derived Material Cursors set. Dynamic application cursor tracking is preserved. Configure sensitivity, grow/shrink/hold times and magnification in a small dialog. The original KDE Shake Cursor is disabled when needed to prevent conflicts; its previous preference is restored only if Pars Motion changed it.
 - **Install & enable all / Disable all:** operate on compatible panel and native effects, without selecting themes or changing panel layout. Missing compatible native effects are built if possible. A new login may be necessary before a fresh plugin is discoverable. Native login activation remains a separate choice; an existing preference is preserved when enabling and cleared when disabling. Each operation reports partial failures.
 
 - **Capsule Scroll – Smooth Morph:** system-wide native KWin effect with a 220 ms cursor transition, a grey capsule and turquoise direction bar. Existing installed effect binaries are reused, not replaced. Independent instant On/Off control and opt-in login activation under Effects → Mouse & cursor.

@@ -52,8 +52,9 @@ def parser():
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     capsule=sub.add_parser('capsule',help='Control the native Capsule Scroll effect'); capsule.add_argument('action',choices=['status','on','off','startup-on','startup-off'])
     cap_install=sub.add_parser('install-capsule',help='Compile and install Capsule Scroll without activating it'); cap_install.add_argument('--yes',action='store_true')
-    shake=sub.add_parser('shake',help='Control Fast Shake Vector'); shake.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings'])
+    shake=sub.add_parser('shake',help='Control Fast Shake Vector'); shake.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings','trigger-ms']); shake.add_argument('milliseconds',nargs='?',type=int)
     shake_install=sub.add_parser('install-shake',help='Compile the Vector effect and optional private SVG assets'); shake_install.add_argument('--yes',action='store_true')
+    shake_upgrade=sub.add_parser('upgrade-shake',help='Build the trigger-duration update and back up the existing user-local library'); shake_upgrade.add_argument('--yes',action='store_true')
     vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES))
     return p
@@ -86,13 +87,21 @@ def main(argv=None):
             if problems:
                 print('Some operations could not be completed:\n'+'\n'.join(problems),file=sys.stderr)
                 return 1
-        elif args.command in ('shake','install-shake','install-shake-vectors'):
+        elif args.command in ('shake','install-shake','install-shake-vectors','upgrade-shake'):
             from dataclasses import asdict
             controller=FastShakeController(home=engine.home,config_dir=engine.config_dir)
             if args.command=='install-shake':
                 if confirm(args,'Compile and install Fast Shake Vector, including optional SVG assets?'):controller.install()
+            elif args.command=='upgrade-shake':
+                if confirm(args,'Build and back up Fast Shake, then replace its user-local library? A new login is required.'):controller.upgrade()
             elif args.command=='install-shake-vectors':
                 if confirm(args,'Download Material Cursors SVG data and build private cursor assets?'):controller.install_vectors()
+            elif args.action!='trigger-ms' and args.milliseconds is not None:raise ValueError('Milliseconds are only valid with shake trigger-ms.')
+            elif args.action=='trigger-ms':
+                if args.milliseconds is None:print(controller.settings()['TriggerDuration'])
+                else:
+                    print('TriggerDuration:',controller.set_trigger_duration(args.milliseconds),'ms')
+                    print('After a native upgrade, log out and back in before testing the new setting.')
             elif args.action=='settings':print(json.dumps(controller.settings(),indent=2))
             else:
                 action=args.action

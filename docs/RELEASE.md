@@ -47,3 +47,7 @@ Experimental overflow implementation, not a stable release. 131 core tests passe
 ## v0.1.18 release status
 
 Experimental click-continuity update. 136 core tests and 12 JavaScript transition simulations passed; 18 GUI tests and live Wayland integration remain outstanding.
+
+## v0.1.19 release status
+
+Experimental independent overflow artwork instances. 139 core tests and 23 JavaScript checks passed; 18 GUI tests require PyQt6, and real Plasma/Wayland click continuity still needs validation.

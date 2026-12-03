@@ -547,27 +547,46 @@ class Window(QMainWindow):
         if self.process is not None:return
         try:values=self.shake.settings()
         except (ScrollCursorError,OSError,ValueError) as e:self.error(e); return
-        dialog=QDialog(self); dialog.setWindowTitle('Fast Shake Vector · '+self.t('cursor_settings')); dialog.setMinimumWidth(380)
+        dialog=QDialog(self); dialog.setObjectName('shakeSettingsDialog'); dialog.setWindowTitle('Fast Shake Vector · '+self.t('cursor_settings')); dialog.setMinimumWidth(380)
         layout=QVBoxLayout(dialog); form=QFormLayout(); inputs={}
-        keys={'Sensitivity':'shake_sensitivity','GrowDuration':'shake_grow','ShrinkDuration':'shake_shrink','HoldDuration':'shake_hold','Magnification':'shake_scale'}
+        supported=self.shake.trigger_supported()
+        keys={'TriggerDuration':'shake_trigger','Sensitivity':'shake_sensitivity','GrowDuration':'shake_grow','ShrinkDuration':'shake_shrink','HoldDuration':'shake_hold','Magnification':'shake_scale'}
         for key,(default,lo,hi) in SETTINGS.items():
             control=QSpinBox() if isinstance(default,int) else QDoubleSpinBox(); control.setRange(lo,hi)
             if isinstance(default,int):control.setSuffix(' ms');control.setSingleStep(10)
             else:control.setDecimals(1);control.setSingleStep(0.1)
             if key=='Sensitivity':control.setToolTip(self.t('shake_sensitivity_tip'))
             if key=='Magnification':control.setSuffix(' ×')
-            control.setValue(values[key]); form.addRow(self.t(keys[key]),control); inputs[key]=control
+            control.setObjectName('shake'+key); control.setAccessibleName(self.t(keys[key]))
+            control.setValue(values[key]); inputs[key]=control
+            if key=='TriggerDuration':
+                control.setToolTip(self.t('shake_trigger_tip')); control.setEnabled(supported)
+                row=QWidget(); line=QHBoxLayout(row); line.setContentsMargins(0,0,0,0)
+                slider=QSlider(Qt.Orientation.Horizontal); slider.setObjectName('shakeTriggerSlider'); slider.setAccessibleName(self.t('shake_trigger')); slider.setRange(lo,hi); slider.setSingleStep(10); slider.setValue(control.value()); slider.setEnabled(supported); slider.setToolTip(control.toolTip())
+                slider.valueChanged.connect(control.setValue); control.valueChanged.connect(slider.setValue)
+                line.addWidget(slider,1); line.addWidget(control); form.addRow(self.t(keys[key]),row)
+            else:form.addRow(self.t(keys[key]),control)
         layout.addLayout(form)
+        hint=self.label(self.t('shake_trigger_tip' if supported else 'shake_upgrade_required'),small=True); hint.setWordWrap(True); layout.addWidget(hint)
+        if not supported:
+            if self.shake.upgrade_available():
+                upgrade=self.button('shake_upgrade',lambda:(dialog.reject(),self.upgrade_shake()),icon='system-software-update'); upgrade.setObjectName('shakeUpgrade'); layout.addWidget(upgrade)
+            else:
+                notice=self.label(self.t('shake_upgrade_manual'),small=True); notice.setWordWrap(True); layout.addWidget(notice)
         if not self.shake.vector_ready():
             vectors=self.button('shake_vector',lambda:(dialog.reject(),self.install_vectors()),icon='download');layout.addWidget(vectors)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Save).setText(self.t('save')); buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.t('cancel'))
         defaults=buttons.addButton(self.t('defaults'),QDialogButtonBox.ButtonRole.ResetRole)
-        defaults.clicked.connect(lambda:[inputs[key].setValue(spec[0]) for key,spec in SETTINGS.items()]); buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)
+        defaults.clicked.connect(lambda:[inputs[key].setValue(spec[0]) for key,spec in SETTINGS.items() if inputs[key].isEnabled()]); buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)
         if dialog.exec()==QDialog.DialogCode.Accepted:
             try:self.shake.save_settings({key:control.value() for key,control in inputs.items()})
             except (ScrollCursorError,OSError,ValueError) as e:self.error(e)
             self.refresh_cursors()
+
+    def upgrade_shake(self):
+        if self.process is None and self.ask(self.t('shake_upgrade'),self.t('shake_upgrade_required')+'\n\n'+self.t('shake_upgrade_login')):
+            self.launch(['upgrade-shake','--yes'],preserve_draft=True)
 
     def install_vectors(self):
         if self.process is None and self.ask(self.t('shake_vector'),self.t('shake_install_note')):
@@ -823,6 +842,8 @@ class Window(QMainWindow):
         if code!=0:
             if self.operation=='all-effects':self.dialog_text(self.t('quick_all'),self.t('quick_partial'),self.last_log or 'No operation result received.')
             else:self.error(self.last_log or 'No operation result received.')
+        if code==0 and self.operation=='upgrade-shake':
+            QMessageBox.information(self,self.t('shake_upgrade'),self.t('shake_upgrade_login'))
         self.preserved_draft=None; self.update_banner()
 
     def closeEvent(self,event):

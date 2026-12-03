@@ -5,11 +5,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QSlider, QSpinBox, QPushButton
+from PyQt6.QtCore import QTimer
 from PyQt6.QtTest import QTest
 from pars_motion.gui import Window
 from pars_motion import patches, i18n
 from pars_motion.scroll_cursor import CapsuleState
+from pars_motion.fast_shake import SETTINGS
 
 class GuiTests(unittest.TestCase):
     @classmethod
@@ -24,6 +26,11 @@ class GuiTests(unittest.TestCase):
         class CapsuleFake:
             state=CapsuleState(compatible=True,available=True,installed=True)
             def status(self):return self.state
+            def settings(self):return {key:spec[0] for key,spec in SETTINGS.items()}
+            def trigger_supported(self):return True
+            def upgrade_available(self):return False
+            def vector_ready(self):return True
+            def save_settings(self,values):return values
             def set_loaded(self,value):
                 self.state=CapsuleState(True,True,value,self.state.startup if value else False,True);return self.state
             def set_startup(self,value):
@@ -50,6 +57,32 @@ class GuiTests(unittest.TestCase):
             self.w.selectAll.click();launch.assert_called_once_with(['all-effects','on','--yes'])
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.clearAll.click();launch.assert_called_once_with(['all-effects','off','--yes'])
+    def test_shake_trigger_slider_saves_value(self):
+        seen=[]
+        def interact():
+            dialog=self.w.findChild(QDialog,'shakeSettingsDialog')
+            try:
+                spin=dialog.findChild(QSpinBox,'shakeTriggerDuration'); slider=dialog.findChild(QSlider,'shakeTriggerSlider')
+                seen.append((spin.value(),slider.minimum(),slider.maximum(),slider.isEnabled()))
+                slider.setValue(80);seen.append(spin.value());spin.setValue(200);seen.append(slider.value())
+                dialog.accept()
+            except BaseException as exc:
+                seen.append(exc);dialog.reject()
+        with patch.object(self.w.shake,'save_settings',wraps=self.w.shake.save_settings) as save:
+            QTimer.singleShot(0,interact);self.w.shake_settings()
+            self.assertEqual(seen,[(120,50,600,True),80,200]);self.assertEqual(save.call_args.args[0]['TriggerDuration'],200)
+    def test_old_shake_plugin_offers_update_not_fake_control(self):
+        seen=[]
+        def interact():
+            dialog=self.w.findChild(QDialog,'shakeSettingsDialog')
+            try:
+                spin=dialog.findChild(QSpinBox,'shakeTriggerDuration'); slider=dialog.findChild(QSlider,'shakeTriggerSlider')
+                seen.append((spin.isEnabled(),slider.isEnabled()));dialog.findChild(QPushButton,'shakeUpgrade').click()
+            except BaseException as exc:
+                seen.append(exc);dialog.reject()
+        with patch.object(self.w.shake,'trigger_supported',return_value=False),patch.object(self.w.shake,'upgrade_available',return_value=True),patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            QTimer.singleShot(0,interact);self.w.shake_settings()
+            self.assertEqual(seen,[(False,False)]);launch.assert_called_once_with(['upgrade-shake','--yes'],preserve_draft=True)
     def test_icon_update_shortcut_only_when_needed(self):
         self.assertFalse(self.w.iconUpdate.isVisible())
         self.w.info['icon_update_available']=True;self.w.update_controls();self.app.processEvents()
