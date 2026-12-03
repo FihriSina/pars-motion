@@ -38,6 +38,8 @@ class LanguageTests(unittest.TestCase):
         for lang in i18n.MODES:self.assertEqual(parser().parse_args(['gui','--lang',lang]).lang,lang)
         self.assertEqual(parser().parse_args(['apply','--features','folder','--live','--palette','teal']).palette,'teal')
         self.assertTrue(parser().parse_args(['palette','nord','--transaction']).transaction)
+        self.assertIsNone(parser().parse_args(['gear-style']).value)
+        for style in patches.GEAR_STYLES:self.assertEqual(parser().parse_args(['gear-style',style]).value,style)
 
 class DraftTests(unittest.TestCase):
     def setUp(self):self.info={'available':dict.fromkeys(patches.FEATURES,True),'features':['folder','clock'],'prepared':list(patches.FEATURES),'live':True,'google':True,'google_available':True,'palette':'teal'}

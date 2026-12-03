@@ -74,6 +74,7 @@ class Engine:
         self.panel=self.config_dir/'plasma-org.kde.plasma.desktop-appletsrc'
         self.manifest=self.state/'manifest.json';self.pending=self.state/'pending.json'
         self.live_config=self.config_dir/'pars-motion-live.rc'
+        self.gear_config=self.config_dir/'pars-motion-gear.rc'
     def target(self,key:str)->Path:
         if key not in patches.allowed_keys(): raise MotionError('Unexpected target path: '+key)
         scope,rel=key.split('/',1);root=self.system if scope=='system' else self.local
@@ -255,6 +256,8 @@ class Engine:
         return ('system/'+patches.TASK+'ParsMotionTask.qml',
                 'system/'+patches.TASK+'ParsMotionFolder.qml',
                 'system/'+patches.TASK+'ParsMotionGear.qml',
+                'system/'+patches.TASK+'ParsMotionState.qml',
+                'system/'+patches.TASK+'ParsMotionPrefs.qml',
                 'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml')
     def refresh_icons(self):
         """Update the prepared icon artworks without changing any selection or layout."""
@@ -288,8 +291,24 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'icon_update_available':any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette()}
-        except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'pending':self.pending.exists()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'icon_update_available':any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style()}
+        except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'gear_style':self.gear_style(),'pending':self.pending.exists()}
+    def gear_style(self):
+        # This dedicated KConfig file contains just one user preference.
+        try:
+            if self.gear_config.is_symlink():return 'classic'
+            text=self.gear_config.read_text(encoding='utf-8')
+            match=re.fullmatch(r'\[Settings\]\s+Style=([a-z]+)\s*',text)
+            if match and match[1] in patches.GEAR_STYLES:return match[1]
+        except (OSError,UnicodeError):pass
+        return 'classic'
+    def set_gear_style(self,value):
+        if value not in patches.GEAR_STYLES:raise MotionError('Unknown gear style.')
+        if os.geteuid()==0:raise MotionError('Run as the desktop user, not root.')
+        with self.lock():
+            if self.gear_config.is_symlink():raise MotionError('Symlinked gear preference is unsupported.')
+            atomic(self.gear_config,('[Settings]\nStyle='+value+'\n').encode('utf-8'))
+            if self.gear_style()!=value:raise MotionError('Gear preference write verification failed.')
     def palette(self):
         try:
             if shutil.which('kreadconfig6'):

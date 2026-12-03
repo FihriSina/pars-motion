@@ -6,6 +6,9 @@ import org.kde.plasma.plasma5support as Plasma5Support
 Item {
     id: prefs
     property bool readPalette: false
+    property bool readGear: false
+    property string gearStyle: "classic"
+    readonly property string gearCommand: "kreadconfig6 --file pars-motion-gear.rc --group Settings --key Style --default classic"
     property string runtimeFeatures: "all"
     readonly property string runtimeCommand: "kreadconfig6 --file pars-motion-live.rc --group Runtime --key Enabled --default all"
     function featureEnabled(key) {
@@ -42,6 +45,7 @@ Item {
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
         if (!reader.connectedSources.includes(customAccentCommand)) reader.connectSource(customAccentCommand)
         if (readPalette && !reader.connectedSources.includes(paletteCommand)) reader.connectSource(paletteCommand)
+        if (readGear && !reader.connectedSources.includes(gearCommand)) reader.connectSource(gearCommand)
     }
     Plasma5Support.DataSource {
         id: reader
@@ -52,6 +56,9 @@ Item {
             if (sourceName === prefs.runtimeCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.runtimeFeatures = output || "all"
+            } else if (sourceName === prefs.gearCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0)
+                    prefs.gearStyle = ["classic","gear","cogwheel","settings"].indexOf(output) >= 0 ? output : "classic"
             } else if (sourceName === prefs.paletteCommand) {
                 prefs.palette = output.toLowerCase()
             } else if (sourceName === prefs.accentCommand) {

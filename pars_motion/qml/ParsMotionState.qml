@@ -20,13 +20,14 @@ Item {
     readonly property color accent: prefs.accent
     readonly property color folderColor: prefs.folderColor
     function duration(ms) { return prefs.duration(ms) }
-    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled }
+    readonly property string settingsStyle: prefs.gearStyle
+    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled }
     property real folderProgress: folderOpen ? 1 : 0
     property real terminalProgress: terminalOpen ? 1 : 0
     property real settingsProgress: settingsOpen ? 1 : 0
     Behavior on folderProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.folderOpen ? 480 : 380); easing.type: Easing.InOutCubic } }
     Behavior on terminalProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.terminalOpen ? 420 : 360); easing.type: Easing.InOutCubic } }
-    Behavior on settingsProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.settingsOpen ? 480 : 380); easing.type: Easing.InOutCubic } }
+    Behavior on settingsProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.settingsStyle === "classic" ? (motion.settingsOpen ? 480 : 380) : 1250); easing.type: Easing.InOutCubic } }
     function scan() {
         var m = taskModel
         if (!m) return

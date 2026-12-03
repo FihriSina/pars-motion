@@ -45,6 +45,7 @@ def parser():
     refresh=sub.add_parser('refresh-icons',help='Update the managed icon artworks without changing preferences');refresh.add_argument('--yes',action='store_true')
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
+    gear=sub.add_parser('gear-style',help='Read or save the Settings icon style');gear.add_argument('value',nargs='?',choices=patches.GEAR_STYLES)
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     capsule=sub.add_parser('capsule',help='Control the native Capsule Scroll effect'); capsule.add_argument('action',choices=['status','on','off','startup-on','startup-off'])
     cap_install=sub.add_parser('install-capsule',help='Compile and install Capsule Scroll without activating it'); cap_install.add_argument('--yes',action='store_true')
@@ -108,6 +109,9 @@ def main(argv=None):
         elif args.command=='status':
             info=engine.status()
             print(json.dumps(info,indent=2,ensure_ascii=False) if args.json else '\n'.join(f'{k}: {v}' for k,v in info.items()))
+        elif args.command=='gear-style':
+            if args.value:engine.set_gear_style(args.value)
+            print('Settings icon style:',engine.gear_style())
         elif args.command=='palette':
             if args.value:
                 if args.transaction:engine.apply_palette(args.value)

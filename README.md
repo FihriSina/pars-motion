@@ -1,12 +1,16 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.11 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.12 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## Settings icon styles (v0.1.12)
+
+Choose Soft Gear (classic), Gear, Cogwheel or Settings in Effects > Settings. Try the preview, then Apply icon. The three new styles rotate around the fixed square centre (90°, 180°, 90°), with 1250 ms state transitions respecting KDE animation speed, no idle spinning and no icon-specific hover scaling/lift. The style is stored in the XDG configuration directory (`pars-motion-gear.rc`). After upgrading existing panel artwork, use Update icons or `pars-motion refresh-icons --yes` once. CLI: `pars-motion gear-style gear` (also `classic`, `cogwheel`, `settings`). Other selections and panel layout remain unchanged.
 
 ## Panel icon update (v0.1.11)
 
@@ -37,7 +41,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.9_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.12_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
@@ -102,6 +106,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.11:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
+**Validation for v0.1.12:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.

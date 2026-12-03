@@ -21,8 +21,10 @@ Item {
     readonly property real terminalProgress: terminal ? motionState.terminalProgress : 0
     readonly property real settingsProgress: settings ? motionState.settingsProgress : 0
 
-    property real lift: hoverEffect && hovered ? -Math.min(height*.06, 2) : 0
-    scale: hoverEffect ? (pressed ? .95 : hovered ? 1.10 : 1) : 1
+    // New gears must not grow, shrink or move off-centre during their rotation.
+    readonly property bool stableGear: settings && motionState.settingsStyle !== "classic"
+    property real lift: hoverEffect && !stableGear && hovered ? -Math.min(height*.06, 2) : 0
+    scale: hoverEffect && !stableGear ? (pressed ? .95 : hovered ? 1.10 : 1) : 1
     Behavior on scale { NumberAnimation { duration: art.motionState ? art.motionState.duration(170) : 0; easing.type: Easing.OutCubic } }
     Behavior on lift { NumberAnimation { duration: art.motionState ? art.motionState.duration(170) : 0; easing.type: Easing.OutCubic } }
     transform: Translate { y: art.lift }
@@ -91,6 +93,7 @@ Item {
         height: width
         active: art.settings
         sourceComponent: ParsMotionGear {
+            gearStyle: art.motionState ? art.motionState.settingsStyle : "classic"
             progress: art.settingsProgress
             accent: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
         }

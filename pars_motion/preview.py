@@ -1,8 +1,9 @@
 """Small, independently animated artwork previews; never modify the desktop."""
 from __future__ import annotations
 import math
+from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QFont, QPalette
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QFont, QPalette, QPixmap
 from PyQt6.QtWidgets import QWidget
 from . import patches
 
@@ -11,6 +12,7 @@ class MotionPreview(QWidget):
     def __init__(self, key, parent=None):
         super().__init__(parent)
         self.key=key; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
+        self.gear_style='classic'; self.gear_pixmap=None
         self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
@@ -44,8 +46,15 @@ class MotionPreview(QWidget):
             start,end=0.,1.; self.animation.setDuration(330)
         else:
             start,end=self.phase,(0. if self.phase>.5 else 1.)
-            self.animation.setDuration(380 if end==0 else 480)
+            self.animation.setDuration(1250 if self.key=='settings' and self.gear_style!='classic' else (380 if end==0 else 480))
         self.animation.setStartValue(start); self.animation.setEndValue(end); self.animation.start()
+
+    def set_gear_style(self,key):
+        key=key if key in patches.GEAR_STYLES else 'classic'
+        if key==self.gear_style:return
+        self.animation.stop(); self.phase=0.; self.gear_style=key
+        self.gear_pixmap=QPixmap(str(Path(__file__).parent/'gear_art'/(key+'.png'))) if key!='classic' else None
+        self.update()
 
     def set_palette(self, key):
         self.folder_palette=key; self.update()
@@ -55,7 +64,7 @@ class MotionPreview(QWidget):
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#202b33'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
         accent=self.palette_accent()
         folder=QColor(patches.PALETTES.get(self.folder_palette) or self.auto_folder(accent))
-        size=61; p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
+        size=min(61,w-8,h-8) if self.key=='settings' and self.gear_style!='classic' else 61; p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
         key=self.key;z=self.phase
         def rect(x,y,ww,hh,r,c):
             p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(c));p.drawRoundedRect(QRectF(x,y,ww,hh),r,r)
@@ -84,6 +93,10 @@ class MotionPreview(QWidget):
         elif key=='terminal':
             p.translate(32,33.5-1.2*math.sin(math.pi*z));p.scale(1.12,1.12);p.translate(-32,-32)
             rect(4,9,56,46,7,'#65757d');line([(14,22),(24,32),(14,42)],'#e0e7eb',4);line([(34,42),(44,42)],'#e0e7eb',4);rect(39+8*z,32,5,13,1,col(accent,z))
+        elif key=='settings' and self.gear_style!='classic' and self.gear_pixmap is not None and not self.gear_pixmap.isNull():
+            p.save();p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.translate(32,32);p.rotate((180 if self.gear_style=='cogwheel' else 90)*z);p.translate(-32,-32)
+            p.drawPixmap(QRectF(0,0,64,64),self.gear_pixmap,QRectF(self.gear_pixmap.rect()));p.restore()
         elif key=='settings':
             p.save();p.translate(32,32);p.rotate(55*z);p.translate(-32,-32);g=QPainterPath();points=[]
             for n in range(8):

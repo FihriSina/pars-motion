@@ -12,6 +12,7 @@ CONTROL = 'KdeControlStation/contents/ui/'
 FEATURES = ('folder', 'terminal', 'settings', 'hover', 'wifi', 'sound', 'bluetooth', 'clipboard', 'clock', 'control')
 TASK_FEATURES = frozenset(FEATURES[:4])
 PALETTES = {'auto':None,'teal':'#00BFAE','nord':'#81A1C1','green':'#A3BE8C','blue':'#38A9DB','grey':'#9CA3AF'}
+GEAR_STYLES = ("classic", "gear", "cogwheel", "settings")
 QML = Path(__file__).parent/'qml'
 
 class PatchError(RuntimeError):

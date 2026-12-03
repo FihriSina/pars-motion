@@ -94,3 +94,9 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - Automated regression tests cover loader geometry, original icon visibility, palette and timing bindings, transactional folder-art updates and undo, plus existing behavior.
 - [ ] Real Plasma 6.3.6: confirm closed pinned folder and running folder have the same custom base, document rises and retracts, no corner badge or question mark while the effect is enabled, and rapid reopening works.
 - [ ] Confirm disabled folder effect returns to theme art; test other icons and cursor effects.
+
+## 0.1.12 selectable Settings artwork
+
+- Pure Python and simulated managed-file tests: 112 discovered, 102 passed, 10 optional GUI tests skipped (PyQt6 absent). Added persistent style reload, invalid/symlinked preference protection, and managed refresh coverage.
+- Browser Canvas comparison: the three new QML drawing functions were evaluated as JavaScript using Chromium Canvas, compared with the bundled V2 preview art and checked at six angles per design. No clipping, centre drift or meaningful filled-area change was found. This is not a Qt/QML runtime test.
+- Live KDE Plasma 6.3.6 Wayland rendering and the PyQt6 settings selector require validation on the target desktop.

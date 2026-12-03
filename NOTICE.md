@@ -20,3 +20,11 @@ The independent KWin 6.3.6 effect is bundled as source under `pars_motion/capsul
 ## Fast Shake Vector native component
 
 The bundled `pars_motion/shake_native` source is the previously tested GPL-2.0-or-later Fast Shake Vector 0.1.2 component for KWin 6.3.6. A copy of its license is included. The optional asset generator retrieves Material Cursors SVG/config data from the upstream varlesh/material-cursors repository without executing upstream build scripts. Upstream LICENSE/AUTHORS are copied to the generated private cursor set when present. No external cursor art is bundled in this package.
+
+## Settings artwork references (v0.1.12)
+
+The three selectable designs are vector reconstructions of the previously approved Pars Motion V2 preview, visually inspired by the following Flaticon references (not the original downloaded PNGs). The referenced artwork retains its respective attribution/licensing terms; verify any redistribution terms before a public release.
+
+- [Gear](https://www.flaticon.com/free-icon/gear_4360914) — IconMarketPK / Flaticon.
+- [Cogwheel](https://www.flaticon.com/free-icon/cogwheel_3953226) — Flaticon (see source page for author).
+- [Settings](https://www.flaticon.com/free-icon/settings_9461943) — Pop Vectors / Flaticon.

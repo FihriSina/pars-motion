@@ -1,10 +1,14 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.11 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.12 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## Ayarlar simgesi tasarımları (v0.1.12)
+
+Efektler > Ayarlar kartında Soft Gear (klasik), Gear, Cogwheel ve Settings arasında seçim yap. **Dene** ile önizle, **Simgeyi uygula** ile kaydet. Yeni üç stil sabit kare içinde tam merkezden döner (90°, 180°, 90°); 1250 ms açılış/kapanış, KDE animasyon hızıyla uyumlu. Boşta dönmez. Yeni stillerde simgeye özgü hover ölçeklemesi ve yukarı kaydırma uygulanmaz. Seçim `~/.config/pars-motion-gear.rc` dosyasında saklanır (XDG_CONFIG_HOME varsa orada). Kurulu önceki sürümden geçişte bir kez **Simgeleri güncelle** veya `pars-motion refresh-icons --yes` gerekir. CLI: `pars-motion gear-style gear` (veya `classic`, `cogwheel`, `settings`). Diğer efektlerin seçimi ve panel yerleşimi korunur.
 
 ## Panel simgeleri (v0.1.11)
 
@@ -40,7 +44,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.9_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.12_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.

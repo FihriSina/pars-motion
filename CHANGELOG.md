@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12 — Selectable centred Settings gears
+
+- Add three fixed-size, pure-rotation V2 preview designs alongside classic Soft Gear.
+- Save the selected style in a dedicated user preference; add a preview selector and `gear-style` CLI.
+- Refresh the task state and preferences together with artwork while retaining all other panel settings.
+
 ## 0.1.11 — Restore animated Dolphin folder
 
 - Restore the original V6/V7 layered folder artwork from the 0.1.0 package at full centered task icon size, including document and cover motion. Remove the corner badge.

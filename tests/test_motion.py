@@ -280,6 +280,39 @@ class TransactionTests(unittest.TestCase):
         plan=self.e.plan(set(patches.FEATURES))
         self.assertEqual(len(plan.changed),28);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
+    def test_gear_style_persists_across_engine_instances(self):
+        self.assertEqual(self.e.gear_style(),'classic')
+        self.e.apply_live({'settings','folder','clipboard'},google=False)
+        panel=self.e.panel.read_bytes(); runtime=self.e.runtime_value(); manifest=self.e.manifest.read_bytes()
+        for style in patches.GEAR_STYLES:
+            self.e.set_gear_style(style)
+            reopened=Engine(home=self.e.home,config_dir=self.e.config_dir,state=self.e.state)
+            self.assertEqual(reopened.gear_style(),style)
+            self.assertEqual(self.e.status()['gear_style'],style)
+            self.assertEqual(self.e.gear_config.read_text(),'[Settings]\nStyle='+style+'\n')
+            self.assertEqual(self.e.panel.read_bytes(),panel)
+            self.assertEqual(self.e.runtime_value(),runtime)
+            self.assertEqual(self.e.manifest.read_bytes(),manifest)
+        self.e.refresh_icons()
+        self.assertEqual(self.e.gear_style(),'settings')
+        with self.assertRaises(MotionError):self.e.set_gear_style('invalid')
+        self.assertEqual(self.e.gear_style(),'settings')
+    def test_gear_style_invalid_or_symlinked_config(self):
+        atomic(self.e.gear_config,b'[Settings]\nStyle=unsupported\n')
+        self.assertEqual(self.e.gear_style(),'classic')
+        self.e.gear_config.unlink(); target=self.root/'external.rc'; target.write_text('keep')
+        self.e.gear_config.symlink_to(target)
+        with self.assertRaises(MotionError):self.e.set_gear_style('gear')
+        self.assertEqual(target.read_text(),'keep')
+    def test_gear_style_refresh_includes_state_and_preference_reader(self):
+        for name in ('ParsMotionGear.qml','ParsMotionState.qml','ParsMotionPrefs.qml','ParsMotionTask.qml'):
+            self.assertIn('system/'+patches.TASK+name,self.e.icon_refresh_keys())
+        self.assertIn('pars-motion-gear.rc',patches.qml('ParsMotionPrefs.qml').decode())
+        self.assertIn('gearStyle: art.motionState ? art.motionState.settingsStyle',patches.qml('ParsMotionTask.qml').decode())
+        self.assertIn('height: width',patches.qml('ParsMotionGear.qml').decode())
+        self.assertIn('transformOrigin: Item.Center',patches.qml('ParsMotionGear.qml').decode())
+        self.assertIn('rotation: gear.turnAngle * gear.progress',patches.qml('ParsMotionGear.qml').decode())
+
     def test_refresh_icons_preserves_panel_runtime_and_other_files(self):
         import json
         self.e.apply_live({'settings','terminal','clipboard','wifi'},google=False)

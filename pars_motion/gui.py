@@ -188,7 +188,16 @@ class Window(QMainWindow):
         else:
             demo=self.button('next_minute' if key=='clock' else 'try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); actions.addWidget(demo); actions.addStretch(1)
         toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title); toggle.setCursor(Qt.CursorShape.PointingHandCursor); toggle.toggled.connect(self.selection_changed); actions.addWidget(toggle)
-        c.addLayout(actions); self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'search':(key+' '+title+' '+description).casefold()}
+        c.addLayout(actions)
+        if key=='settings':
+            style_row=QHBoxLayout(); self.gearBox=QComboBox(); self.gearBox.setAccessibleName(self.t('gear_style')); self.gearBox.setToolTip(self.t('gear_style_tip'))
+            for style in patches.GEAR_STYLES:
+                name=self.t('gear_classic') if style=='classic' else {'gear':'Gear','cogwheel':'Cogwheel','settings':'Settings'}[style]
+                if style=='classic':self.gearBox.addItem(QIcon.fromTheme('preferences-system'),name,style)
+                else:self.gearBox.addItem(QIcon(str(Path(__file__).parent/'gear_art'/(style+'.png'))),name,style)
+            self.gearBox.currentIndexChanged.connect(self.gear_changed);style_row.addWidget(self.gearBox,1)
+            self.gearApply=self.button('gear_apply',self.apply_gear_style,icon='dialog-ok-apply');style_row.addWidget(self.gearApply);c.addLayout(style_row)
+        self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'search':(key+' '+title+' '+description+(' gear cogwheel' if key=='settings' else '')).casefold()}
 
     def reflow(self,*_):
         if not hasattr(self,'animationScroll') or not hasattr(self,'emptySearch'):return
@@ -543,6 +552,21 @@ class Window(QMainWindow):
         self.tabs.setCurrentIndex(self.page_ids[key])
         if key=='tray':self.animationScroll.ensureWidgetVisible(self.groups['tray'][0])
 
+    def gear_changed(self,*_):
+        if 'settings' not in self.rows or not hasattr(self,'gearBox'):return
+        key=self.gearBox.currentData() or 'classic'
+        self.rows['settings']['preview'].set_gear_style(key)
+        self.gearApply.setEnabled(self.process is None and key!=self.info.get('gear_style','classic'))
+
+    def apply_gear_style(self):
+        if self.process is not None:return
+        try:
+            key=self.gearBox.currentData() or 'classic'
+            self.engine.set_gear_style(key)
+            self.info['gear_style']=key
+            self.gear_changed()
+        except (MotionError,OSError) as e:self.error(e)
+
     def palette_changed(self,*_):
         if hasattr(self,'paletteBox') and hasattr(self,'colorPreview') and 'folder' in self.rows:
             key=self.paletteBox.currentData() or 'auto'; self.colorPreview.set_palette(key); self.rows['folder']['preview'].set_palette(key)
@@ -552,13 +576,14 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text()}
 
     def load_draft(self,draft):
         self._refreshing=True
         for key,b in self.checks.items():b.setChecked(key in draft['selected'])
         self.paletteBox.setCurrentIndex(max(0,self.paletteBox.findData(draft['palette']))); self.google.setChecked(draft['google']); self.pin.setChecked(draft['pin']); self.arrangeTray.setChecked(draft['arrange']); self.migrate.setChecked(draft['migrate']); self.tabs.setCurrentIndex(draft['tab']); self.searchBox.setText(draft['search'])
-        self._refreshing=False; self.palette_changed(); self.update_controls()
+        self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(draft.get('gear_style',self.info.get('gear_style','classic')))))
+        self._refreshing=False; self.gear_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
         mode=self.languageBox.currentData()
@@ -600,6 +625,7 @@ class Window(QMainWindow):
         for combo in getattr(self,'themeCombos',{}).values():combo.setEnabled(not busy)
         if hasattr(self,'accentBox'):self.accentBox.setEnabled(not busy)
         if hasattr(self,'customAccentButton'):self.customAccentButton.setEnabled(not busy)
+        self.gearBox.setEnabled(not busy); self.gear_changed()
         self.render_capsule_state()
 
     def update_banner(self):
@@ -617,7 +643,8 @@ class Window(QMainWindow):
         self.bannerTitle.setToolTip(self.bannerText.text())
 
     def refresh(self,reset=False):
-        self._refreshing=True; self.info=self.engine.status(); info=self.info
+        self._refreshing=True; previous_gear=self.info.get('gear_style','classic'); self.info=self.engine.status(); info=self.info
+        if reset or self.gearBox.currentData()==previous_gear:self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(info.get('gear_style','classic'))))
         if reset:
             defaults=ui_model.initial_selection(info) if info.get('managed') or info.get('legacy') else set()
             for key,b in self.checks.items():b.setChecked(key in defaults)
@@ -627,7 +654,7 @@ class Window(QMainWindow):
         else:
             for key,b in self.checks.items():
                 if not info.get('available',{}).get(key):b.setChecked(False)
-        self._refreshing=False; self.palette_changed(); self.refresh_cursors(); self.update_banner()
+        self._refreshing=False; self.gear_changed(); self.palette_changed(); self.refresh_cursors(); self.update_banner()
 
     def discard(self):
         self.refresh(True)
@@ -735,7 +762,7 @@ class Window(QMainWindow):
     def closeEvent(self,event):
         if self.process is not None:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
-        if self.draft()['dirty'] and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
+        if (self.draft()['dirty'] or self.gearBox.currentData()!=self.info.get('gear_style','classic')) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
         event.accept()
 
 

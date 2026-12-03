@@ -63,6 +63,19 @@ class GuiTests(unittest.TestCase):
             else:row['preview'].play()
             self.app.processEvents();self.assertFalse(row['preview'].grab().isNull())
         self.w.paletteBox.setCurrentIndex(self.w.paletteBox.findData('green'));self.assertEqual(self.w.rows['folder']['preview'].folder_palette,'green')
+    def test_gear_selector_preview_and_save(self):
+        self.assertEqual(self.w.gearBox.count(),4)
+        for style in patches.GEAR_STYLES:
+            self.w.gearBox.setCurrentIndex(self.w.gearBox.findData(style))
+            preview=self.w.rows['settings']['preview']
+            self.assertEqual(preview.gear_style,style)
+            if style!='classic':self.assertFalse(preview.gear_pixmap.isNull())
+            preview.play();self.app.processEvents();self.assertFalse(preview.grab().isNull())
+        with patch.object(self.w.engine,'set_gear_style',create=True) as save:
+            self.w.gearApply.click();save.assert_called_once_with('settings')
+        self.assertFalse(self.w.gearApply.isEnabled())
+        self.assertFalse(self.w.draft()['dirty'])
+
     def test_language_switch_preserves_pending_changes(self):
         self.w.checks['wifi'].setChecked(True);self.w.paletteBox.setCurrentIndex(self.w.paletteBox.findData('teal'));self.w.tabs.setCurrentIndex(1)
         for lang in i18n.LANGUAGES:

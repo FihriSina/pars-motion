@@ -1,6 +1,6 @@
 # Quick start in other interface languages
 
-Pars Motion v0.1.11 · Plasma 6.3.6 only · Alpha / experimental
+Pars Motion v0.1.12 · Plasma 6.3.6 only · Alpha / experimental
 
 ## Deutsch
 
