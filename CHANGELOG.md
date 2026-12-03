@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.17 — Overflow Dock Wave (experimental)
+
+- Restore exact normal-size native icon geometry; remove idle reservation.
+- Use a separate transparent, non-focusable, click-through Plasma surface with the same live artwork, bottom-anchored scaling and dynamic spacing. Preserve original task click regions and restore native icons when the surface fails.
+- Cancel for clicks, drags, menus and unsupported panels. Preview matches the new overflow geometry. Existing preferences and transaction system retained.
+- 131 core tests passed; 18 GUI tests require PyQt6. Real Plasma/Wayland rendering is not verified.
+
 ## 0.1.16 — Dock Wave
 
 - Replaced the old single-icon hover effect using the same persistent feature ID.

@@ -124,8 +124,8 @@ class ThemeDiscoveryTests(unittest.TestCase):
         qml = Path(__file__).parents[1] / 'pars_motion/qml/ParsMotionTask.qml'
         text = qml.read_text()
         self.assertIn('source: art.folder ? "folder" : (art.decoration ||', text)
-        self.assertIn('visible: !art.folderDrawn', text)
-        self.assertIn('folder && folderLoader.status === Loader.Ready', text)
+        self.assertIn('visible: !painting.folderDrawn', text)
+        self.assertIn('art.folder && folderLoader.status === Loader.Ready', text)
         self.assertIn('active: art.folder', text)
 
     def test_all_animation_colors_can_use_custom_accent(self):

@@ -1,6 +1,6 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.16 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.17 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -8,11 +8,11 @@
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-## v0.1.16 — Dock Wave
+## v0.1.17 — Dock Wave
 
-The existing task-icon motion is now **Dock Wave**; the saved `hover` feature ID stays compatible. In Effects, use the interactive preview or Try, then enable Dock Wave and Save & apply. The passive mouse observer follows nearby icons with a cosine falloff over three icon pitches and a 140 ms eased transition. The maximum magnification is 70% relative to the reserved idle size when space permits. Native horizontal single-row Icons-only Task Manager cells are fixed: the artwork grows upward and shifts within each cell, without moving click targets or changing panel height. Small panels reduce magnification automatically; idle icons may be slightly smaller to reserve room. Vertical, multi-row or text task managers and reduced-motion settings retain normal artwork. There is no separate dock or out-of-panel surface: the full floating macOS-style panel expansion is not reproduced. Other animation artwork and preferences remain intact.
+Idle icons are never reduced or moved. Dock Wave now draws the same live artwork in a transparent, click-through Plasma tooltip-role surface above a bottom panel (below a top panel), with up to 70% magnification, smooth three-pitch falloff and automatic extra spacing. The panel and native click regions do not resize; the area above the panel is visual only. Unsupported arrangements, reduced motion or overlay failures restore the native icons. This is experimental, not a verified live Plasma integration.
 
-After installing the update, run `pars-motion dock-wave on --yes` (or `~/.local/bin/pars-motion` for a user installation). This persists the selection using the existing reversible transaction system. `dock-wave off --yes` disables just this effect; `dock-wave status` reports the saved selection, not proof of rendering. Run the full strict test suite before installing. The build environment passed 129 core tests and 20,000 JavaScript geometry cases; 18 Qt GUI tests remain blocked here by missing PyQt6, and live Plasma 6.3.6 validation is outstanding.
+Upgrade with `pars-motion dock-wave on --yes`. To restore native icon appearance, `pars-motion dock-wave off --yes`. The existing transaction and undo system remains intact. Run `bash verify.sh --install-deps` before installing. 131 core tests passed; 18 GUI tests require the real PyQt6 environment. Live Wayland validation remains outstanding.
 
 ## v0.1.15 — Prepare and execute mandatory Qt tests
 
@@ -59,7 +59,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.16_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.17_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.

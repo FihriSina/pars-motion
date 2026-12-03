@@ -42,7 +42,7 @@ class MotionPreview(QWidget):
 
     def wave_slots(self):
         # Fixed five native click slots, just as in the real panel.
-        pitch=max(1.,min(60.,(self.width()-12)/5))
+        pitch=max(1.,min(48.,(self.width()-32)/6.5))
         return (self.width()-5*pitch)/2,pitch
 
     def mouseMoveEvent(self,event):
@@ -68,8 +68,8 @@ class MotionPreview(QWidget):
 
     def paint_wave(self,p):
         left,pitch=self.wave_slots()
-        cell_h=max(1.,min(54.,self.height()-10))
-        top=(self.height()-cell_h)/2
+        cell_h=max(1.,min(45.,self.height()*.44))
+        top=self.height()-cell_h-7
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor('#34434f'))
         p.drawRoundedRect(QRectF(left-3,top-2,5*pitch+6,cell_h+4),12,12)
         if self.animation.state()==QVariantAnimation.State.Running:
@@ -78,14 +78,14 @@ class MotionPreview(QWidget):
         else:
             focus=self.wave_pointer if self.wave_pointer is not None else 2.
             strength=self.wave_strength
-        native=max(1.,min(pitch-4,cell_h-4))
+        native=max(1.,min(pitch-4,cell_h-7))
+        items=[dict(cx=left+(i+.5)*pitch,w=native,extra=1,pitch=pitch) for i in range(5)]
+        geometry=wave_math.positions(items,left+(focus+.5)*pitch,strength,3,self.width()-3)
         colors=('#00bfae','#647480','#62adf5','#e98540','#91a5bc')
         for i,color in enumerate(colors):
-            d=i-focus
-            g=wave_math.geometry(pitch,cell_h,native,native,pitch/2,cell_h/2,1.,
-                                 strength*wave_math.weight(d),strength*wave_math.push(d))
-            size=native*g['scale']; x=left+i*pitch+pitch/2+g['dx']-size/2
-            y=top+cell_h/2+g['dy']-size/2
+            g=geometry[i]
+            size=native*g['scale']; x=g['cx']-size/2
+            y=top+cell_h/2+native/2-size
             p.save();p.translate(x,y);p.scale(size/32,size/32)
             p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(color))
             p.drawRoundedRect(QRectF(0,0,32,32),7,7)

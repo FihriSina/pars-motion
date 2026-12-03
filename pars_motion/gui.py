@@ -210,7 +210,7 @@ class Window(QMainWindow):
         main=QHBoxLayout(); main.setSpacing(12)
         preview=MotionPreview(key); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description)
         if key=='hover':
-            preview.setMinimumSize(78,68); preview.setMaximumSize(16777215,68)
+            preview.setMinimumSize(78,96); preview.setMaximumSize(16777215,96)
             preview.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
         else:
             preview.setFixedSize(78,68); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)

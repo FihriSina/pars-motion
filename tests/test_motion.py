@@ -180,7 +180,7 @@ class PatchTests(unittest.TestCase):
         self.assertIn('source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))',task)
         self.assertIn('fallback: art.isDolphin ? "folder" : "unknown"',task)
         self.assertRegex(task,r'\n\s*Kirigami\.Icon \{\s+id: originalIcon')
-        self.assertIn('visible: !art.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready',task)
+        self.assertIn('visible: !painting.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready',task)
         self.assertNotIn('id: iconBody',task)
     def test_dolphin_full_size_layered_folder(self):
         task=patches.qml('ParsMotionTask.qml').decode()

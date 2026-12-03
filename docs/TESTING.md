@@ -120,11 +120,11 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - [ ] Verify the unchanged native and QML effects on actual Plasma 6.3.6 Wayland after restart/login.
 
 
-## v0.1.16 Dock Wave live validation
+## v0.1.17 Dock Wave live validation
 
-- [ ] Run `bash verify.sh --install-deps` (147 tests; zero skips).
-- [ ] Upgrade v0.1.15 using the same installation method. Run `pars-motion dock-wave on --yes`; verify existing folder and gear artwork preferences, other effects, pinned apps and panel configuration remain intact.
+- [ ] Run `bash verify.sh --install-deps` (149 tests; zero skips).
+- [ ] Upgrade v0.1.16 using the same installation method. Run `pars-motion dock-wave on --yes`; verify existing folder and gear artwork preferences, other effects, pinned apps and panel configuration remain intact.
 - [ ] Test single horizontal icon-only panel: slow/fast pointer movement, first/last icon, click/drag/context menu, tooltips, group popups, leaving the panel and rapid re-entry. Confirm no QML warnings and no wrong click targets.
-- [ ] Verify smaller panel height and 100%/fractional display scale; zoom should shrink to fit. No drawing outside fixed slots. Check artwork of Dolphin, Konsole and all four gears, with and without Dock Wave.
+- [ ] Verify smaller panel height and 100%/fractional display scale; idle icons must retain their previous size. Hover should enlarge the artwork beyond the panel, preserve proportions and keep the native panel height. Verify no duplicate or misplaced surface. Check artwork of Dolphin, Konsole and all four gears, with and without Dock Wave.
 - [ ] Test top panel, vertical/multi-row and global reduced-motion settings; normal artwork should remain in unsupported configurations. Verify icon state after logout/login.
-- [ ] Turn Dock Wave off and on without touching other features; undo the last transaction and check existing settings remain intact.
+- [ ] Verify click-through outside the panel, no focus stealing or wrong activation, and inspect `journalctl --user -u plasma-plasmashell.service -b --no-pager | grep -E "PARS_MOTION|ParsMotion"`. Turn Dock Wave off and on without touching other features; undo the last transaction and check existing settings remain intact.

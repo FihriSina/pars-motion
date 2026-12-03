@@ -39,3 +39,7 @@ Candidate only: core tests passed, Qt test execution and real Plasma validation 
 ## v0.1.16 release status
 
 129 core tests and 20,000 JavaScript geometry cases passed. Run all 147 tests (including 18 GUI tests) and the real desktop checklist before promoting beyond experimental. Dock Wave adapts to fixed native panel cells rather than expanding the panel outside its surface.
+
+## v0.1.17 release status
+
+Experimental overflow implementation, not a stable release. 131 core tests passed; run 18 GUI tests and the live Wayland checklist. Idle icon size is preserved, overlay uses Plasma 6.3.6 tooltip-role dialog and Qt transparent input. Native click regions stay fixed.

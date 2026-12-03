@@ -21,13 +21,20 @@ Item {
     readonly property real terminalProgress: terminal ? motionState.terminalProgress : 0
     readonly property real settingsProgress: settings ? motionState.settingsProgress : 0
 
-    // The existing Task.qml icon is a child of iconBox, itself a child of Task.
-    // Discover the root on older installed patches too (refresh-icons is enough).
+    // Native task and native click region never change size.
     readonly property Item nativeTask: parent && parent.parent && parent.parent.tasksRoot
                                       ? parent.parent : null
+    property var registeredState: null
+    property bool waveCloneReady: false
     function attachWaveRoot() {
+        if (registeredState && (registeredState !== motionState || !inPanel || !nativeTask)) {
+            registeredState.unregisterWaveArt(art)
+            registeredState = null
+        }
         if (inPanel && nativeTask && motionState) {
             motionState.registerWaveRoot(nativeTask.tasksRoot)
+            motionState.registerWaveArt(art)
+            registeredState = motionState
             motionState.noteNativeHover(nativeTask, hovered)
         }
     }
@@ -35,37 +42,23 @@ Item {
     onMotionStateChanged: attachWaveRoot()
     onInPanelChanged: attachWaveRoot()
     onHoveredChanged: if (inPanel && nativeTask && motionState) motionState.noteNativeHover(nativeTask, hovered)
+    onPressedChanged: if (pressed && registeredState) registeredState.cancelWave()
     Component.onCompleted: attachWaveRoot()
-    readonly property bool waveHere: hoverEffect && !!nativeTask && !!motionState
-                                     && motionState.waveEligible
-                                     && nativeTask.parent === motionState.waveContainer
-    readonly property real waveDistance: waveHere
-        ? (nativeTask.x + nativeTask.width / 2 - motionState.waveX) / Math.max(1, nativeTask.width)
-        : 0
-    property real waveWeight: waveHere && motionState.waveActive ? motionState.waveWeight(waveDistance) : 0
-    property real wavePush: waveHere && motionState.waveActive ? motionState.wavePush(waveDistance) : 0
-    Behavior on waveWeight { NumberAnimation { duration: art.motionState ? art.motionState.duration(140) : 0; easing.type: Easing.OutCubic } }
-    Behavior on wavePush { NumberAnimation { duration: art.motionState ? art.motionState.duration(140) : 0; easing.type: Easing.OutCubic } }
-    readonly property var wave: waveHere && parent
-        ? motionState.waveGeometry(nativeTask.width, nativeTask.height, width, height,
-                                  parent.x + x + width / 2, parent.y + y + height / 2,
-                                  terminal ? 1.12 : 1, waveWeight, wavePush)
-        : ({scale: 1, dx: 0, dy: 0})
+    Component.onDestruction: if (registeredState) registeredState.unregisterWaveArt(art)
 
-    // A prepared Dolphin uses the full-size layered folder, not a badge.
-    // Use a known folder icon while its Canvas initializes.
-    readonly property bool folderDrawn: folder && folderLoader.status === Loader.Ready
-                                         && !!folderLoader.item && folderLoader.item.ready
-    // Translation and uniform scaling are separated to avoid distorted gears.
-    // A fixed slot stays clickable even while its artwork changes size.
-    Item {
+    // The same live artwork is instantiated in the native panel and in the
+    // click-through overflow window. No screenshots, distorted axes or idle zoom.
+    Loader {
+        id: nativeArtwork
         anchors.fill: parent
-        transform: Translate { x: art.wave.dx; y: art.wave.dy }
+        sourceComponent: art.waveArtwork
+        opacity: art.waveCloneReady && !art.pressed ? 0 : 1
+    }
+    readonly property Component waveArtwork: Component {
         Item {
-            id: artwork
-            anchors.fill: parent
-            scale: art.wave.scale
-            transformOrigin: Item.Center
+            id: painting
+            readonly property bool folderDrawn: art.folder && folderLoader.status === Loader.Ready
+                                                 && !!folderLoader.item && folderLoader.item.ready
             Kirigami.Icon {
                 id: originalIcon
                 anchors.fill: parent
@@ -73,7 +66,7 @@ Item {
                 source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))
                 fallback: art.isDolphin ? "folder" : "unknown"
                 active: art.highlighted
-                visible: !art.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready)
+                visible: !painting.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready)
                 scale: art.terminal ? 1.12 : 1
                 transformOrigin: Item.Center
                 transform: Translate {

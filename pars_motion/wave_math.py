@@ -1,13 +1,8 @@
-"""Reference geometry for the bounded Dock Wave preview and regression tests.
-
-The same equations run in ParsMotionState.qml in the actual Plasma panel.
-No KDE access is required to exercise the geometry.
-"""
+"""Reference geometry for the overflow Dock Wave and its Qt preview."""
 import math
 
 ZOOM = 1.7
 RADIUS = 3
-MIN_IDLE = 24
 
 
 def weight(distance):
@@ -19,16 +14,39 @@ def push(distance):
     return 0.0 if abs(distance) >= RADIUS else math.sin(math.pi * distance / RADIUS) * weight(distance)
 
 
-def geometry(cw, ch, aw, ah, cx, cy, extra, amount, displacement):
-    if min(cw, ch, aw, ah) <= 0:
-        return {'scale': 1, 'dx': 0, 'dy': 0}
-    pad = min(3, min(cw, ch) * .10)
-    ew, eh = aw * extra, ah * extra + (4 if extra > 1 else 0)
-    cap = min((cw - 2 * pad) / ew, (ch - 2 * pad) / eh)
-    rest = min(1, cap, max(min(1, MIN_IDLE / min(aw, ah)), cap / ZOOM))
-    peak = min(cap, rest * ZOOM)
-    scale = rest + (peak - rest) * max(0, min(1, amount))
-    slack = max(0, cw - 2 * pad - ew * scale)
-    center_x = cw / 2 + slack * .40 * max(-1, min(1, displacement))
-    center_y = ch - pad - eh * scale / 2
-    return {'scale': scale, 'dx': center_x - cx, 'dy': center_y - cy}
+def positions(items, focus, strength, left, right):
+    """Sorted native centres, widths and pitches -> scale and expanded centres.
+
+    At zero strength, return the original geometry exactly. Only active
+    magnification consumes additional space; use original gaps first.
+    """
+    if not items:
+        return []
+    n = len(items)
+    amount = max(0, min(1, strength))
+    for attempt in range(13):
+        scales, centers, half = [], [], []
+        for i, a in enumerate(items):
+            sc = 1 + .7 * amount * weight((a['cx']-focus)/max(1, a['pitch']))
+            scales.append(sc)
+            half.append(a['w']*a['extra']*sc/2)
+            if i == 0:
+                centers.append(a['cx'])
+            else:
+                b = items[i-1]
+                natural = a['cx']-b['cx']
+                need = natural + max(0, half[i]+half[i-1]+2-max(natural, (a['w']*a['extra']+b['w']*b['extra'])/2+2))
+                centers.append(centers[i-1]+need)
+        if centers[-1]+half[-1]-centers[0]+half[0] <= right-left+.001:
+            break
+        amount = 0 if attempt == 11 else amount*.75
+    if amount <= 0:
+        return [{'scale': 1, 'cx': a['cx']} for a in items]
+    k = 0
+    while k+1 < n and items[k+1]['cx'] < focus:
+        k += 1
+    j = min(n-1, k+1)
+    f = 0 if j == k else max(0,min(1,(focus-items[k]['cx'])/max(1,items[j]['cx']-items[k]['cx'])))
+    shift = (items[k]['cx']+(items[j]['cx']-items[k]['cx'])*f)-(centers[k]+(centers[j]-centers[k])*f)
+    shift = max(left+half[0]-centers[0], min(right-half[-1]-centers[-1],shift))
+    return [{'scale': scales[i], 'cx': centers[i]+shift} for i in range(n)]

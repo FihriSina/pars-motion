@@ -22,41 +22,66 @@ class WaveTests(unittest.TestCase):
             self.assertAlmostEqual(wave_math.push(d),-wave_math.push(-d))
             self.assertLessEqual(wave_math.weight(d+.01),wave_math.weight(d)+1e-12)
 
+    @staticmethod
+    def items(n=7,pitch=44,width=36,offset=200,extra=1):
+        return [dict(cx=offset+i*pitch,w=width,pitch=pitch,extra=extra if i==2 else 1) for i in range(n)]
+
     def test_peak_and_readability(self):
-        def g(ch,aw,a):return wave_math.geometry(ch,ch,aw,aw,ch/2,ch/2,1,a,0)
-        # With enough reserved panel space, the ratio is exactly 1.70.
-        idle,peak=g(54,36,0),g(54,36,1)
-        self.assertAlmostEqual(peak['scale']/idle['scale'],1.7)
-        self.assertGreaterEqual(idle['scale']*36,24)
-        # Narrow panels reduce the amount instead of overflowing or hiding icons.
-        idle,peak=g(32,26,0),g(32,26,1)
-        self.assertGreaterEqual(idle['scale']*26,24)
-        self.assertLess(peak['scale']/idle['scale'],1.7)
-        self.assertGreaterEqual(peak['scale'],idle['scale'])
+        items=self.items()
+        focus=items[3]['cx']
+        idle=wave_math.positions(items,focus,0,0,900)
+        peak=wave_math.positions(items,focus,1,0,900)
+        self.assertEqual(idle,[dict(scale=1,cx=a['cx']) for a in items])
+        self.assertAlmostEqual(peak[3]['scale'],1.7)
+        self.assertAlmostEqual(peak[2]['scale'],1.525)
+        self.assertAlmostEqual(peak[1]['scale'],1.175)
+        self.assertAlmostEqual(peak[3]['cx'],focus)
+        self.assertGreater(36*peak[3]['scale'],44) # actually extends beyond native panel height
 
     def test_geometry_no_overlap_or_vertical_clipping(self):
-        # Exercise many actual cell aspect ratios, art dimensions, hover points,
-        # terminal's extra 12% artwork, and all intermediate animation weights.
-        for cw in (16,24,32,36,40,48,54,64,96):
-            for ch in (16,24,32,40,48,64,96):
-                for aw in (12, max(1,cw-6), cw):
-                    for ah in (12,max(1,ch-6),ch):
-                        for extra in (1,1.12):
-                            for d in (-3,-2.5,-2,-1.5,-1,-.5,0,.5,1,1.5,2,2.5,3):
-                                for strength in (0,.25,.5,.75,1):
-                                    g=wave_math.geometry(cw,ch,aw,ah,cw/2,ch/2,extra,
-                                                        strength*wave_math.weight(d),strength*wave_math.push(d))
-                                    sc=g['scale'];x=cw/2+g['dx'];y=ch/2+g['dy']
-                                    ew=aw*extra*sc;eh=(ah*extra+(4 if extra>1 else 0))*sc
-                                    pad=min(3,min(cw,ch)*.10)
-                                    self.assertGreater(sc,0)
-                                    self.assertGreaterEqual(x-ew/2+1e-8,pad)
-                                    self.assertLessEqual(x+ew/2,cw-pad+1e-8)
-                                    self.assertGreaterEqual(y-eh/2+1e-8,pad)
-                                    self.assertAlmostEqual(y+eh/2,ch-pad)
+        # Validate expanded centres with every native size and intermediate strength.
+        for pitch in (24,32,40,48,64,96):
+            for width in (pitch*.5,pitch*.75,pitch-3):
+                for extra in (1,1.12):
+                    for strength in (0,.25,.5,.75,1):
+                        items=self.items(7,pitch,width,200,extra)
+                        for f in range(-2,15):
+                            r=wave_math.positions(items,200+f*pitch/2,strength,0,1600)
+                            for i,(a,g) in enumerate(zip(items,r)):
+                                self.assertGreaterEqual(g['scale'],1)
+                                self.assertLessEqual(g['scale'],1.7)
+                                if not strength:self.assertEqual(g,dict(scale=1,cx=a['cx']))
+                                if i:
+                                    b,prior=items[i-1],r[i-1]
+                                    base=(a['w']*a['extra']+b['w']*b['extra'])/2+2
+                                    overlap=max(0,base-(a['cx']-b['cx']))
+                                    required=(a['w']*a['extra']*g['scale']+b['w']*b['extra']*prior['scale'])/2+2-overlap
+                                    self.assertGreaterEqual(g['cx']-prior['cx']+1e-8,required)
 
     def test_geometry_invalid_cells(self):
-        self.assertEqual(wave_math.geometry(0,30,20,20,10,10,1,1,0),{'scale':1,'dx':0,'dy':0})
+        self.assertEqual(wave_math.positions([],0,1,0,900),[])
+        items=self.items(7,40,36,20)
+        idle=wave_math.positions(items,140,0,0,280)
+        self.assertEqual(idle,[dict(scale=1,cx=a['cx']) for a in items])
+        for g in wave_math.positions(items,140,1,0,280):self.assertGreaterEqual(g['scale'],1)
+
+    def test_no_idle_scale_even_on_dense_panel(self):
+        for pitch in (16,24,32,48):
+            items=self.items(10,pitch,pitch-1,pitch/2,1.12)
+            for focus in (0,50,500):
+                self.assertEqual(wave_math.positions(items,focus,0,0,pitch*10),[dict(scale=1,cx=a['cx']) for a in items])
+
+    def test_click_through_overflow_window_and_native_fallback(self):
+        state=patches.qml('ParsMotionState.qml').decode()
+        art=patches.qml('ParsMotionTask.qml').decode()
+        for marker in ('PlasmaCore.Dialog.Tooltip','PlasmaCore.Dialog.NoBackground','Qt.WindowTransparentForInput','Qt.WindowDoesNotAcceptFocus','transformOrigin: motion.waveAbove ? Item.Bottom : Item.Top','waveDialogComponent.createObject(motion)','motion.waveShowing','waveWindow.x=left; waveWindow.y=top'):
+            self.assertIn(marker,state)
+        self.assertIn('opacity: art.waveCloneReady && !art.pressed ? 0 : 1',art)
+        self.assertIn('sourceComponent: art.waveArtwork',art)
+        self.assertIn('sourceComponent: modelData ? modelData.waveArtwork : null',state)
+        self.assertIn('onPressedChanged: if (pressed && registeredState) registeredState.cancelWave()',art)
+        self.assertNotIn('var rest =',state)
+        self.assertNotIn('scale: art.wave.scale',art)
 
     def test_native_passive_observer_and_uniform_visual_transform(self):
         state=patches.qml('ParsMotionState.qml').decode()
@@ -69,9 +94,9 @@ class WaveTests(unittest.TestCase):
         self.assertIn('duration(140) > 0',state)
         self.assertIn('waveFallbackTask.containsMouse',state)
         self.assertIn('motionState.registerWaveRoot(nativeTask.tasksRoot)',art)
-        self.assertIn('nativeTask.parent === motionState.waveContainer',art)
-        self.assertIn('transform: Translate { x: art.wave.dx; y: art.wave.dy }',art)
-        self.assertIn('scale: art.wave.scale',art)
+        self.assertIn('a.nativeTask.parent !== waveContainer',state)
+        self.assertIn('x: placement ? placement.x : 0',state)
+        self.assertIn('scale: placement ? placement.scale : 1',state)
         self.assertNotIn('MouseArea {',art)
         self.assertNotIn('xScale:',art)
         t,m=patches.task_patch(TASK,MAIN,{'hover','folder','settings'})
