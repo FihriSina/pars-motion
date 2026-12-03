@@ -21,6 +21,9 @@ LAUNCHER_STYLES = (
     "bilge-feneri", "anadolu-rozeti", "ozgur-kanat", "acik-kaynak-agi",
     "bilge-sayfalari", "pardus-kalkani", "anadolu-ufku",
 )
+CONTROL_STYLES = ("magnet", "cascade", "orbit", "fold", "aperture", "signal", "reference")
+CONTROL_DEFAULT = "magnet"
+CONTROL_LABELS = dict(zip(CONTROL_STYLES, ("Magnetic Lock", "Precision Cascade", "Orbital Shift", "Kinetic Fold", "Twin Aperture", "Signal Relay", "Switch Slide")))
 GEAR_STYLES = ("classic", "gear", "cogwheel", "settings")
 QML = Path(__file__).parent/'qml'
 

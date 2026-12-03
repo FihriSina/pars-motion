@@ -126,6 +126,24 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
         self.assertFalse(self.w.draft()['launcher_changed'])
 
+    def test_control_style_picker_preview_apply_discard(self):
+        box=self.w.controlStyleBox;preview=self.w.rows['control']['preview']
+        self.assertEqual(box.currentData(),'magnet');self.assertEqual(box.count(),7)
+        for style in patches.CONTROL_STYLES:
+            box.setCurrentIndex(box.findData(style));self.assertEqual(preview.control_style,style)
+            self.assertFalse(preview.grab().isNull())
+        self.assertTrue(self.w.draft()['control_changed']);self.assertFalse(self.w.draft()['launcher_changed'])
+        with patch.object(self.w,'launch') as launch:
+            self.w.apply();launch.assert_called_once_with(['preferences','--control-style','reference'])
+        self.w.discard();self.assertEqual(box.currentData(),'magnet');self.assertFalse(self.w.draft()['control_changed'])
+    def test_control_preview_reverses_midflight(self):
+        preview=self.w.rows['control']['preview'];preview.set_control_style('fold')
+        preview.play();preview.animation.setCurrentTime(200);phase=preview.phase
+        self.assertGreater(phase,0);self.assertLess(phase,1)
+        preview.play();self.assertAlmostEqual(preview.phase,phase,places=4)
+        preview.animation.setCurrentTime(preview.animation.duration());self.assertEqual(preview.phase,0.)
+        self.assertFalse(preview.grab().isNull())
+
     def test_wave_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.waveStyleBox.currentData(),'follow')
         self.w.waveStyleBox.setCurrentIndex(self.w.waveStyleBox.findData('fixed'))

@@ -6,26 +6,122 @@ Item {
     property bool opened: false
     property bool ready: true
     readonly property bool motionEnabled: prefs.featureEnabled("control")
-    property real progress: opened ? 1 : 0
-    ParsMotionPrefs {id:prefs}
+    property real progress: 0
+    property string activeStyle: "magnet"
+    property bool initialized: false
+    readonly property real unit: Math.max(0, Math.min(width, height) / 64)
     readonly property color ink: prefs.colorFor("control", prefs.accent)
-    Behavior on progress {NumberAnimation{duration:prefs.duration(400);easing.type:Easing.InOutCubic}}
+    readonly property color neutralInk: Kirigami.Theme.textColor
+    readonly property color mixedInk: Qt.rgba(neutralInk.r+(ink.r-neutralInk.r)*progress, neutralInk.g+(ink.g-neutralInk.g)*progress, neutralInk.b+(ink.b-neutralInk.b)*progress, 1)
+    readonly property color railInk: Qt.rgba(ink.r,ink.g,ink.b,.16+.28*progress)
+    ParsMotionPrefs { id: prefs; readControlStyle: true }
+    // The timeline runs only in response to a real expanded-state change.
+    // Reverse from the current phase, without resetting the icon or its click area.
+    function baseDuration(style) {
+        switch (style) {
+        case "cascade": return 520
+        case "orbit": return 580
+        case "fold": return 560
+        case "aperture": return 620
+        case "signal": return 600
+        case "reference": return 400
+        default: return 460
+        }
+    }
+    function syncMotion(animate) {
+        if (!initialized) return
+        var target = opened ? 1 : 0
+        var continuing = motion.running
+        motion.stop()
+        if (!continuing || !animate || !visible || !motionEnabled) activeStyle = prefs.controlStyle
+        var duration = Math.round(prefs.duration(baseDuration(activeStyle))*Math.abs(target-progress))
+        if (!animate || !visible || !motionEnabled || duration <= 0) {
+            progress = target
+            activeStyle = prefs.controlStyle
+            return
+        }
+        motion.from = progress
+        motion.to = target
+        motion.duration = duration
+        motion.start()
+    }
+    onOpenedChanged: syncMotion(true)
+    onVisibleChanged: syncMotion(false)
+    onMotionEnabledChanged: syncMotion(false)
+    Component.onCompleted: { initialized=true; syncMotion(false) }
+    Connections {
+        target: prefs
+        function onControlStyleChanged() { if (!motion.running) art.activeStyle=prefs.controlStyle }
+    }
+    NumberAnimation {
+        id: motion
+        target: art; property: "progress"; easing.type: Easing.Linear
+        onFinished: art.activeStyle=prefs.controlStyle
+    }
+    // BEGIN CONTROL GEOMETRY (shared equations with the approved HTML prototype)
+    function clamp(x) { return Math.max(0,Math.min(1,x)) }
+    function cubic(x) { return x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2 }
+    function smooth(x) { x=clamp(x); return x*x*(3-2*x) }
+    function sub(p,a,b) { return clamp((p-a)/(b-a)) }
+    function geometry(style,p,i) {
+        p=clamp(p)
+        var W=44.0832,H=16.2688,C=32,Y=i===0?20.1952:43.8112
+        var dir=i===0?1:-1,t=cubic(p),tilt=0,width=W,height=H,dy=0,scale=1,trace=0,lead=0,tick=0
+        // Exact resting endpoints, even with floating-point sin(pi).
+        var pulse=(p===0 || p===1)?0:Math.sin(Math.PI*p)
+        if (style==="cascade") t=i===0?smooth(sub(p,0,.73)):smooth(sub(p,.27,1))
+        if (style==="magnet") {
+            var q=sub(p,0,.73); t=1-Math.pow(1-q,3)
+            if(p>.73) { var f=sub(p,.73,1); t=1+.10*Math.sin(Math.PI*f)*Math.pow(1-f,1.1) }
+            scale=1-.12*Math.pow(Math.sin(Math.PI*sub(p,0,.40)),2)+.09*Math.sin(Math.PI*sub(p,.63,1))
+            height=H*(1-.11*pulse);tick=.7*Math.sin(Math.PI*sub(p,.70,1))
+        }
+        if(style==="orbit") {t=smooth(p);dy=(i===0?-1:1)*5*Math.sin(Math.PI*t);scale=1-.055*pulse}
+        if(style==="fold") {t=smooth(sub(p,.12,.88));tilt=(i===0?-1:1)*15*Math.pow(pulse,1.05);scale=1-.04*pulse}
+        if(style==="aperture") {width=W-15*pulse;t=smooth(sub(p,.24,.76));height=H*(1-.12*pulse);dy=(i===0?1:-1)*1.8*pulse;scale=1-.11*pulse}
+        if(style==="signal") {var phase=sub(p,i===0?0:.16,i===0?.82:1);t=smooth(sub(phase,.23,.93));lead=smooth(sub(phase,0,.67));trace=.9*Math.sin(Math.PI*phase);tick=.72*Math.sin(Math.PI*sub(phase,.04,.85))}
+        if (p===0 || p===1) {t=p;dy=0;scale=1;trace=0;tick=0}
+        var gap=(width-height)/2,D=(W-H)/2,start=C-dir*D,head=start+dir*2*D*lead
+        return {x:C+dir*gap*(2*t-1),y:Y+dy,tilt:tilt,width:width,height:height,scale:scale,trace:trace,lead:lead,tick:tick,dir:dir,t:t,head:head,start:start}
+    }
+    // END CONTROL GEOMETRY
     Item {
-        anchors.centerIn:parent
-        width:Math.min(parent.width,parent.height)*.82;height:width
+        anchors.centerIn: parent
+        width: art.unit*64; height: width
+        // Fixed two rows of native vector rectangles; no Canvas, layer, shader,
+        // repeating animation timer or per-frame executable calls.
         Repeater {
-            model:2
-            delegate:Rectangle {
+            model: 2
+            delegate: Item {
+                id: row
                 required property int index
-                width:parent.width*.84;height:parent.height*.31;radius:height/2
-                x:parent.width*.08;y:parent.height*(index===0?.12:.57)
-                color:Qt.rgba(art.ink.r,art.ink.g,art.ink.b,.16+.28*art.progress)
-                border.width:Math.max(1,width*.045)
-                border.color:Qt.tint(Kirigami.Theme.textColor,Qt.rgba(art.ink.r,art.ink.g,art.ink.b,art.progress))
+                readonly property real cy: index===0?20.1952:43.8112
+                readonly property var pose: art.geometry(art.activeStyle,art.progress,index)
+                anchors.fill: parent
+                transform: Rotation { origin.x:32*art.unit; origin.y:row.cy*art.unit; angle:row.pose.tilt }
                 Rectangle {
-                    width:parent.height*.75;height:width;radius:width/2;y:(parent.height-height)/2
-                    x:(parent.height-height)/2+(parent.width-parent.height)*(index===0?art.progress:1-art.progress)
-                    color:Qt.tint(Kirigami.Theme.textColor,Qt.rgba(art.ink.r,art.ink.g,art.ink.b,art.progress))
+                    x:(32-row.pose.width/2)*art.unit; y:(row.cy-row.pose.height/2)*art.unit
+                    width:row.pose.width*art.unit; height:row.pose.height*art.unit; radius:height/2
+                    color:art.railInk; border.width:Math.min(height/2,Math.max(1,1.98*art.unit)); border.color:art.mixedInk
+                    antialiasing:true
+                }
+                Rectangle {
+                    visible:row.pose.trace>0.001 && width>0
+                    x:Math.min(row.pose.start,row.pose.head)*art.unit; y:(row.cy-1.15)*art.unit
+                    width:Math.abs(row.pose.head-row.pose.start)*art.unit; height:2.3*art.unit; radius:height/2
+                    color:art.ink; opacity:row.pose.trace; antialiasing:true
+                }
+                Rectangle {
+                    width:12.2016*row.pose.scale*art.unit; height:width; radius:width/2
+                    x:row.pose.x*art.unit-width/2; y:row.pose.y*art.unit-height/2
+                    color:art.mixedInk; antialiasing:true
+                }
+                Rectangle {
+                    visible:row.pose.tick>0.001
+                    width:2.3*art.unit; height:width; radius:width/2
+                    x:(art.activeStyle==="signal"?row.pose.head:32+row.pose.dir*13.9072)*art.unit-width/2
+                    y:row.cy*art.unit-height/2
+                    color:"#d0ad72"; opacity:row.pose.tick; antialiasing:true
                 }
             }
         }

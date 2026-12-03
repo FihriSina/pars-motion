@@ -5,14 +5,14 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap
 from PyQt6.QtWidgets import QWidget
-from . import patches, wave_math
+from . import patches, wave_math, control_math
 
 
 class MotionPreview(QWidget):
     def __init__(self, key, parent=None):
         super().__init__(parent)
         self.key=key; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
-        self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'
+        self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'; self.control_style=patches.CONTROL_DEFAULT; self.control_target=0.
         self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
@@ -172,7 +172,11 @@ class MotionPreview(QWidget):
             self.wave_fade.stop(); self.wave_follow.stop(); self.wave_pointer=None; self.wave_strength=0.
             self.animation.setDuration(1600); self.animation.setEasingCurve(QEasingCurve.Type.Linear)
             self.animation.setStartValue(0.); self.animation.setEndValue(1.); self.animation.start(); return
-        if self.key=='launcher':
+        if self.key=='control':
+            start=self.phase; self.control_target=1.-self.control_target; end=self.control_target
+            self.animation.setEasingCurve(QEasingCurve.Type.Linear)
+            self.animation.setDuration(max(1,round(control_math.DURATIONS[self.control_style]*abs(end-start))))
+        elif self.key=='launcher':
             start,end=self.phase,(0. if self.phase>.5 else 1.)
             self.animation.setDuration(480)
         elif self.key=='clock':
@@ -182,6 +186,11 @@ class MotionPreview(QWidget):
             start,end=self.phase,(0. if self.phase>.5 else 1.)
             self.animation.setDuration(1250 if self.key=='settings' and self.gear_style!='classic' else (380 if end==0 else 480))
         self.animation.setStartValue(start); self.animation.setEndValue(end); self.animation.start()
+
+    def set_control_style(self,key):
+        if key not in patches.CONTROL_STYLES:raise ValueError('Unknown control style')
+        if key==self.control_style:return
+        self.animation.stop(); self.phase=0.; self.control_target=0.; self.control_style=key; self.update()
 
     def set_launcher_style(self,key):
         if key not in patches.LAUNCHER_STYLES:raise ValueError('Unknown launcher style')
@@ -252,8 +261,15 @@ class MotionPreview(QWidget):
                 a=points[(j-1)%len(points)];b=points[(j+1)%len(points)];before=QPointF(.75*v.x()+.25*a.x(),.75*v.y()+.25*a.y());after=QPointF(.75*v.x()+.25*b.x(),.75*v.y()+.25*b.y());g.moveTo(before) if j==0 else g.lineTo(before);g.quadTo(v,after)
             g.closeSubpath();g.addEllipse(QPointF(32,32),11.8,11.8);g.setFillRule(Qt.FillRule.OddEvenFill);gradient=QLinearGradient(32,3.6,32,60.4);gradient.setColorAt(0,QColor('#cbd4d9'));gradient.setColorAt(1,QColor('#8e9da7'));p.setBrush(QBrush(gradient));p.setPen(Qt.PenStyle.NoPen);p.drawPath(g);p.restore();dot(32,32,8.1,QColor('#87959e'));dot(32,32,8.1,col(accent,.55*z));dot(32,32,3.8,'#26343d')
         elif key=='control':
+            neutral=QColor('#c9d3dc'); blend=QColor.fromRgbF(neutral.redF()+(accent.redF()-neutral.redF())*z,neutral.greenF()+(accent.greenF()-neutral.greenF())*z,neutral.blueF()+(accent.blueF()-neutral.blueF())*z)
             for j in range(2):
-                yy=13+j*25;rect(8,yy,48,18,9,col(accent,.24+.25*z));dot(17+30*(z if j==0 else 1-z),yy+9,7,'#c1cbd2')
+                cy=20.1952 if j==0 else 43.8112; g=control_math.geometry(self.control_style,z,j)
+                p.save();p.translate(32,cy);p.rotate(g['tilt']);p.translate(-32,-cy)
+                ww,hh=g['width'],g['height'];p.setPen(QPen(blend,1.98));p.setBrush(col(accent,.16+.28*z));p.drawRoundedRect(QRectF(32-ww/2,cy-hh/2,ww,hh),hh/2,hh/2)
+                if g['trace']>.001 and abs(g['head']-g['start'])>.001:line([(g['start'],cy),(g['head'],cy)],col(accent,g['trace']),2.3)
+                dot(g['x'],g['y'],control_math.K*g['scale'],blend)
+                if g['tick']>.001:dot(g['head'] if self.control_style=='signal' else 32+g['dir']*control_math.D,cy,1.15,col('#d0ad72',g['tick']))
+                p.restore()
         elif key=='wifi':
             p.translate(32,32);p.scale(1.14,1.14);p.translate(-32,-32)
             level=self.wifi/25

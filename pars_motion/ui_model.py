@@ -8,7 +8,7 @@ FEATURES = {
     'settings': ('System Settings', 'Sistem Ayarları', 'Choose one of four centered gear designs that rotate when Settings opens or closes.', 'Ayarlar açılıp kapanırken dönen dört merkezlenmiş dişli tasarımından birini seç.'),
     'hover': ('Dock Wave', 'Dock Wave', 'Normal idle size; smooth neighbouring magnification beyond the horizontal panel, up to 70%. Native click areas stay fixed.', 'Normal simge boyutu korunur. Fareyle panel dışına doğru %70 büyüyen dalga; tıklama alanları sabit kalır.'),
     'launcher': ('Launcher Motion', 'Launcher Motion', 'Morph the native Kickoff or Kicker launcher icon while its menu opens and closes. Choose from 24 designs; the original icon and click area are preserved.', 'KDE uygulama başlatıcısı menüsü açılıp kapanırken özgün simgeyi 24 tasarımdan biriyle dönüştür. Özgün simge ve tıklama alanı korunur.'),
-    'control': ('Control Station', 'Control Station', 'The switches slide when the existing optional Control Station widget opens or closes.', 'Mevcut Control Station aracı açılıp kapanırken kontrol anahtarları kayar. Araç ayrıca kurulu olmalıdır.'),
+    'control': ('Control Station', 'Control Station', 'Choose from six new reversible Control Station icon animations or the original slide. The optional widget must be installed.', 'Control Station açılıp kapanırken altı yeni animasyondan birini veya özgün kayma efektini kullan. Araç ayrıca kurulu olmalıdır.'),
     'wifi': ('Wi-Fi signal', 'Wi-Fi sinyali', 'Four signal levels follow the active wireless connection. Other network states retain the original icon.', 'Dört sinyal kademesi gerçek kablosuz bağlantıyı takip eder. Diğer ağ durumlarında özgün simge korunur.'),
     'sound': ('Volume', 'Ses seviyesi', 'Three waves respond to the output volume. Muting reveals the silent-state icon; wheel and middle-click controls remain.', 'Üç ses dalgası gerçek ses seviyesine göre değişir. Sessiz mod gösterilir; fare tekerleği ve orta tıklama korunur.'),
     'bluetooth': ('Bluetooth', 'Bluetooth', 'The icon gains accent color and two dots when a device connects; the color fades when it disconnects.', 'Cihaz bağlanınca simge renklenir ve iki nokta belirir. Bağlantı kesildiğinde renk geri çekilir.'),
@@ -56,7 +56,7 @@ def changes(info, selected):
     return set(selected)-installed, installed-set(selected), set(selected)&installed
 
 
-def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False, gear_style=None, wave_style=None, launcher_style=None):
+def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False, gear_style=None, wave_style=None, launcher_style=None, control_style=None):
     """Describe pending user choices independently of Qt. A staged toggle isn't active.
 
     Setup still has to be explicitly confirmed; maintenance requests are never
@@ -72,17 +72,18 @@ def draft_state(info, selected, palette, google, *, pin=False, arrange=False, mi
     gear_changed=gear_style is not None and gear_style!=info.get('gear_style','classic')
     wave_changed=wave_style is not None and wave_style!=info.get('wave_style','follow')
     launcher_changed=launcher_style is not None and launcher_style!=info.get('launcher_style','pars-paw')
+    control_changed=control_style is not None and control_style!=info.get('control_style',patches.CONTROL_DEFAULT)
     font_changed=google!=bool(info.get('google'))
     layout=bool((pin and 'settings' in selected) or arrange)
     migration=bool(migrate and info.get('legacy') and selected)
     setup=bool(selected and (not info.get('live') or not selected<=prepared))
     feature_changes=len(selected ^ active)
-    count=feature_changes+int(palette_changed)+int(gear_changed)+int(wave_changed)+int(launcher_changed)+int(font_changed)+int(layout)+int(migration)
-    preferences_only=bool((palette_changed or gear_changed or wave_changed or launcher_changed) and not (feature_changes or font_changed or layout or migration or setup or ((gear_changed or wave_changed or launcher_changed) and info.get('icon_update_available'))))
+    count=feature_changes+int(palette_changed)+int(gear_changed)+int(wave_changed)+int(launcher_changed)+int(control_changed)+int(font_changed)+int(layout)+int(migration)
+    preferences_only=bool((palette_changed or gear_changed or wave_changed or launcher_changed or control_changed) and not (feature_changes or font_changed or layout or migration or setup or ((gear_changed or wave_changed or launcher_changed or control_changed) and info.get('icon_update_available'))))
     return {'selected':selected, 'setup':setup, 'count':count,
-            'dirty':bool(count or setup), 'palette_changed':palette_changed, 'gear_changed':gear_changed, 'wave_changed':wave_changed, 'launcher_changed':launcher_changed,
+            'dirty':bool(count or setup), 'palette_changed':palette_changed, 'gear_changed':gear_changed, 'wave_changed':wave_changed, 'launcher_changed':launcher_changed, 'control_changed':control_changed,
             'font_changed':font_changed, 'layout':layout, 'migration':migration,
-            'preferences_only':preferences_only, 'palette_only':preferences_only and not gear_changed and not wave_changed and not launcher_changed}
+            'preferences_only':preferences_only, 'palette_only':preferences_only and not gear_changed and not wave_changed and not launcher_changed and not control_changed}
 
 
 GALLERY_CATEGORIES = ('all','apps','tray','mouse','clock_section')

@@ -1,10 +1,14 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.45 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.46 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.46 — Control Station icon motion
+
+Six approved Control Station motions, plus the original Switch Slide. Magnetic Lock is the default; saved choices, the custom widget image and click target remain intact. Select and preview in the Control Station card; Apply saves the style independently. Upgrade with `bash upgrade.sh`, which requires the target Qt/QML preflight before changing files. See `docs/VERIFICATION-v0.1.46.txt`.
 
 ## v0.1.45 — Dock Wave optimization
 

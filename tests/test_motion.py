@@ -309,6 +309,65 @@ class TransactionTests(unittest.TestCase):
         plan=self.e.plan(set(patches.FEATURES))
         self.assertEqual(len(plan.changed),35);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
+    def test_control_style_defaults_and_preference_transactions(self):
+        self.assertEqual(self.e.control_style(),'magnet');self.assertFalse(self.e.control_config.exists())
+        self.e.apply_live({'control','hover','launcher'})
+        panel=self.e.panel.read_bytes();runtime=self.e.runtime_value();manifest=self.e.manifest.read_bytes()
+        with patch.object(self.e,'service') as service,patch.object(self.e,'write_target') as write:
+            for style in patches.CONTROL_STYLES[1:]:
+                self.e.apply_preferences(control_style=style)
+                self.assertEqual(self.e.status()['control_style'],style)
+                self.assertEqual(Engine(home=self.e.home,config_dir=self.e.config_dir).control_style(),style)
+                self.assertEqual(self.e.launcher_style(),'pars-paw')
+                self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.panel.read_bytes(),panel)
+            self.e.apply_preferences(control_style='magnet')
+            self.e.undo();self.assertEqual(self.e.control_style(),'reference')
+            service.assert_not_called();write.assert_not_called()
+        self.assertEqual(self.e.panel.read_bytes(),panel)
+    def test_control_style_rollback_and_drift(self):
+        self.e.apply_live({'control','folder'});before=self.e.manifest.read_bytes();runtime=self.e.runtime_value()
+        original=self.e.write_control_preference
+        def fail_once(v):
+            original(v)
+            if v=='fold':raise MotionError('Injected control preference failure')
+        with patch.object(self.e,'write_control_preference',side_effect=fail_once):
+            with self.assertRaisesRegex(MotionError,'Injected control'):self.e.apply_preferences(control_style='fold')
+        self.assertFalse(self.e.control_config.exists());self.assertEqual(self.e.manifest.read_bytes(),before)
+        self.assertEqual(self.e.runtime_value(),runtime);self.assertFalse(self.e.pending.exists())
+        self.e.apply_preferences(control_style='signal');self.e.write_control_preference('orbit')
+        with self.assertRaisesRegex(MotionError,'Control preference changed'):self.e.undo()
+        self.assertEqual(self.e.control_style(),'orbit')
+    def test_control_style_invalid_and_symlink_refused(self):
+        with self.assertRaises(MotionError):self.e.apply_preferences(control_style='invalid')
+        atomic(self.e.control_config,b'[Control]\nStyle=invalid\n')
+        self.assertEqual(self.e.control_style(),'magnet')
+        with self.assertRaises(MotionError):self.e.apply_preferences(control_style='signal')
+        self.e.control_config.unlink();external=self.root/'external-control.rc';external.write_text('keep')
+        self.e.control_config.symlink_to(external)
+        with self.assertRaises(MotionError):self.e.apply_preferences(control_style='signal')
+        self.assertEqual(external.read_text(),'keep')
+    def test_control_refresh_and_optional_widget_preserve_selection(self):
+        self.e.apply_live({'folder','control','hover','launcher'},control_style='fold',launcher_style='pars-iris')
+        self.e.apply_live({'folder','hover','launcher'})
+        key='user/'+patches.CONTROL+'ParsMotionControl.qml'
+        self.assertIn(key,self.e.load()['files']);self.assertNotIn('control',self.e.status()['features'])
+        # Emulate a previously managed v0.1.45 control artwork, not an external edit.
+        import json
+        data=self.e.load();old=b'import QtQuick\nItem { property bool opened: false }\n'
+        atomic(self.e.target(key),old);data['files'][key]['installed_sha']=sha(old);data['version']='0.1.45'
+        atomic(self.e.manifest,json.dumps(data).encode())
+        self.assertTrue(self.e.status()['icon_update_available'])
+        self.e.refresh_icons()
+        self.assertEqual(self.e.control_style(),'fold');self.assertEqual(self.e.launcher_style(),'pars-iris')
+        self.assertNotIn('control',self.e.status()['features']);self.assertEqual(self.e.read_target(key),patches.qml('ParsMotionControl.qml'))
+        self.e.apply_live({'folder','hover','launcher','control'})
+        self.assertEqual(self.e.control_style(),'fold')
+    def test_control_optional_not_implicitly_prepared(self):
+        self.e.apply_live({'folder'})
+        self.assertNotIn('control',self.e.status()['prepared'])
+        self.e.apply_preferences(control_style='signal')
+        self.assertNotIn('control',self.e.status()['prepared']);self.assertEqual(self.e.control_style(),'signal')
+
     def test_gear_style_persists_across_engine_instances(self):
         self.assertEqual(self.e.gear_style(),'classic')
         self.e.apply_live({'settings','folder','clipboard'},google=False)

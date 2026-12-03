@@ -1,8 +1,12 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.45 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.46 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.46 — Control Station simge animasyonları
+
+Altı onaylanan animasyon ve özgün Switch Slide seçeneği eklendi. Magnetic Lock varsayılandır; kayıtlı tercihler, özel widget simgesi ve tıklama alanı korunur. Control Station kartından seçip ön izle ve Uygula ile bağımsız kaydet. `bash upgrade.sh` hedef Qt/QML ön doğrulamasını zorunlu tutar. Rapor: `docs/VERIFICATION-v0.1.46.txt`.
 
 ## v0.1.45 — Panel dalgalanması optimizasyonu
 
