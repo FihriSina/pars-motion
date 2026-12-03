@@ -10,6 +10,7 @@ from .theme_manager import ThemeManager,ThemeError
 from .scroll_cursor import CapsuleController
 from .fast_shake import FastShakeController
 from .bulk import all_effects
+from .wind_shift import WindController, STYLES as WIND_STYLES
 
 
 def features(value):
@@ -40,9 +41,10 @@ def parser():
             a.add_argument('--yes',action='store_true')
             a.add_argument('--palette',choices=list(patches.PALETTES),help='Save the folder palette in the same reversible transaction (requires --live)')
             a.add_argument('--wave-style',choices=patches.WAVE_STYLES,help='Dock indicator style (requires --live)')
-            a.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES,help='Konsole animation design (requires --live)')
             a.add_argument('--gear-style',choices=patches.GEAR_STYLES,help='Save Settings artwork in the same transaction (requires --live)')
             a.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES,help='Launcher Motion design (requires --live)')
+            a.add_argument('--control-style',choices=patches.CONTROL_STYLES,help='Control Station design (requires --live)')
+            a.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES,help='Konsole design (requires --live)')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
@@ -53,18 +55,21 @@ def parser():
     gear=sub.add_parser('gear-style',help='Read or save the Settings icon style');gear.add_argument('value',nargs='?',choices=patches.GEAR_STYLES)
     prefs=sub.add_parser('preferences',help='Save artwork preferences together, with undo');prefs.add_argument('--gear-style',choices=patches.GEAR_STYLES);prefs.add_argument('--palette',choices=list(patches.PALETTES))
     prefs.add_argument('--wave-style',choices=patches.WAVE_STYLES)
-    prefs.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     prefs.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES)
+    prefs.add_argument('--control-style',choices=patches.CONTROL_STYLES)
+    prefs.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     wstyle=sub.add_parser('wave-style',help='Read or save the Dock Wave indicator style');wstyle.add_argument('value',nargs='?',choices=patches.WAVE_STYLES)
-    tstyle=sub.add_parser('terminal-style',help='Read or save the Konsole animation style');tstyle.add_argument('value',nargs='?',choices=patches.TERMINAL_STYLES)
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     capsule=sub.add_parser('capsule',help='Control the native Capsule Scroll effect'); capsule.add_argument('action',choices=['status','on','off','startup-on','startup-off'])
     cap_install=sub.add_parser('install-capsule',help='Compile and install Capsule Scroll without activating it'); cap_install.add_argument('--yes',action='store_true')
     shake=sub.add_parser('shake',help='Control Fast Shake Vector'); shake.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings','trigger-ms']); shake.add_argument('milliseconds',nargs='?',type=int)
     shake_install=sub.add_parser('install-shake',help='Compile the Vector effect and optional private SVG assets'); shake_install.add_argument('--yes',action='store_true')
     shake_upgrade=sub.add_parser('upgrade-shake',help='Build the trigger-duration update and back up the existing user-local library'); shake_upgrade.add_argument('--yes',action='store_true')
+    scroll_upgrade=sub.add_parser('upgrade-cursor-scroll',help='Build and back up the compatible user-local cursor effects together');scroll_upgrade.add_argument('--yes',action='store_true')
     vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
-    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES)
+    wind=sub.add_parser('wind',help='Control the optional desktop swipe wind effect');wind.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings','configure']);wind.add_argument('--style',choices=tuple(WIND_STYLES));wind.add_argument('--color');wind.add_argument('--intensity',type=int)
+    wind_install=sub.add_parser('install-wind',help='Compile and install Wind Shift without activating it');wind_install.add_argument('--yes',action='store_true')
+    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES);allfx.add_argument('--control-style',choices=patches.CONTROL_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     return p
 
@@ -95,10 +100,26 @@ def main(argv=None):
             if confirm(args,'Change only the requested SDDM theme setting? No service restart.'):SddmManager().operation(args.action,args.slug)
         elif args.command=='all-effects':
             if not confirm(args,'Apply all compatible Pars Motion effects? Missing native effects may be compiled; panel changes may require authentication.'):return 0
-            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette,wave_style=args.wave_style,terminal_style=args.terminal_style,launcher_style=args.launcher_style)
+            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette,wave_style=args.wave_style,launcher_style=args.launcher_style,control_style=args.control_style,terminal_style=args.terminal_style)
             if problems:
                 print('Some operations could not be completed:\n'+'\n'.join(problems),file=sys.stderr)
                 return 1
+        elif args.command in ('wind','install-wind'):
+            from dataclasses import asdict
+            controller=WindController(home=engine.home,config_dir=engine.config_dir)
+            if args.command=='install-wind':
+                if confirm(args,'Compile the optional KWin 6.3.6 effect without enabling it?'):controller.install()
+            elif args.action=='settings':print(json.dumps(controller.settings(),indent=2))
+            elif args.action=='configure':
+                values=controller.settings();values.update({k:v for k,v in {'style':args.style,'color':args.color,'intensity':args.intensity}.items() if v is not None});print(json.dumps(controller.save_settings(values),indent=2))
+            else:
+                action=args.action;state=controller.status() if action=='status' else controller.set_loaded(action=='on') if action in ('on','off') else controller.set_startup(action=='startup-on')
+                print(json.dumps(asdict(state),indent=2));
+                if state.error:return 1
+        elif args.command=='upgrade-cursor-scroll':
+            from .cursor_scroll_upgrade import upgrade_cursor_scroll
+            if confirm(args,'Update existing Fast Shake and Capsule Scroll libraries? Both builds are checked before replacement. Log out and back in afterwards.'):
+                upgrade_cursor_scroll(FastShakeController(home=engine.home,config_dir=engine.config_dir), CapsuleController(home=engine.home,config_dir=engine.config_dir))
         elif args.command in ('shake','install-shake','install-shake-vectors','upgrade-shake'):
             from dataclasses import asdict
             controller=FastShakeController(home=engine.home,config_dir=engine.config_dir)
@@ -139,12 +160,9 @@ def main(argv=None):
         elif args.command=='wave-style':
             if args.value is not None:engine.apply_preferences(wave_style=args.value)
             print('Dock Wave indicator:',engine.wave_style())
-        elif args.command=='terminal-style':
-            if args.value is not None:engine.apply_preferences(terminal_style=args.value)
-            print('Konsole style:',engine.terminal_style())
         elif args.command=='preferences':
-            if args.gear_style is None and args.palette is None and args.wave_style is None and args.terminal_style is None and args.launcher_style is None:raise MotionError('Select at least one preference.')
-            print('Completed:',engine.apply_preferences(palette=args.palette,gear_style=args.gear_style,wave_style=args.wave_style,terminal_style=args.terminal_style,launcher_style=args.launcher_style))
+            if args.gear_style is None and args.palette is None and args.wave_style is None and args.launcher_style is None and args.control_style is None and args.terminal_style is None:raise MotionError('Select at least one preference.')
+            print('Completed:',engine.apply_preferences(palette=args.palette,gear_style=args.gear_style,wave_style=args.wave_style,launcher_style=args.launcher_style,control_style=args.control_style,terminal_style=args.terminal_style))
         elif args.command=='palette':
             if args.value:
                 if args.transaction:engine.apply_palette(args.value)
@@ -158,12 +176,12 @@ def main(argv=None):
         elif args.command=='apply':
             show_plan(engine,args)
             if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
-            if (args.palette is not None or args.gear_style is not None or args.wave_style is not None or args.terminal_style is not None or args.launcher_style is not None) and not args.live:raise MotionError('Artwork preferences require --live.')
+            if (args.palette is not None or args.gear_style is not None or args.wave_style is not None or args.launcher_style is not None or args.control_style is not None or args.terminal_style is not None) and not args.live:raise MotionError('Artwork preferences require --live.')
             apply=engine.apply_live if args.live else engine.apply
-            extra={'palette':args.palette,'gear_style':args.gear_style,'wave_style':args.wave_style,'terminal_style':args.terminal_style,'launcher_style':args.launcher_style} if args.live else {}
+            extra={'palette':args.palette,'gear_style':args.gear_style,'wave_style':args.wave_style,'launcher_style':args.launcher_style,'control_style':args.control_style,'terminal_style':args.terminal_style} if args.live else {}
             print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray,**extra))
         elif args.command=='refresh-icons':
-            if not confirm(args,'Update installed Dolphin, Settings, Konsole, Dock Wave, Launcher Motion and clipboard artwork and restart the Plasma panel?'):return 0
+            if not confirm(args,'Update installed Dolphin, Settings, Konsole, Dock Wave, Launcher Motion, Control Station and clipboard artwork and restart the Plasma panel?'):return 0
             print('Completed:',engine.refresh_icons())
         elif args.command=='dock-wave':
             if args.action=='status':

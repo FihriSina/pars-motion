@@ -142,7 +142,13 @@ class WaveTests(unittest.TestCase):
         self.assertIn('if (!art.launcher || !initialized) return',state)
         for kind,role,actual in [('folder','folder','f'),('terminal','terminal','t'),('settings','settings','s')]:
             self.assertIn(f'if (art.{role} && !{kind}Open) {{ {kind}LaunchPending = true; {kind}LaunchTimeout.restart() }}',state)
-            self.assertIn(f'{kind}Progress: {kind}Open || {kind}LaunchPending ? 1 : 0',state)
+            if kind=='terminal':
+                self.assertIn('terminalTargetOpen: terminalOpen || terminalLaunchPending',state)
+                self.assertIn('var target=terminalTargetOpen ? 1 : 0',state)
+                self.assertIn('onTerminalTargetOpenChanged: syncTerminalMotion(true)',state)
+                self.assertIn('Math.abs(target-terminalProgress)',state)
+            else:
+                self.assertIn(f'{kind}Progress: {kind}Open || {kind}LaunchPending ? 1 : 0',state)
             self.assertIn(f'id: {kind}LaunchTimeout; interval: 1800; onTriggered: motion.{kind}LaunchPending = false',state)
             self.assertLess(state.index('folderOpen = f; terminalOpen = t; settingsOpen = s'),state.index(f'if ({actual}) {{ {kind}LaunchPending = false;'))
         press=state.split('function noteWavePress(art, down) {',1)[1].split('function noteActivation(art)',1)[0]

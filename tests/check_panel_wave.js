@@ -32,14 +32,14 @@ let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect
  wake(){},wave:{},launcherSafe:false,launcherArt:{progress:0,opened:false},captureScale:1.7,slowFrames:false,lateFrames:0,healthyFrames:0,lastFrameAt:0,retryAfter:0,captureInFlight:false,captureDeadline:0,captureSerial:0,orphanedReadbacks:0,trayPlacementPending:false,cachedGroups:[],groupScanAt:0,cachedTrayItems:[],trayScanAt:0,lastCopySync:0,lastLayoutAt:0,lastLayoutFocus:-1,lastLayoutStrength:-1,recentStarts:[],get frameInterval(){return this.slowFrames?33:16},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,presentationDirty:true,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
  prefs:{duration:()=>140},Qt:{rect:(x,y,width,height)=>({x,y,width,height}),size:(width,height)=>({width,height}),WindowTransparentForInput:1},
  surfaceComponent:{createObject(){return {flags:1,host:{},get visible(){return ctx.showing}}}},
- replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,skipped:false,replaced:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get liveArtwork(){return !!(this.iconSource||this.customTray)},get ready(){return this.nativeTray|| (this.taskCopy?this.taskCopy.artworkReady:this.liveArtwork||!!this.result)},set imageUrl(url){this._imageUrl=url;if(url)ctx.presentationDirty=true},get imageUrl(){return this._imageUrl||""},destroy(){this.destroyed=true}}}},
+ replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,skipped:false,replaced:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get liveArtwork(){return !!(this.iconSource||this.customTray||this.controlSource)},get ready(){return this.nativeTray|| (this.taskCopy?this.taskCopy.artworkReady:this.liveArtwork||!!this.result)},set imageUrl(url){this._imageUrl=url;if(url)ctx.presentationDirty=true},get imageUrl(){return this._imageUrl||""},destroy(){this.destroyed=true}}}},
  trayMouseBridgeComponent:{createObject(_parent,props){return {...props,destroy(){this.destroyed=true}}}},
  trayTransformComponent:{createObject(_parent,props){return {...props,attachedScale:true,magnification:1,shiftX:0,shiftY:0,destroy(){this.destroyed=true}}}},
  trayHoverComponent:{createObject(item){return {hovered:false,point:{position:{x:0,y:0}},destroy(){this.destroyed=true}}}},
  hiderComponent:{createObject(_parent,props){hides++;return {...props,destroy(){assert.equal(this.sourceItem,null);restored++}}}}
 };
 vm.createContext(ctx);
-const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','nativeRect','isTaskManager','trayItems','allLiveTrayItems','liveTrayGeometry','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','liveIcon','customTrayArtwork','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','sameLayout','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','suspendTaskFallback','start','capture','skipCapture','restoreSlot','finishPresentation','applyPlacements','observeFrame','tick'];
+const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','nativeRect','isTaskManager','trayItems','allLiveTrayItems','liveTrayGeometry','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','liveIcon','customTrayArtwork','controlArtwork','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','sameLayout','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','suspendTaskFallback','start','capture','skipCapture','restoreSlot','finishPresentation','applyPlacements','observeFrame','tick'];
 vm.runInContext(names.map(extract).join('\n'),ctx);
 function tick(ms=16,present=true){now+=ms;ctx.tick();if(present&&ctx.showing){ctx.firstFrameSeen=true;ctx.finishPresentation()}}
 check(ctx.pointerPosition()===null,'idle pointer');
@@ -175,4 +175,28 @@ ctx.launcherArt.opened=false;ctx.launcherArt.progress=0;for(let i=0;i<20;i++)tic
 ctx.stop("");ctx.recentStarts=[];ctx.blockedUntilExit=false;
 for(let i=0;i<3;i++){tick();ctx.stop("")}
 tick();check(!ctx.group&&ctx.blockedUntilExit&&ctx.retryAfter>now,'rapid overlay rebuild loop blocked');
+// A Control Station with native animated art must never enter the capture queue.
+ctx.stop("");ctx.recentStarts=[];ctx.blockedUntilExit=false;ctx.retryAfter=0;ctx.slowFrames=false;
+ctx.launcherSafe=false;ctx.captureInFlight=false;ctx.nextGrab=0;
+const controlArt=item(192,650,44,44,'control-art',{isParsMotionControl:true,waveReplica:false,motionEnabled:true,ready:true,progress:0});
+widget.plasmoid.pluginName='KdeControlStation';widget.children=[controlArt];
+let controlGrabs=0;controlArt.grabToImage=widget.grabToImage=()=>{controlGrabs++;return false};
+nativePointer={x:214,y:672};
+let controlGroup=ctx.groups(screen).find(g=>g.items.some(v=>v.controlSource===controlArt));
+check(!!controlGroup,'marked Control Station detected');
+let controlEntry=controlGroup.items.find(v=>v.controlSource===controlArt);
+check(controlEntry.hit.item===widget&&controlEntry.item===controlArt,'art only replaced, original hit target retained');
+for(let i=0;i<45;i++)tick();
+let cs=ctx.replicas.find(s=>s.controlSource===controlArt);
+check(ctx.presented&&cs&&cs.liveArtwork&&cs.ready&&cs.hider,'live vector replica presented');
+check(controlGrabs===0,'no Control Station GPU capture while hovered');
+ctx.capture(cs,now);check(controlGrabs===0,'direct capture request refused');
+for(let j=0;j<45;j++){controlArt.progress=j/44;tick()}
+check(ctx.replicas.includes(cs)&&controlGrabs===0,'open animation retains same live replica without readback');
+ctx.stop("");check(!cs.hider,'original vector restored on stop');
+controlArt.motionEnabled=false;
+check(!ctx.groups(screen).some(g=>g.items.some(v=>v.controlSource)),'disabled motion preserves native icon route');
+controlArt.motionEnabled=true;controlArt.visible=false;
+check(!ctx.groups(screen).some(g=>g.items.some(v=>v.controlSource)),'custom or hidden icon preserves native route');
+check(qml.includes('mirrorSource: copy.controlSource'),'mirror uses the native phase and colors');
 console.log(`${checks}/${checks} mixed-panel QML JavaScript checks passed (mock renderer, not Qt/Wayland).`);

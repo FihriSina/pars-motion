@@ -348,6 +348,7 @@ public:
     ParsFastShake() : m_mouse(Cursors::self()->mouse())
     {
         qInfo("PARS_FAST_SHAKE_TRIGGER_V1");
+        qInfo("PARS_FAST_SHAKE_SCROLL_HOLD_V1");
         reconfigure(ReconfigureAll);
         m_hold.setSingleShot(true);
         connect(&m_hold, &QTimer::timeout, this, [this] { animateTo(1.0); });
@@ -428,8 +429,24 @@ public:
     }
     void pointerAxis(PointerAxisEvent *e) override
     {
-        // Yield immediately to Capsule Scroll; never draw two replacement cursors.
-        if (e && e->orientation == Qt::Vertical && !qFuzzyIsNull(e->delta)) {
+        if (!e || qFuzzyIsNull(e->delta)) return;
+        if (effects->isScreenLocked() || input()->pointer()->isConstrained()) {
+            stop(); return;
+        }
+        // An enlarged live cursor has priority over Capsule Scroll, on both axes.
+        // Freeze its actual current scale, even during a pending shrink/grow.
+        // Each scroll tick renews the hold; no extra timer or frame loop is needed.
+        if (m_item && m_ownsHide && validCursor()) {
+            m_detector.clear();
+            m_ignoreUntil = e->timestamp + std::chrono::milliseconds(550);
+            m_anim.stop();
+            m_target = m_scale;
+            m_hold.start(std::max(m_holdMs, 550));
+            return;
+        }
+        // At normal size, preserve the existing vertical Capsule Scroll behavior.
+        // Cancel any pending magnification that has not acquired the cursor yet.
+        if (m_item || e->orientation == Qt::Vertical) {
             m_ignoreUntil = e->timestamp + std::chrono::milliseconds(550);
             stop();
         }

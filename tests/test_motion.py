@@ -307,8 +307,99 @@ class TransactionTests(unittest.TestCase):
     def test_dry_run_all_does_not_write(self):
         key='system/'+patches.TASK+'Task.qml';before=self.e.read_target(key)
         plan=self.e.plan(set(patches.FEATURES))
-        self.assertEqual(len(plan.changed),36);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
+        self.assertEqual(len(plan.changed),37);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
+    def test_terminal_styles_persist_and_undo_without_panel_restart(self):
+        self.e.apply_live({'folder','terminal','control'},control_style='signal')
+        self.assertEqual(self.e.terminal_style(),'dock');panel=self.e.panel.read_bytes();runtime=self.e.runtime_value()
+        with patch.object(self.e,'service') as service,patch.object(self.e,'write_target') as write:
+            for style in patches.TERMINAL_STYLES[1:]:
+                self.e.apply_preferences(terminal_style=style)
+                self.assertEqual(self.e.status()['terminal_style'],style)
+                self.assertEqual(self.e.control_style(),'signal')
+                self.assertEqual(Engine(home=self.e.home,config_dir=self.e.config_dir).terminal_style(),style)
+            self.e.apply_preferences(terminal_style='dock');self.e.undo()
+            self.assertEqual(self.e.terminal_style(),'reference');service.assert_not_called();write.assert_not_called()
+        self.assertEqual(self.e.panel.read_bytes(),panel);self.assertEqual(self.e.runtime_value(),runtime)
+    def test_terminal_missing_component_is_added_and_undoable(self):
+        import json
+        self.e.apply_live({'terminal','control','hover'},control_style='fold')
+        key='system/'+patches.TASK+'ParsMotionTerminal.qml'
+        data=self.e.load();data['files'].pop(key);data['version']='0.1.47';self.e.target(key).unlink();atomic(self.e.manifest,json.dumps(data).encode())
+        panel=self.e.panel.read_bytes();runtime=self.e.runtime_value();self.assertTrue(self.e.status()['icon_update_available'])
+        self.e.refresh_icons();self.assertEqual(self.e.read_target(key),patches.qml('ParsMotionTerminal.qml'))
+        self.assertFalse(self.e.status()['icon_update_available']);self.assertEqual(self.e.control_style(),'fold')
+        self.assertEqual(self.e.panel.read_bytes(),panel);self.assertEqual(self.e.runtime_value(),runtime);self.e.undo();self.assertFalse(self.e.target(key).exists())
+    def test_terminal_preference_drift_and_invalid_value(self):
+        with self.assertRaises(MotionError):self.e.apply_preferences(terminal_style='bad')
+        self.e.apply_live({'terminal'});self.e.apply_preferences(terminal_style='fold');self.e.write_terminal_preference('relay')
+        with self.assertRaisesRegex(MotionError,'Terminal preference changed'):self.e.undo()
+        self.assertEqual(self.e.terminal_style(),'relay')
+    def test_terminal_renderer_has_no_per_frame_capture_or_timer(self):
+        source=patches.qml('ParsMotionTerminal.qml').decode()
+        self.assertNotIn('Canvas {',source);self.assertNotIn('Timer {',source);self.assertNotIn('ShaderEffect',source)
+        self.assertIn('readonly property var g: geometry(motionStyle,progress)',source)
+        self.assertIn('ParsMotionTerminal {',patches.qml('ParsMotionTask.qml').decode())
+
+    def test_control_style_defaults_and_preference_transactions(self):
+        self.assertEqual(self.e.control_style(),'magnet');self.assertFalse(self.e.control_config.exists())
+        self.e.apply_live({'control','hover','launcher'})
+        panel=self.e.panel.read_bytes();runtime=self.e.runtime_value();manifest=self.e.manifest.read_bytes()
+        with patch.object(self.e,'service') as service,patch.object(self.e,'write_target') as write:
+            for style in patches.CONTROL_STYLES[1:]:
+                self.e.apply_preferences(control_style=style)
+                self.assertEqual(self.e.status()['control_style'],style)
+                self.assertEqual(Engine(home=self.e.home,config_dir=self.e.config_dir).control_style(),style)
+                self.assertEqual(self.e.launcher_style(),'pars-paw')
+                self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.panel.read_bytes(),panel)
+            self.e.apply_preferences(control_style='magnet')
+            self.e.undo();self.assertEqual(self.e.control_style(),'reference')
+            service.assert_not_called();write.assert_not_called()
+        self.assertEqual(self.e.panel.read_bytes(),panel)
+    def test_control_style_rollback_and_drift(self):
+        self.e.apply_live({'control','folder'});before=self.e.manifest.read_bytes();runtime=self.e.runtime_value()
+        original=self.e.write_control_preference
+        def fail_once(v):
+            original(v)
+            if v=='fold':raise MotionError('Injected control preference failure')
+        with patch.object(self.e,'write_control_preference',side_effect=fail_once):
+            with self.assertRaisesRegex(MotionError,'Injected control'):self.e.apply_preferences(control_style='fold')
+        self.assertFalse(self.e.control_config.exists());self.assertEqual(self.e.manifest.read_bytes(),before)
+        self.assertEqual(self.e.runtime_value(),runtime);self.assertFalse(self.e.pending.exists())
+        self.e.apply_preferences(control_style='signal');self.e.write_control_preference('orbit')
+        with self.assertRaisesRegex(MotionError,'Control preference changed'):self.e.undo()
+        self.assertEqual(self.e.control_style(),'orbit')
+    def test_control_style_invalid_and_symlink_refused(self):
+        with self.assertRaises(MotionError):self.e.apply_preferences(control_style='invalid')
+        atomic(self.e.control_config,b'[Control]\nStyle=invalid\n')
+        self.assertEqual(self.e.control_style(),'magnet')
+        with self.assertRaises(MotionError):self.e.apply_preferences(control_style='signal')
+        self.e.control_config.unlink();external=self.root/'external-control.rc';external.write_text('keep')
+        self.e.control_config.symlink_to(external)
+        with self.assertRaises(MotionError):self.e.apply_preferences(control_style='signal')
+        self.assertEqual(external.read_text(),'keep')
+    def test_control_refresh_and_optional_widget_preserve_selection(self):
+        self.e.apply_live({'folder','control','hover','launcher'},control_style='fold',launcher_style='pars-iris')
+        self.e.apply_live({'folder','hover','launcher'})
+        key='user/'+patches.CONTROL+'ParsMotionControl.qml'
+        self.assertIn(key,self.e.load()['files']);self.assertNotIn('control',self.e.status()['features'])
+        # Emulate a previously managed v0.1.45 control artwork, not an external edit.
+        import json
+        data=self.e.load();old=b'import QtQuick\nItem { property bool opened: false }\n'
+        atomic(self.e.target(key),old);data['files'][key]['installed_sha']=sha(old);data['version']='0.1.45'
+        atomic(self.e.manifest,json.dumps(data).encode())
+        self.assertTrue(self.e.status()['icon_update_available'])
+        self.e.refresh_icons()
+        self.assertEqual(self.e.control_style(),'fold');self.assertEqual(self.e.launcher_style(),'pars-iris')
+        self.assertNotIn('control',self.e.status()['features']);self.assertEqual(self.e.read_target(key),patches.qml('ParsMotionControl.qml'))
+        self.e.apply_live({'folder','hover','launcher','control'})
+        self.assertEqual(self.e.control_style(),'fold')
+    def test_control_optional_not_implicitly_prepared(self):
+        self.e.apply_live({'folder'})
+        self.assertNotIn('control',self.e.status()['prepared'])
+        self.e.apply_preferences(control_style='signal')
+        self.assertNotIn('control',self.e.status()['prepared']);self.assertEqual(self.e.control_style(),'signal')
+
     def test_gear_style_persists_across_engine_instances(self):
         self.assertEqual(self.e.gear_style(),'classic')
         self.e.apply_live({'settings','folder','clipboard'},google=False)
@@ -461,15 +552,6 @@ class TransactionTests(unittest.TestCase):
             self.e.apply_preferences(gear_style='cogwheel')
             self.assertEqual(self.e.gear_style(),'cogwheel');self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.panel.read_bytes(),panel)
             self.e.undo();self.assertFalse(self.e.gear_config.exists());self.assertEqual(self.e.manifest.read_bytes(),before)
-            service.assert_not_called();auth.assert_called_once_with({})
-    def test_terminal_preferences_only_are_undoable_without_restart(self):
-        self.e.apply_live({'terminal','folder'})
-        panel=self.e.panel.read_bytes(); runtime=self.e.runtime_value(); before=self.e.manifest.read_bytes()
-        self.assertFalse(self.e.terminal_config.exists())
-        with patch.object(self.e,'auth') as auth,patch.object(self.e,'service') as service:
-            self.e.apply_preferences(terminal_style='focus')
-            self.assertEqual(self.e.terminal_style(),'focus');self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.panel.read_bytes(),panel)
-            self.e.undo();self.assertFalse(self.e.terminal_config.exists());self.assertEqual(self.e.manifest.read_bytes(),before)
             service.assert_not_called();auth.assert_called_once_with({})
     def test_gear_with_effect_toggle_and_palette_undoes_together(self):
         self.e.apply_live({'folder'});self.e.set_gear_style('gear');value=['auto']

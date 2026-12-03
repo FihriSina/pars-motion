@@ -16,13 +16,13 @@ home=Path.home();data=Path(os.environ.get('XDG_DATA_HOME',str(home/'.local/share
 app=data/'pars-motion/app';bin_dir=home/'.local/bin';desktop=data/'applications';icons=data/'icons/hicolor/scalable/apps'
 for directory in (app.parent,bin_dir,desktop,icons):directory.mkdir(parents=True,exist_ok=True)
 if app.is_symlink():raise SystemExit('Refusing a symlinked app installation path.')
-backup=app.parent/'app.before-0.1.45'
+backup=app.parent/'app.before-0.1.49'
 if backup.is_symlink() or (backup.exists() and not backup.is_dir()):
     raise SystemExit('Unsafe app backup path.')
 if sys.argv[1:]==['--rollback']:
     if not backup.is_dir() or not app.is_dir():raise SystemExit('No previous app installation to restore.')
     current_version=(app/'pars_motion/__init__.py').read_text(encoding='utf-8')
-    if '__version__ = "0.1.45"' not in current_version:raise SystemExit('Current app is not v0.1.45; no changes made.')
+    if '__version__ = "0.1.49"' not in current_version:raise SystemExit('Current app is not v0.1.49; no changes made.')
     with tempfile.TemporaryDirectory(dir=app.parent,prefix='rollback-') as tmp:
         current=Path(tmp)/'current';app.rename(current)
         try:backup.rename(app)

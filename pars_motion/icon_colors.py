@@ -12,6 +12,11 @@ from .engine import atomic
 from .patches import PALETTES
 
 KEYS = ('folder','terminal','settings','launcher','wifi','sound','bluetooth','clipboard','clock','control','hover')
+CONTROL_PALETTES = {**PALETTES, "pars_gold":"#D0AD72", "violet":"#A78BFA"}
+
+def recommended_colors(key):
+    return CONTROL_PALETTES if key in ("control", "terminal") else PALETTES
+
 HEX = re.compile(r'#[0-9a-fA-F]{6}\Z')
 
 class IconColors:
@@ -42,6 +47,15 @@ class IconColors:
             if line.startswith('['): section=line.strip()
             elif section=='[Colors]' and line.startswith('Values='): return self.decode(line[7:])
         return {}
+
+    def save_one(self, key, color, expected):
+        """Save one override only, rejecting concurrent external edits."""
+        if key not in KEYS: raise ValueError("Unknown icon color key.")
+        updated=dict(expected)
+        if color is None: updated.pop(key,None)
+        else: updated[key]=color
+        self.save(updated,expected)
+        return self.read()
 
     def save(self, values, expected=None):
         before=self.read()

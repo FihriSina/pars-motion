@@ -1,10 +1,27 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.45 · Alpha · Plasma **6.3.6**
+## v0.1.49 — Preserve cursor during scroll
+
+Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
+
+
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.48 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.48 — Konsole and centered Wind Shift (experimental)
+
+Six new Konsole vector motions and classic Cursor Reveal; Cursor Dock is the default. The terminal color picker uses seven independent recommendations and custom colors. Upgrade the managed panel artwork, not just the application. The optional Wind Shift KWin plugin must be compiled for KWin 6.3.6 and enabled separately in Desktop effects. It draws only inside a compact central region during horizontal desktop gestures, leaving the native slide untouched. Target Qt/QML preflight is mandatory; native compilation and live performance have not been verified in this build environment.
+
+## v0.1.47 — Control Station live wave and colors
+
+The Control Station artwork is mirrored live during Dock Wave instead of periodically captured. The icon card offers an independent color selector, seven recommended colors, custom RGB/HEX, automatic and reset. Use Apply color to save only that icon; the original animation selection and all other preferences remain intact. Upgrade with `bash upgrade.sh` and authorize the managed panel refresh. Real target Qt/QML preflight remains mandatory. See `docs/VERIFICATION-v0.1.47.txt`.
+
+## v0.1.46 — Control Station icon motion
+
+Six approved Control Station motions, plus the original Switch Slide. Magnetic Lock is the default; saved choices, the custom widget image and click target remain intact. Select and preview in the Control Station card; Apply saves the style independently. Upgrade with `bash upgrade.sh`, which requires the target Qt/QML preflight before changing files. See `docs/VERIFICATION-v0.1.46.txt`.
 
 ## v0.1.45 — Dock Wave optimization
 

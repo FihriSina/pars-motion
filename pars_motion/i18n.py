@@ -201,8 +201,6 @@ MESSAGES.update({
     'theme_restore': ('Restore previous appearance', 'Önceki görünümü geri yükle', 'Vorheriges Erscheinungsbild wiederherstellen', 'Restaurer l’apparence précédente', 'Restaurar apariencia anterior'),
     'theme_restore_help': ('Restore the previous icon, cursor, color, application and GTK appearance settings from the last Pars Motion appearance backup.', 'Son Pars Motion görünüm yedeğindeki simge, imleç, renk, uygulama ve GTK ayarlarını geri yükler.', 'Stellt die vorherigen Symbol-, Cursor-, Farb-, Anwendungs- und GTK-Einstellungen aus der letzten Sicherung wieder her.', 'Restaure les réglages précédents des icônes, du curseur, des couleurs, des applications et de GTK.', 'Restaura los ajustes anteriores de iconos, cursor, color, aplicaciones y GTK desde la última copia de Pars Motion.'),
     'theme_unknown_store': ('The window-decoration page title for KDE Store #2132516 could not be verified here. Its exact link is preserved; install it from KDE Store, then refresh installed themes. Ant-Dark (#1464321) is identified as the Plasma style.', 'KDE Store #2132516 pencere dekorasyonu sayfasının başlığı burada doğrulanamadı. Bağlantı aynen korundu; KDE Store’dan kurduktan sonra kurulu temaları yenile. Ant-Dark (#1464321) Plasma biçemi olarak tanımlandı.', 'Der Titel der Fensterdekoration #2132516 konnte hier nicht geprüft werden. Der Link bleibt erhalten; nach der Installation aktualisieren. Ant-Dark (#1464321) ist als Plasma-Stil identifiziert.', 'Le titre de la décoration #2132516 n’a pas pu être vérifié. Le lien est conservé ; actualisez après installation. Ant-Dark (#1464321) est identifié comme style Plasma.', 'No se pudo verificar el título de la decoración #2132516. Se conserva el enlace; actualiza tras instalar. Ant-Dark (#1464321) está identificado como estilo Plasma.'),
-    'terminal_style': ('Konsole style', 'Konsole stili', 'Konsole-Stil', 'Style Konsole', 'Estilo de Konsole'),
-    'terminal_style_help': ('Applies to the Konsole icon animation. The color still follows the feature color picker.', 'Konsole simgesi animasyonuna uygulanır. Renk yine özellik renk seçicisinden yönetilir.', 'Gilt für die Konsole-Symbolanimation. Die Farbe folgt weiterhin der Farbauswahl der Funktion.', 'S’applique à l’animation de l’icône Konsole. La couleur suit toujours le sélecteur de couleur.', 'Se aplica a la animación del icono de Konsole. El color sigue el selector de color de la función.'),
 })
 
 LAUNCHER_STYLE_LABELS = {
@@ -232,23 +230,14 @@ LAUNCHER_STYLE_LABELS = {
     'anadolu-ufku': ('Anadolu Ufku', 'Anadolu Ufku', 'Anadolu Ufku', 'Anadolu Ufku', 'Anadolu Ufku'),
 }
 
-TERMINAL_STYLE_LABELS = {
-    'dock': ('Cursor Dock', 'Cursor Dock', 'Cursor Dock', 'Cursor Dock', 'Cursor Dock'),
-    'trace': ('Command Trace', 'Command Trace', 'Command Trace', 'Command Trace', 'Command Trace'),
-    'fold': ('Prompt Fold', 'Prompt Fold', 'Prompt Fold', 'Prompt Fold', 'Prompt Fold'),
-    'relay': ('Code Relay', 'Code Relay', 'Code Relay', 'Code Relay', 'Code Relay'),
-    'roll': ('Shell Roll', 'Shell Roll', 'Shell Roll', 'Shell Roll', 'Shell Roll'),
-    'focus': ('Focus Lock', 'Focus Lock', 'Focus Lock', 'Focus Lock', 'Focus Lock'),
-}
-
 FEATURE_TEXT = {
     'folder': (('Dolphin','Dolphin','Dolphin','Dolphin','Dolphin'),('Folder opens and a document rises when the app starts.','Uygulama açılınca klasör kapağı açılır ve belge yükselir.','Beim Start öffnet sich der Ordner und ein Dokument erscheint.','À l’ouverture, le dossier s’ouvre et un document monte.','Al abrir, la carpeta se abre y sube un documento.')),
-    'terminal': (('Konsole','Konsole','Konsole','Konsole','Konsole'),('Choose one of six terminal motions. Cursor Dock is the default.','Altı Konsole hareketinden birini seç. Varsayılan stil Cursor Dock’tur.','Wähle eine von sechs Konsole-Animationen. Cursor Dock ist der Standard.','Choisissez l’un des six mouvements Konsole. Cursor Dock est la valeur par défaut.','Elige uno de seis movimientos para Konsole. Cursor Dock es el predeterminado.')),
+    'terminal': (('Konsole','Konsole','Konsole','Konsole','Konsole'),('Choose one of seven terminal icon motions.','Konsole için altı yeni hareket ve klasik animasyon arasından seçim yap.','Ein Cursor in Akzentfarbe gleitet ins Symbol.','Un curseur à la couleur d’accent apparaît en glissant.','Un cursor del color de acento aparece deslizándose.')),
     'settings': (('System Settings','Sistem Ayarları','Systemeinstellungen','Configuration du système','Preferencias del sistema'),('Choose one of four gear designs. The gear rotates when Settings opens or closes.','Dört dişli tasarımından birini seç. Ayarlar açılıp kapanırken dişli döner.','Wähle einen von vier Zahnradstilen. Das Zahnrad dreht sich beim Öffnen und Schließen.','Choisissez parmi quatre styles. L’engrenage tourne à l’ouverture et à la fermeture.','Elige uno de cuatro diseños. El engranaje gira al abrir y cerrar.')),
     'hover': (('Dock Wave','Dock Wave','Dock Wave','Dock Wave','Dock Wave'),('Normal size at rest; smooth magnification for task icons, panel widgets and visible tray items.','Normal boyut korunur; görev simgeleri, panel bileşenleri ve görünür sistem tepsisi simgeleri dalga şeklinde büyür.','Normale Größe in Ruhe; sanfte Vergrößerung für Aufgaben, Leisten-Miniprogramme und sichtbare Statussymbole.','Taille normale au repos ; agrandissement fluide des tâches, composants du panneau et icônes visibles de la boîte à miniatures.','Tamaño normal en reposo; ampliación fluida de tareas, widgets del panel e iconos visibles de la bandeja.')),
     'launcher': (('Launcher Motion','Launcher Motion','Launcher Motion','Launcher Motion','Launcher Motion'),('Morph the native Kickoff or Kicker launcher icon as its menu opens and closes. Choose from 24 designs.','KDE uygulama başlatıcısı menüsü açılıp kapanırken özgün simgeyi 24 tasarımdan biriyle dönüştür.','Das native Kickoff- oder Kicker-Symbol verwandelt sich beim Öffnen und Schließen des Menüs. 24 Designs stehen zur Wahl.','L’icône native Kickoff ou Kicker se transforme à l’ouverture et à la fermeture du menu. 24 styles au choix.','El icono nativo de Kickoff o Kicker se transforma al abrir y cerrar el menú. Hay 24 diseños.')) ,
 
-    'control': (('Control Station','Control Station','Control Station','Control Station','Control Station'),('Switches slide when this optional widget opens or closes.','İsteğe bağlı bu araç açılıp kapanırken anahtarlar kayar.','Die Schalter gleiten beim Öffnen und Schließen dieses optionalen Widgets.','Les interrupteurs glissent à l’ouverture et à la fermeture de ce composant facultatif.','Los interruptores se deslizan al abrir y cerrar este widget opcional.')),
+    'control': (('Control Station','Control Station','Control Station','Control Station','Control Station'),('Six new reversible icon motions and the original slide. Requires the optional widget.','İsteğe bağlı araç açılıp kapanırken altı yeni animasyon veya özgün kayma efekti.','Die Schalter gleiten beim Öffnen und Schließen dieses optionalen Widgets.','Les interrupteurs glissent à l’ouverture et à la fermeture de ce composant facultatif.','Los interruptores se deslizan al abrir y cerrar este widget opcional.')),
     'wifi': (('Wi-Fi signal','Wi-Fi sinyali','WLAN-Signal','Signal Wi-Fi','Señal Wi-Fi'),('Waves follow the actual wireless signal strength.','Dalgalar gerçek kablosuz sinyal gücünü takip eder.','Wellen folgen der tatsächlichen WLAN-Signalstärke.','Les ondes suivent la puissance réelle du signal Wi-Fi.','Las ondas siguen la intensidad real de la señal Wi-Fi.')),
     'sound': (('Volume','Ses seviyesi','Lautstärke','Volume','Volumen'),('Waves react to volume; muting hides the waves.','Dalgalar ses seviyesine göre değişir, sessizde kaybolur.','Wellen folgen der Lautstärke; stummgeschaltet verschwinden sie.','Les ondes suivent le volume et disparaissent en mode muet.','Las ondas siguen el volumen y desaparecen al silenciar.')),
     'bluetooth': (('Bluetooth','Bluetooth','Bluetooth','Bluetooth','Bluetooth'),('Accent color and dots appear when a device connects.','Cihaz bağlandığında vurgu rengi ve iki nokta belirir.','Bei einer Geräteverbindung erscheinen Akzentfarbe und Punkte.','La couleur d’accent et deux points apparaissent à la connexion.','El color de acento y dos puntos aparecen al conectar un dispositivo.')),
@@ -302,6 +291,10 @@ MESSAGES.update({
     'wave_follow': ('Moving line + shadow','Hareketli çizgi + gölge','Bewegte Linie + Schatten','Ligne mobile + ombre','Línea móvil + sombra'),
     'wave_fixed': ('Fixed line + geometric shadow','Sabit çizgi + bağlantı gölgesi','Feste Linie + geometrischer Schatten','Ligne fixe + ombre géométrique','Línea fija + sombra geométrica'),
     'launcher_style': ('Launcher animation','Başlatıcı animasyonu','Launcher-Animation','Animation du lanceur','Animación del lanzador'),
+    'control_style': ('Control Station animation','Control Station animasyonu','Control-Station-Animation','Animation Control Station','Animación de Control Station'),
+    'terminal_style': ('Konsole animation','Konsole animasyonu','Terminal-Station-Animation','Animation Konsole','Animación de Konsole'),
+    'control_style_tip': ('Choose an icon motion. Preview and save with Apply.','Simge animasyonunu seç. Ön izle ve Uygula ile kaydet.','Animation wählen, ansehen und anwenden.','Choisissez, prévisualisez et appliquez une animation.','Elige, previsualiza y aplica una animación.'),
+    'terminal_style_tip': ('Choose an icon motion. Preview and save with Apply.','Simge animasyonunu seç. Ön izle ve Uygula ile kaydet.','Animation wählen, ansehen und anwenden.','Choisissez, prévisualisez et appliquez une animation.','Elige, previsualiza y aplica una animación.'),
     'launcher_style_tip': ('Choose one of 24 transformations for the native application launcher. Preview first, then save with Apply.','KDE uygulama başlatıcısı için 24 dönüşümden birini seç. Önce ön izle, ardından Uygula ile kaydet.','Wähle eine von 24 Transformationen für den nativen Anwendungsstarter. Erst ansehen, dann mit Anwenden speichern.','Choisissez une des 24 transformations du lanceur natif. Prévisualisez puis enregistrez avec Appliquer.','Elige una de las 24 transformaciones del lanzador nativo. Previsualiza y guarda con Aplicar.'),
     'gear_style': ('Settings icon style','Ayarlar simgesi tasarımı','Symbolstil der Einstellungen','Style de l’icône des paramètres','Estilo del icono de ajustes'),
     'gear_style_tip': ('Choose a design and try it. Save with the main Apply button; the Settings effect must be enabled to see it on the panel.','Tasarımı seç ve dene. Ana Uygula düğmesiyle kaydet; panelde görmek için Ayarlar efekti açık olmalı.','Stil wählen und testen. Mit Anwenden speichern; der Einstellungseffekt muss aktiv sein.','Choisissez et testez un style. Enregistrez avec Appliquer ; activez l’effet Paramètres.','Elige y prueba un estilo. Guarda con Aplicar; activa el efecto Ajustes.'),
@@ -375,12 +368,6 @@ def feature(lang,key):
 
 def launcher_style(lang,key):
     labels=LAUNCHER_STYLE_LABELS.get(key)
-    if labels is None:return key
-    return labels[list(LANGUAGES).index(resolve(lang))]
-
-
-def terminal_style(lang,key):
-    labels=TERMINAL_STYLE_LABELS.get(key)
     if labels is None:return key
     return labels[list(LANGUAGES).index(resolve(lang))]
 
@@ -460,4 +447,22 @@ MESSAGES.update({
  'wallpaper_import_result': ('{added} added · {duplicates} duplicates skipped · {errors} errors','{added} eklendi · {duplicates} yinelenen atlandı · {errors} hata','{added} hinzugefügt · {duplicates} Duplikate übersprungen · {errors} Fehler','{added} ajoutées · {duplicates} doublons ignorés · {errors} erreurs','{added} añadidas · {duplicates} duplicados omitidos · {errors} errores'),
  'wallpaper_invalid_image': ('Cannot read image: {name}','Görsel okunamıyor: {name}','Bild nicht lesbar: {name}','Image illisible : {name}','Imagen ilegible: {name}'),
  'wallpaper_applied': ('Wallpaper settings applied and verified.','Arka plan ayarları uygulandı ve yapılandırma doğrulandı.','Hintergrundeinstellungen angewendet und geprüft.','Réglages du fond appliqués et vérifiés.','Ajustes aplicados y verificados.'),
+})
+
+# Control Station independent palette controls.
+MESSAGES.update({
+    "control_color": ("Control Station icon color", "Control Station simge rengi", "Control Station Symbolfarbe", "Couleur de Control Station", "Color de Control Station"),
+    "terminal_color": ("Konsole icon color", "Konsole simge rengi", "Konsole Symbolfarbe", "Couleur de Konsole", "Color de Konsole"),
+    "control_color_apply": ("Apply color", "Rengi uygula", "Farbe anwenden", "Appliquer la couleur", "Aplicar color"),
+    "terminal_color_apply": ("Apply color", "Rengi uygula", "Farbe anwenden", "Appliquer la couleur", "Aplicar color"),
+    "palette_pars_gold": ("Pars Gold", "Pars Altını", "Pars-Gold", "Or Pars", "Oro Pars"),
+    "palette_violet": ("Soft Violet", "Yumuşak Mor", "Sanftes Violett", "Violet doux", "Violeta suave"),
+})
+
+MESSAGES.update({
+ 'desktop_section': ('Desktop effects','Masaüstü Efektleri','Arbeitsflächeneffekte','Effets de bureau','Efectos de escritorio'),
+ 'wind_description': ('Small anime wind strokes in the center during horizontal desktop swipes.','Yatay masaüstü kaydırmalarında yalnızca ekranın merkezinde küçük anime rüzgâr çizgileri.','Kleine Anime-Windlinien in der Mitte beim horizontalen Desktop-Wechsel.','Petits traits de vent anime au centre pendant les gestes horizontaux.','Pequeñas ráfagas anime en el centro al deslizar entre escritorios.'),
+ 'wind_style': ('Wind style','Rüzgâr tasarımı','Windstil','Style du vent','Estilo de viento'),
+ 'wind_intensity': ('Intensity','Yoğunluk','Intensität','Intensité','Intensidad'),
+ 'wind_install_note': ('Build the optional KWin 6.3.6 Wayland plugin for your account. It stays off until enabled. A new login may be required.','İsteğe bağlı KWin 6.3.6 Wayland eklentisini hesabın için derle. Sen açana kadar kapalı kalır; yeniden oturum açman gerekebilir.','Optionales KWin-6.3.6-Wayland-Plugin bauen. Bleibt bis zur Aktivierung aus. Neue Anmeldung kann nötig sein.','Compiler le module facultatif KWin 6.3.6 Wayland. Il reste désactivé jusqu’à activation. Une reconnexion peut être nécessaire.','Compila el complemento opcional KWin 6.3.6 Wayland. No se activa automáticamente. Puede requerir nueva sesión.'),
 })

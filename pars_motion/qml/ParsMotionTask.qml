@@ -167,12 +167,13 @@ Item {
             ParsMotionBridge {
                 id: bridgeShadow
                 readonly property bool customGear: art.settings && settingsGear.status === Loader.Ready && !!settingsGear.item && settingsGear.item.ready
+                readonly property bool customTerminal: art.terminal && terminalLoader.status === Loader.Ready && !!terminalLoader.item && terminalLoader.item.ready
                 readonly property real square: Math.min(iconContent.width,iconContent.height)
-                readonly property real paintedW: painting.folderDrawn ? square*56/64 : customGear ? square*.89
+                readonly property real paintedW: painting.folderDrawn ? square*56/64 : customGear ? square*.89 : customTerminal ? square*50/64
                     : (originalIcon.paintedWidth>0 ? originalIcon.paintedWidth : square)*(art.terminal?1.12:1)
-                readonly property real paintedH: painting.folderDrawn ? square : customGear ? square*.89
+                readonly property real paintedH: painting.folderDrawn ? square : customGear ? square*.89 : customTerminal ? square*42/64
                     : (originalIcon.paintedHeight>0 ? originalIcon.paintedHeight : square)*(art.terminal?1.12:1)
-                readonly property real terminalOffset: art.terminal ? Math.min(art.height*.035,1.5)-1.2*Math.sin(Math.PI*art.terminalProgress) : 0
+                readonly property real terminalOffset: art.terminal && !customTerminal ? Math.min(art.height*.035,1.5)-1.2*Math.sin(Math.PI*art.terminalProgress) : 0
                 readonly property real edgeDistance: painting.folderDrawn ? square*(art.indicatorAtTop ? .328125 : .375) : paintedH/2
                 // Extend a short distance under the artwork, including its
                 // transparent pixels. The icon covers the overlapping tip.
@@ -205,7 +206,7 @@ Item {
                     source: art.folder ? "folder" : (art.decoration || (art.isDolphin ? "system-file-manager" : ""))
                     fallback: art.isDolphin ? "folder" : "unknown"
                     active: art.highlighted
-                    visible: !painting.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready)
+                    visible: !painting.folderDrawn && (!art.settings || settingsGear.status !== Loader.Ready || !settingsGear.item || !settingsGear.item.ready) && (!terminalLoader.item || !terminalLoader.item.ready)
                     scale: art.terminal ? 1.12 : 1
                     transformOrigin: Item.Center
                     transform: Translate {
@@ -216,24 +217,39 @@ Item {
                 }
 
                 // Match the Konsole overlay to its enlarged icon without wrapping other icons.
-                Loader {
+                Item {
                     anchors.fill: parent
-                    active: art.terminal
+                    visible: art.terminal && (!art.motionState || art.motionState.terminalStyle === "reference")
                     scale: art.terminal ? 1.12 : 1
                     transformOrigin: Item.Center
                     transform: Translate {
                         y: Math.min(art.height * .035, 1.5)
                            - 1.2 * Math.sin(Math.PI * art.terminalProgress)
                     }
-                    sourceComponent: Component {
-                        ParsMotionTerminal {
-                            progress: art.terminalProgress
-                            accent: art.motionState ? art.motionState.terminalColor : Kirigami.Theme.highlightColor
-                            style: art.motionState ? art.motionState.terminalStyle : "dock"
-                        }
+                    Rectangle {
+                        x: parent.width * (.69 + .10 * art.terminalProgress)
+                        y: parent.height * .66
+                        width: Math.max(2, parent.width * .075)
+                        height: Math.max(4, parent.height * .17)
+                        radius: 1.5
+                        color: art.motionState ? art.motionState.terminalColor : Kirigami.Theme.highlightColor
+                        opacity: art.terminalProgress
+                        scale: .45 + .55 * art.terminalProgress
                     }
                 }
 
+                Loader {
+                    id: terminalLoader
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width,parent.height)
+                    height: width
+                    active: art.terminal && !!art.motionState && art.motionState.terminalStyle !== "reference"
+                    sourceComponent: ParsMotionTerminal {
+                        progress: art.terminalProgress
+                        accent: art.motionState.terminalColor
+                        motionStyle: art.motionState.terminalStyle
+                    }
+                }
                 // Restore the original V6/V7 layered folder in both launcher and window states.
                 Loader {
                     id: folderLoader

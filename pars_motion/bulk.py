@@ -3,9 +3,10 @@ from .engine import SUPPORTED, MotionError, atomic
 import json
 from .scroll_cursor import CapsuleController, ScrollCursorError
 from .fast_shake import FastShakeController
+from .wind_shift import WindController
 
 
-def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=None, palette=None, wave_style=None, terminal_style=None, launcher_style=None):
+def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=None, palette=None, wave_style=None, launcher_style=None, control_style=None,terminal_style=None):
     """Apply every supported effect. Missing optional panel widgets are skipped.
 
     Existing native binaries are reused. New libraries are never auto-started
@@ -30,14 +31,15 @@ def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=
         missing=sorted(k for k,v in info.get('available',{}).items() if not v)
         if missing:print('Unavailable optional panel components skipped: '+', '.join(missing),flush=True)
     if (desired!=active or (desired and (not info.get('live') or not desired<=set(info.get('prepared',()))))
-            or (enabled and (info.get('icon_update_available') or gear_style is not None or palette is not None or wave_style is not None or terminal_style is not None or launcher_style is not None))):
+            or (enabled and (info.get('icon_update_available') or gear_style is not None or palette is not None or wave_style is not None or launcher_style is not None or control_style is not None or terminal_style is not None))):
         try:
             prefs={}
             if enabled and gear_style is not None:prefs['gear_style']=gear_style
             if enabled and palette is not None:prefs['palette']=palette
             if enabled and wave_style is not None:prefs['wave_style']=wave_style
-            if enabled and terminal_style is not None:prefs['terminal_style']=terminal_style
             if enabled and launcher_style is not None:prefs['launcher_style']=launcher_style
+            if enabled and control_style is not None:prefs['control_style']=control_style
+            if enabled and terminal_style is not None:prefs['terminal_style']=terminal_style
             engine.apply_live(desired,google=font,migrate=bool(enabled and migrate and info.get('legacy')),**prefs)
             if enabled and 'clock' in desired:font_pref.unlink(missing_ok=True)
             print('Panel effects updated.',flush=True)
@@ -45,6 +47,8 @@ def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=
             problems.append('Panel: '+str(exc))
     if controllers is None:
         controllers=[CapsuleController(home=engine.home,config_dir=engine.config_dir),FastShakeController(home=engine.home,config_dir=engine.config_dir)]
+        if not enabled:controllers.append(WindController(home=engine.home,config_dir=engine.config_dir))
+        else:print("Wind Shift is opt-in: install and enable it separately under Desktop effects.",flush=True)
     for controller in controllers:
         try:
             state=controller.status()

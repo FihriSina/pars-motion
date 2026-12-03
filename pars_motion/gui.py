@@ -28,6 +28,7 @@ from .preview import MotionPreview
 from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
 from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
 from .fast_shake import FastShakeController, SETTINGS
+from .wind_shift import WindController, STYLES as WIND_STYLES, COLORS as WIND_COLORS, DEFAULTS as WIND_DEFAULTS
 from .sounds import SoundManager
 from .sound_page import SoundPage
 from .icon_colors import IconColors, ColorDefaults, folder_color
@@ -38,7 +39,7 @@ from .wallpaper_page import WallpaperPage
 
 
 class Window(QMainWindow):
-    def __init__(self, language=None, engine=None, language_path=None, capsule_controller=None, shake_controller=None):
+    def __init__(self, language=None, engine=None, language_path=None, capsule_controller=None, shake_controller=None, wind_controller=None):
         super().__init__()
         self.engine=engine or Engine()
         self.color_manager=IconColors(self.engine.config_dir)
@@ -50,6 +51,8 @@ class Window(QMainWindow):
         self.capsule_state = CapsuleState()
         self.shake = shake_controller or FastShakeController(home=self.engine.home, config_dir=self.engine.config_dir)
         self.shake_state = CapsuleState()
+        self.wind=wind_controller or WindController(home=self.engine.home,config_dir=self.engine.config_dir)
+        self.wind_state=CapsuleState()
         self.theme_scan={}
         self.themeCombos={}
         self.language_path=Path(language_path) if language_path is not None else i18n.preference_path(getattr(self.engine,'config_dir',None))
@@ -206,6 +209,10 @@ class Window(QMainWindow):
         self.nativeCards={}
         self.build_cursor_card('capsule','Capsule Scroll','mouse_scroll_short')
         self.build_cursor_card('shake','Fast Shake Vector','mouse_shake_short')
+        self.desktopContainer=QWidget(); dv=QVBoxLayout(self.desktopContainer); dv.setContentsMargins(0,0,0,0); dv.setSpacing(8)
+        dv.addWidget(self.label(self.t('desktop_section'),16,True));self.desktopGrid=QGridLayout();dv.addLayout(self.desktopGrid)
+        self.build_cursor_card('wind','Pars Wind Shift','wind_description')
+        self.desktopGrid.addWidget(self.nativeCards['wind']['card'],0,0);v.addWidget(self.desktopContainer)
         # Keep detailed explanations on the relevant card and footer, not in the grid.
         for group,keys in [('apps',ui_model.GROUPS['apps']),('tray',ui_model.GROUPS['tray']),('clock_section',('clock',))]:
             container=QWidget(); col=QVBoxLayout(container); col.setContentsMargins(0,0,0,0); col.setSpacing(8)
@@ -217,7 +224,7 @@ class Window(QMainWindow):
         self.emptySearch=self.label(self.t('empty_search'),13,True); self.emptySearch.hide(); v.addWidget(self.emptySearch); v.addStretch(1)
         jumps=QHBoxLayout(); jumps.setSpacing(8); jumps.addWidget(self.searchBox,1)
         self.sectionBox=QComboBox(); self.sectionBox.setAccessibleName(self.t('category_filter')); self.sectionBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); self.sectionBox.setMinimumContentsLength(15); self.sectionBox.addItem(self.t('all_categories'),'all')
-        for key,label in [('mouse','mouse_section'),('apps','apps'),('tray','tray'),('clock_section','clock_section')]:self.sectionBox.addItem(self.t(label),key)
+        for key,label in [('mouse','mouse_section'),('desktop','desktop_section'),('apps','apps'),('tray','tray'),('clock_section','clock_section')]:self.sectionBox.addItem(self.t(label),key)
         self.sectionBox.currentIndexChanged.connect(self.jump_selected); jumps.addWidget(self.sectionBox); self.quickTools.addLayout(jumps)
         self.animationScroll.viewport().installEventFilter(self)
 
@@ -246,6 +253,8 @@ class Window(QMainWindow):
         main=QHBoxLayout(); main.setSpacing(12)
         preview=MotionPreview(key); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description)
         if key=='launcher':preview.set_launcher_style(self.info.get('launcher_style','pars-paw'))
+        if key=='control':preview.set_control_style(self.info.get('control_style',patches.CONTROL_DEFAULT))
+        if key=='terminal':preview.set_terminal_style(self.info.get('terminal_style',patches.TERMINAL_DEFAULT))
         if key=='hover':
             preview.setMinimumSize(78,96); preview.setMaximumSize(16777215,96)
             preview.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
@@ -267,11 +276,28 @@ class Window(QMainWindow):
             self.launcherStyleBox=QComboBox(); self.launcherStyleBox.setAccessibleName(self.t('launcher_style')); self.launcherStyleBox.setToolTip(self.t('launcher_style_tip'))
             for style in patches.LAUNCHER_STYLES:self.launcherStyleBox.addItem(i18n.launcher_style(self.language,style),style)
             self.launcherStyleBox.currentIndexChanged.connect(self.launcher_changed); c.addWidget(self.launcherStyleBox)
+        if key=='control':
+            c.addWidget(self.label(self.t('control_style'),small=True))
+            self.controlStyleBox=QComboBox(); self.controlStyleBox.setAccessibleName(self.t('control_style')); self.controlStyleBox.setToolTip(self.t('control_style_tip'))
+            for style in patches.CONTROL_STYLES:self.controlStyleBox.addItem(patches.CONTROL_LABELS[style],style)
+            self.controlStyleBox.currentIndexChanged.connect(self.control_changed); c.addWidget(self.controlStyleBox)
+            c.addWidget(self.label(self.t("control_color"),small=True))
+            self.controlColorBox=QComboBox(); self.controlColorBox.setMinimumContentsLength(14); self.controlColorBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            self.controlColorBox.setAccessibleName(self.t("control_color")); self.controlColorBox.setToolTip(self.t("colors_choice_hint"))
+            self.controlColorBox.activated.connect(lambda index:self.colorPage.choose("control",index,self.controlColorBox)); c.addWidget(self.controlColorBox)
+            color_actions=QHBoxLayout(); self.controlColorApply=self.button("control_color_apply",lambda:self.colorPage.apply_one("control")); color_actions.addWidget(self.controlColorApply)
+            self.controlColorReset=self.button("colors_reset_one",lambda:self.colorPage.reset_one("control")); color_actions.addWidget(self.controlColorReset); color_actions.addStretch(1); c.addLayout(color_actions)
         if key=='terminal':
-            c.addWidget(preview)
-            self.terminalStyleBox=QComboBox(); self.terminalStyleBox.setAccessibleName(self.t('terminal_style')); self.terminalStyleBox.setToolTip(self.t('terminal_style_help'))
-            for style in patches.TERMINAL_STYLES:self.terminalStyleBox.addItem(i18n.terminal_style(self.language,style),style)
-            self.terminalStyleBox.currentIndexChanged.connect(lambda _i,b=self.terminalStyleBox,v=preview:v.set_terminal_style(b.currentData() or 'dock')); self.terminalStyleBox.currentIndexChanged.connect(self.selection_changed); c.addWidget(self.terminalStyleBox)
+            c.addWidget(self.label(self.t('terminal_style'),small=True))
+            self.terminalStyleBox=QComboBox(); self.terminalStyleBox.setAccessibleName(self.t('terminal_style')); self.terminalStyleBox.setToolTip(self.t('terminal_style_tip'))
+            for style in patches.TERMINAL_STYLES:self.terminalStyleBox.addItem(patches.TERMINAL_LABELS[style],style)
+            self.terminalStyleBox.currentIndexChanged.connect(self.terminal_changed); c.addWidget(self.terminalStyleBox)
+            c.addWidget(self.label(self.t("terminal_color"),small=True))
+            self.terminalColorBox=QComboBox(); self.terminalColorBox.setMinimumContentsLength(14); self.terminalColorBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            self.terminalColorBox.setAccessibleName(self.t("terminal_color")); self.terminalColorBox.setToolTip(self.t("colors_choice_hint"))
+            self.terminalColorBox.activated.connect(lambda index:self.colorPage.choose("terminal",index,self.terminalColorBox)); c.addWidget(self.terminalColorBox)
+            color_actions=QHBoxLayout(); self.terminalColorApply=self.button("terminal_color_apply",lambda:self.colorPage.apply_one("terminal")); color_actions.addWidget(self.terminalColorApply)
+            self.terminalColorReset=self.button("colors_reset_one",lambda:self.colorPage.reset_one("terminal")); color_actions.addWidget(self.terminalColorReset); color_actions.addStretch(1); c.addLayout(color_actions)
         if key=='hover':
             c.addWidget(preview)
             self.waveStyleBox=QComboBox(); self.waveStyleBox.setAccessibleName(self.t('wave_style')); self.waveStyleBox.setToolTip(self.t('wave_style_tip'))
@@ -306,7 +332,7 @@ class Window(QMainWindow):
         if key=='clock':
             self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google)
             self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus)
-        self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'search':(key+' '+title+' '+description+(' gear cogwheel' if key=='settings' else '')).casefold()}
+        self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'search':(key+' '+title+' '+description+(' gear cogwheel' if key=='settings' else ' '+' '.join(patches.CONTROL_LABELS.values()) if key=='control' else ' '+' '.join(patches.TERMINAL_LABELS.values()) if key=='terminal' else '')).casefold()}
 
     def reflow(self,*_):
         if not hasattr(self,'animationScroll') or not hasattr(self,'emptySearch'):return
@@ -316,9 +342,12 @@ class Window(QMainWindow):
         self._reflow_key=reflow_key
         total=0
         if hasattr(self,'nativeCards'):
-            for n in self.nativeCards.values():self.cursorGrid.removeWidget(n['card'])
-            visible=[n for n in self.nativeCards.values() if ui_model.matches_gallery('mouse',category,n['search'],query)]
-            for n in self.nativeCards.values():n['card'].setVisible(n in visible)
+            mouse=[self.nativeCards[k] for k in ('capsule','shake')]
+            for n in mouse:self.cursorGrid.removeWidget(n['card'])
+            visible=[n for n in mouse if ui_model.matches_gallery('mouse',category,n['search'],query)]
+            for n in mouse:n['card'].setVisible(n in visible)
+            wind=self.nativeCards['wind'];show_wind=ui_model.matches_gallery('desktop',category,wind['search'],query)
+            wind['card'].setVisible(show_wind);self.desktopContainer.setVisible(show_wind);total+=int(show_wind)
             for i,n in enumerate(visible):self.cursorGrid.addWidget(n['card'],i//cursor_columns,i%cursor_columns)
             for i in range(2):self.cursorGrid.setColumnStretch(i,1 if i<cursor_columns else 0)
             self.cursorContainer.setVisible(bool(visible));total+=len(visible)
@@ -562,20 +591,25 @@ class Window(QMainWindow):
         status=self.label('',small=True); col.addWidget(status); main.addLayout(col,1)
         toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title)
         toggle.clicked.connect(lambda value,k=kind:self.toggle_cursor(k,value)); main.addWidget(toggle); c.addLayout(main)
-        startup=QCheckBox(self.t('cursor_startup')); startup.setAccessibleName(title+' · '+self.t('cursor_startup')); startup.setToolTip(self.t('capsule_startup')); startup.clicked.connect(lambda checked,k=kind:self.toggle_cursor_startup(k,checked)); c.addWidget(startup)
+        startup=QCheckBox(self.t('cursor_startup')); startup.setAccessibleName(title+' · '+self.t('cursor_startup')); startup.setToolTip(self.t('wind_install_note' if kind=='wind' else 'capsule_startup')); startup.clicked.connect(lambda checked,k=kind:self.toggle_cursor_startup(k,checked)); c.addWidget(startup)
         row=QHBoxLayout(); row.addStretch(1)
         demo=self.button('try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); row.addWidget(demo)
         install=self.button('cursor_install_short',lambda checked=False,k=kind:self.install_cursor(k),icon='download'); row.addWidget(install)
         settings=None
         if kind=='shake':
             settings=self.button('cursor_settings',self.shake_settings,icon='configure'); row.addWidget(settings)
+        if kind=='wind':
+            settings=self.button('cursor_settings',self.wind_settings,icon='configure');row.addWidget(settings)
+            preview.setFixedSize(112,70)
+            try:preview.set_wind_settings(self.wind.settings())
+            except (ScrollCursorError,OSError,ValueError):pass
         c.addLayout(row)
-        self.nativeCards[kind]={'card':f,'status':status,'toggle':toggle,'startup':startup,'install':install,'settings':settings,'search':(kind+' '+title+' '+description+' '+self.t('mouse_section')).casefold()}
+        self.nativeCards[kind]={'card':f,'status':status,'toggle':toggle,'startup':startup,'install':install,'settings':settings,'search':(kind+' '+title+' '+description+' '+self.t('desktop_section' if kind=='wind' else 'mouse_section')+(' '+ ' '.join(WIND_STYLES.values()) if kind=='wind' else '')).casefold(),'preview':preview}
         # Preserve stable widget names for existing integrations and tests.
         setattr(self,kind+'Status',status); setattr(self,kind+'Toggle',toggle); setattr(self,kind+'Startup',startup); setattr(self,kind+'Install',install)
         self.render_cursor_state(kind)
 
-    def cursor_controller(self,kind):return self.capsule if kind=='capsule' else self.shake
+    def cursor_controller(self,kind):return {'capsule':self.capsule,'shake':self.shake,'wind':self.wind}[kind]
 
     def render_cursor_state(self,kind):
         if kind not in getattr(self,'nativeCards',{}):return
@@ -590,19 +624,19 @@ class Window(QMainWindow):
         toggle.setEnabled(not busy and not st.error and st.compatible and st.available)
         startup=widgets['startup']; startup.setChecked(st.startup); startup.setEnabled(not busy and (st.startup or (not st.error and st.compatible and st.loaded)))
         install=widgets['install']; install.setVisible(st.compatible and not st.available and not st.installed and not st.error); install.setEnabled(not busy)
-        if widgets['settings']:widgets['settings'].setEnabled(not busy and st.compatible and st.installed and not st.error)
+        if widgets['settings']:widgets['settings'].setEnabled(not busy and (kind=='wind' or (st.compatible and st.installed and not st.error)))
 
-    def render_capsule_state(self):self.render_cursor_state('capsule'); self.render_cursor_state('shake')
+    def render_capsule_state(self):self.render_cursor_state('capsule'); self.render_cursor_state('shake'); self.render_cursor_state('wind')
     def refresh_capsule(self,*_):self.refresh_cursors()
     def refresh_cursors(self,*_):
         if self.process is not None:return
-        for kind in ('capsule','shake'):
+        for kind in ('capsule','shake','wind'):
             setattr(self,kind+'_state',self.cursor_controller(kind).status()); self.render_cursor_state(kind)
         self.update_active_count()
 
     def update_active_count(self):
         if not hasattr(self,'activeCount'):return
-        states=(self.capsule_state,self.shake_state)
+        states=(self.capsule_state,self.shake_state,self.wind_state)
         active=len(self.info.get('features',[]))+sum(st.loaded for st in states)
         available=sum(bool(x) for x in self.info.get('available',{}).values())+sum(st.available or st.compatible for st in states)
         self.activeCount.setText(self.t('active_count',active=active,available=available))
@@ -619,8 +653,38 @@ class Window(QMainWindow):
 
     def install_cursor(self,kind):
         if self.process is not None:return
-        if self.ask(self.t('cursor_install_short'),self.t('capsule_install_note' if kind=='capsule' else 'shake_install_note')):
-            self.launch(['install-capsule' if kind=='capsule' else 'install-shake','--yes'],preserve_draft=True)
+        if self.ask(self.t('cursor_install_short'),self.t({'capsule':'capsule_install_note','shake':'shake_install_note','wind':'wind_install_note'}[kind])):
+            self.launch([{'capsule':'install-capsule','shake':'install-shake','wind':'install-wind'}[kind],'--yes'],preserve_draft=True)
+
+    def wind_settings(self):
+        if self.process is not None:return
+        try:values=self.wind.settings()
+        except (ScrollCursorError,OSError,ValueError) as e:self.error(e);return
+        dialog=QDialog(self);dialog.setWindowTitle('Pars Wind Shift');dialog.setMinimumWidth(350)
+        layout=QVBoxLayout(dialog);layout.addWidget(self.label(self.t('wind_description'),small=True));form=QFormLayout()
+        style=QComboBox();color=QComboBox();strength=QSpinBox();strength.setRange(15,100);strength.setSuffix(' %');strength.setValue(values['intensity'])
+        for key,name in WIND_STYLES.items():style.addItem(name,key)
+        style.setCurrentIndex(style.findData(values['style']))
+        for name,hexcolor in WIND_COLORS.items():color.addItem(ColorPage.swatch(hexcolor),name+' · '+hexcolor,hexcolor)
+        if color.findData(values['color'])<0:color.addItem(ColorPage.swatch(values['color']),values['color'],values['color'])
+        color.setCurrentIndex(color.findData(values['color']))
+        def pick():
+            c=QColorDialog.getColor(QColor(color.currentData()),dialog,self.t('theme_choose_color'),QColorDialog.ColorDialogOption.DontUseNativeDialog)
+            if c.isValid():
+                h=c.name().upper()
+                if color.findData(h)<0:color.addItem(ColorPage.swatch(h),h,h)
+                color.setCurrentIndex(color.findData(h))
+        custom=self.button('theme_short_custom',pick);row=QWidget();rl=QHBoxLayout(row);rl.setContentsMargins(0,0,0,0);rl.addWidget(color,1);rl.addWidget(custom)
+        form.addRow(self.t('wind_style'),style);form.addRow(self.t('theme_choose_color'),row);form.addRow(self.t('wind_intensity'),strength);layout.addLayout(form)
+        preview=MotionPreview('wind');preview.setFixedSize(230,130);layout.addWidget(preview,0,Qt.AlignmentFlag.AlignCenter)
+        def selection():return {'style':style.currentData(),'color':color.currentData(),'intensity':strength.value()}
+        def sample(*_):preview.set_wind_settings(selection());preview.play()
+        style.currentIndexChanged.connect(sample);color.currentIndexChanged.connect(sample);strength.valueChanged.connect(sample);preview.set_wind_settings(selection());layout.addWidget(self.button('try',sample))
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel);buttons.button(QDialogButtonBox.StandardButton.Save).setText(self.t('save'));buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.t('cancel'))
+        buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)
+        if dialog.exec()==QDialog.DialogCode.Accepted:
+            try:self.wind.save_settings(selection());self.nativeCards['wind']['preview'].set_wind_settings(selection())
+            except (ScrollCursorError,OSError,ValueError) as e:self.error(e)
 
     def shake_settings(self):
         if self.process is not None:return
@@ -681,6 +745,8 @@ class Window(QMainWindow):
         if enabled and self.draft()['gear_changed']:args+=['--gear-style',self.gearBox.currentData()]
         if enabled and self.draft()['wave_changed']:args+=['--wave-style',self.waveStyleBox.currentData()]
         if enabled and self.draft()['launcher_changed']:args+=['--launcher-style',self.launcherStyleBox.currentData()]
+        if enabled and self.draft()['control_changed']:args+=['--control-style',self.controlStyleBox.currentData()]
+        if enabled and self.draft()['terminal_changed']:args+=['--terminal-style',self.terminalStyleBox.currentData()]
         if enabled and self.draft()['palette_changed']:args+=['--palette',self.paletteBox.currentData()]
         self.launch(args)
 
@@ -724,16 +790,32 @@ class Window(QMainWindow):
         if changed and not self._refreshing and _:preview.play()
         self.selection_changed()
 
+    def control_changed(self,*_):
+        if 'control' not in self.rows or not hasattr(self,'controlStyleBox'):return
+        key=self.controlStyleBox.currentData() or patches.CONTROL_DEFAULT
+        preview=self.rows['control']['preview']; changed=key!=preview.control_style
+        preview.set_control_style(key)
+        if changed and not self._refreshing and _:preview.play()
+        self.selection_changed()
+
+    def terminal_changed(self,*_):
+        if 'terminal' not in self.rows or not hasattr(self,'terminalStyleBox'):return
+        key=self.terminalStyleBox.currentData() or patches.TERMINAL_DEFAULT
+        preview=self.rows['terminal']['preview']; changed=key!=preview.terminal_style
+        preview.set_terminal_style(key)
+        if changed and not self._refreshing and _:preview.play()
+        self.selection_changed()
+
     def palette_changed(self,*_):
         if hasattr(self,'paletteBox') and hasattr(self,'colorPreview') and 'folder' in self.rows:
             key=self.paletteBox.currentData() or 'auto'; self.colorPreview.set_palette(key); self.rows['folder']['preview'].set_palette(key)
         self.selection_changed()
 
     def draft(self):
-        return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData())
+        return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData(),control_style=self.controlStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -747,13 +829,14 @@ class Window(QMainWindow):
         if accent:self.accentBox.setCurrentIndex(self.accentBox.findData(accent))
         self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(draft.get('gear_style',self.info.get('gear_style','classic')))))
         self.waveStyleBox.setCurrentIndex(max(0,self.waveStyleBox.findData(draft.get('wave_style',self.info.get('wave_style','follow')))))
-        self.terminalStyleBox.setCurrentIndex(max(0,self.terminalStyleBox.findData(draft.get('terminal_style',self.info.get('terminal_style','dock')))))
         self.launcherStyleBox.setCurrentIndex(max(0,self.launcherStyleBox.findData(draft.get('launcher_style',self.info.get('launcher_style','pars-paw')))))
+        self.controlStyleBox.setCurrentIndex(max(0,self.controlStyleBox.findData(draft.get('control_style',self.info.get('control_style',patches.CONTROL_DEFAULT)))))
+        self.terminalStyleBox.setCurrentIndex(max(0,self.terminalStyleBox.findData(draft.get('terminal_style',self.info.get('terminal_style',patches.TERMINAL_DEFAULT)))))
         self.soundPage.restore_snapshot(draft.get('sounds'))
         self.colorPage.restore_snapshot(draft.get('colors'))
         if draft.get('tab')==5:self.sddmPage.reload();self.sddmPage.restore_snapshot(draft.get('sddm'))
         self.wallpaperPage.restore_snapshot(draft.get('wallpapers'))
-        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.update_controls()
+        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
         mode=self.languageBox.currentData()
@@ -800,8 +883,15 @@ class Window(QMainWindow):
         if hasattr(self,'customAccentButton'):self.customAccentButton.setEnabled(not busy)
         self.gearBox.setEnabled(not busy)
         self.waveStyleBox.setEnabled(not busy)
-        self.terminalStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('terminal')))
         self.launcherStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('launcher')))
+        self.controlStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('control')))
+        self.terminalStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('terminal')))
+        self.controlColorBox.setEnabled(not busy and self.colorPage.read_ok)
+        self.terminalColorBox.setEnabled(not busy and self.colorPage.read_ok)
+        self.controlColorApply.setEnabled(not busy and self.colorPage.dirty_one("control"))
+        self.terminalColorApply.setEnabled(not busy and self.colorPage.dirty_one("terminal"))
+        self.controlColorReset.setEnabled(not busy and self.colorPage.read_ok and "control" in self.colorPage.values)
+        self.terminalColorReset.setEnabled(not busy and self.colorPage.read_ok and "terminal" in self.colorPage.values)
         for tile in self.gearChoices.values():tile.setEnabled(not busy)
         self.render_capsule_state()
         for page in (self.soundPage,self.colorPage,self.sddmPage,self.wallpaperPage):page.setEnabled(not busy)
@@ -835,11 +925,12 @@ class Window(QMainWindow):
         self.bannerTitle.setToolTip(self.bannerText.text())
 
     def refresh(self,reset=False):
-        self._refreshing=True; previous_gear=self.info.get('gear_style','classic'); previous_wave=self.info.get('wave_style','follow'); previous_terminal=self.info.get('terminal_style','dock'); previous_launcher=self.info.get('launcher_style','pars-paw'); self.info=self.engine.status(); info=self.info
+        self._refreshing=True; previous_gear=self.info.get('gear_style','classic'); previous_wave=self.info.get('wave_style','follow'); previous_launcher=self.info.get('launcher_style','pars-paw'); previous_control=self.info.get('control_style',patches.CONTROL_DEFAULT); previous_terminal=self.info.get('terminal_style',patches.TERMINAL_DEFAULT); self.info=self.engine.status(); info=self.info
         if reset or self.waveStyleBox.currentData()==previous_wave:self.waveStyleBox.setCurrentIndex(max(0,self.waveStyleBox.findData(info.get('wave_style','follow'))))
         if reset or self.gearBox.currentData()==previous_gear:self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(info.get('gear_style','classic'))))
-        if reset or self.terminalStyleBox.currentData()==previous_terminal:self.terminalStyleBox.setCurrentIndex(max(0,self.terminalStyleBox.findData(info.get('terminal_style','dock'))))
         if reset or self.launcherStyleBox.currentData()==previous_launcher:self.launcherStyleBox.setCurrentIndex(max(0,self.launcherStyleBox.findData(info.get('launcher_style','pars-paw'))))
+        if reset or self.controlStyleBox.currentData()==previous_control:self.controlStyleBox.setCurrentIndex(max(0,self.controlStyleBox.findData(info.get('control_style',patches.CONTROL_DEFAULT))))
+        if reset or self.terminalStyleBox.currentData()==previous_terminal:self.terminalStyleBox.setCurrentIndex(max(0,self.terminalStyleBox.findData(info.get('terminal_style',patches.TERMINAL_DEFAULT))))
         if reset:
             defaults=ui_model.initial_selection(info) if info.get('managed') or info.get('legacy') else set()
             for key,b in self.checks.items():b.setChecked(key in defaults)
@@ -849,7 +940,7 @@ class Window(QMainWindow):
         else:
             for key,b in self.checks.items():
                 if not info.get('available',{}).get(key):b.setChecked(False)
-        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.refresh_color_display(); self.refresh_cursors(); self.update_banner()
+        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.refresh_color_display(); self.refresh_cursors(); self.update_banner()
 
     def discard(self):
         self.refresh(True)
@@ -867,8 +958,9 @@ class Window(QMainWindow):
         if self.draft()['palette_changed']:opts+=['--palette',self.paletteBox.currentData()]
         if self.draft()['gear_changed']:opts+=['--gear-style',self.gearBox.currentData()]
         if self.draft()['wave_changed']:opts+=['--wave-style',self.waveStyleBox.currentData()]
-        if self.draft()['terminal_changed']:opts+=['--terminal-style',self.terminalStyleBox.currentData()]
         if self.draft()['launcher_changed']:opts+=['--launcher-style',self.launcherStyleBox.currentData()]
+        if self.draft()['control_changed']:opts+=['--control-style',self.controlStyleBox.currentData()]
+        if self.draft()['terminal_changed']:opts+=['--terminal-style',self.terminalStyleBox.currentData()]
         return opts
 
     def plan_details(self):
@@ -883,9 +975,10 @@ class Window(QMainWindow):
         summary='\n'.join([t('enable_list',items=names(added)),t('disable_list',items=names(removed)),t('keep_list',items=names(retained)),t('file_count',count=len(files)),t('layout_change',value=t('yes' if layout else 'no')),t('auth_need',value=t('may_need' if privileged else 'none_needed')),t('restart_need',value=t('yes' if self._review_needs_confirmation else 'no'))])
         if draft['palette_changed']:summary+='\n'+t('folder_palette')+': '+t('palette_'+self.paletteBox.currentData())
         if draft['wave_changed']:summary+='\n'+t('wave_style')+': '+self.waveStyleBox.currentText()
-        if draft['terminal_changed']:summary+='\n'+t('terminal_style')+': '+self.terminalStyleBox.currentText()
         if draft['gear_changed']:summary+='\n'+t('gear_style')+': '+self.gearBox.currentText()
         if draft['launcher_changed']:summary+='\n'+t('launcher_style')+': '+self.launcherStyleBox.currentText()
+        if draft['control_changed']:summary+='\n'+t('control_style')+': '+self.controlStyleBox.currentText()
+        if draft['terminal_changed']:summary+='\n'+t('terminal_style')+': '+self.terminalStyleBox.currentText()
         details='\n'.join(notes+['']+list(sorted(files)))
         return summary,details
 
@@ -913,8 +1006,9 @@ class Window(QMainWindow):
             opts=['preferences']
             if self.draft()['gear_changed']:opts+=['--gear-style',self.gearBox.currentData()]
             if self.draft()['wave_changed']:opts+=['--wave-style',self.waveStyleBox.currentData()]
-            if self.draft()['terminal_changed']:opts+=['--terminal-style',self.terminalStyleBox.currentData()]
             if self.draft()['launcher_changed']:opts+=['--launcher-style',self.launcherStyleBox.currentData()]
+            if self.draft()['control_changed']:opts+=['--control-style',self.controlStyleBox.currentData()]
+            if self.draft()['terminal_changed']:opts+=['--terminal-style',self.terminalStyleBox.currentData()]
             if self.draft()['palette_changed']:opts+=['--palette',self.paletteBox.currentData()]
             self.launch(opts);return
         self.launch(['apply',*self.args(),'--yes'])

@@ -108,7 +108,7 @@ if not syntax.isError() or not any('expected' in e.description().lower() for e i
 
 controller, integration, baseline, patched = sys.argv[1:]
 task_ui = Path(controller).parent / "pars-motion-task-preflight"
-for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
+for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml"), str(task_ui / "ParsMotionControl.qml"), str(task_ui / "ParsMotionTerminal.qml")):
     component = compile_file(filename)
     if not component.isReady():
         fail(filename, component)
@@ -262,6 +262,86 @@ if launcher_object.property('testResult')!='passed':
 print('QML launcher morph smoke test passed: 24 styles and reversible open/close.',flush=True)
 launcher_object.deleteLater();app.processEvents()
 
+# Actual Control Station component in an isolated offscreen Qt scene. The
+# target widget itself is optional; this probe does not change its files.
+control_fixture = QQmlComponent(engine)
+control_fixture.setData(b"""import QtQuick
+ParsMotionControl {
+    id: nativeArt
+    width: 48; height: 48
+    ParsMotionControl {
+        id: liveCopy
+        x: 48; width: nativeArt.width; height: nativeArt.height
+        waveReplica: true; mirrorSource: nativeArt
+    }
+    property bool mirrorOK: liveCopy.progress === nativeArt.progress
+        && liveCopy.activeStyle === nativeArt.activeStyle
+        && liveCopy.upperPose.x === nativeArt.upperPose.x
+        && liveCopy.lowerPose.y === nativeArt.lowerPose.y
+        && Qt.colorEqual(liveCopy.ink,nativeArt.ink)
+        && Qt.colorEqual(liveCopy.mixedInk,nativeArt.mixedInk)
+    property bool geometryOK: false
+    Component.onCompleted: {
+        var styles=["magnet","cascade","orbit","fold","aperture","signal","reference"]
+        var ok=true
+        for (var k=0;k<styles.length;++k) {
+            for(var i=0;i<2;++i) {
+                var a=geometry(styles[k],0,i), b=geometry(styles[k],1,i)
+                var m=geometry(styles[k],.5,i)
+                ok=ok && Math.abs(a.x+b.x-64)<.001 && a.scale===1 && b.scale===1
+                   && m.width>0 && m.height>0 && isFinite(m.x) && isFinite(m.y)
+            }
+        }
+        geometryOK=ok
+    }
+}""", QUrl.fromLocalFile(str(task_ui / 'ControlProbe.qml')))
+wait_for_compile(control_fixture)
+if not control_fixture.isReady():
+    fail('Control Station fixture', control_fixture)
+control_object=control_fixture.create()
+if control_object is None or not control_object.property('geometryOK'):
+    print('CONTROL STATION QML GEOMETRY FAILED',file=sys.stderr);sys.exit(1)
+def wait_control(target):
+    deadline=time.monotonic()+8
+    while time.monotonic()<deadline:
+        app.processEvents()
+        if not control_object.property('mirrorOK'):
+            print('CONTROL STATION LIVE MIRROR MISMATCH',file=sys.stderr);return False
+        if abs(control_object.property('progress')-target)<.0001:return True
+        time.sleep(.01)
+    return False
+control_object.setProperty('opened',True)
+if not wait_control(1):
+    print('CONTROL STATION QML OPEN FAILED',file=sys.stderr);sys.exit(1)
+control_object.setProperty('opened',False)
+app.processEvents();time.sleep(.04);app.processEvents()
+control_object.setProperty('opened',True)
+if not wait_control(1):
+    print('CONTROL STATION QML REVERSE FAILED',file=sys.stderr);sys.exit(1)
+control_object.setProperty('opened',False)
+if not wait_control(0):
+    print('CONTROL STATION QML CLOSE FAILED',file=sys.stderr);sys.exit(1)
+print('QML Control Station smoke test: seven styles, live mirror, open, reverse, close.',flush=True)
+control_object.deleteLater();app.processEvents()
+
+terminal_fixture=QQmlComponent(engine)
+terminal_fixture.setData(b"""import QtQuick
+ParsMotionTerminal { width:48; height:48 }
+""", QUrl.fromLocalFile(str(task_ui / 'TerminalProbe.qml')))
+wait_for_compile(terminal_fixture)
+if not terminal_fixture.isReady():fail('Konsole fixture',terminal_fixture)
+terminal_object=terminal_fixture.create()
+if terminal_object is None or not terminal_object.property('ready'):
+    print('KONSOLE QML INSTANTIATION FAILED',file=sys.stderr);sys.exit(1)
+for style in ('dock','trace','fold','relay','roll','focus'):
+    terminal_object.setProperty('motionStyle',style)
+    for progress in (0.,.125,.25,.5,.75,1.,.5,0.):
+        terminal_object.setProperty('progress',progress);app.processEvents()
+        if not terminal_object.property('ready') or abs(terminal_object.property('progress')-progress)>.001:
+            print('KONSOLE QML GEOMETRY FAILED',style,progress,file=sys.stderr);sys.exit(1)
+print('QML Konsole smoke test: six vector styles, open and reverse states.',flush=True)
+terminal_object.deleteLater();app.processEvents()
+
 base_component = compile_file(baseline)
 patched_component = compile_file(patched)
 def diagnostics(component):
@@ -353,11 +433,11 @@ def stage_panel_qml(engine, destination):
     pristine.write_text(original, encoding='utf-8')
     integration = ui / 'ParsMotionIntegrationProbe.qml'
     integration.write_text(panel_integration_source(original), encoding='utf-8')
-    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml', 'ParsMotionTray.qml'):
+    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml', 'ParsMotionTray.qml', 'ParsMotionControl.qml'):
         (ui / name).write_bytes(patches.qml(name))
     task_ui = ui / 'pars-motion-task-preflight'
     task_ui.mkdir(exist_ok=True)
-    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml', 'ParsMotionBridge.qml'):
+    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml', 'ParsMotionBridge.qml', 'ParsMotionControl.qml', 'ParsMotionTerminal.qml'):
         (task_ui / name).write_bytes(patches.qml(name))
     return ui / 'ParsMotionPanelWave.qml', integration, pristine, ui / 'main.qml'
 

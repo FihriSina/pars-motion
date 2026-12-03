@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.49 — Scroll-preserved live cursor
+
+- Fast Shake keeps its actual enlarged cursor scale on nonzero scroll events in either direction, including events during the shrink or grow transition. Renew the hold with the configured duration (minimum 550 ms while scrolling); the existing live cursor shape and hotspot remain in use.
+- Capsule Scroll defers when the native cursor is hidden by another effect; normal-size scrolling retains the existing capsule design.
+- Explicit `upgrade-cursor-scroll.sh` builds and checks both installed user-local native libraries before replacement, preserving verified backups, startup preferences and panel configuration. A new login is required.
+- No live KWin ABI or rendering verification in the development environment.
+
+## 0.1.48 — Konsole and centered Wind Shift
+
+- Rebased the terminal collection on the complete 0.1.47 source.
+- Install missing terminal QML atomically with managed task artwork; preserve Control Station.
+- Independent terminal style, recommended colors, custom tint and reversible settings.
+- Experimental, opt-in Wind Shift native effect with three center-only styles.
+- Retain offscreen GUI test cleanup and add terminal preflight.
+
+
+## 0.1.47 — Control Station live wave and colors
+
+- Replace periodic snapshots of the animated Control Station artwork during Dock Wave with an on-demand native vector mirror. Share the original phase, style, geometry and colors; no extra capture, animation timer or preference polling in the mirror. The original hit target, custom widget image, native fallback and existing wave geometry remain unchanged.
+- Defer Control Station appearance reads while a transition runs, and use a fixed vector knob with a scale transform. Keep all seven curves and Magnetic Lock as the default.
+- Add a direct color selector and independent Apply Color/Reset controls to the animation card; synchronize with the Icon Colors page. Preserve five existing recommendations and add Pars Gold and Soft Violet for Control Station only. Explicit colors affect both resting and active artwork; Automatic retains the original neutral-to-accent motion.
+- Install the panel-side mirror dependency transactionally, verify panel readiness v12, and extend the real target preflight to check the live mirror. No actual Qt/KDE frame-rate measurement in the build environment.
+
+## 0.1.46 — Control Station icon motion
+
+- Integrate the six approved icon motions with Magnetic Lock as the default and retain the original Switch Slide as an explicit choice.
+- Match the HTML prototype and Qt widget preview using native QML rectangle geometry. A single reversible timeline runs only on expansion changes; no new animation timer, Canvas or shader. Honor the existing KDE animation duration and per-icon color.
+- Save Control Station style independently in a reversible user preference transaction; preserve all existing selections, layout, and 24 Launcher Motion styles.
+- Extend target preflight to compile the actual Control Station QML and exercise open/reverse/close. Core and JavaScript tests do not substitute for real Qt/KDE rendering.
+
 ## 0.1.45 — Dock Wave focused optimization
 
 - Keep native geometry, 1.7x zoom, both wave styles, easing, live task/tray/launcher art and watchdogs. Cache invariant geometry only for crowded-panel fit retries; the single-pass path remains lightweight.

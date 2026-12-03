@@ -5,15 +5,16 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap
 from PyQt6.QtWidgets import QWidget
-from . import patches, wave_math
+from . import patches, wave_math, control_math
+from .wind_shift import DEFAULTS as WIND_DEFAULTS
 
 
 class MotionPreview(QWidget):
     def __init__(self, key, parent=None):
         super().__init__(parent)
         self.key=key; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
-        self.gear_style='classic'; self.gear_pixmap=None; self.terminal_style='dock'; self.launcher_style='pars-paw'
-        self.setFixedSize(86,74)
+        self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'; self.control_style=patches.CONTROL_DEFAULT; self.control_target=0.; self.terminal_style=patches.TERMINAL_DEFAULT; self.terminal_target=0.
+        self.wind_settings=dict(WIND_DEFAULTS);self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
         self.animation.setDuration(480)
@@ -168,11 +169,22 @@ class MotionPreview(QWidget):
 
     def play(self):
         self.animation.stop()
+        if self.key=='wind':
+            self.animation.setEasingCurve(QEasingCurve.Type.Linear);self.animation.setDuration(720);self.animation.setStartValue(0.);self.animation.setEndValue(1.);self.animation.start();return
         if self.key=='hover':
             self.wave_fade.stop(); self.wave_follow.stop(); self.wave_pointer=None; self.wave_strength=0.
             self.animation.setDuration(1600); self.animation.setEasingCurve(QEasingCurve.Type.Linear)
             self.animation.setStartValue(0.); self.animation.setEndValue(1.); self.animation.start(); return
-        if self.key=='launcher':
+        if self.key=='control':
+            start=self.phase; self.control_target=1.-self.control_target; end=self.control_target
+            self.animation.setEasingCurve(QEasingCurve.Type.Linear)
+            self.animation.setDuration(max(1,round(control_math.DURATIONS[self.control_style]*abs(end-start))))
+        elif self.key=='terminal':
+            start=self.phase;self.terminal_target=1-self.terminal_target;end=self.terminal_target
+            times={'dock':(420,350),'trace':(460,380),'fold':(510,420),'relay':(560,430),'roll':(480,380),'focus':(500,400),'reference':(420,360)}
+            self.animation.setEasingCurve(QEasingCurve.Type.Linear)
+            self.animation.setDuration(max(1,round(times[self.terminal_style][0 if end else 1]*abs(end-start))))
+        elif self.key=='launcher':
             start,end=self.phase,(0. if self.phase>.5 else 1.)
             self.animation.setDuration(480)
         elif self.key=='clock':
@@ -183,15 +195,15 @@ class MotionPreview(QWidget):
             self.animation.setDuration(1250 if self.key=='settings' and self.gear_style!='classic' else (380 if end==0 else 480))
         self.animation.setStartValue(start); self.animation.setEndValue(end); self.animation.start()
 
+    def set_control_style(self,key):
+        if key not in patches.CONTROL_STYLES:raise ValueError('Unknown control style')
+        if key==self.control_style:return
+        self.animation.stop(); self.phase=0.; self.control_target=0.; self.control_style=key; self.update()
+
     def set_launcher_style(self,key):
         if key not in patches.LAUNCHER_STYLES:raise ValueError('Unknown launcher style')
         if key==self.launcher_style:return
         self.animation.stop(); self.phase=0.; self.launcher_style=key; self.update()
-
-    def set_terminal_style(self,key):
-        key=key if key in patches.TERMINAL_STYLES else 'dock'
-        if key==self.terminal_style:return
-        self.animation.stop(); self.phase=0.; self.terminal_style=key; self.update()
 
     def set_gear_style(self,key):
         key=key if key in patches.GEAR_STYLES else 'classic'
@@ -228,32 +240,32 @@ class MotionPreview(QWidget):
             b=[27.,32.,self._mix(27.,18.,s2),self._mix(32.,40.,s2)]
             u=[33.,40.,self._mix(33.,44.,h),40.]
             a_o=self._smooth(self._sub(pval,0.,.14)); b_o=self._smooth(self._sub(pval,.38,.5)); u_o=h
-            normal_o=1-self._smooth(self._sub(pval,0.,.26)); cursor=[42.5,34.2,4.8,6.4,h]
+            normal_o=1-self._smooth(self._sub(pval,0.,.26)); cursor=[43.,30.,5.,12.,0.]
         elif style=='dock':
-            h=self._smooth(self._sub(pval,.08,.83)); u_o=0.; cursor=[self._mix(33.,39.5,h),self._mix(38.25,29.5,h),self._mix(11.,5.,h),self._mix(3.5,12.,h),self._smooth(self._sub(pval,0.,.18))]
+            h=1-(1-self._sub(pval,.08,.83))**3; u_o=0.; w=self._mix(11.,5.,h); ht=self._mix(3.5,12.,h); cursor=[self._mix(38.5,44.5,h)-w/2,self._mix(40.,35.5,h)-ht/2,w,ht,self._smooth(self._sub(pval,0.,.18))]
         elif style=='fold':
             k=6.5*pulse; a=[18.+k,24.+k,27.,32.]; b=[27.,32.,18.+k,40.-k]
             a_o=self._smooth(self._sub(pval,0.,.12)); b_o=self._smooth(self._sub(pval,0.,.12)); normal_o=1-self._smooth(self._sub(pval,0.,.16))
-            h=self._smooth(self._sub(pval,.42,1.)); u=[33.,40.,self._mix(33.,44.,h),40.]; u_o=h; cursor=[42.5,34.2,4.8,6.4,h]
+            h=self._smooth(self._sub(pval,.42,1.)); u=[33.,40.,self._mix(33.,44.,h),40.]; u_o=h; cursor=[43.,30.,5.,12.,0.]
         elif style=='relay':
             h=self._smooth(self._sub(pval,.64,1.)); u_o=0.; cursor=[43.,30.,5.,12.,h]
             for idx in range(3):
                 t=self._sub(pval,.1+idx*.11,.66+idx*.1); marks.append((self._mix(28.,43.,self._smooth(t)),32.+idx*2.5,math.sin(math.pi*t)*.95))
         elif style=='roll':
-            normal_o=1-self._smooth(self._sub(pval,.1,.72)); normal_y=-21*q; fg_y=21*(1-q); a_o=self._smooth(self._sub(pval,.02,.6)); b_o=a_o; u_o=a_o; cursor=[43.,30.,5.,12.,a_o]
+            normal_o=1-self._smooth(self._sub(pval,.1,.72)); normal_y=-21*q; fg_y=21*(1-q); a_o=self._smooth(self._sub(pval,.02,.6)); b_o=a_o; u_o=a_o; cursor=[43.,30.,5.,12.,0.]
         elif style=='focus':
-            frame_o=self._smooth(self._sub(pval,.16,.88)); frame_scale=1+.16*(1-q); cursor=[43.,30.,5.,12.,q]
+            frame_o=self._smooth(self._sub(pval,.16,.88)); frame_scale=1+.16*(1-q); cursor=[43.,30.,5.,12.,0.]
 
-        p.save(); p.translate(0,normal_y); p.setOpacity(normal_o*.9)
+        p.save();p.setClipRect(QRectF(11,15,42,34)); p.translate(0,normal_y); p.setOpacity(normal_o)
         if normal_o>0.001:
-            line([(18,24),(27,32),(18,40)],'#e0e7eb',4)
-            line([(33,40),(44,40)],'#e0e7eb',4)
+            line([(18,24),(27,32),(18,40)],'#c6d3dd',3.5)
+            line([(33,40),(44,40)],'#c6d3dd',3.5)
         p.restore()
 
-        p.save(); p.translate(0,fg_y)
-        if a_o>0.001: line([(a[0],a[1]),(a[2],a[3])], accent, 4)
-        if b_o>0.001: line([(b[0],b[1]),(b[2],b[3])], accent, 4)
-        if u_o>0.001: line([(u[0],u[1]),(u[2],u[3])], accent, 4)
+        p.save();p.setClipRect(QRectF(11,15,42,34)); p.translate(0,fg_y)
+        if a_o>0.001: line([(a[0],a[1]),(a[2],a[3])], col(accent,a_o), 3.5)
+        if b_o>0.001: line([(b[0],b[1]),(b[2],b[3])], col(accent,b_o), 3.5)
+        if u_o>0.001: line([(u[0],u[1]),(u[2],u[3])], col(accent,u_o), 3.5)
         if cursor[4]>0.001: rect(cursor[0],cursor[1],cursor[2],cursor[3],1,col(accent,cursor[4]))
         for x,y,op in marks:
             if op>0.001: rect(x,y,3.1,1.9,.8,col(accent,op))
@@ -261,15 +273,38 @@ class MotionPreview(QWidget):
 
         if frame_o>0.001:
             p.save(); p.translate(32,32); p.scale(frame_scale,frame_scale); p.translate(-32,-32); p.setOpacity(frame_o)
-            line([(21,11),(11,11),(11,21)],accent,3)
-            line([(43,11),(53,11),(53,21)],accent,3)
-            line([(11,43),(11,53),(21,53)],accent,3)
-            line([(43,53),(53,53),(53,43)],accent,3)
+            line([(22,20),(14,20),(14,28)],accent,1.8)
+            line([(50,36),(50,44),(42,44)],accent,1.8)
             p.restore()
+
+    def set_terminal_style(self,key):
+        if key not in patches.TERMINAL_STYLES:raise ValueError('Unknown terminal style')
+        if key!=self.terminal_style:
+            self.animation.stop();self.phase=0.;self.terminal_target=0.;self.terminal_style=key;self.update()
+
+    def set_wind_settings(self,values):
+        self.wind_settings=dict(values);self.update()
+
+    def paint_wind(self,p):
+        w,h=self.width()-12,self.height()-12;x,y=6,6
+        p.setPen(QPen(QColor('#52626e'),1));p.setBrush(QColor('#17232d'));p.drawRoundedRect(QRectF(x,y,w,h),6,6)
+        for k in (1,2):
+            p.drawLine(QPointF(x+w*k/3,y),QPointF(x+w*k/3,y+h));p.drawLine(QPointF(x,y+h*k/3),QPointF(x+w,y+h*k/3))
+        cw,ch=w*.28,h*.28;cx,cy=x+(w-cw)/2,y+(h-ch)/2
+        p.save();p.setClipRect(QRectF(cx,cy,cw,ch));p.translate(cx,cy);p.scale(cw,ch)
+        for i,(yy,ww) in enumerate(zip((.21,.39,.56,.72,.84),(.33,.53,.41,.28,.19))):
+            q=max(0.,min(1.,(self.phase-i*.075)/.70));a=max(0.,math.sin(math.pi*q))*self.wind_settings['intensity']/100
+            if a<.001:continue
+            style=self.wind_settings['style'];ww*=1.12 if style=='gale' else 1.;xx=.08+(.84-ww)*q
+            path=QPainterPath(QPointF(xx,yy));path.cubicTo(xx+ww*.25,yy-.075,xx+ww*.7,yy+.045,xx+ww,yy-.04)
+            c=QColor(self.wind_settings['color']);c.setAlphaF(a);pen=QPen(c);pen.setWidthF(.05 if style=='gale' else .023 if style=='aero' else .038);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
+        p.restore()
 
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#202b33'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
+        if self.key=='wind':
+            self.paint_wind(p);p.end();return
         if self.key=='hover':
             self.paint_wave(p); p.end(); return
         if self.key=='launcher':
@@ -303,9 +338,11 @@ class MotionPreview(QWidget):
             path=QPainterPath(QPointF(5,17));path.quadTo(5,11,11,11);path.lineTo(28,11);path.lineTo(35,17);path.lineTo(53,17);path.quadTo(59,17,59,23);path.lineTo(59,52);path.lineTo(5,52);path.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(folder.darker(135));p.drawPath(path)
             rect(13,27-19*z,38,35,4,col('#E2EFEC',min(1,z*3)));p.save();p.setOpacity(min(1,z*3));line([(21,35-19*z),(43,35-19*z)],folder.darker(140),2);line([(21,42-19*z),(38,42-19*z)],folder.darker(140),2);p.restore();rect(4,22+34*.35*z,56,34*(1-.35*z),6,folder)
         elif key=='terminal':
-            p.translate(32,33.5-1.2*math.sin(math.pi*z));p.scale(1.12,1.12);p.translate(-32,-32)
-            rect(4,9,56,46,7,'#65757d')
-            self._paint_terminal_motion(p,accent,z,line,rect,col)
+            if self.terminal_style=='reference':
+                rect(4,9,56,46,7,'#65757d');line([(14,22),(24,32),(14,42)],'#e0e7eb',4);line([(34,42),(44,42)],'#e0e7eb',4);rect(39+8*z,32,5,13,1,col(accent,z))
+            else:
+                rect(7,11,50,42,7,'#52626e');rect(8.7,12.7,46.6,38.6,5.5,'#17232d');rect(11,15,42,34,4,'#101a23')
+                self._paint_terminal_motion(p,accent,z,line,rect,col)
         elif key=='settings' and self.gear_style!='classic' and self.gear_pixmap is not None and not self.gear_pixmap.isNull():
             p.save();p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             p.translate(32,32);p.rotate((180 if self.gear_style=='cogwheel' else 90)*z);p.translate(-32,-32)
@@ -322,8 +359,15 @@ class MotionPreview(QWidget):
                 a=points[(j-1)%len(points)];b=points[(j+1)%len(points)];before=QPointF(.75*v.x()+.25*a.x(),.75*v.y()+.25*a.y());after=QPointF(.75*v.x()+.25*b.x(),.75*v.y()+.25*b.y());g.moveTo(before) if j==0 else g.lineTo(before);g.quadTo(v,after)
             g.closeSubpath();g.addEllipse(QPointF(32,32),11.8,11.8);g.setFillRule(Qt.FillRule.OddEvenFill);gradient=QLinearGradient(32,3.6,32,60.4);gradient.setColorAt(0,QColor('#cbd4d9'));gradient.setColorAt(1,QColor('#8e9da7'));p.setBrush(QBrush(gradient));p.setPen(Qt.PenStyle.NoPen);p.drawPath(g);p.restore();dot(32,32,8.1,QColor('#87959e'));dot(32,32,8.1,col(accent,.55*z));dot(32,32,3.8,'#26343d')
         elif key=='control':
+            neutral=accent if self.custom_color else QColor('#c9d3dc'); blend=QColor.fromRgbF(neutral.redF()+(accent.redF()-neutral.redF())*z,neutral.greenF()+(accent.greenF()-neutral.greenF())*z,neutral.blueF()+(accent.blueF()-neutral.blueF())*z)
             for j in range(2):
-                yy=13+j*25;rect(8,yy,48,18,9,col(accent,.24+.25*z));dot(17+30*(z if j==0 else 1-z),yy+9,7,'#c1cbd2')
+                cy=20.1952 if j==0 else 43.8112; g=control_math.geometry(self.control_style,z,j)
+                p.save();p.translate(32,cy);p.rotate(g['tilt']);p.translate(-32,-cy)
+                ww,hh=g['width'],g['height'];p.setPen(QPen(blend,1.98));p.setBrush(col(accent,.16+.28*z));p.drawRoundedRect(QRectF(32-ww/2,cy-hh/2,ww,hh),hh/2,hh/2)
+                if g['trace']>.001 and abs(g['head']-g['start'])>.001:line([(g['start'],cy),(g['head'],cy)],col(accent,g['trace']),2.3)
+                dot(g['x'],g['y'],control_math.K*g['scale'],blend)
+                if g['tick']>.001:dot(g['head'] if self.control_style=='signal' else 32+g['dir']*control_math.D,cy,1.15,col(accent if self.custom_color else '#d0ad72',g['tick']))
+                p.restore()
         elif key=='wifi':
             p.translate(32,32);p.scale(1.14,1.14);p.translate(-32,-32)
             level=self.wifi/25

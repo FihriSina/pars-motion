@@ -1,8 +1,27 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.45 · Deneysel ön sürüm · Plasma **6.3.6**
+## v0.1.49 — Scroll sirasinda buyuk imleci koruma
+
+Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli imlec seklini korur. Son kaydirmadan sonra ayarlanmis bekleme suresi (en az 550 ms) dolunca normal boyuta doner. Normal boyutlu imlecte Capsule Scroll degismez.
+
+Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
+
+
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.48 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.48 — Konsole ve merkezî Wind Shift (deneysel)
+
+Altı yeni Konsole vektör animasyonu ve klasik Cursor Reveal; varsayılan Cursor Dock. Konsole kartında yedi önerilen renk ve özel renk seçimi. Uygulamayı güncellemek tek başına yeterli değildir: yönetilen panel kodlarının yenilenmesini onayla. Wind Shift, yalnızca yatay masaüstü kaydırması sırasında ekranın orta karesinde küçük rüzgâr çizgileri gösterir. Efektler > Masaüstü Efektleri bölümünden ayrı olarak kur ve etkinleştir. KWin 6.3.6 Wayland ve eşleşen geliştirme başlıkları gerekir. Hedef Qt/QML doğrulaması zorunludur; gerçek KWin derleme ve performans testi bu ortamda yapılmamıştır.
+
+## v0.1.47 — Control Station akıcılık ve renkler
+
+Dock Wave sırasında Control Station simgesi ekran görüntüsü yerine canlı vektör olarak çizilir. Control Station kartında yedi önerilen renk, özel RGB/HEX, otomatik renk ve sıfırlama bulunur. **Rengi uygula** sadece bu simgenin rengini kaydeder; diğer ayarlar ve seçili animasyon korunur. `bash upgrade.sh` ile güncelle ve yönetilen panel kodlarının yenilenmesini onayla. Gerçek hedef Qt/QML ön doğrulaması zorunludur. Rapor: `docs/VERIFICATION-v0.1.47.txt`.
+
+## v0.1.46 — Control Station simge animasyonları
+
+Altı onaylanan animasyon ve özgün Switch Slide seçeneği eklendi. Magnetic Lock varsayılandır; kayıtlı tercihler, özel widget simgesi ve tıklama alanı korunur. Control Station kartından seçip ön izle ve Uygula ile bağımsız kaydet. `bash upgrade.sh` hedef Qt/QML ön doğrulamasını zorunlu tutar. Rapor: `docs/VERIFICATION-v0.1.46.txt`.
 
 ## v0.1.45 — Panel dalgalanması optimizasyonu
 

@@ -1,5 +1,6 @@
 """Mandatory offscreen Qt interaction tests; never modify a real Plasma session."""
 import os
+import faulthandler
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,6 +18,8 @@ class GuiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
     def setUp(self):
+        faulthandler.dump_traceback_later(180, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
         self.tmp=tempfile.TemporaryDirectory(); root=Path(self.tmp.name)
         class Fake:
             state=root
@@ -35,14 +38,21 @@ class GuiTests(unittest.TestCase):
                 self.state=CapsuleState(True,True,value,self.state.startup if value else False,True);return self.state
             def set_startup(self,value):
                 self.state=CapsuleState(True,True,self.state.loaded,value,True);return self.state
+        from pars_motion.wind_shift import WindController
+        wind=WindController(home=root,config_dir=root/'.config')
+        wind.status=CapsuleFake().status
         # Deterministic theme fixtures: never read/write the real desktop theme.
         current={'icons':'Breeze','cursor':'Breeze','plasma':'breeze','decoration':'','application':'Fusion','gtk':'','colorscheme':'BreezeDark','accent':'auto'}
         scan={'current':current,'icons':[{'id':'Tela','name':'Tela','path':''}], 'cursors':[], 'plasma':[], 'decorations':[], 'gtk':[], 'colorscheme':[], 'application':['Fusion']}
         tm=patch('pars_motion.gui.ThemeManager'); mock=tm.start(); self.addCleanup(tm.stop)
         mock.return_value.current.return_value=current; mock.return_value.scan.return_value=scan
-        self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake());self.w.show();self.app.processEvents()
+        self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake(),wind_controller=wind);self.w.show();self.app.processEvents()
     def tearDown(self):
-        self.w.discard();self.w.refresh_themes(preserve=False);self.w.close();self.app.processEvents();self.tmp.cleanup()
+        try:
+            self.w.colorPage.discard();self.w.discard();self.w.refresh_themes(preserve=False)
+            with patch.object(self.w,"ask",return_value=True):self.assertTrue(self.w.close())
+            self.app.processEvents()
+        finally:self.tmp.cleanup()
     def test_sound_page_preview_and_individual_assignment(self):
         import zipfile
         from PyQt6.QtCore import Qt
@@ -125,6 +135,63 @@ class GuiTests(unittest.TestCase):
         self.w.discard()
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
         self.assertFalse(self.w.draft()['launcher_changed'])
+
+    def test_control_style_picker_preview_apply_discard(self):
+        box=self.w.controlStyleBox;preview=self.w.rows['control']['preview']
+        self.assertEqual(box.currentData(),'magnet');self.assertEqual(box.count(),7)
+        for style in patches.CONTROL_STYLES:
+            box.setCurrentIndex(box.findData(style));self.assertEqual(preview.control_style,style)
+            self.assertFalse(preview.grab().isNull())
+        self.assertTrue(self.w.draft()['control_changed']);self.assertFalse(self.w.draft()['launcher_changed'])
+        with patch.object(self.w,'launch') as launch:
+            self.w.apply();launch.assert_called_once_with(['preferences','--control-style','reference'])
+        self.w.discard();self.assertEqual(box.currentData(),'magnet');self.assertFalse(self.w.draft()['control_changed'])
+    def test_inline_control_color_choice_isolated_and_synced(self):
+        from PyQt6.QtGui import QColor
+        page=self.w.colorPage; box=self.w.controlColorBox
+        for color in ('#00BFAE','#81A1C1','#A3BE8C','#38A9DB','#9CA3AF','#D0AD72','#A78BFA'):
+            self.assertGreaterEqual(box.findData(color),0)
+        page.values['wifi']='#112233';page.render()
+        box.activated.emit(box.findData('#D0AD72'))
+        self.assertEqual(page.buttons['control'].currentData(),'#D0AD72')
+        self.assertEqual(self.w.rows['control']['preview'].custom_color,'#D0AD72')
+        self.assertTrue(self.w.controlColorApply.isEnabled())
+        self.w.controlColorApply.click()
+        self.assertEqual(page.manager.read(),{'control':'#D0AD72'})
+        self.assertEqual(page.values['wifi'],'#112233');self.assertTrue(page.dirty())
+        with patch('pars_motion.customization_page.QColorDialog.getColor',return_value=QColor('#AA22EE')):
+            box.activated.emit(box.findData('custom'))
+        self.assertEqual(box.currentData(),'#AA22EE');self.w.controlColorApply.click()
+        self.assertEqual(page.manager.read(),{'control':'#AA22EE'})
+        self.w.controlColorReset.click();self.w.controlColorApply.click()
+        self.assertEqual(page.manager.read(),{});self.assertEqual(page.values['wifi'],'#112233')
+
+    def test_control_preview_reverses_midflight(self):
+        preview=self.w.rows['control']['preview'];preview.set_control_style('fold')
+        preview.play();preview.animation.setCurrentTime(200);phase=preview.phase
+        self.assertGreater(phase,0);self.assertLess(phase,1)
+        preview.play();self.assertAlmostEqual(preview.phase,phase,places=4)
+        preview.animation.setCurrentTime(preview.animation.duration());self.assertEqual(preview.phase,0.)
+        self.assertFalse(preview.grab().isNull())
+
+    def test_terminal_style_and_color_picker(self):
+        box=self.w.terminalStyleBox;preview=self.w.rows['terminal']['preview']
+        self.assertEqual(box.currentData(),'dock');self.assertEqual(box.count(),7)
+        for style in patches.TERMINAL_STYLES:
+            box.setCurrentIndex(box.findData(style));self.assertEqual(preview.terminal_style,style)
+            preview.animation.setCurrentTime(preview.animation.duration());self.assertFalse(preview.grab().isNull())
+        with patch.object(self.w,'launch') as launch:
+            self.w.apply();launch.assert_called_once_with(['preferences','--terminal-style','reference'])
+        self.w.discard();self.assertEqual(box.currentData(),'dock')
+        color=self.w.terminalColorBox;self.assertGreaterEqual(color.findData('#D0AD72'),0);self.assertGreaterEqual(color.findData('#A78BFA'),0)
+        color.activated.emit(color.findData('#D0AD72'));self.w.terminalColorApply.click()
+        self.assertEqual(self.w.colorPage.manager.read(),{'terminal':'#D0AD72'})
+        self.assertEqual(preview.custom_color,'#D0AD72')
+    def test_wind_desktop_category_and_preview(self):
+        self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('desktop'));self.app.processEvents()
+        self.assertTrue(self.w.desktopContainer.isVisible());self.assertFalse(self.w.cursorContainer.isVisible())
+        preview=self.w.nativeCards['wind']['preview'];preview.play();preview.animation.setCurrentTime(260);self.assertFalse(preview.grab().isNull())
+        preview.animation.setCurrentTime(preview.animation.duration());self.assertEqual(preview.phase,1.)
 
     def test_wave_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.waveStyleBox.currentData(),'follow')

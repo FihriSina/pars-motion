@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, QSize, QProcess, QProcessEnvironment
 from PyQt6.QtGui import QColor, QPixmap, QIcon, QImageReader
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
     QPushButton, QComboBox, QColorDialog, QMessageBox, QSizePolicy)
-from .icon_colors import ColorDefaults
+from .icon_colors import ColorDefaults, recommended_colors
 from .sddm import THEMES
 from . import i18n, patches
 
@@ -55,19 +55,24 @@ class ColorPage(QWidget):
         return self.defaults.effective(key,self.values)
 
     def render(self):
-        for key,b in self.buttons.items():
+        choices=[(key,b,key) for key,b in self.buttons.items()]
+        inline=getattr(self.w,"controlColorBox",None)
+        if inline is not None:choices.append(("control",inline,"control_inline"))
+        terminal=getattr(self.w,"terminalColorBox",None)
+        if terminal is not None:choices.append(("terminal",terminal,"terminal_inline"))
+        for key,b,cache_key in choices:
             color=self.values.get(key); automatic=self.defaults.automatic(key)
             old=b.blockSignals(True)
             try:
                 known=self.defaults.automatic_known(key)
                 signature=(automatic,known,color,self.w.language)
-                if self._rendered_colors.get(key)!=signature:
+                if self._rendered_colors.get(cache_key)!=signature:
                     b.clear();b.addItem(self.swatch(automatic if known else None),self.w.t('colors_auto')+' · '+(automatic if known and automatic else self.w.t('colors_unknown')),'auto')
-                    for name,recommended in patches.PALETTES.items():
+                    for name,recommended in recommended_colors(key).items():
                         if recommended:b.addItem(self.swatch(recommended),self.w.t('palette_'+name)+' · '+recommended,recommended)
                     if color and b.findData(color)<0:b.addItem(self.swatch(color),color,color)
                     b.addItem(self.w.t('theme_short_custom')+'…','custom')
-                    self._rendered_colors[key]=signature
+                    self._rendered_colors[cache_key]=signature
                 b.setCurrentIndex(max(0,b.findData(color or 'auto')))
             finally:b.blockSignals(old)
             b.setEnabled(self.read_ok);self.resets[key].setEnabled(self.read_ok and bool(color))
@@ -81,21 +86,28 @@ class ColorPage(QWidget):
                 preview.set_custom_color(self.values.get(key))
         self.w.selection_changed()
 
-    def choose(self,key,index):
+    def choose(self,key,index,box=None):
         if not self.read_ok:return
-        color=self.buttons[key].itemData(index)
+        color=(self.buttons[key] if box is None else box).itemData(index)
         if color=='custom':self.pick(key)
         elif color=='auto':self.reset_one(key)
         elif color:self.values[key]=color;self.render()
 
     def pick(self,key):
         current=QColor(self.effective(key) or self.palette().highlight().color().name())
-        color=QColorDialog.getColor(current,self,self.w.t('theme_choose_color'))
+        color=QColorDialog.getColor(current,self,self.w.t('theme_choose_color'),QColorDialog.ColorDialogOption.DontUseNativeDialog) if key in ('control','terminal') else QColorDialog.getColor(current,self,self.w.t('theme_choose_color'))
         if color.isValid():self.values[key]=color.name().upper()
         self.render()
 
     def reset_one(self,key):self.values.pop(key,None);self.render()
     def reset_all(self):self.values={};self.render()
+    def dirty_one(self,key):return self.read_ok and self.saved.get(key)!=self.values.get(key)
+    def apply_one(self,key):
+        if not self.dirty_one(key):return
+        try:
+            self.saved=self.manager.save_one(key,self.values.get(key),self.saved)
+            self.refresh_defaults()
+        except (OSError,ValueError) as e:self.w.error(e)
     def dirty(self):return self.read_ok and self.saved!=self.values
     def snapshot(self):return dict(self.values)
     def restore_snapshot(self,data):

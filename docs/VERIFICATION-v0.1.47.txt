@@ -1,0 +1,72 @@
+PARS MOTION v0.1.47 - CONTROL STATION LIVE WAVE AND COLORS
+Source: verified pars-motion-0.1.46.zip.
+Source SHA256: c2f9bc0a900600e8af3027c90e136df0c023fd4f3501dbca5592eea0c5b5b318
+Target: Pardus / KDE Plasma 6.3.6 / Wayland; user's installed version unverified.
+
+ROOT CAUSE CANDIDATE AND IMPLEMENTATION
+- The v0.1.46 generic Dock Wave route used grabToImage and refreshed generic
+  widgets after 500 ms near the pointer / 1600 ms farther away, even if a
+  Control Station icon was running a 460-620 ms animation. This can display
+  stale, jumping frames. The user's live performance was not measured.
+- Detect only the marked animated Control Station artwork in the optional
+  KdeControlStation applet. Reproduce it with a native vector replica in the
+  existing overflow surface, instead of adding it to the capture queue.
+- Share the native progress, style, both row geometry objects and colors.
+  No extra running animation, preference polling, image readback or raster
+  frame cache is introduced by the Control Station mirror. The existing
+  first-frame presentation, native restoration and click targets remain.
+- Defer only the Control Station's appearance/style config reads during the
+  transition. Runtime enable/disable polling remains unchanged. Fixed vector
+  knob geometry uses a scene-graph scale transform; curves are preserved.
+- Custom button images and disabled animations keep the original native path.
+  Existing adaptive performance safeguards and other widget routes remain.
+
+COLOR CHOICES
+- The Control Station card now has its own color selector, synchronized with
+  the existing Icon Colors page; Apply color saves only that icon, even if
+  another color has a pending draft. Reset selects Automatic and is staged.
+- Existing five recommendations: Teal #00BFAE, Nord #81A1C1, Green #A3BE8C,
+  Blue #38A9DB, Grey #9CA3AF. Added Control Station-only choices:
+  Pars Gold #D0AD72 and Soft Violet #A78BFA.
+- Custom Qt RGB/HTML hex dialog, swatches, preview, automatic and reset.
+- Explicit selected color is used for closed/open strokes, knob and detail;
+  Automatic preserves the neutral-to-accent motion and original gold detail.
+- No new configuration file; the existing control key of the per-icon color
+  config remains independent of global accent and all other icon keys.
+- Magnetic Lock remains default; saved styles and all seven choices retained.
+
+VALIDATION IN THIS BUILD ENVIRONMENT
+PASS 269/269 core Python tests, zero failures/errors/skips, including three
+     additional tests covering mirror wiring, migration/undo and independent
+     palette saving. Existing test expectations adjusted for one new managed
+     panel component and panel readiness marker v12.
+PASS 277/277 simulated mixed-panel JS checks (10 new checks). In the Control
+     Station fixture, the generic capture request count was zero during
+     hover and phase changes; the native click target and hide/restore path
+     were preserved. Disabled/hidden artwork follows its original path.
+PASS 14,014 HTML/QML and 14,014 QML/Python geometry samples matched.
+PASS 30,000/30,000 exact original Dock Wave geometry comparisons.
+PASS 26/26 simulated QML click/transition checks and 2,400/2,400 bridge checks.
+PASS Python compilation, shell syntax, source version and source comparison.
+     254 original files identical, 25 modified, no original files removed
+     (before adding this verification report). Launcher Motion, task wave,
+     tray QML and control geometry equations byte-for-byte unchanged.
+BLOCKED: PyQt6 is absent in the build environment. Real Qt GUI (including
+     the new color picker test), QML compilation, live KDE/Wayland visuals,
+     CPU/GPU/FPS/RAM/battery behavior not verified. No frame-rate gain or
+     measured performance improvement claimed. Actual preflight added to
+     exercise the native and live mirrored progress, poses and colors.
+     Source ZIP upgrade requires target GUI/QML tests before app replacement.
+
+INSTALL AND ROLLBACK
+Extract versioned ZIP and run bash upgrade.sh as the desktop user, not sudo.
+Authorize the managed panel refresh (e/yes) to get the live vector path.
+The app and panel refresh preserve selections, layout and user preferences.
+The upgrade backs up the app and panel transaction; a failed preflight blocks
+installation. Managed QML refresh requires the existing authorization and
+briefly reloads Plasma; no computer reboot, SDDM/Plymouth changes or unrelated
+system configuration. If only app was updated, bash install.sh --rollback.
+If the last operation was the managed panel refresh, pars-motion undo --yes
+first, then bash install.sh --rollback. Do not undo unrelated transactions.
+The DEB is a build-verified alternative; run source preflight first on the
+actual KDE desktop and refresh managed artwork explicitly after installation.

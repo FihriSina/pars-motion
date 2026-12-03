@@ -513,10 +513,14 @@ Item {
     readonly property bool settingsCustomColor: prefs.colorFor("settings", "") !== ""
     readonly property color folderColor: prefs.folderColor
     function duration(ms) { return prefs.duration(ms) }
-    readonly property string terminalStyle: prefs.terminalStyle
+    property string terminalStyle: "dock"
+    function terminalDuration(opening) {
+        var times=({dock:[420,350],trace:[460,380],fold:[510,420],relay:[560,430],roll:[480,380],focus:[500,400],reference:[420,360]})
+        return duration((times[terminalStyle] || times.dock)[opening?0:1])
+    }
     readonly property string settingsStyle: prefs.gearStyle
     readonly property string waveStyle: prefs.waveStyle
-    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled; readTerminalStyle: motion.terminalEnabled }
+    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled; readTerminalStyle: motion.terminalEnabled; deferAppearanceRead: terminalMotion.running }
     property bool folderLaunchPending: false
     property bool terminalLaunchPending: false
     property bool settingsLaunchPending: false
@@ -524,10 +528,25 @@ Item {
     Timer { id: terminalLaunchTimeout; interval: 1800; onTriggered: motion.terminalLaunchPending = false }
     Timer { id: settingsLaunchTimeout; interval: 1800; onTriggered: motion.settingsLaunchPending = false }
     property real folderProgress: folderOpen || folderLaunchPending ? 1 : 0
-    property real terminalProgress: terminalOpen || terminalLaunchPending ? 1 : 0
+    readonly property bool terminalTargetOpen: terminalOpen || terminalLaunchPending
+    property real terminalProgress: 0
     property real settingsProgress: settingsOpen || settingsLaunchPending ? 1 : 0
     Behavior on folderProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration((motion.folderOpen || motion.folderLaunchPending) ? 480 : 380); easing.type: Easing.InOutCubic } }
-    Behavior on terminalProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration((motion.terminalOpen || motion.terminalLaunchPending) ? 420 : 360); easing.type: Easing.InOutCubic } }
+    // Keep the same timeline on rapid reversal, with distance-scaled duration.
+    function syncTerminalMotion(animate) {
+        if (!terminalMotion) return
+        var target=terminalTargetOpen ? 1 : 0
+        var continuing=terminalMotion.running
+        terminalMotion.stop()
+        if (!continuing || !animate || !terminalActive) terminalStyle=prefs.terminalStyle
+        var ms=Math.round(terminalDuration(terminalTargetOpen)*Math.abs(target-terminalProgress))
+        if (!initialized || !animate || !terminalActive || ms<=0) { terminalProgress=target;terminalStyle=prefs.terminalStyle;return }
+        terminalMotion.from=terminalProgress;terminalMotion.to=target;terminalMotion.duration=ms;terminalMotion.start()
+    }
+    onTerminalTargetOpenChanged: syncTerminalMotion(true)
+    onTerminalActiveChanged: syncTerminalMotion(false)
+    NumberAnimation { id:terminalMotion;target:motion;property:"terminalProgress";easing.type:Easing.Linear;onFinished:motion.terminalStyle=prefs.terminalStyle }
+    Connections { target:prefs;function onTerminalStyleChanged(){if(!terminalMotion.running)motion.terminalStyle=prefs.terminalStyle} }
     Behavior on settingsProgress { enabled: motion.initialized; NumberAnimation { duration: motion.duration(motion.settingsStyle === "classic" ? ((motion.settingsOpen || motion.settingsLaunchPending) ? 480 : 380) : 1250); easing.type: Easing.InOutCubic } }
     function scan() {
         var m = taskModel
@@ -553,7 +572,7 @@ Item {
         if (f) { folderLaunchPending = false; folderLaunchTimeout.stop() }
         if (t) { terminalLaunchPending = false; terminalLaunchTimeout.stop() }
         if (s) { settingsLaunchPending = false; settingsLaunchTimeout.stop() }
-        initialized = true
+        if(!initialized) { initialized=true; syncTerminalMotion(false) }
     }
     Timer { id: scanTimer; interval: 40; repeat: false; onTriggered: motion.scan() }
     Connections {

@@ -440,6 +440,18 @@ Item {
         }
         return null
     }
+    function controlArtwork(item, depth) {
+        if (!item || !item.visible) return null
+        if (item.isParsMotionControl === true && !item.waveReplica && item.motionEnabled && item.ready) return item
+        if (depth>0) {
+            var children=item.children || []
+            for (var i=0;i<children.length;++i) {
+                var found=controlArtwork(children[i],depth-1)
+                if (found) return found
+            }
+        }
+        return null
+    }
     function liveIcon(item, depth) {
         if (!item || !item.visible) return null
         // A Kirigami.Icon exposes the original themed QIcon or URL. Never
@@ -652,6 +664,13 @@ Item {
                 candidates.push(liveLauncher)
             } else {
                 var artwork=nativeArtwork(app) || a
+                // Only the optional Control Station gets a live vector replica.
+                // Keep its native applet as the hit target, even when magnified.
+                if (plugin.toLowerCase()==="kdecontrolstation") {
+                    var control=controlArtwork(artwork.item,6)
+                    var controlRect=control ? nativeRect(control) : null
+                    if (controlRect) { artwork=controlRect; artwork.controlSource=control }
+                }
                 artwork.hit=a; artwork.pitch=Math.max(1,Math.min(a.w,a.h*1.35)); artwork.plugin=plugin
                 if (isApplicationLauncher(plugin)) {artwork.launcherPaint=launcherShadowRect(artwork); artwork.iconSource=liveIcon(artwork.item,4)}
                 candidates.push(artwork)
@@ -684,7 +703,7 @@ Item {
         if (a && a===b) return true
         return !!a && !!b && a.items.length===b.items.length && a.items.every(function(v,i) {
             var other=b.items[i]
-            if (v.item===other.item && v.item && !!v.nativeTray===!!other.nativeTray && !!v.launcherMorph===!!other.launcherMorph && v.iconSource===other.iconSource && v.customTray===other.customTray) return true
+            if (v.item===other.item && v.item && !!v.nativeTray===!!other.nativeTray && !!v.launcherMorph===!!other.launcherMorph && v.iconSource===other.iconSource && v.customTray===other.customTray && v.controlSource===other.controlSource) return true
             // Launcher -> startup -> window: reuse the live copy by identity
             // and position rather than restarting the entire panel surface.
             return !!v.taskState && v.taskState===other.taskState
@@ -870,7 +889,7 @@ Item {
         var made=[]
         for (var j=0;j<g.items.length;++j) {
             var v=g.items[j]
-            var copy=replicaComponent.createObject(surface.host,{nativeItem:v.item, nativeTray:!!v.nativeTray, launcherMorph:!!v.launcherMorph, iconSource:v.iconSource || null, customTray:v.customTray || null, plugin:v.plugin || "widget", launcherPaint:v.launcherPaint || Qt.rect(0,0,0,0), x:v.x-left, nativeX:v.x-left, y:v.y-top, width:v.w, height:v.h})
+            var copy=replicaComponent.createObject(surface.host,{nativeItem:v.item, nativeTray:!!v.nativeTray, launcherMorph:!!v.launcherMorph, iconSource:v.iconSource || null, customTray:v.customTray || null, controlSource:v.controlSource || null, plugin:v.plugin || "widget", launcherPaint:v.launcherPaint || Qt.rect(0,0,0,0), x:v.x-left, nativeX:v.x-left, y:v.y-top, width:v.w, height:v.h})
             if (!copy) { replicas=made; stop("replica creation failed"); return }
             made.push(copy)
             replicas=made.slice() // ensure exception cleanup owns every created replica
@@ -884,9 +903,11 @@ Item {
         applyPlacements()
         shownAt=now; firstFrameSeen=false; presentationDirty=true; showing=true
         report("PREPARED","live-first copies="+replicas.length)
+        if (replicas.some(function(r){return !!r.controlSource}))
+            report("CONTROL_WAVE_LIVE","vector replica; no image readback")
     }
     function capture(slot, now) {
-        if (!slot || slot.taskCopy || slot.nativeTray || slot.liveArtwork || !slot.nativeItem || slot.pending || captureInFlight || slot.skipped) return
+        if (!slot || slot.taskCopy || slot.nativeTray || slot.controlSource || slot.liveArtwork || !slot.nativeItem || slot.pending || captureInFlight || slot.skipped) return
         var token=generation, serial=++captureSerial, targetItem=slot.nativeItem
         slot.pending=true; slot.requestedAt=now; captureInFlight=true; captureDeadline=now+700
         // Bound GPU readbacks across generations; allow only one orphan recovery.
@@ -1078,7 +1099,7 @@ Item {
                     || s.launcherPaint.width!==a.launcherPaint.width || s.launcherPaint.height!==a.launcherPaint.height))
                 s.launcherPaint=a.launcherPaint
             if (!s.ready && s.replaced) restoreSlot(s)
-            if (!s.ready && s.liveArtwork && now-startedAt>450) {
+            if (!s.ready && s.liveArtwork && !s.controlSource && now-startedAt>450) {
                 // Unknown icon-provider sources fall back to a single capture.
                 s.iconSource=null; s.customTray=null
             }
@@ -1121,7 +1142,7 @@ Item {
             var best=null, score=0
             for (var l=0;l<replicas.length;++l) {
                 var q=replicas[l], item=group.items[l]
-                if (q.taskCopy || q.nativeTray || q.liveArtwork || q.pending || q.skipped || (q.launcherMorph && q.result)) continue
+                if (q.taskCopy || q.nativeTray || q.controlSource || q.liveArtwork || q.pending || q.skipped || (q.launcherMorph && q.result)) continue
                 var near=Math.abs(item.cx-waveFocusX)<item.pitch*1.5
                 // Complex fallback artwork refreshes slowly; live launchers and
                 // tray icons never enter this readback queue.
@@ -1262,9 +1283,10 @@ Item {
             property bool launcherMorph: false
             property Item iconSource: null
             property Item customTray: null
+            property Item controlSource: null
             property bool replaced: false
             property bool skipped: false
-            readonly property bool liveArtwork: !!iconSource || !!customTray
+            readonly property bool liveArtwork: !!iconSource || !!customTray || !!controlSource
             property real nativeX: 0
             property string plugin: "widget"
             property rect launcherPaint: Qt.rect(0,0,0,0)
@@ -1279,6 +1301,7 @@ Item {
             property double requestedAt:0
             property double capturedAt:0
             readonly property bool ready: nativeTray || (taskCopy ? taskCopy.artworkReady
+                : controlSource ? !!controlCopy.item && controlSource.visible && controlSource.motionEnabled && controlCopy.item.ready
                 : customTray ? !!trayCopy.item && trayCopy.item.ready
                 : iconSource ? !!iconCopy.item && iconCopy.item.valid : picture.status===Image.Ready)
             onReadyChanged: if (ready) wave.presentationDirty=true
@@ -1342,6 +1365,15 @@ Item {
                 }
             }
             Loader {
+                id: controlCopy
+                anchors.fill: parent
+                active: !!copy.controlSource
+                sourceComponent: ParsMotionControl {
+                    waveReplica: true
+                    mirrorSource: copy.controlSource
+                }
+            }
+            Loader {
                 id: trayCopy
                 anchors.fill: parent
                 active: !!copy.customTray
@@ -1393,7 +1425,7 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v11")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v12")
         report("PERFORMANCE_ENGINE","v0.1.45 cached fit and demand-driven presentation")
         report("STATE",safe?"enabled":inactiveReason)
     }

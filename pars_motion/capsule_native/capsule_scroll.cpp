@@ -176,6 +176,7 @@ CapsuleScrollEffect::CapsuleScrollEffect()
     input()->installInputEventSpy(this);
     m_ready = true;
     qInfo("Pars Capsule Scroll: KWin 6.3.6 effect initialized");
+    qInfo("PARS_CAPSULE_SCROLL_GUARD_V1");
 }
 
 CapsuleScrollEffect::~CapsuleScrollEffect()
@@ -391,6 +392,12 @@ void CapsuleScrollEffect::refreshOriginalCursor()
 void CapsuleScrollEffect::beginScroll(const QPointF &position, bool down)
 {
     if (!m_ready || !effects) {
+        return;
+    }
+    // Do not take a second hide reference or draw a capsule over an enlarged
+    // cursor (or any other effect/client that has hidden the native cursor).
+    // An already active capsule retains its own hide reference and can resume.
+    if (!m_active && effects->isCursorHidden()) {
         return;
     }
     const QRectF oldGeometry = cursorGeometry();

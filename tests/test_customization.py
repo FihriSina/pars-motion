@@ -2,7 +2,7 @@
 import hashlib, json, os, shutil, sys, tempfile, unittest, subprocess
 from pathlib import Path
 from unittest.mock import patch
-from pars_motion.icon_colors import IconColors, KEYS, ColorDefaults, parse_color, folder_color
+from pars_motion.icon_colors import IconColors, KEYS, ColorDefaults, parse_color, folder_color, recommended_colors
 from pars_motion.sddm import SddmManager, BUNDLE, THEMES
 from pars_motion import patches, i18n
 sys.path.insert(0,str(BUNDLE))
@@ -78,6 +78,21 @@ class IndependentColorTests(unittest.TestCase):
         globals.write_text('[General]\nAccentColor=22,33,44\n');pref.write_text('[Folder]\nPalette=green\n[Appearance]\nAccentColor=#00BFAE\n')
         before=(globals.read_bytes(),pref.read_bytes());self.colors.save({'wifi':'#ff0000','folder':'#00ff00'});self.colors.save({'wifi':'#ffffff','folder':'#00ff00'})
         self.assertEqual((globals.read_bytes(),pref.read_bytes()),before);self.assertEqual(self.colors.read()['folder'],'#00FF00')
+    def test_control_palette_isolation_and_independent_save(self):
+        for name,value in patches.PALETTES.items():
+            self.assertEqual(recommended_colors('control')[name],value)
+        self.assertEqual(recommended_colors('control')['pars_gold'],'#D0AD72')
+        self.assertEqual(recommended_colors('control')['violet'],'#A78BFA')
+        self.assertNotIn('pars_gold',recommended_colors('wifi'))
+        initial={'wifi':'#112233','folder':'#445566'}
+        self.colors.save(initial,{})
+        saved=self.colors.save_one('control','#AB12CD',initial)
+        self.assertEqual(saved,{**initial,'control':'#AB12CD'})
+        with self.assertRaises(ValueError):self.colors.save_one('control',None,initial)
+        self.assertEqual(self.colors.save_one('control',None,saved),initial)
+        for lang in i18n.LANGUAGES:
+            for key in ('control_color','control_color_apply','palette_pars_gold','palette_violet'):
+                self.assertTrue(i18n.message(lang,key))
     def test_bad_values_stale_and_symlink(self):
         for d in ({'bad':'#112233'},{'wifi':'red'},{'wifi':'#123456\n'}):
             with self.assertRaises(ValueError):self.colors.save(d)

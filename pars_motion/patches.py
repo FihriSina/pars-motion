@@ -14,7 +14,6 @@ FEATURES = ('folder', 'terminal', 'settings', 'hover', 'launcher', 'wifi', 'soun
 TASK_FEATURES = frozenset(FEATURES[:4])
 PALETTES = {'auto':None,'teal':'#00BFAE','nord':'#81A1C1','green':'#A3BE8C','blue':'#38A9DB','grey':'#9CA3AF'}
 WAVE_STYLES = ("follow", "fixed")
-TERMINAL_STYLES = ("dock", "trace", "fold", "relay", "roll", "focus")
 LAUNCHER_STYLES = (
     "pars-paw", "pars-iris", "pars-pixel", "pars-fold", "pars-nova", "pars-cascade",
     "pars-bloom", "pars-eclipse", "pars-flux", "pars-prism", "pars-helix", "pars-compass",
@@ -22,6 +21,12 @@ LAUNCHER_STYLES = (
     "bilge-feneri", "anadolu-rozeti", "ozgur-kanat", "acik-kaynak-agi",
     "bilge-sayfalari", "pardus-kalkani", "anadolu-ufku",
 )
+TERMINAL_STYLES = ("dock", "trace", "fold", "relay", "roll", "focus", "reference")
+TERMINAL_DEFAULT = "dock"
+TERMINAL_LABELS = dict(zip(TERMINAL_STYLES, ("Cursor Dock", "Command Trace", "Prompt Fold", "Code Relay", "Shell Roll", "Focus Lock", "Cursor Reveal")))
+CONTROL_STYLES = ("magnet", "cascade", "orbit", "fold", "aperture", "signal", "reference")
+CONTROL_DEFAULT = "magnet"
+CONTROL_LABELS = dict(zip(CONTROL_STYLES, ("Magnetic Lock", "Precision Cascade", "Orbital Shift", "Kinetic Fold", "Twin Aperture", "Signal Relay", "Switch Slide")))
 GEAR_STYLES = ("classic", "gear", "cogwheel", "settings")
 QML = Path(__file__).parent/'qml'
 
@@ -252,7 +257,7 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
     if panel_wave and (selected & {"hover", "launcher"}):
         p="system/"+PANEL
         put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
-        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml","ParsMotionTray.qml"])
+        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml","ParsMotionTray.qml","ParsMotionControl.qml"])
     for mode,plugin in TRAY.items():
         if mode not in selected: continue
         p='system/'+plugin+'/contents/ui/'
@@ -276,5 +281,5 @@ def allowed_keys() -> set[str]:
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
-    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml'))
+    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'))
     return keys

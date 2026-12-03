@@ -9,14 +9,19 @@ Item {
     property bool readPalette: false
     property bool readGear: false
     property bool readWaveStyle: false
-    property bool readTerminalStyle: false
     property bool readLauncherStyle: false
+    property bool readControlStyle: false
+    property bool readTerminalStyle: false
+    // Only the Control Station opts in; defer nonessential reads during motion.
+    property bool deferAppearanceRead: false
     property string waveStyle: "follow"
-    property string terminalStyle: "dock"
     property string launcherStyle: "pars-paw"
+    property string controlStyle: "magnet"
+    property string terminalStyle: "dock"
     readonly property string waveStyleCommand: "kreadconfig6 --file pars-motion-wave.rc --group DockWave --key Indicator --default follow"
-    readonly property string terminalStyleCommand: "kreadconfig6 --file pars-motion-terminal.rc --group Terminal --key Style --default dock"
     readonly property string launcherStyleCommand: "kreadconfig6 --file pars-motion-launcher.rc --group Launcher --key Style --default pars-paw"
+    readonly property string controlStyleCommand: "kreadconfig6 --file pars-motion-control.rc --group Control --key Style --default magnet"
+    readonly property string terminalStyleCommand: "kreadconfig6 --file pars-motion-terminal.rc --group Terminal --key Style --default dock"
     property string gearStyle: "classic"
     readonly property string gearCommand: "kreadconfig6 --file pars-motion-gear.rc --group Settings --key Style --default classic"
     property string runtimeFeatures: "all"
@@ -70,14 +75,16 @@ Item {
     Behavior on folderColor { ColorAnimation { duration: prefs.duration(320); easing.type: Easing.InOutCubic } }
     function refresh() {
         if (!reader.connectedSources.includes(runtimeCommand)) reader.connectSource(runtimeCommand)
+        if (deferAppearanceRead) return
         // Runtime toggles retain the original 2.5 s response; expensive color
         // and style reads are coalesced at 5 s instead of every timer tick.
         var now=Date.now()
         if (lastAppearanceRead && now-lastAppearanceRead<4900) return
         lastAppearanceRead=now
         if (readWaveStyle && !reader.connectedSources.includes(waveStyleCommand)) reader.connectSource(waveStyleCommand)
-        if (readTerminalStyle && !reader.connectedSources.includes(terminalStyleCommand)) reader.connectSource(terminalStyleCommand)
         if (readLauncherStyle && !reader.connectedSources.includes(launcherStyleCommand)) reader.connectSource(launcherStyleCommand)
+        if (readControlStyle && prefs.visible && !reader.connectedSources.includes(controlStyleCommand)) reader.connectSource(controlStyleCommand)
+        if (readTerminalStyle && prefs.visible && !reader.connectedSources.includes(terminalStyleCommand)) reader.connectSource(terminalStyleCommand)
         if (!prefs.visible) return
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
         if (!reader.connectedSources.includes(customAccentCommand)) reader.connectSource(customAccentCommand)
@@ -97,12 +104,15 @@ Item {
             } else if (sourceName === prefs.waveStyleCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.waveStyle = output === "fixed" ? "fixed" : "follow"
-            } else if (sourceName === prefs.terminalStyleCommand) {
-                if (data.exitCode === undefined || Number(data.exitCode) === 0)
-                    prefs.terminalStyle = ["dock","trace","fold","relay","roll","focus"].indexOf(output) >= 0 ? output : "dock"
             } else if (sourceName === prefs.launcherStyleCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.launcherStyle = output || "pars-paw"
+            } else if (sourceName === prefs.controlStyleCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0)
+                    prefs.controlStyle = ["magnet","cascade","orbit","fold","aperture","signal","reference"].indexOf(output) >= 0 ? output : "magnet"
+            } else if (sourceName === prefs.terminalStyleCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0)
+                    prefs.terminalStyle = ["dock","trace","fold","relay","roll","focus","reference"].indexOf(output) >= 0 ? output : "dock"
             } else if (sourceName === prefs.gearCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.gearStyle = ["classic","gear","cogwheel","settings"].indexOf(output) >= 0 ? output : "classic"
