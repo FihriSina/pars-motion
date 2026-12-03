@@ -10,10 +10,17 @@ TRAY = {'wifi': 'org.kde.plasma.networkmanagement', 'sound': 'org.kde.plasma.vol
 CLOCK = 'org.kde.plasma.digitalclock/contents/ui/'
 PANEL = 'org.kde.panel/contents/ui/'
 CONTROL = 'KdeControlStation/contents/ui/'
-FEATURES = ('folder', 'terminal', 'settings', 'hover', 'wifi', 'sound', 'bluetooth', 'clipboard', 'clock', 'control')
+FEATURES = ('folder', 'terminal', 'settings', 'hover', 'launcher', 'wifi', 'sound', 'bluetooth', 'clipboard', 'clock', 'control')
 TASK_FEATURES = frozenset(FEATURES[:4])
 PALETTES = {'auto':None,'teal':'#00BFAE','nord':'#81A1C1','green':'#A3BE8C','blue':'#38A9DB','grey':'#9CA3AF'}
 WAVE_STYLES = ("follow", "fixed")
+LAUNCHER_STYLES = (
+    "pars-paw", "pars-iris", "pars-pixel", "pars-fold", "pars-nova", "pars-cascade",
+    "pars-bloom", "pars-eclipse", "pars-flux", "pars-prism", "pars-helix", "pars-compass",
+    "pars-lift", "pars-linkage", "pars-pulse", "pars-portal", "pars-signature",
+    "bilge-feneri", "anadolu-rozeti", "ozgur-kanat", "acik-kaynak-agi",
+    "bilge-sayfalari", "pardus-kalkani", "anadolu-ufku",
+)
 GEAR_STYLES = ("classic", "gear", "cogwheel", "settings")
 QML = Path(__file__).parent/'qml'
 
@@ -238,10 +245,10 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
         task,main=task_patch(read(p+'Task.qml'),read(p+'main.qml'),selected)
         put(p+'Task.qml',task);put(p+'main.qml',main)
         add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionBridge.qml'])
-    if panel_wave and "hover" in selected:
+    if panel_wave and (selected & {"hover", "launcher"}):
         p="system/"+PANEL
         put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
-        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml"])
+        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml"])
     for mode,plugin in TRAY.items():
         if mode not in selected: continue
         p='system/'+plugin+'/contents/ui/'
@@ -265,5 +272,5 @@ def allowed_keys() -> set[str]:
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
-    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml'))
+    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml'))
     return keys

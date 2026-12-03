@@ -8,8 +8,11 @@ Item {
     property bool readPalette: false
     property bool readGear: false
     property bool readWaveStyle: false
+    property bool readLauncherStyle: false
     property string waveStyle: "follow"
+    property string launcherStyle: "pars-paw"
     readonly property string waveStyleCommand: "kreadconfig6 --file pars-motion-wave.rc --group DockWave --key Indicator --default follow"
+    readonly property string launcherStyleCommand: "kreadconfig6 --file pars-motion-launcher.rc --group Launcher --key Style --default pars-paw"
     property string gearStyle: "classic"
     readonly property string gearCommand: "kreadconfig6 --file pars-motion-gear.rc --group Settings --key Style --default classic"
     property string runtimeFeatures: "all"
@@ -45,6 +48,7 @@ Item {
     function refresh() {
         if (!reader.connectedSources.includes(runtimeCommand)) reader.connectSource(runtimeCommand)
         if (readWaveStyle && !reader.connectedSources.includes(waveStyleCommand)) reader.connectSource(waveStyleCommand)
+        if (readLauncherStyle && !reader.connectedSources.includes(launcherStyleCommand)) reader.connectSource(launcherStyleCommand)
         if (!prefs.visible) return
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
         if (!reader.connectedSources.includes(customAccentCommand)) reader.connectSource(customAccentCommand)
@@ -63,6 +67,9 @@ Item {
             } else if (sourceName === prefs.waveStyleCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.waveStyle = output === "fixed" ? "fixed" : "follow"
+            } else if (sourceName === prefs.launcherStyleCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0)
+                    prefs.launcherStyle = output || "pars-paw"
             } else if (sourceName === prefs.gearCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.gearStyle = ["classic","gear","cogwheel","settings"].indexOf(output) >= 0 ? output : "classic"

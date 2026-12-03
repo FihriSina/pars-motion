@@ -203,11 +203,40 @@ MESSAGES.update({
     'theme_unknown_store': ('The window-decoration page title for KDE Store #2132516 could not be verified here. Its exact link is preserved; install it from KDE Store, then refresh installed themes. Ant-Dark (#1464321) is identified as the Plasma style.', 'KDE Store #2132516 pencere dekorasyonu sayfasının başlığı burada doğrulanamadı. Bağlantı aynen korundu; KDE Store’dan kurduktan sonra kurulu temaları yenile. Ant-Dark (#1464321) Plasma biçemi olarak tanımlandı.', 'Der Titel der Fensterdekoration #2132516 konnte hier nicht geprüft werden. Der Link bleibt erhalten; nach der Installation aktualisieren. Ant-Dark (#1464321) ist als Plasma-Stil identifiziert.', 'Le titre de la décoration #2132516 n’a pas pu être vérifié. Le lien est conservé ; actualisez après installation. Ant-Dark (#1464321) est identifié comme style Plasma.', 'No se pudo verificar el título de la decoración #2132516. Se conserva el enlace; actualiza tras instalar. Ant-Dark (#1464321) está identificado como estilo Plasma.'),
 })
 
+LAUNCHER_STYLE_LABELS = {
+    'pars-paw': ('Pars Paw', 'Pars Paw', 'Pars Paw', 'Pars Paw', 'Pars Paw'),
+    'pars-iris': ('Pars Iris', 'Pars Iris', 'Pars Iris', 'Pars Iris', 'Pars Iris'),
+    'pars-pixel': ('Pars Pixel', 'Pars Pixel', 'Pars Pixel', 'Pars Pixel', 'Pars Pixel'),
+    'pars-fold': ('Pars Fold', 'Pars Fold', 'Pars Fold', 'Pars Fold', 'Pars Fold'),
+    'pars-nova': ('Pars Nova', 'Pars Nova', 'Pars Nova', 'Pars Nova', 'Pars Nova'),
+    'pars-cascade': ('Pars Cascade', 'Pars Cascade', 'Pars Cascade', 'Pars Cascade', 'Pars Cascade'),
+    'pars-bloom': ('Pars Bloom', 'Pars Bloom', 'Pars Bloom', 'Pars Bloom', 'Pars Bloom'),
+    'pars-eclipse': ('Pars Eclipse', 'Pars Eclipse', 'Pars Eclipse', 'Pars Eclipse', 'Pars Eclipse'),
+    'pars-flux': ('Pars Flux', 'Pars Flux', 'Pars Flux', 'Pars Flux', 'Pars Flux'),
+    'pars-prism': ('Pars Prism', 'Pars Prism', 'Pars Prism', 'Pars Prism', 'Pars Prism'),
+    'pars-helix': ('Pars Helix', 'Pars Helix', 'Pars Helix', 'Pars Helix', 'Pars Helix'),
+    'pars-compass': ('Pars Compass', 'Pars Compass', 'Pars Compass', 'Pars Compass', 'Pars Compass'),
+    'pars-lift': ('Pars Lift', 'Pars Lift', 'Pars Lift', 'Pars Lift', 'Pars Lift'),
+    'pars-linkage': ('Pars Linkage', 'Pars Linkage', 'Pars Linkage', 'Pars Linkage', 'Pars Linkage'),
+    'pars-pulse': ('Pars Pulse', 'Pars Pulse', 'Pars Pulse', 'Pars Pulse', 'Pars Pulse'),
+    'pars-portal': ('Pars Portal', 'Pars Portal', 'Pars Portal', 'Pars Portal', 'Pars Portal'),
+    'pars-signature': ('Pars Signature', 'Pars Signature', 'Pars Signature', 'Pars Signature', 'Pars Signature'),
+    'bilge-feneri': ('Bilge Feneri', 'Bilge Feneri', 'Bilge Feneri', 'Bilge Feneri', 'Bilge Feneri'),
+    'anadolu-rozeti': ('Anadolu Rozeti', 'Anadolu Rozeti', 'Anadolu Rozeti', 'Anadolu Rozeti', 'Anadolu Rozeti'),
+    'ozgur-kanat': ('Ozgur Kanat', 'Özgür Kanat', 'Ozgur Kanat', 'Ozgur Kanat', 'Ozgur Kanat'),
+    'acik-kaynak-agi': ('Open Source Network', 'Açık Kaynak Ağı', 'Open Source Network', 'Open Source Network', 'Open Source Network'),
+    'bilge-sayfalari': ('Bilge Sayfalari', 'Bilge Sayfaları', 'Bilge Sayfalari', 'Bilge Sayfalari', 'Bilge Sayfalari'),
+    'pardus-kalkani': ('Pardus Kalkani', 'Pardus Kalkanı', 'Pardus Kalkani', 'Pardus Kalkani', 'Pardus Kalkani'),
+    'anadolu-ufku': ('Anadolu Ufku', 'Anadolu Ufku', 'Anadolu Ufku', 'Anadolu Ufku', 'Anadolu Ufku'),
+}
+
 FEATURE_TEXT = {
     'folder': (('Dolphin','Dolphin','Dolphin','Dolphin','Dolphin'),('Folder opens and a document rises when the app starts.','Uygulama açılınca klasör kapağı açılır ve belge yükselir.','Beim Start öffnet sich der Ordner und ein Dokument erscheint.','À l’ouverture, le dossier s’ouvre et un document monte.','Al abrir, la carpeta se abre y sube un documento.')),
     'terminal': (('Konsole','Konsole','Konsole','Konsole','Konsole'),('An accent-colored cursor slides into the icon.','Vurgu rengindeki imleç kayarak belirir.','Ein Cursor in Akzentfarbe gleitet ins Symbol.','Un curseur à la couleur d’accent apparaît en glissant.','Un cursor del color de acento aparece deslizándose.')),
     'settings': (('System Settings','Sistem Ayarları','Systemeinstellungen','Configuration du système','Preferencias del sistema'),('Choose one of four gear designs. The gear rotates when Settings opens or closes.','Dört dişli tasarımından birini seç. Ayarlar açılıp kapanırken dişli döner.','Wähle einen von vier Zahnradstilen. Das Zahnrad dreht sich beim Öffnen und Schließen.','Choisissez parmi quatre styles. L’engrenage tourne à l’ouverture et à la fermeture.','Elige uno de cuatro diseños. El engranaje gira al abrir y cerrar.')),
     'hover': (('Dock Wave','Dock Wave','Dock Wave','Dock Wave','Dock Wave'),('Normal size at rest; smooth magnification for task icons, panel widgets and visible tray items.','Normal boyut korunur; görev simgeleri, panel bileşenleri ve görünür sistem tepsisi simgeleri dalga şeklinde büyür.','Normale Größe in Ruhe; sanfte Vergrößerung für Aufgaben, Leisten-Miniprogramme und sichtbare Statussymbole.','Taille normale au repos ; agrandissement fluide des tâches, composants du panneau et icônes visibles de la boîte à miniatures.','Tamaño normal en reposo; ampliación fluida de tareas, widgets del panel e iconos visibles de la bandeja.')),
+    'launcher': (('Launcher Motion','Launcher Motion','Launcher Motion','Launcher Motion','Launcher Motion'),('Morph the native Kickoff or Kicker launcher icon as its menu opens and closes. Choose from 24 designs.','KDE uygulama başlatıcısı menüsü açılıp kapanırken özgün simgeyi 24 tasarımdan biriyle dönüştür.','Das native Kickoff- oder Kicker-Symbol verwandelt sich beim Öffnen und Schließen des Menüs. 24 Designs stehen zur Wahl.','L’icône native Kickoff ou Kicker se transforme à l’ouverture et à la fermeture du menu. 24 styles au choix.','El icono nativo de Kickoff o Kicker se transforma al abrir y cerrar el menú. Hay 24 diseños.')) ,
+
     'control': (('Control Station','Control Station','Control Station','Control Station','Control Station'),('Switches slide when this optional widget opens or closes.','İsteğe bağlı bu araç açılıp kapanırken anahtarlar kayar.','Die Schalter gleiten beim Öffnen und Schließen dieses optionalen Widgets.','Les interrupteurs glissent à l’ouverture et à la fermeture de ce composant facultatif.','Los interruptores se deslizan al abrir y cerrar este widget opcional.')),
     'wifi': (('Wi-Fi signal','Wi-Fi sinyali','WLAN-Signal','Signal Wi-Fi','Señal Wi-Fi'),('Waves follow the actual wireless signal strength.','Dalgalar gerçek kablosuz sinyal gücünü takip eder.','Wellen folgen der tatsächlichen WLAN-Signalstärke.','Les ondes suivent la puissance réelle du signal Wi-Fi.','Las ondas siguen la intensidad real de la señal Wi-Fi.')),
     'sound': (('Volume','Ses seviyesi','Lautstärke','Volume','Volumen'),('Waves react to volume; muting hides the waves.','Dalgalar ses seviyesine göre değişir, sessizde kaybolur.','Wellen folgen der Lautstärke; stummgeschaltet verschwinden sie.','Les ondes suivent le volume et disparaissent en mode muet.','Las ondas siguen el volumen y desaparecen al silenciar.')),
@@ -261,6 +290,8 @@ MESSAGES.update({
     'wave_style_tip': ('Choose how running indicators behave when icons magnify. Save with Apply.','Simgeler büyürken açık uygulama çizgilerinin davranışını seç. Uygula ile kaydet.','Verhalten der Markierungen beim Vergrößern wählen. Mit Anwenden speichern.','Choisissez le comportement des indicateurs. Enregistrez avec Appliquer.','Elige el comportamiento de los indicadores. Guarda con Aplicar.'),
     'wave_follow': ('Moving line + shadow','Hareketli çizgi + gölge','Bewegte Linie + Schatten','Ligne mobile + ombre','Línea móvil + sombra'),
     'wave_fixed': ('Fixed line + geometric shadow','Sabit çizgi + bağlantı gölgesi','Feste Linie + geometrischer Schatten','Ligne fixe + ombre géométrique','Línea fija + sombra geométrica'),
+    'launcher_style': ('Launcher animation','Başlatıcı animasyonu','Launcher-Animation','Animation du lanceur','Animación del lanzador'),
+    'launcher_style_tip': ('Choose one of 24 transformations for the native application launcher. Preview first, then save with Apply.','KDE uygulama başlatıcısı için 24 dönüşümden birini seç. Önce ön izle, ardından Uygula ile kaydet.','Wähle eine von 24 Transformationen für den nativen Anwendungsstarter. Erst ansehen, dann mit Anwenden speichern.','Choisissez une des 24 transformations du lanceur natif. Prévisualisez puis enregistrez avec Appliquer.','Elige una de las 24 transformaciones del lanzador nativo. Previsualiza y guarda con Aplicar.'),
     'gear_style': ('Settings icon style','Ayarlar simgesi tasarımı','Symbolstil der Einstellungen','Style de l’icône des paramètres','Estilo del icono de ajustes'),
     'gear_style_tip': ('Choose a design and try it. Save with the main Apply button; the Settings effect must be enabled to see it on the panel.','Tasarımı seç ve dene. Ana Uygula düğmesiyle kaydet; panelde görmek için Ayarlar efekti açık olmalı.','Stil wählen und testen. Mit Anwenden speichern; der Einstellungseffekt muss aktiv sein.','Choisissez et testez un style. Enregistrez avec Appliquer ; activez l’effet Paramètres.','Elige y prueba un estilo. Guarda con Aplicar; activa el efecto Ajustes.'),
     'gear_classic': ('Soft Gear (classic)','Soft Gear (klasik)','Soft Gear (klassisch)','Soft Gear (classique)','Soft Gear (clásico)'),
@@ -290,6 +321,12 @@ def message(lang,key,**kwargs):
 def feature(lang,key):
     n=list(LANGUAGES).index(resolve(lang)); title,description=FEATURE_TEXT[key]
     return title[n],description[n]
+
+
+def launcher_style(lang,key):
+    labels=LAUNCHER_STYLE_LABELS.get(key)
+    if labels is None:return key
+    return labels[list(LANGUAGES).index(resolve(lang))]
 
 
 def preference_path(config_dir=None):

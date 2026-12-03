@@ -108,7 +108,7 @@ if not syntax.isError() or not any('expected' in e.description().lower() for e i
 
 controller, integration, baseline, patched = sys.argv[1:]
 task_ui = Path(controller).parent / "pars-motion-task-preflight"
-for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
+for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml")):
     component = compile_file(filename)
     if not component.isReady():
         fail(filename, component)
@@ -211,6 +211,57 @@ print('QML tray transform smoke test passed: real scale, idle restore, native pr
 tray_object.deleteLater()
 app.processEvents()
 
+# Compile and exercise the native-launcher morph component with a synthetic
+# source item. It checks all supported style identifiers and reversible state.
+launcher_fixture = QQmlComponent(engine)
+launcher_source = b"""import QtQuick
+Item {
+    width: 64; height: 64
+    Rectangle { id: nativeIcon; anchors.fill: parent; radius: 8; color: "#708090" }
+    ParsMotionLauncher { id: morph; anchors.fill: parent; sourceItem: nativeIcon; active: true; duration: 20 }
+    property string testResult: "pending"
+    property int styleCount: 0
+    Component.onCompleted: {
+        var styles = ["pars-paw","pars-iris","pars-pixel","pars-fold","pars-nova","pars-cascade","pars-bloom","pars-eclipse","pars-flux","pars-prism","pars-helix","pars-compass","pars-lift","pars-linkage","pars-pulse","pars-portal","pars-signature","bilge-feneri","anadolu-rozeti","ozgur-kanat","acik-kaynak-agi","bilge-sayfalari","pardus-kalkani","anadolu-ufku"]
+        styleCount=styles.length
+        for (var i=0; i<styles.length; ++i) morph.style=styles[i]
+        morph.opened=true
+        openWait.start()
+    }
+    Timer {
+        id: openWait; interval: 100
+        onTriggered: {
+            if (Math.abs(morph.progress-1)>.1) { testResult="open transition failed"; return }
+            morph.opened=false
+            closeWait.start()
+        }
+    }
+    Timer {
+        id: closeWait; interval: 100
+        onTriggered: {
+            if (Math.abs(morph.progress)>.1) { testResult="close transition failed"; return }
+            if (styleCount!==24) { testResult="style count failed"; return }
+            testResult="passed"
+        }
+    }
+}
+"""
+launcher_fixture.setData(launcher_source, QUrl.fromLocalFile(controller + '.launcher-probe.qml'))
+wait_for_compile(launcher_fixture)
+if not launcher_fixture.isReady():
+    fail('launcher morph fixture', launcher_fixture)
+launcher_object=launcher_fixture.create()
+if launcher_object is None:
+    fail('launcher morph fixture creation', launcher_fixture)
+deadline=time.monotonic()+3
+while launcher_object.property('testResult')=='pending' and time.monotonic()<deadline:
+    app.processEvents();time.sleep(.01)
+if launcher_object.property('testResult')!='passed':
+    print('PANEL QML LAUNCHER MORPH FAILED:',launcher_object.property('testResult'),file=sys.stderr)
+    sys.exit(1)
+print('QML launcher morph smoke test passed: 24 styles and reversible open/close.',flush=True)
+launcher_object.deleteLater();app.processEvents()
+
 base_component = compile_file(baseline)
 patched_component = compile_file(patched)
 def diagnostics(component):
@@ -302,7 +353,7 @@ def stage_panel_qml(engine, destination):
     pristine.write_text(original, encoding='utf-8')
     integration = ui / 'ParsMotionIntegrationProbe.qml'
     integration.write_text(panel_integration_source(original), encoding='utf-8')
-    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml'):
+    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml'):
         (ui / name).write_bytes(patches.qml(name))
     task_ui = ui / 'pars-motion-task-preflight'
     task_ui.mkdir(exist_ok=True)

@@ -12,7 +12,7 @@ class MotionPreview(QWidget):
     def __init__(self, key, parent=None):
         super().__init__(parent)
         self.key=key; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
-        self.gear_style='classic'; self.gear_pixmap=None
+        self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'
         self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
@@ -172,13 +172,21 @@ class MotionPreview(QWidget):
             self.wave_fade.stop(); self.wave_follow.stop(); self.wave_pointer=None; self.wave_strength=0.
             self.animation.setDuration(1600); self.animation.setEasingCurve(QEasingCurve.Type.Linear)
             self.animation.setStartValue(0.); self.animation.setEndValue(1.); self.animation.start(); return
-        if self.key=='clock':
+        if self.key=='launcher':
+            start,end=self.phase,(0. if self.phase>.5 else 1.)
+            self.animation.setDuration(480)
+        elif self.key=='clock':
             self.previous_minute=self.minute; self.minute=(self.minute+1)%60; self.clock_rolling=True
             start,end=0.,1.; self.animation.setDuration(330)
         else:
             start,end=self.phase,(0. if self.phase>.5 else 1.)
             self.animation.setDuration(1250 if self.key=='settings' and self.gear_style!='classic' else (380 if end==0 else 480))
         self.animation.setStartValue(start); self.animation.setEndValue(end); self.animation.start()
+
+    def set_launcher_style(self,key):
+        if key not in patches.LAUNCHER_STYLES:raise ValueError('Unknown launcher style')
+        if key==self.launcher_style:return
+        self.animation.stop(); self.phase=0.; self.launcher_style=key; self.update()
 
     def set_gear_style(self,key):
         key=key if key in patches.GEAR_STYLES else 'classic'
@@ -195,6 +203,8 @@ class MotionPreview(QWidget):
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#202b33'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
         if self.key=='hover':
             self.paint_wave(p); p.end(); return
+        if self.key=='launcher':
+            self.paint_launcher(p); p.end(); return
         accent=self.palette_accent()
         folder=QColor(patches.PALETTES.get(self.folder_palette) or self.auto_folder(accent))
         size=max(1,min(61,w-8,h-8)); p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
@@ -276,6 +286,80 @@ class MotionPreview(QWidget):
                 else:p.drawText(slot,Qt.AlignmentFlag.AlignCenter,ch)
                 p.restore()
         p.restore();p.end()
+
+    def paint_launcher(self,p):
+        z=max(0.,min(1.,self.phase)); gold=QColor('#d5b46b'); cream=QColor('#eee3c5'); sage=QColor('#6e9a8d'); teal=QColor('#62b8a9')
+        p.save();p.translate(self.width()/2,self.height()/2);size=min(self.width(),self.height())*.76;p.scale(size/100,size/100)
+        # A small neutral cat-head silhouette stands in for the live theme icon.
+        p.save();p.setOpacity(1-z);head=QPainterPath(QPointF(-29,-12));head.lineTo(-33,-39);head.lineTo(-10,-27);head.quadTo(0,-31,10,-27);head.lineTo(33,-39);head.lineTo(29,-12);head.cubicTo(40,20,18,37,0,37);head.cubicTo(-18,37,-40,20,-29,-12);head.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream);p.drawPath(head)
+        p.setPen(QPen(QColor('#303943'),3,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawLine(QPointF(-16,0),QPointF(-7,0));p.drawLine(QPointF(7,0),QPointF(16,0));p.setPen(QPen(QColor('#303943'),2.5));p.drawLine(QPointF(-3,12),QPointF(0,15));p.drawLine(QPointF(0,15),QPointF(3,12));p.restore()
+        p.save();p.setOpacity(z);p.scale(.72+.28*z,.72+.28*z);p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream)
+        def poly(points,color,stroke=None,width=2):
+            path=QPainterPath(QPointF(*points[0]))
+            for point in points[1:]:path.lineTo(QPointF(*point))
+            path.closeSubpath();p.setBrush(QColor(color));p.setPen(QPen(QColor(stroke),width) if stroke else Qt.PenStyle.NoPen);p.drawPath(path)
+        def line(points,color,width=4):
+            path=QPainterPath(QPointF(*points[0]))
+            for point in points[1:]:path.lineTo(QPointF(*point))
+            p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor(color),width,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin));p.drawPath(path)
+        def circle(x,y,r,color,stroke=None,width=2):
+            p.setBrush(QColor(color) if color else Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor(stroke),width) if stroke else Qt.PenStyle.NoPen);p.drawEllipse(QPointF(x,y),r,r)
+        key=self.launcher_style
+        if key=='pars-paw':
+            for x,y,r in [(-23,-20,9),(-8,-30,9),(9,-30,9),(24,-20,8)]:circle(x,y,r,cream)
+            poly([(-22,8),(-12,-5),(0,-8),(12,-5),(22,8),(18,27),(0,20),(-18,27)],'#d5b46b')
+        elif key in ('pars-iris','anadolu-rozeti'):
+            for i in range(8):
+                p.save();p.rotate(i*45);p.setBrush(gold if i%2==0 else cream);p.drawEllipse(QRectF(-6,-38,12,23));p.restore()
+            circle(0,0,9,teal)
+        elif key=='pars-pixel':
+            for y in range(3):
+                for x in range(3):p.setBrush(teal if (x,y)==(2,2) else (gold if (x+y)%2 else cream));p.drawRoundedRect(QRectF(-31+x*21,-31+y*21,17,17),4,4)
+        elif key in ('pars-fold','pars-prism'):
+            poly([(0,-39),(35,-14),(0,0)],gold.name());poly([(0,-39),(-35,-14),(0,0)],cream.name());poly([(-35,-14),(0,0),(0,39)],sage.name());poly([(35,-14),(0,0),(0,39)],teal.name())
+        elif key=='pars-nova':
+            poly([(0,-42),(9,-9),(42,0),(9,9),(0,42),(-9,9),(-42,0),(-9,-9)],gold.name());circle(0,0,6,teal.name())
+        elif key in ('pars-cascade','pars-lift'):
+            for i,col in enumerate((sage,gold,cream)):
+                p.setBrush(col);p.setPen(Qt.PenStyle.NoPen);p.drawRoundedRect(QRectF(-31+i*4,-29+i*16,62-i*8,43),7,7)
+        elif key=='pars-bloom':
+            for i in range(4):p.save();p.rotate(i*90);p.setBrush(cream);p.drawEllipse(QRectF(-8,-38,16,31));p.restore()
+            circle(0,0,8,gold.name())
+        elif key=='pars-eclipse':
+            circle(-2,0,34,gold.name());circle(13,-12,29,'#202b33');line([(28,-23),(34,-14),(37,-2)],teal.name(),3)
+        elif key in ('pars-flux','pars-linkage'):
+            path=QPainterPath(QPointF(-40,0));path.cubicTo(-22,-34,-5,-34,0,0);path.cubicTo(8,34,26,34,40,0);path.cubicTo(25,-34,8,-34,0,0);path.cubicTo(-8,34,-25,34,-40,0)
+            p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(teal if key=='pars-flux' else gold,7,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawPath(path)
+        elif key=='pars-helix':
+            path=QPainterPath(QPointF(-22,-40));path.cubicTo(-22,-10,22,-10,22,0);path.cubicTo(22,10,-22,10,-22,40);p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(cream,5,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawPath(path)
+            path2=QPainterPath(QPointF(22,-40));path2.cubicTo(22,-10,-22,-10,-22,0);path2.cubicTo(-22,10,22,10,22,40);p.setPen(QPen(teal,5,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawPath(path2)
+            for y in (-27,-13,0,13,27):line([(-15,y),(15,y)],gold.name(),2)
+        elif key=='pars-compass':
+            circle(0,0,37,None,cream.name(),3);poly([(0,-34),(12,13),(0,5)],teal.name());poly([(0,34),(-12,-13),(0,-5)],gold.name())
+        elif key=='pars-pulse':
+            line([(-42,0),(-20,0),(-9,-22),(2,28),(15,-31),(25,0),(42,0)],teal.name(),5)
+        elif key=='pars-portal':
+            path=QPainterPath(QPointF(-25,36));path.lineTo(-25,-4);path.cubicTo(-25,-45,25,-45,25,-4);path.lineTo(25,36);p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(cream,5));p.drawPath(path);line([(0,27),(0,-17),(-12,-5)],teal.name(),5);line([(0,-17),(12,-5)],teal.name(),5)
+        elif key=='pars-signature':
+            path=QPainterPath(QPointF(-25,38));path.lineTo(-25,-37);path.lineTo(8,-37);path.cubicTo(45,-37,45,7,8,7);path.lineTo(-22,7);p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(cream,8,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawPath(path);line([(0,32),(34,20)],teal.name(),6)
+        elif key=='bilge-feneri':
+            circle(0,-2,20,None,gold.name(),4);p.drawRoundedRect(QRectF(-10,15,20,17),4,4);line([(-10,39),(10,39)],cream.name(),3)
+            for i in range(8):p.save();p.rotate(i*45);line([(0,-31),(0,-40)],teal.name(),3);p.restore()
+        elif key=='ozgur-kanat':
+            poly([(-2,0),(-24,-29),(-42,-33),(-32,-8),(-43,2),(-18,23),(-2,10)],gold.name());poly([(2,0),(24,-29),(42,-33),(32,-8),(43,2),(18,23),(2,10)],cream.name());line([(-23,-23),(-5,1)],sage.name(),2);line([(23,-23),(5,1)],teal.name(),2)
+        elif key=='acik-kaynak-agi':
+            pts=[(0,0),(-31,-29),(31,-29),(-35,29),(35,29),(0,-42),(0,42)]
+            for point in pts[1:]:line([(0,0),point],gold.name(),2)
+            for i,point in enumerate(pts):circle(point[0],point[1],6,teal.name() if i==0 else cream.name())
+        elif key=='bilge-sayfalari':
+            poly([(0,-22),(-38,-34),(-38,27),(0,38)],cream.name());poly([(0,-22),(38,-34),(38,27),(0,38)],gold.name());line([(-29,-17),(-8,-10)],sage.name(),2);line([(8,-10),(29,-17)],teal.name(),2);line([(0,-22),(0,38)],'#303943',2)
+        elif key=='pardus-kalkani':
+            poly([(0,-42),(34,-28),(31,6),(0,42),(-31,6),(-34,-28)],cream.name());line([(-17,0),(-3,14),(20,-15)],teal.name(),5)
+        elif key=='anadolu-ufku':
+            circle(0,-16,18,gold.name());poly([(-43,21),(-19,-11),(-3,12),(15,-21),(43,21)],cream.name());poly([(-43,31),(-15,10),(3,27),(23,2),(43,31)],sage.name());line([(-42,39),(42,39)],teal.name(),3)
+        else:
+            circle(0,0,30,None,cream.name(),4);circle(0,0,7,teal.name())
+        p.restore();p.restore()
 
     def palette_accent(self):
         c=self.palette_color()

@@ -1,14 +1,18 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.29 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.31 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
-Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, the native Kickoff/Kicker launcher, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. Launcher Motion offers 24 selectable icon morphs and preserves the native launcher click target. It preserves your existing dock and Panel Colorizer. No additional widgets or dock are required.
 
-## v0.1.29 — Dock Wave V8
+## v0.1.31 — Launcher Motion / Dock Wave integration fix
+
+When Launcher Motion is active, the native Kickoff/Kicker compact icon is hidden by its shader-backed morph layer. Dock Wave now captures that visible morph layer instead of the hidden native compact item, so the launcher remains part of the shared magnification group. The real applet hit target is retained, and the morph layer is restored when the overflow surface stops. Live system-tray transforms and fixed-shadow geometry are unchanged. Live Wayland appearance still requires target verification.
+
+## v0.1.30 — Launcher Motion + Dock Wave V8
 
 Fixed-style shadows use painted icon sizes and overlap the icon edge. Pinned apps and KDE application launchers get a virtual anchor, without a false running indicator. Follow mode and V7 tray transforms are unchanged. The new shared bridge is covered by geometry and target Qt preflight checks; live theme rendering remains separate.
 

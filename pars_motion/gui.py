@@ -209,6 +209,7 @@ class Window(QMainWindow):
         f,c=self.card(); f.setToolTip(description); f.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
         main=QHBoxLayout(); main.setSpacing(12)
         preview=MotionPreview(key); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description)
+        if key=='launcher':preview.set_launcher_style(self.info.get('launcher_style','pars-paw'))
         if key=='hover':
             preview.setMinimumSize(78,96); preview.setMaximumSize(16777215,96)
             preview.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
@@ -225,6 +226,11 @@ class Window(QMainWindow):
         else:
             demo=self.button('next_minute' if key=='clock' else 'try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); actions.addWidget(demo); actions.addStretch(1)
         toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title); toggle.setCursor(Qt.CursorShape.PointingHandCursor); toggle.toggled.connect(self.selection_changed); main.addWidget(toggle,0,Qt.AlignmentFlag.AlignVCenter)
+        if key=='launcher':
+            c.addWidget(self.label(self.t('launcher_style'),small=True))
+            self.launcherStyleBox=QComboBox(); self.launcherStyleBox.setAccessibleName(self.t('launcher_style')); self.launcherStyleBox.setToolTip(self.t('launcher_style_tip'))
+            for style in patches.LAUNCHER_STYLES:self.launcherStyleBox.addItem(i18n.launcher_style(self.language,style),style)
+            self.launcherStyleBox.currentIndexChanged.connect(self.launcher_changed); c.addWidget(self.launcherStyleBox)
         if key=='hover':
             c.addWidget(preview)
             self.waveStyleBox=QComboBox(); self.waveStyleBox.setAccessibleName(self.t('wave_style')); self.waveStyleBox.setToolTip(self.t('wave_style_tip'))
@@ -605,6 +611,7 @@ class Window(QMainWindow):
         if enabled and self.migrate.isChecked() and self.info.get('legacy'):args.append('--migrate-legacy')
         if enabled and self.draft()['gear_changed']:args+=['--gear-style',self.gearBox.currentData()]
         if enabled and self.draft()['wave_changed']:args+=['--wave-style',self.waveStyleBox.currentData()]
+        if enabled and self.draft()['launcher_changed']:args+=['--launcher-style',self.launcherStyleBox.currentData()]
         if enabled and self.draft()['palette_changed']:args+=['--palette',self.paletteBox.currentData()]
         self.launch(args)
 
@@ -640,16 +647,24 @@ class Window(QMainWindow):
         if changed and not self._refreshing and _:preview.play()
         self.selection_changed()
 
+    def launcher_changed(self,*_):
+        if 'launcher' not in self.rows or not hasattr(self,'launcherStyleBox'):return
+        key=self.launcherStyleBox.currentData() or 'pars-paw'
+        preview=self.rows['launcher']['preview']; changed=key!=preview.launcher_style
+        preview.set_launcher_style(key)
+        if changed and not self._refreshing and _:preview.play()
+        self.selection_changed()
+
     def palette_changed(self,*_):
         if hasattr(self,'paletteBox') and hasattr(self,'colorPreview') and 'folder' in self.rows:
             key=self.paletteBox.currentData() or 'auto'; self.colorPreview.set_palette(key); self.rows['folder']['preview'].set_palette(key)
         self.selection_changed()
 
     def draft(self):
-        return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData())
+        return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -663,7 +678,8 @@ class Window(QMainWindow):
         if accent:self.accentBox.setCurrentIndex(self.accentBox.findData(accent))
         self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(draft.get('gear_style',self.info.get('gear_style','classic')))))
         self.waveStyleBox.setCurrentIndex(max(0,self.waveStyleBox.findData(draft.get('wave_style',self.info.get('wave_style','follow')))))
-        self._refreshing=False; self.gear_changed(); self.palette_changed(); self.update_controls()
+        self.launcherStyleBox.setCurrentIndex(max(0,self.launcherStyleBox.findData(draft.get('launcher_style',self.info.get('launcher_style','pars-paw')))))
+        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
         mode=self.languageBox.currentData()
@@ -710,6 +726,7 @@ class Window(QMainWindow):
         if hasattr(self,'customAccentButton'):self.customAccentButton.setEnabled(not busy)
         self.gearBox.setEnabled(not busy)
         self.waveStyleBox.setEnabled(not busy)
+        self.launcherStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('launcher')))
         for tile in self.gearChoices.values():tile.setEnabled(not busy)
         self.render_capsule_state()
 
@@ -728,9 +745,10 @@ class Window(QMainWindow):
         self.bannerTitle.setToolTip(self.bannerText.text())
 
     def refresh(self,reset=False):
-        self._refreshing=True; previous_gear=self.info.get('gear_style','classic'); previous_wave=self.info.get('wave_style','follow'); self.info=self.engine.status(); info=self.info
+        self._refreshing=True; previous_gear=self.info.get('gear_style','classic'); previous_wave=self.info.get('wave_style','follow'); previous_launcher=self.info.get('launcher_style','pars-paw'); self.info=self.engine.status(); info=self.info
         if reset or self.waveStyleBox.currentData()==previous_wave:self.waveStyleBox.setCurrentIndex(max(0,self.waveStyleBox.findData(info.get('wave_style','follow'))))
         if reset or self.gearBox.currentData()==previous_gear:self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(info.get('gear_style','classic'))))
+        if reset or self.launcherStyleBox.currentData()==previous_launcher:self.launcherStyleBox.setCurrentIndex(max(0,self.launcherStyleBox.findData(info.get('launcher_style','pars-paw'))))
         if reset:
             defaults=ui_model.initial_selection(info) if info.get('managed') or info.get('legacy') else set()
             for key,b in self.checks.items():b.setChecked(key in defaults)
@@ -740,7 +758,7 @@ class Window(QMainWindow):
         else:
             for key,b in self.checks.items():
                 if not info.get('available',{}).get(key):b.setChecked(False)
-        self._refreshing=False; self.gear_changed(); self.palette_changed(); self.refresh_cursors(); self.update_banner()
+        self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.refresh_cursors(); self.update_banner()
 
     def discard(self):
         self.refresh(True)
@@ -758,6 +776,7 @@ class Window(QMainWindow):
         if self.draft()['palette_changed']:opts+=['--palette',self.paletteBox.currentData()]
         if self.draft()['gear_changed']:opts+=['--gear-style',self.gearBox.currentData()]
         if self.draft()['wave_changed']:opts+=['--wave-style',self.waveStyleBox.currentData()]
+        if self.draft()['launcher_changed']:opts+=['--launcher-style',self.launcherStyleBox.currentData()]
         return opts
 
     def plan_details(self):
@@ -773,6 +792,7 @@ class Window(QMainWindow):
         if draft['palette_changed']:summary+='\n'+t('folder_palette')+': '+t('palette_'+self.paletteBox.currentData())
         if draft['wave_changed']:summary+='\n'+t('wave_style')+': '+self.waveStyleBox.currentText()
         if draft['gear_changed']:summary+='\n'+t('gear_style')+': '+self.gearBox.currentText()
+        if draft['launcher_changed']:summary+='\n'+t('launcher_style')+': '+self.launcherStyleBox.currentText()
         details='\n'.join(notes+['']+list(sorted(files)))
         return summary,details
 
@@ -800,6 +820,7 @@ class Window(QMainWindow):
             opts=['preferences']
             if self.draft()['gear_changed']:opts+=['--gear-style',self.gearBox.currentData()]
             if self.draft()['wave_changed']:opts+=['--wave-style',self.waveStyleBox.currentData()]
+            if self.draft()['launcher_changed']:opts+=['--launcher-style',self.launcherStyleBox.currentData()]
             if self.draft()['palette_changed']:opts+=['--palette',self.paletteBox.currentData()]
             self.launch(opts);return
         self.launch(['apply',*self.args(),'--yes'])

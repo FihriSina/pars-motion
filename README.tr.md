@@ -1,12 +1,18 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.29 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.31 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
-Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, yerel KDE Kickoff/Kicker başlatıcısı, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Launcher Motion 24 başlatıcı dönüşümü sunar; yerel simgeyi ve tıklama alanını korur. Mevcut dock ve Panel Colorizer korunur; yeni dock veya widget gerekmez.
 
-## v0.1.29 — Dock Wave V8
+## v0.1.31 — Launcher Motion / Dock Wave uyumu
+
+Launcher Motion etkin olduğunda yerel Kickoff/Kicker simgesinin kaynak katmanı gizlenir. Dock Wave artık gizlenen kompakt simgeyi değil, Launcher Motion dönüşümünü çizen görsel katmanı yakalar. Böylece başlatıcı ortak dalga büyütmesine katılır; gerçek KDE tıklama alanı korunur. Dalga yüzeyi kapandığında yerel dönüşüm katmanı geri yüklenir. Sistem tepsisi canlı dönüşümleri ve sabit çizgi gölgesi değiştirilmedi. Hedef Wayland oturumunda canlı görünüm ayrıca doğrulanmalıdır.
+
+## v0.1.30 — Launcher Motion + Dock Wave V8
+
+Launcher Motion, KDE uygulama başlatıcısı menüsü açılıp kapanırken özgün simgeyi 24 tasarımdan biriyle dönüştürür. Pars Paw, Iris, Pixel, Fold, Nova, Cascade, Bloom, Eclipse, Flux, Prism, Helix, Compass, Lift, Linkage, Pulse, Portal, Signature ve Pardus/Anadolu temalı tasarımlar arasından seçim yapılabilir. Tercih kalıcıdır ve geri alınabilir. Canlı QML/Wayland görünümü hedef sistemde doğrulanmalıdır.
 
 Sabit çizgi modunda gölge gerçek simge çizim boyutunu kullanır ve simgenin altına kısa bir mesafe girer. Sabitlenmiş kapalı uygulamalar ve KDE uygulama menüsü için görünmez taban noktası kullanılır; sahte açık pencere göstergesi çizilmez. Hareketli çizgi modu ve V7 sistem tepsisi dönüşümleri korunmuştur. Canlı tema çizimi hedef sistemde doğrulanmalıdır.
 

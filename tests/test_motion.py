@@ -307,7 +307,7 @@ class TransactionTests(unittest.TestCase):
     def test_dry_run_all_does_not_write(self):
         key='system/'+patches.TASK+'Task.qml';before=self.e.read_target(key)
         plan=self.e.plan(set(patches.FEATURES))
-        self.assertEqual(len(plan.changed),33);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
+        self.assertEqual(len(plan.changed),34);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
     def test_gear_style_persists_across_engine_instances(self):
         self.assertEqual(self.e.gear_style(),'classic')

@@ -7,6 +7,7 @@ import org.kde.plasma.core as PlasmaCore
 
 Item {
     id: wave
+    z: 1000
     required property Item panelRoot
     required property Item panelLayout
     required property QtObject panelContainment
@@ -20,6 +21,13 @@ Item {
         : GraphicsInfo.api === GraphicsInfo.Software ? "software renderer"
         : ""
     readonly property bool safe: inactiveReason === ""
+    readonly property bool launcherEnabled: prefs.featureEnabled("launcher")
+    readonly property bool launcherSafe: launcherEnabled && !!panelRoot && !!panelLayout && !!panelContainment
+        && panelRoot.visible && panelRoot.isHorizontal && !panelContainment.userConfiguring
+        && !(panelContainment.corona && panelContainment.corona.editMode)
+        && !panelRoot.dragAndDropping && !panelRoot.appletRequestsInhibitDnD
+        && GraphicsInfo.api !== GraphicsInfo.Software
+    onLauncherSafeChanged: if (!launcherSafe) resetLauncher()
     readonly property bool above: !panelContainment || panelContainment.location !== PlasmaCore.Types.TopEdge
     // Each native container also has its own passive observer. Reading its
     // handler directly avoids depending solely on an ancestor's hover state.
@@ -30,6 +38,9 @@ Item {
         return !!state && typeof state.panelPointerPosition === "function" && !!state.panelPointerPosition()
     })
     property var trayObservers: []
+    property Item launcherTargetApplet: null
+    property Item launcherCompactItem: null
+    property bool launcherWaveCaptureReported: false
     property string trayFocus: ""
     property var trayEventPoint: null
     property Item trayEventDelegate: null
@@ -63,7 +74,7 @@ Item {
     property double shownAt: 0
     property double nextGrab: 0
     property double lastHover: 0
-    ParsMotionPrefs { id: prefs; readWaveStyle: true }
+    ParsMotionPrefs { id: prefs; readWaveStyle: true; readLauncherStyle: true }
     HoverHandler {
         id: pointer
         parent: wave.panelLayout || wave
@@ -381,6 +392,71 @@ Item {
         var size=Math.min(artwork.w,artwork.h)*.82
         return Qt.rect((artwork.w-size)/2,(artwork.h-size)/2,size,size)
     }
+    function launcherArtworkItem(item, depth) {
+        if (!item || (!item.visible && item!==launcherArt.sourceItem)) return null
+        var best=(typeof item.paintedWidth === "number" && typeof item.paintedHeight === "number"
+            && item.paintedWidth>1 && item.paintedHeight>1) ? item : null
+        var area=best ? best.paintedWidth*best.paintedHeight : 0
+        if (depth>0) {
+            var children=item.children || []
+            for (var i=0;i<children.length;++i) {
+                var candidate=launcherArtworkItem(children[i],depth-1)
+                if (candidate) {
+                    var candidateArea=candidate.paintedWidth*candidate.paintedHeight
+                    if (candidateArea>area) {best=candidate;area=candidateArea}
+                }
+            }
+        }
+        return best
+    }
+    function launcherApplet() {
+        var children=panelLayout ? panelLayout.children : []
+        for (var i=0;i<children.length;++i) {
+            var c=children[i], app=c && c.applet
+            if (!c || c.isAppletContainer!==true || !c.visible || !app || !app.plasmoid) continue
+            if (isApplicationLauncher(String(app.plasmoid.pluginName || ""))) return app
+        }
+        return null
+    }
+    function launcherGeometry(item) {
+        if (!item || item.width<2 || item.height<2) return null
+        var p=item.mapToGlobal(0,0)
+        if (!isFinite(p.x) || !isFinite(p.y)) return null
+        return {x:p.x,y:p.y,w:item.width,h:item.height}
+    }
+    function resetLauncher() {
+        if (typeof launcherArt === "undefined" || !launcherArt) return
+        if (launcherArt.sourceItem || launcherArt.active || launcherArt.opened) report("LAUNCHER_RESET","native icon restored")
+        launcherArt.active=false; launcherArt.opened=false; launcherArt.sourceItem=null
+        launcherTargetApplet=null; launcherCompactItem=null; launcherWaveCaptureReported=false
+    }
+    function syncLauncher() {
+        if (!launcherSafe) {resetLauncher();return}
+        var app=launcherApplet(), compact=app ? app.compactRepresentationItem : null
+        if (!app || !compact) {resetLauncher();return}
+        var changed=launcherTargetApplet!==app || launcherCompactItem!==compact || !launcherArt.sourceItem
+        var artwork=changed ? (launcherArtworkItem(compact,5) || compact) : launcherArt.sourceItem
+        var rect=launcherGeometry(artwork)
+        if (!rect) {resetLauncher();return}
+        var point=mapFromGlobal(Qt.point(rect.x,rect.y))
+        launcherArt.x=point.x; launcherArt.y=point.y
+        launcherArt.width=rect.w; launcherArt.height=rect.h
+        if (changed) {
+            launcherArt.sourceItem=artwork
+            launcherTargetApplet=app; launcherCompactItem=compact
+            report("LAUNCHER_SOURCE",String(app.plasmoid.pluginName || "kickoff"))
+        }
+        launcherArt.active=true
+        var expanded=false
+        try {
+            if (app.plasmoid && typeof app.plasmoid.expanded === "boolean") expanded=app.plasmoid.expanded
+            else if (typeof app.expanded === "boolean") expanded=app.expanded
+        } catch(e) { expanded=false }
+        if (launcherArt.opened!==expanded) {
+            launcherArt.opened=expanded
+            report("LAUNCHER_OPEN",expanded?"open":"closed")
+        }
+    }
     function groups(screen) {
         var candidates=[]
         var children=panelLayout.children
@@ -417,6 +493,23 @@ Item {
                 if (tray && app.internalSystray.oneRowOrColumn) candidates=candidates.concat(tray)
                 else if (tray) candidates.push({obstacle:true,x:a.x,w:a.w,cx:a.cx}) // live local multi-row path
                 else candidates.push(a) // unavailable tray structure: whole compact widget
+            } else if (isApplicationLauncher(plugin) && launcherSafe && launcherArt.active && launcherArt.sourceItem) {
+                // Capture the exact visual layer that draws the launcher morph.
+                // The native compact icon is hidden by ShaderEffectSource while
+                // Launcher Motion is active; capturing that parent leaves a blank
+                // or stale replica, so the launcher appears to drop out of Dock Wave.
+                var launcherPoint=launcherArt.mapToGlobal(0,0)
+                var liveLauncher={item:launcherArt,x:launcherPoint.x,y:launcherPoint.y,
+                    w:launcherArt.width,h:launcherArt.height,
+                    cx:launcherPoint.x+launcherArt.width/2,
+                    pitch:Math.max(1,Math.min(a.w,a.h*1.35)),extra:1,
+                    hit:a,plugin:plugin,
+                    launcherPaint:Qt.rect(0,0,launcherArt.width,launcherArt.height)}
+                if (!launcherWaveCaptureReported) {
+                    launcherWaveCaptureReported=true
+                    report("LAUNCHER_WAVE_CAPTURE","morph artwork joins Dock Wave")
+                }
+                candidates.push(liveLauncher)
             } else {
                 var artwork=nativeArtwork(app) || a
                 artwork.hit=a; artwork.pitch=Math.max(1,Math.min(a.w,a.h*1.35)); artwork.plugin=plugin
@@ -746,6 +839,17 @@ Item {
             if (best && age>100) { nextGrab=now+35;capture(best,now) }
         }
     }
+    ParsMotionLauncher {
+        id: launcherArt
+        z: 1000
+        style: prefs.launcherStyle
+        accent: prefs.accent
+        duration: prefs.duration(380)
+    }
+    Timer {
+        interval: 32; repeat: true; running: wave.launcherSafe; triggeredOnStart: true
+        onTriggered: { try { wave.syncLauncher() } catch(e) { wave.report("LAUNCHER_FALLBACK",String(e)) } }
+    }
     Timer {
         interval: (pointer.hovered || wave.widgetHoverActive || !!wave.group || wave.trayLocalAmount>.012 || wave.trayObservers.some(function(o){return o.handler && o.handler.hovered})) ? 16 : 100
         repeat:true
@@ -896,11 +1000,12 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v8")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v10")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {
         if (group) stop("")
+        resetLauncher()
         resetTrayTransforms()
         for (var i=0;i<trayObservers.length;++i) {
             var o=trayObservers[i]

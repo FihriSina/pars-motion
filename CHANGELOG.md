@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.31 — Launcher / Dock Wave integration fix
+
+- Dock Wave now captures the active Launcher Motion morph artwork rather than the hidden native compact icon, so the launcher remains in the shared magnification group.
+- Preserve the native applet hit target and painted launcher bounds; the morph overlay is restored after the transparent wave surface stops.
+- Add a one-time `LAUNCHER_WAVE_CAPTURE` diagnostic and target-side regression checks. System-tray live transforms and fixed-shadow geometry are unchanged.
+- Live Qt/Wayland rendering still requires verification on the target Pardus session.
+
+
+## 0.1.30 — Launcher Motion
+
+- Add an optional native KDE Kickoff/Kicker launcher morph with 24 selectable designs, including the 17 Pars concepts, Pardus-themed Bilge/Anadolu concepts, and Anadolu Ufku.
+- Preserve the live launcher icon with ShaderEffectSource, retain the native click target, and reverse the selected morph when the launcher menu closes.
+- Add a localized Launcher Motion card, in-app preview, persisted style selector, and reversible preference transaction.
+- Keep Dock Wave V8, live tray transforms, task indicators, and shadow geometry unchanged. Launcher QML preflight is added; live Wayland appearance still requires target testing.
+
+
 ## 0.1.29 — Dock Wave V8
 
 - Use painted icon bounds and overlapping, darker straight-sided shadow tips instead of empty icon slots; custom folder and gear geometry are handled separately.

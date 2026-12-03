@@ -51,6 +51,13 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(draft['dirty']);self.assertTrue(draft['wave_changed']);self.assertTrue(draft['preferences_only']);self.assertFalse(draft['palette_only']);self.assertEqual(draft['count'],1)
         self.info['icon_update_available']=True
         self.assertFalse(ui_model.draft_state(self.info,{'hover'},'auto',False,wave_style='fixed')['preferences_only'])
+    def test_launcher_style_is_a_staged_preference(self):
+        self.info.update(managed=True,features=['hover'],prepared=['hover','launcher'],live=True,palette='auto',launcher_style='pars-paw')
+        draft=ui_model.draft_state(self.info,{'hover'},'auto',False,launcher_style='anadolu-ufku')
+        self.assertTrue(draft['dirty']);self.assertTrue(draft['launcher_changed']);self.assertTrue(draft['preferences_only']);self.assertEqual(draft['count'],1)
+        self.info['icon_update_available']=True
+        self.assertFalse(ui_model.draft_state(self.info,{'hover'},'auto',False,launcher_style='anadolu-ufku')['preferences_only'])
+
     def test_combined_palette_and_gear(self):
         self.info.update(managed=True,features=[],prepared=[],live=True,gear_style='classic',palette='auto')
         draft=ui_model.draft_state(self.info,set(),'nord',False,gear_style='settings')

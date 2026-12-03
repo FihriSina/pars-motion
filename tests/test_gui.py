@@ -43,6 +43,15 @@ class GuiTests(unittest.TestCase):
         self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake());self.w.show();self.app.processEvents()
     def tearDown(self):
         self.w.discard();self.w.refresh_themes(preserve=False);self.w.close();self.app.processEvents();self.tmp.cleanup()
+    def test_launcher_style_picker_is_staged_and_discardable(self):
+        self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
+        self.w.launcherStyleBox.setCurrentIndex(self.w.launcherStyleBox.findData('anadolu-ufku'))
+        self.assertTrue(self.w.draft()['launcher_changed'])
+        self.assertEqual(self.w.rows['launcher']['preview'].launcher_style,'anadolu-ufku')
+        self.w.discard()
+        self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
+        self.assertFalse(self.w.draft()['launcher_changed'])
+
     def test_wave_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.waveStyleBox.currentData(),'follow')
         self.w.waveStyleBox.setCurrentIndex(self.w.waveStyleBox.findData('fixed'))
