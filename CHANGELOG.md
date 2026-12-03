@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.15 — Runnable strict Qt verification
+
+- Add a real offscreen Qt rendering and click preflight, run in a child process to detect import and platform failures.
+- Add opt-in APT dependency preparation, Qt-only and GUI-only modes, and interpreter selection. Never substitute a fake Qt binding or skip mandatory GUI tests.
+- Isolate test home/config/cache/state/runtime paths. Include the runner and tests in user-level installations as well as DEB packages.
+- Preserve all 130 existing tests and add seven runner regression tests. 120 core tests passed; the 17 real GUI tests remain blocked in the build container. No full pass or live KDE validation is claimed.
+
+## 0.1.14 — Sidebar, visual choices and strict tests
+
+- Add side navigation, responsive category-filtered effect gallery, selectable gear thumbnails and contextual controls.
+- Shared page-aware Save & apply and discard actions; keyboard shortcuts.
+- Fix initial theme discovery, preserve current theme and pending choices, and apply changed appearance settings only.
+- Require all GUI tests with a no-skip runner; CI installs PyQt6. Build status: core passed, full run blocked by missing Qt runtime.
+- No changes to installed panel QML, native effect sources or existing gear artwork.
+
 ## 0.1.13 — Unified effect and artwork workflow
 
 - Preserve all existing panel, cursor and appearance modules, including all four Settings artwork styles.

@@ -64,7 +64,7 @@ class MotionPreview(QWidget):
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#202b33'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
         accent=self.palette_accent()
         folder=QColor(patches.PALETTES.get(self.folder_palette) or self.auto_folder(accent))
-        size=min(61,w-8,h-8) if self.key=='settings' and self.gear_style!='classic' else 61; p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
+        size=max(1,min(61,w-8,h-8)); p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
         key=self.key;z=self.phase
         def rect(x,y,ww,hh,r,c):
             p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(c));p.drawRoundedRect(QRectF(x,y,ww,hh),r,r)

@@ -1,19 +1,16 @@
-"""Optional offscreen Qt smoke tests; never modify a real Plasma session."""
-import importlib.util
+"""Mandatory offscreen Qt interaction tests; never modify a real Plasma session."""
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-HAVE_QT=importlib.util.find_spec('PyQt6') is not None
-if HAVE_QT:
-    os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-    from PyQt6.QtWidgets import QApplication
-    from pars_motion.gui import Window
-    from pars_motion import patches, i18n
-    from pars_motion.scroll_cursor import CapsuleState
+os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtTest import QTest
+from pars_motion.gui import Window
+from pars_motion import patches, i18n
+from pars_motion.scroll_cursor import CapsuleState
 
-@unittest.skipUnless(HAVE_QT,'PyQt6 runtime not installed')
 class GuiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
@@ -31,9 +28,14 @@ class GuiTests(unittest.TestCase):
                 self.state=CapsuleState(True,True,value,self.state.startup if value else False,True);return self.state
             def set_startup(self,value):
                 self.state=CapsuleState(True,True,self.state.loaded,value,True);return self.state
+        # Deterministic theme fixtures: never read/write the real desktop theme.
+        current={'icons':'Breeze','cursor':'Breeze','plasma':'breeze','decoration':'','application':'Fusion','gtk':'','colorscheme':'BreezeDark','accent':'auto'}
+        scan={'current':current,'icons':[{'id':'Tela','name':'Tela','path':''}], 'cursors':[], 'plasma':[], 'decorations':[], 'gtk':[], 'colorscheme':[], 'application':['Fusion']}
+        tm=patch('pars_motion.gui.ThemeManager'); mock=tm.start(); self.addCleanup(tm.stop)
+        mock.return_value.current.return_value=current; mock.return_value.scan.return_value=scan
         self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake());self.w.show();self.app.processEvents()
     def tearDown(self):
-        self.w.discard();self.w.close();self.app.processEvents();self.tmp.cleanup()
+        self.w.discard();self.w.refresh_themes(preserve=False);self.w.close();self.app.processEvents();self.tmp.cleanup()
     def test_capsule_controls(self):
         self.w.tabs.setCurrentIndex(0);self.app.processEvents()
         self.assertTrue(self.w.capsuleToggle.isEnabled());self.assertFalse(self.w.capsuleToggle.isChecked())
@@ -94,5 +96,68 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'launch') as launch:self.w.apply();launch.assert_called_once_with(['palette','teal','--transaction'])
     def test_discard_restores_active_state(self):
         self.w.set_all(True);self.w.arrangeTray.setChecked(True);self.w.discard();self.assertFalse(self.w.draft()['dirty']);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertFalse(self.w.arrangeTray.isChecked())
+
+    def test_sidebar_navigation_and_shared_footer(self):
+        self.assertTrue(self.w.navButtons[0].isChecked())
+        self.w.checks['wifi'].click()
+        self.w.navButtons[1].click(); self.app.processEvents()
+        self.assertEqual(self.w.tabs.currentIndex(),1)
+        self.assertEqual(self.w.pageTitle.text(),i18n.message('tr','appearance'))
+        self.assertFalse(self.w.reviewButton.isVisible())
+        self.assertFalse(self.w.applyButton.isEnabled())
+        self.w.accentBox.setCurrentIndex(self.w.accentBox.findData('#00BFAE'))
+        self.assertTrue(self.w.applyButton.isEnabled())
+        with patch.object(self.w,'apply_appearance') as apply:
+            self.w.applyButton.click(); apply.assert_called_once_with()
+        self.w.discardButton.click(); self.assertFalse(self.w.theme_dirty())
+        self.w.navButtons[0].click(); self.app.processEvents()
+        self.assertTrue(self.w.reviewButton.isVisible())
+        self.assertTrue(self.w.checks['wifi'].isChecked());self.assertTrue(self.w.applyButton.isEnabled())
+
+    def test_category_filter_and_search_preserve_choices(self):
+        self.w.checks['settings'].setChecked(True)
+        self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('tray'));self.app.processEvents()
+        self.assertFalse(self.w.rows['settings']['card'].isVisible());self.assertTrue(self.w.rows['wifi']['card'].isVisible())
+        self.w.searchBox.setText('wifi');self.app.processEvents();self.assertFalse(self.w.rows['sound']['card'].isVisible())
+        self.w.searchBox.setText('no-such-effect');self.app.processEvents();self.assertTrue(self.w.emptySearch.isVisible())
+        self.w.searchBox.clear();self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('all'));self.app.processEvents()
+        self.assertTrue(self.w.rows['settings']['card'].isVisible());self.assertTrue(self.w.checks['settings'].isChecked())
+
+    def test_visual_gear_choices_and_no_shape_scaling(self):
+        self.assertEqual(set(self.w.gearChoices),set(patches.GEAR_STYLES))
+        for style,button in self.w.gearChoices.items():
+            self.assertFalse(button.icon().isNull());button.click();self.app.processEvents()
+            self.assertEqual(self.w.gearBox.currentData(),style)
+            self.assertEqual(self.w.rows['settings']['preview'].gear_style,style)
+            self.assertEqual(sum(b.isChecked() for b in self.w.gearChoices.values()),1)
+        self.w.discard();self.assertTrue(self.w.gearChoices['classic'].isChecked())
+
+    def test_theme_choices_loaded_without_implicit_changes(self):
+        self.assertTrue(self.w.theme_scan['current']);self.assertFalse(self.w.theme_dirty())
+        for k,combo in self.w.themeCombos.items():
+            self.assertIn(combo.currentData(),(self.w.theme_scan['current'].get(k),'__keep__'))
+        self.w.accentBox.setCurrentIndex(self.w.accentBox.findData('#00BFAE'))
+        self.w.refresh_themes();self.assertEqual(self.w.theme_changes(),{'accent':'#00BFAE'})
+
+    def test_language_preserves_category_and_appearance_draft(self):
+        self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('mouse'))
+        self.w.accentBox.setCurrentIndex(self.w.accentBox.findData('#00BFAE'))
+        self.w.gearChoices['cogwheel'].click()
+        self.w.languageBox.setCurrentIndex(self.w.languageBox.findData('de'));self.app.processEvents()
+        self.assertEqual(self.w.sectionBox.currentData(),'mouse');self.assertEqual(self.w.theme_changes(),{'accent':'#00BFAE'})
+        self.assertTrue(self.w.gearChoices['cogwheel'].isChecked())
+
+    def test_all_pages_render_all_locales_and_sizes(self):
+        for lang in i18n.LANGUAGES:
+            self.w.languageBox.setCurrentIndex(self.w.languageBox.findData(lang));self.app.processEvents()
+            for width,height in ((720,540),(1120,780)):
+                self.w.resize(width,height); QTest.qWait(30)
+                for index in range(3):
+                    self.w.navButtons[index].click();QTest.qWait(15)
+                    self.assertEqual(self.w.tabs.currentIndex(),index)
+                    self.assertFalse(self.w.grab().isNull())
+                    scroll=self.w.tabs.widget(index)
+                    self.assertGreater(scroll.viewport().width(),0)
+                    self.assertLessEqual(scroll.widget().minimumSizeHint().width(),scroll.viewport().width()+2,(lang,width,index))
 
 if __name__=='__main__':unittest.main()

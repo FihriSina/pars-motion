@@ -1,12 +1,24 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.13 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.15 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
+
+## v0.1.15 — Prepare and execute mandatory Qt tests
+
+Run `bash verify.sh --install-deps` from the source directory on Pardus/Debian as your regular desktop user. If the real Qt rendering/click preflight fails, the runner offers to install `python3-pyqt6` via APT, then retries and executes the full suite. `--gui-only` runs only the 17 GUI tests; `--probe-qt` checks Qt without running application tests. Set `PARS_TEST_PYTHON` to an already provisioned Python interpreter if needed.
+
+120 core tests passed, including seven new runner tests. The 17 actual Qt GUI tests remain blocked in this build environment (no PyQt6 and inaccessible package servers). Full verification is incomplete. Tests run with temporary home/config/runtime directories, offscreen Qt, and no real desktop configuration changes. Existing UI and animation code is unchanged. Live Plasma integration is separate.
+
+## v0.1.14 — Navigation and strict verification
+
+A persistent sidebar separates Effects, Appearance and Maintenance. Category filtering, four clickable gear thumbnails, a responsive card grid and contextual folder/clock choices reduce clutter. A single page-aware Save & apply action and keyboard shortcuts keep panel and theme choices distinct. Existing artwork, QML and native effects are unchanged. Installed theme choices are read correctly and never replaced implicitly.
+
+`bash verify.sh` requires the Qt runtime and fails on any skipped or failed test; `--core-only` is explicitly partial. Build validation: 113 core tests passed, 17 Qt tests blocked by missing PyQt6. Full verification is not passed. Live KDE 6.3.6 integration remains separate.
 
 ## v0.1.13 — Unified controls
 
@@ -41,7 +53,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.13_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.15_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
@@ -106,6 +118,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.13:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
+**Validation for v0.1.15:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.

@@ -80,3 +80,18 @@ def draft_state(info, selected, palette, google, *, pin=False, arrange=False, mi
             'dirty':bool(count or setup), 'palette_changed':palette_changed, 'gear_changed':gear_changed,
             'font_changed':font_changed, 'layout':layout, 'migration':migration,
             'preferences_only':preferences_only, 'palette_only':preferences_only and not gear_changed}
+
+
+GALLERY_CATEGORIES = ('all','apps','tray','mouse','clock_section')
+
+def gallery_columns(width):
+    """Two comfortable cards at desktop widths; one at narrow sizes."""
+    columns=2 if width>=760 else 1
+    return columns,columns
+
+def matches_gallery(group, category, searchable, query):
+    return (category in (None,'all',group)) and all(word in searchable.casefold() for word in query.casefold().split())
+
+def appearance_changes(current, selections):
+    """Never apply an untouched theme or an explicit keep-current item."""
+    return {k:v for k,v in selections.items() if v and v!='__keep__' and v!=current.get(k)}

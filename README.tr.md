@@ -1,10 +1,24 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.13 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.15 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## v0.1.15 — Qt testlerini hazırlama ve çalıştırma
+
+Pardus/Debian üzerinde kaynak klasöründe normal kullanıcı olarak `bash verify.sh --install-deps` çalıştırın. Gerçek Qt çizim ve tıklama ön kontrolü başarısızsa APT ile `python3-pyqt6` kurulumu teklif edilir; ardından ön kontrol ve tüm testler çalışır. Yalnızca 17 grafik testi için `bash verify.sh --install-deps --gui-only`, yalnızca Qt ön kontrolü için `bash verify.sh --probe-qt` kullanılabilir. `PARS_TEST_PYTHON` ile önceden hazırlanmış bir Python ortamı seçilebilir.
+
+120 çekirdek test başarılı (7 yeni doğrulama testi dahil). 17 gerçek GUI testi bu derleme ortamında PyQt6 olmadığı ve paket sunucularına erişilemediği için henüz çalıştırılamadı. Tam test sonucu başarılı değildir. Grafik testleri izole geçici kullanıcı dizinlerinde, offscreen Qt ile çalışır; gerçek Plasma oturumu ve ayarları değiştirilmez. Mevcut animasyon ve arayüz kodları değiştirilmemiştir. Canlı Plasma entegrasyon testi ayrıca gerekir.
+
+## v0.1.14 — Yeni arayüz ve zorunlu testler
+
+- Sol menü: Efektler, Görünüm ve Bakım. Efektler kategori ve arama ile süzülür; dar pencerelerde bir, geniş pencerelerde iki kart sütunu kullanılır.
+- Ayarlar kartındaki dört görsel seçeneğe tıklayarak animasyonu önizle. Dolphin rengi ve saat yazı tipi ilgili kartlara taşındı. Mevcut 10 panel ve iki imleç efekti, çizimler ve kalıcı tercihler korunur.
+- Seçili sayfaya göre ortak **Kaydet ve uygula** düğmesi çalışır. Görünüm temaları yalnızca değiştirilen tercihler için uygulanır. Ctrl+S kaydet, Ctrl+F efekt ara.
+- Qt testleri artık zorunlu: `bash verify.sh` eksik bağımlılık, hata veya atlanan test durumunda başarısız olur. `--core-only` yalnızca açıkça sınırlı doğrulama içindir.
+- Derleme doğrulaması: 113 çekirdek test başarılı, 17 Qt testi PyQt6 yokluğu nedeniyle çalıştırılamadı; tam doğrulama başarısız/engellenmiş durumdadır. Gerçek KDE denemesi ayrıca gereklidir. Bu paket deneysel ön sürümdür.
 
 ## v0.1.13 — Tek uygulama, ortak kaydetme
 
@@ -49,7 +63,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.13_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.15_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.
@@ -104,4 +118,4 @@ pars-motion undo
 pars-motion restore
 ```
 
-**Test ve sınırlar:** Güncel test sonuçları docs/TESTING.md ve sürüm test günlüğündedir. Grafik arayüz testleri PyQt6 eksikliği nedeniyle atlanabilir. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).
+**Test ve sınırlar:** Güncel test sonuçları docs/TESTING.md ve sürüm test günlüğündedir. Grafik arayüz testlerinde Qt eksikliği tam doğrulamayı engeller; atlamaya izin verilmez. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).

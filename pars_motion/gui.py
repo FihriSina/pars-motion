@@ -13,14 +13,14 @@ import sys
 import tempfile
 
 from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent, QSize
-from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
+from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QStyleFactory
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QLabel, QCheckBox, QColorDialog,
     QPushButton, QComboBox, QVBoxLayout, QHBoxLayout, QGridLayout,
     QScrollArea, QSlider, QMessageBox, QPlainTextEdit, QDialog,
     QDialogButtonBox, QTabWidget, QLineEdit, QProgressBar, QSizePolicy, QFileDialog,
-    QFormLayout, QSpinBox, QDoubleSpinBox, QMenu,
+    QFormLayout, QSpinBox, QDoubleSpinBox, QMenu, QToolButton, QButtonGroup,
 )
 from . import __version__, patches, ui_model, i18n
 from .engine import Engine, MotionError, SUPPORTED
@@ -46,7 +46,7 @@ class Window(QMainWindow):
         self.language=i18n.resolve(self.language_mode)
         self.process=None; self.result_dir=None; self.last_log=''; self.info={}
         self.result_kind=None; self._refreshing=True; self._columns=0
-        self.setWindowTitle('Pars Motion'); self.resize(1110,810); self.setMinimumSize(720,520)
+        self.setWindowTitle('Pars Motion'); self.resize(1120,780); self.setMinimumSize(720,540)
         icon=Path(__file__).parent.parent/'assets/pars-motion.svg'
         self.setWindowIcon(QIcon(str(icon)) if icon.is_file() else QIcon.fromTheme('preferences-desktop-effects'))
         self.timer=QTimer(self); self.timer.setInterval(350); self.timer.timeout.connect(self.poll_process)
@@ -72,85 +72,111 @@ class Window(QMainWindow):
 
     def card(self):
         f=QFrame(); f.setObjectName('card'); v=QVBoxLayout(f)
-        v.setContentsMargins(12,10,12,10); v.setSpacing(6); return f,v
+        v.setContentsMargins(14,12,14,12); v.setSpacing(8); return f,v
 
     def page(self,key,icon):
         scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         content=QWidget(); scroll.setWidget(content); v=QVBoxLayout(content)
-        v.setContentsMargins(2,12,6,6); v.setSpacing(12)
+        v.setContentsMargins(2,4,8,8); v.setSpacing(14)
         self.tabs.addTab(scroll,QIcon.fromTheme(icon),self.t(key)); return scroll,v
 
     def build(self):
-        self._refreshing=True; self.rows={}; self.checks={}; self.groups={}; self._columns=0
+        self._refreshing=True; self.rows={}; self.checks={}; self.groups={}; self.themeCombos={}; self._columns=0
         old=self.takeCentralWidget()
         if old is not None:old.deleteLater()
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
-        outer=QVBoxLayout(root); outer.setContentsMargins(20,14,20,12); outer.setSpacing(10)
-        header=QHBoxLayout(); header.setSpacing(12)
-        logo=QLabel(); logo.setPixmap(self.windowIcon().pixmap(48,48)); header.addWidget(logo,0,Qt.AlignmentFlag.AlignTop)
-        heading=QVBoxLayout(); heading.setSpacing(2); heading.addWidget(self.label('Pars Motion',22,True)); header.addLayout(heading,1)
-        lang=QVBoxLayout(); lang.setSpacing(3); lang.addWidget(self.label(self.t('language'),small=True))
-        self.languageBox=QComboBox(); self.languageBox.setAccessibleName(self.t('language'))
-        self.languageBox.addItem(self.t('auto_language'), 'auto')
+        outer=QVBoxLayout(root); outer.setContentsMargins(0,0,0,0); outer.setSpacing(0)
+        body=QHBoxLayout(); body.setContentsMargins(0,0,0,0); body.setSpacing(0); outer.addLayout(body,1)
+        sidebar=QFrame(); sidebar.setObjectName('sidebar'); sidebar.setFixedWidth(168)
+        side=QVBoxLayout(sidebar); side.setContentsMargins(12,20,12,14); side.setSpacing(8)
+        brand=QHBoxLayout(); logo=QLabel(); logo.setPixmap(self.windowIcon().pixmap(32,32)); brand.addWidget(logo)
+        brand.addWidget(self.label('Pars Motion',13,True),1); side.addLayout(brand)
+        side.addWidget(self.label('v'+__version__,small=True)); side.addSpacing(20)
+        self.navButtons=[]; self.navGroup=QButtonGroup(sidebar); self.navGroup.setExclusive(True)
+        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'))):
+            button=QPushButton(self.t(key)); button.setObjectName('nav'); button.setCheckable(True); button.setIcon(QIcon.fromTheme(icon)); button.setAccessibleName(self.t(key)); button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda _checked=False,index=i:self.tabs.setCurrentIndex(index)); self.navGroup.addButton(button,i); self.navButtons.append(button); side.addWidget(button)
+        self.navButtons[0].setChecked(True); side.addStretch(1)
+        side.addWidget(self.label(self.t('language'),small=True))
+        self.languageBox=QComboBox(); self.languageBox.setAccessibleName(self.t('language')); self.languageBox.addItem(self.t('auto_language'),'auto')
         for code,name in i18n.LANGUAGES.items():self.languageBox.addItem(name,code)
-        self.languageBox.setCurrentIndex(max(0,self.languageBox.findData(self.language_mode)))
-        self.languageBox.setMinimumWidth(150); self.languageBox.currentIndexChanged.connect(self.change_language); lang.addWidget(self.languageBox); header.addLayout(lang)
-        outer.addLayout(header)
-        banner=QFrame(); banner.setObjectName('banner'); bl=QHBoxLayout(banner); bl.setContentsMargins(14,10,14,10); bl.setSpacing(16)
-        desc=QVBoxLayout(); desc.setSpacing(3); self.bannerTitle=self.label('',13,True); self.bannerText=self.label('',small=True)
-        desc.addWidget(self.bannerTitle); desc.addWidget(self.bannerText); bl.addLayout(desc,1)
-        meta=QVBoxLayout(); self.sidebarSystem=self.label('',small=True); self.sidebarSystem.setAlignment(Qt.AlignmentFlag.AlignRight); self.activeCount=self.label('',small=True); self.activeCount.setAlignment(Qt.AlignmentFlag.AlignRight)
-        meta.addWidget(self.sidebarSystem); meta.addWidget(self.activeCount); bl.addLayout(meta); outer.addWidget(banner)
-        self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.setTextVisible(False); self.progress.setFixedHeight(4); self.progress.hide(); outer.addWidget(self.progress)
-        self.quickBar=QWidget(); self.quickTools=QHBoxLayout(self.quickBar); self.quickTools.setContentsMargins(0,0,0,0); self.quickTools.setSpacing(8); outer.addWidget(self.quickBar)
-        self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.setIconSize(QSize(17,17)); outer.addWidget(self.tabs,1)
-        # These aliases keep the navigation API small and familiar to existing tests.
+        self.languageBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); self.languageBox.setMinimumContentsLength(7)
+        self.languageBox.setCurrentIndex(max(0,self.languageBox.findData(self.language_mode))); self.languageBox.currentIndexChanged.connect(self.change_language); side.addWidget(self.languageBox)
+        self.sidebarSystem=self.label('',small=True); side.addWidget(self.sidebarSystem); body.addWidget(sidebar)
+        main=QWidget(); main.setObjectName('main'); area=QVBoxLayout(main); area.setContentsMargins(18,16,16,10); area.setSpacing(10); body.addWidget(main,1)
+        heading=QHBoxLayout(); self.pageTitle=self.label(self.t('animations'),23,True); heading.addWidget(self.pageTitle,1)
+        self.activeCount=self.label('',small=True); self.activeCount.setAlignment(Qt.AlignmentFlag.AlignRight); heading.addWidget(self.activeCount); area.addLayout(heading)
+        self.banner=QFrame(); self.banner.setObjectName('banner'); bl=QVBoxLayout(self.banner); bl.setContentsMargins(12,7,12,7); bl.setSpacing(3)
+        self.bannerTitle=self.label('',11,True); self.bannerText=self.label('',small=True); bl.addWidget(self.bannerTitle); bl.addWidget(self.bannerText); area.addWidget(self.banner)
+        self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.setTextVisible(False); self.progress.setFixedHeight(4); self.progress.hide(); area.addWidget(self.progress)
+        self.quickBar=QWidget(); self.quickTools=QVBoxLayout(self.quickBar); self.quickTools.setContentsMargins(0,0,0,0); self.quickTools.setSpacing(6); area.addWidget(self.quickBar)
+        self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.tabBar().hide(); area.addWidget(self.tabs,1)
         self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2}
         self.build_animations(); self.build_appearance(); self.build_maintenance()
         self.tabs.currentChanged.connect(self.tab_changed)
-        footer=QFrame(); footer.setObjectName('footer'); fl=QHBoxLayout(footer); fl.setContentsMargins(0,12,0,0); fl.setSpacing(9)
-        ftext=QVBoxLayout(); ftext.setSpacing(3); self.footerText=self.label('',12,True); self.footerHint=self.label('',small=True); ftext.addWidget(self.footerText); self.footerText.setToolTip(self.t('short_hint')); self.footerHint.hide(); fl.addLayout(ftext,1)
-        self.discardButton=self.button('discard',self.discard); fl.addWidget(self.discardButton)
+        footer=QFrame(); footer.setObjectName('footer'); fl=QHBoxLayout(footer); fl.setContentsMargins(16,12,16,12); fl.setSpacing(8)
+        self.footerText=self.label('',11,True); self.footerText.setToolTip(self.t('short_hint')); fl.addWidget(self.footerText,1)
+        self.footerHint=self.label('',small=True); self.footerHint.hide()
+        self.discardButton=self.button('discard',self.discard_current_page); fl.addWidget(self.discardButton)
         self.reviewButton=self.button('review',self.review,icon='document-preview'); fl.addWidget(self.reviewButton)
-        self.applyButton=self.button('panel_setup',self.apply,primary=True,icon='dialog-ok-apply'); fl.addWidget(self.applyButton); outer.addWidget(footer)
+        self.applyButton=self.button('panel_setup',self.apply_current_page,primary=True,icon='dialog-ok-apply'); fl.addWidget(self.applyButton); outer.addWidget(footer)
+        self.saveShortcut=QShortcut(QKeySequence('Ctrl+S'),root); self.saveShortcut.activated.connect(self.save_current_page)
+        self.findShortcut=QShortcut(QKeySequence('Ctrl+F'),root); self.findShortcut.activated.connect(self.focus_search)
         self.setStyleSheet('''
-            QFrame#card { background: palette(base); border: 1px solid palette(mid); border-radius: 13px; }
-            QFrame#banner { background: palette(alternate-base); border: 1px solid palette(mid); border-radius: 12px; }
-            QFrame#footer { border-top: 1px solid palette(mid); }
-            QLabel[secondary="true"] { color: palette(text); }
+            QFrame#sidebar { background: palette(alternate-base); border-right: 1px solid palette(mid); }
+            QFrame#card { background: palette(base); border: 1px solid palette(mid); border-radius: 12px; }
+            QFrame#banner { background: palette(alternate-base); border-radius: 9px; }
+            QFrame#footer { background: palette(window); border-top: 1px solid palette(mid); }
             QLabel[active="true"] { color: palette(highlight); font-weight: 600; }
             QTabWidget::pane { border: 0; }
-            QTabBar::tab { background: transparent; padding: 12px 20px; margin-right: 6px; border: 1px solid transparent; border-radius: 9px; }
-            QTabBar::tab:selected { background: palette(alternate-base); border: 1px solid palette(mid); font-weight: 600; }
-            QTabBar::tab:hover { background: palette(alternate-base); }
-            QPushButton { padding: 7px 12px; min-height: 20px; }
-            QPushButton#primary, QPushButton#toggle:checked { background: palette(highlight); color: palette(highlighted-text); border: 1px solid palette(highlight); border-radius: 8px; font-weight: 600; }
-            QPushButton#toggle { min-width: 68px; border: 1px solid palette(mid); border-radius: 8px; padding: 6px 10px; }
-            QPushButton#toggle:disabled, QPushButton#primary:disabled { background: palette(alternate-base); color: palette(mid); border: 1px solid palette(mid); }
-            QPushButton#primary:focus, QPushButton#toggle:focus { border: 2px solid palette(text); }
+            QPushButton, QToolButton { padding: 7px 10px; min-height: 20px; border: 1px solid palette(mid); border-radius: 7px; background: palette(base); color: palette(text); }
+            QPushButton:hover, QToolButton:hover { background: palette(alternate-base); }
+            QPushButton#nav { text-align: left; padding: 12px 9px; border: 1px solid transparent; background: transparent; }
+            QPushButton#nav:hover { background: palette(base); }
+            QPushButton#nav:checked { background: palette(highlight); color: palette(highlighted-text); font-weight: 600; }
+            QPushButton#primary, QPushButton#toggle:checked { background: palette(highlight); color: palette(highlighted-text); border: 1px solid palette(highlight); font-weight: 600; }
+            QPushButton#toggle { min-width: 64px; padding: 6px 9px; }
+            QToolButton#gearChoice { padding: 5px 3px; font-size: 11px; }
+            QToolButton#gearChoice:checked { border: 2px solid palette(highlight); background: palette(alternate-base); padding: 4px 2px; font-weight: 600; }
+            QPushButton:disabled, QToolButton:disabled { background: palette(alternate-base); color: palette(mid); border: 1px solid palette(mid); }
+            QPushButton:focus, QToolButton:focus { border: 2px solid palette(highlight); }
             QScrollArea { border: none; background: transparent; }
-            QLineEdit, QComboBox { min-height: 25px; padding: 5px 8px; }
-            QCheckBox { spacing: 8px; }
+            QLineEdit, QComboBox { min-height: 25px; padding: 5px 7px; border: 1px solid palette(mid); border-radius: 7px; background: palette(base); color: palette(text); }
+            QLineEdit:focus, QComboBox:focus { border: 1px solid palette(highlight); }
+            QCheckBox { spacing: 7px; }
         ''')
         self._refreshing=False
         self.reflow()
 
+    def focus_search(self):
+        self.tabs.setCurrentIndex(0); self.searchBox.setFocus(); self.searchBox.selectAll()
+
+    def save_current_page(self):
+        self.applyButton.click()
+
+    def apply_current_page(self):
+        if self.tabs.currentIndex()==1:self.apply_appearance()
+        else:self.apply()
+
+    def discard_current_page(self):
+        if self.tabs.currentIndex()==1:self.refresh_themes(preserve=False)
+        else:self.discard()
+
     def build_animations(self):
         self.animationScroll,v=self.page('animations','preferences-desktop-effects')
-        tools=self.quickTools
+        tools=QHBoxLayout(); tools.setSpacing(7); self.quickTools.addLayout(tools)
         self.searchBox=QLineEdit(); self.searchBox.setPlaceholderText(self.t('search')); self.searchBox.setAccessibleName(self.t('search')); self.searchBox.setClearButtonEnabled(True); self.searchBox.setMinimumWidth(100); self.searchBox.textChanged.connect(self.reflow)
         self.selectAll=self.button('quick_all',lambda:self.bulk(True),primary=True,icon='dialog-ok-apply'); self.selectAll.setToolTip(self.t('quick_on_help')); tools.addWidget(self.selectAll)
         self.clearAll=self.button('quick_off',lambda:self.bulk(False),icon='media-playback-stop'); self.clearAll.setToolTip(self.t('quick_off_help')); tools.addWidget(self.clearAll)
         tools.addStretch(1)
-        self.iconUpdate=self.button('icon_update',self.refresh_icons,icon='view-refresh'); self.iconUpdate.setToolTip(self.t('icon_update_tip')); tools.addWidget(self.iconUpdate)
+        self.iconUpdate=self.button('icon_update',self.refresh_icons,icon='view-refresh'); self.iconUpdate.setToolTip(self.t('icon_update_tip')); self.quickTools.addWidget(self.iconUpdate,0,Qt.AlignmentFlag.AlignLeft)
         self.quickRefresh=self.button('refresh',lambda:self.refresh(False),icon='view-refresh'); self.quickRefresh.setText('' if not self.quickRefresh.icon().isNull() else self.t('refresh')); self.quickRefresh.setAccessibleName(self.t('refresh')); self.quickRefresh.setToolTip(self.t('refresh')); tools.addWidget(self.quickRefresh)
         self.cursorContainer=QWidget(); cv=QVBoxLayout(self.cursorContainer); cv.setContentsMargins(0,0,0,0); cv.setSpacing(8)
         cv.addWidget(self.label(self.t('mouse_section'),16,True)); self.cursorGrid=QGridLayout(); self.cursorGrid.setContentsMargins(0,0,0,0); self.cursorGrid.setSpacing(10); cv.addLayout(self.cursorGrid)
         self.nativeCards={}
         self.build_cursor_card('capsule','Capsule Scroll','mouse_scroll_short')
         self.build_cursor_card('shake','Fast Shake Vector','mouse_shake_short')
-        v.addWidget(self.cursorContainer)
         # Keep detailed explanations on the relevant card and footer, not in the grid.
         for group,keys in [('apps',ui_model.GROUPS['apps']),('tray',ui_model.GROUPS['tray']),('clock_section',('clock',))]:
             container=QWidget(); col=QVBoxLayout(container); col.setContentsMargins(0,0,0,0); col.setSpacing(8)
@@ -158,31 +184,31 @@ class Window(QMainWindow):
             self.groups[group]=(container,grid,keys)
             for key in keys:self.add_feature(key)
             v.addWidget(container)
+        v.insertWidget(2,self.cursorContainer)
         self.emptySearch=self.label(self.t('empty_search'),13,True); self.emptySearch.hide(); v.addWidget(self.emptySearch); v.addStretch(1)
         jumps=QHBoxLayout(); jumps.setSpacing(8); jumps.addWidget(self.searchBox,1)
-        self.sectionBox=QComboBox(); self.sectionBox.setAccessibleName(self.t('jump_section')); self.sectionBox.addItem(self.t('jump_section'),None)
+        self.sectionBox=QComboBox(); self.sectionBox.setAccessibleName(self.t('category_filter')); self.sectionBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); self.sectionBox.setMinimumContentsLength(15); self.sectionBox.addItem(self.t('all_categories'),'all')
         for key,label in [('mouse','mouse_section'),('apps','apps'),('tray','tray'),('clock_section','clock_section')]:self.sectionBox.addItem(self.t(label),key)
-        self.sectionBox.activated.connect(self.jump_selected); jumps.addWidget(self.sectionBox); v.insertLayout(0,jumps)
+        self.sectionBox.currentIndexChanged.connect(self.jump_selected); jumps.addWidget(self.sectionBox); self.quickTools.addLayout(jumps)
         self.animationScroll.viewport().installEventFilter(self)
 
     def jump_selected(self,index):
-        key=self.sectionBox.itemData(index)
-        if key:self.jump_effects(key)
-        self.sectionBox.setCurrentIndex(0)
+        self.reflow(); self.animationScroll.verticalScrollBar().setValue(0)
 
     def jump_effects(self,key):
-        self.searchBox.clear(); self.reflow(); target=self.cursorContainer if key=='mouse' else self.groups[key][0]
-        QTimer.singleShot(0,lambda:self.animationScroll.verticalScrollBar().setValue(max(0,target.y()-8)))
+        self.searchBox.clear(); self.sectionBox.setCurrentIndex(max(0,self.sectionBox.findData(key))); self.reflow()
 
     def tab_changed(self,index):
-        self.quickBar.setVisible(index==0)
-        if index==0 and not self._refreshing:self.refresh_cursors()
+        self.quickBar.setVisible(index==0); self.pageTitle.setText(self.tabs.tabText(index)); self.navButtons[index].setChecked(True)
+        if not self._refreshing:
+            if index==0:self.refresh_cursors()
+            self.update_controls()
 
     def add_feature(self,key):
         title,description=i18n.feature(self.language,key)
         f,c=self.card(); f.setToolTip(description); f.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
         main=QHBoxLayout(); main.setSpacing(12)
-        preview=MotionPreview(key); preview.setFixedSize(66,58); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)
+        preview=MotionPreview(key); preview.setFixedSize(78,68); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)
         text=QVBoxLayout(); text.setSpacing(5); text.addWidget(self.label(title,12,True)); status=self.label('',small=True); status.setToolTip(description); text.addWidget(status); main.addLayout(text,1); c.addLayout(main)
         actions=QHBoxLayout(); actions.setSpacing(8)
         if key in ('wifi','sound'):
@@ -193,7 +219,7 @@ class Window(QMainWindow):
             demo=None
         else:
             demo=self.button('next_minute' if key=='clock' else 'try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); actions.addWidget(demo); actions.addStretch(1)
-        toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title); toggle.setCursor(Qt.CursorShape.PointingHandCursor); toggle.toggled.connect(self.selection_changed); actions.addWidget(toggle)
+        toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title); toggle.setCursor(Qt.CursorShape.PointingHandCursor); toggle.toggled.connect(self.selection_changed); main.addWidget(toggle,0,Qt.AlignmentFlag.AlignVCenter)
         c.addLayout(actions)
         if key=='settings':
             style_row=QHBoxLayout(); self.gearBox=QComboBox(); self.gearBox.setIconSize(QSize(24,24)); self.gearBox.setAccessibleName(self.t('gear_style')); self.gearBox.setToolTip(self.t('gear_style_tip'))
@@ -201,24 +227,44 @@ class Window(QMainWindow):
                 name=self.t('gear_classic') if style=='classic' else {'gear':'Gear','cogwheel':'Cogwheel','settings':'Settings'}[style]
                 if style=='classic':self.gearBox.addItem(QIcon.fromTheme('preferences-system'),name,style)
                 else:self.gearBox.addItem(QIcon(str(Path(__file__).parent/'gear_art'/(style+'.png'))),name,style)
-            self.gearBox.currentIndexChanged.connect(self.gear_changed);style_row.addWidget(self.gearBox,1)
-            c.addLayout(style_row)
+            self.gearBox.currentIndexChanged.connect(self.gear_changed); self.gearBox.setParent(f); self.gearBox.hide()
+            self.gearChoices={}; self.gearChoiceGroup=QButtonGroup(f); self.gearChoiceGroup.setExclusive(True)
+            c.addWidget(self.label(self.t('gear_style'),small=True))
+            for i,style in enumerate(patches.GEAR_STYLES):
+                tile=QToolButton(f); tile.setObjectName('gearChoice'); tile.setCheckable(True); tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon); tile.setIconSize(QSize(34,34)); tile.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+                tile.setText({'classic':'Soft Gear','gear':'Gear','cogwheel':'Cogwheel','settings':'Settings'}[style]); tile.setAccessibleName(self.gearBox.itemText(i)); tile.setToolTip(self.gearBox.itemText(i)); tile.setCursor(Qt.CursorShape.PointingHandCursor)
+                if style=='classic':tile.setIcon(QIcon(preview.grab()))
+                else:tile.setIcon(self.gearBox.itemIcon(i))
+                tile.clicked.connect(lambda _checked=False,k=style:self.gearBox.setCurrentIndex(self.gearBox.findData(k)))
+                self.gearChoiceGroup.addButton(tile,i); self.gearChoices[style]=tile; style_row.addWidget(tile,1)
+            self.gearChoices['classic'].setChecked(True); c.addLayout(style_row)
+        if key=='folder':
+            self.colorPreview=preview; self.paletteBox=QComboBox(); self.paletteBox.setAccessibleName(self.t('folder_palette')); self.paletteBox.setToolTip(self.t('palette_hint'))
+            for palette,hexcolor in patches.PALETTES.items():
+                name=self.t('palette_'+palette)
+                if hexcolor:
+                    px=QPixmap(20,20); px.fill(QColor(hexcolor)); self.paletteBox.addItem(QIcon(px),name,palette)
+                else:self.paletteBox.addItem(name,palette)
+            self.paletteBox.currentIndexChanged.connect(self.palette_changed); c.addWidget(self.paletteBox)
+        if key=='clock':
+            self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google)
+            self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus)
         self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'search':(key+' '+title+' '+description+(' gear cogwheel' if key=='settings' else '')).casefold()}
 
     def reflow(self,*_):
         if not hasattr(self,'animationScroll') or not hasattr(self,'emptySearch'):return
-        query=self.searchBox.text().casefold().strip(); width=self.animationScroll.viewport().width(); columns=3 if width>=1080 else 2 if width>=790 else 1; cursor_columns=2 if width>=900 else 1
+        query=self.searchBox.text().casefold().strip(); category=self.sectionBox.currentData() if hasattr(self,'sectionBox') else 'all'; width=self.animationScroll.viewport().width(); columns,cursor_columns=ui_model.gallery_columns(width)
         total=0
         if hasattr(self,'nativeCards'):
             for n in self.nativeCards.values():self.cursorGrid.removeWidget(n['card'])
-            visible=[n for n in self.nativeCards.values() if all(word in n['search'] for word in query.split())]
+            visible=[n for n in self.nativeCards.values() if ui_model.matches_gallery('mouse',category,n['search'],query)]
             for n in self.nativeCards.values():n['card'].setVisible(n in visible)
             for i,n in enumerate(visible):self.cursorGrid.addWidget(n['card'],i//cursor_columns,i%cursor_columns)
             for i in range(2):self.cursorGrid.setColumnStretch(i,1 if i<cursor_columns else 0)
             self.cursorContainer.setVisible(bool(visible));total+=len(visible)
-        for _,(container,grid,keys) in self.groups.items():
+        for group,(container,grid,keys) in self.groups.items():
             for key in keys:grid.removeWidget(self.rows[key]['card'])
-            visible=[k for k in keys if all(word in self.rows[k]['search'] for word in query.split())]
+            visible=[k for k in keys if ui_model.matches_gallery(group,category,self.rows[k]['search'],query)]
             for key in keys:self.rows[key]['card'].setVisible(key in visible)
             for index,key in enumerate(visible):grid.addWidget(self.rows[key]['card'],index//columns,index%columns)
             for i in range(3):grid.setColumnStretch(i,1 if i<columns else 0)
@@ -227,58 +273,45 @@ class Window(QMainWindow):
 
     def eventFilter(self,obj,event):
         if hasattr(self,'animationScroll') and obj is self.animationScroll.viewport() and event.type()==QEvent.Type.Resize:
-            width=event.size().width(); columns=(3 if width>=1080 else 2 if width>=790 else 1,2 if width>=900 else 1)
+            width=event.size().width(); columns=ui_model.gallery_columns(width)
             if columns!=self._columns:QTimer.singleShot(0,self.reflow)
         return super().eventFilter(obj,event)
 
     def build_appearance(self):
         _,v=self.page('appearance','preferences-desktop-theme')
 
-        f,c=self.card(); c.addWidget(self.label(self.t('folder_palette'),16,True)); self.colorPreview=MotionPreview('folder'); self.colorPreview.setFixedSize(112,96)
-        r=QHBoxLayout(); r.addWidget(self.colorPreview,0,Qt.AlignmentFlag.AlignVCenter); col=QVBoxLayout()
-        self.paletteBox=QComboBox(); self.paletteBox.setAccessibleName(self.t('folder_palette'))
-        for key,hexcolor in patches.PALETTES.items():
-            name=self.t('palette_'+key)
-            if hexcolor:
-                px=QPixmap(24,24);px.fill(QColor(hexcolor));self.paletteBox.addItem(QIcon(px),name+'  '+hexcolor,key)
-            else:self.paletteBox.addItem(name,key)
-        self.paletteBox.currentIndexChanged.connect(self.palette_changed); col.addWidget(self.paletteBox); self.paletteBox.setToolTip(self.t('palette_hint')); col.addWidget(self.button('try',self.colorPreview.play,icon='media-playback-start'),0,Qt.AlignmentFlag.AlignLeft); r.addLayout(col,1); c.addLayout(r)
-        f.setToolTip(self.t('palette_saved')); v.addWidget(f)
-
-        f,c=self.card(); c.addWidget(self.label(self.t('font_title'),16,True)); self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google); self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus); v.addWidget(f)
-
-        f,c=self.card(); c.addWidget(self.label(self.t('theme_accent'),16,True)); accent_row=QHBoxLayout(); self.accentBox=QComboBox(); self.accentBox.setMinimumWidth(260); self.accentBox.setAccessibleName(self.t('theme_accent'))
+        f,c=self.card(); c.addWidget(self.label(self.t('theme_accent'),16,True)); accent_row=QHBoxLayout(); self.accentBox=QComboBox(); self.accentBox.setMinimumContentsLength(10); self.accentBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); self.accentBox.setAccessibleName(self.t('theme_accent'))
         self.accentBox.addItem(self.t('theme_accent_auto'),'auto')
         for name,color in [('Turquoise','#00BFAE'),('Nord Blue','#81A1C1'),('Sage Green','#A3BE8C'),('Ocean Blue','#38A9DB'),('Soft Grey','#9CA3AF')]:
             pix=QPixmap(22,22);pix.fill(QColor(color));self.accentBox.addItem(QIcon(pix),name+'  '+color,color)
         current_accent=self.theme_manager.current().get('accent','auto'); idx=self.accentBox.findData(current_accent)
         if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
         self.accentBox.setCurrentIndex(max(0,idx));self.accentBox.currentIndexChanged.connect(self.theme_selection_changed);accent_row.addWidget(self.accentBox,1)
-        self.customAccentButton=self.button('theme_choose_color',self.choose_custom_accent);accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);self.accentBox.setToolTip(self.t('theme_accent_help'));v.addWidget(f)
+        self.customAccentButton=self.button('theme_short_custom',self.choose_custom_accent); self.customAccentButton.setToolTip(self.t('theme_choose_color'));accent_row.addWidget(self.customAccentButton);c.addLayout(accent_row);self.accentBox.setToolTip(self.t('theme_accent_help'));v.addWidget(f)
 
         f,c=self.card(); c.addWidget(self.label(self.t('theme_recommendations'),16,True)); f.setToolTip(self.t('theme_intro'))
         self.themeRecommended=self.button('theme_use_recommended',self.theme_select_recommended); c.addWidget(self.themeRecommended,0,Qt.AlignmentFlag.AlignLeft)
-        self.themeScan=self.theme_manager.scan(QStyleFactory.keys())
+        self.theme_scan=self.theme_manager.scan(QStyleFactory.keys())
         grid=QGridLayout(); grid.setHorizontalSpacing(12); grid.setVerticalSpacing(8)
         theme_rows=[('icons','theme_icons','icons','Tela'),('cursor','theme_cursor','cursors','Material Cursors'),('decoration','theme_decoration','decorations','__store__:decoration'),('plasma','theme_plasma','plasma','Ant-Dark'),('application','theme_application','application','Darkly'),('gtk','theme_gtk','gtk','Graphite-Blue-Light-Compact'),('colorscheme','theme_colorscheme','colorscheme',self.theme_scan.get('current',{}).get('colorscheme','BreezeDark'))]
         for row,(key,label_key,list_key,recommended) in enumerate(theme_rows):
-            lab=self.label(self.t(label_key),12,True); combo=QComboBox(); combo.setMinimumWidth(260); combo.setAccessibleName(self.t(label_key))
+            lab=self.label(self.t(label_key),12,True); combo=QComboBox(); combo.setMinimumContentsLength(12); combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); combo.setAccessibleName(self.t(label_key))
             self._populate_theme_combo(combo,key,list_key,recommended)
             combo.currentIndexChanged.connect(self.theme_selection_changed)
             manage=QPushButton(self.t('theme_manage'))
             manage.setIcon(QIcon.fromTheme('configure'))
             manage.clicked.connect(lambda checked=False,k=key:self.open_theme_kcm(k))
-            grid.addWidget(lab,row,0); grid.addWidget(combo,row,1); grid.addWidget(manage,row,2)
+            lab.setMaximumWidth(145); grid.addWidget(lab,row,0); grid.addWidget(combo,row,1); grid.addWidget(manage,row,2)
             self.themeCombos[key]=combo
-        c.addLayout(grid)
+        grid.setColumnStretch(1,1); c.addLayout(grid)
         stores=QPushButton(self.t('theme_stores')); stores.setIcon(QIcon.fromTheme('internet-web-browser')); menu=QMenu(stores)
         store_buttons=[('icons','theme_tela'),('cursor','theme_material'),('decoration','theme_decoration_store'),('plasma','theme_plasma_store'),('darkly','theme_darkly_store'),('gtk','theme_graphite_store')]
         for key,label_key in store_buttons:
             action=menu.addAction(self.t(label_key)); action.triggered.connect(lambda checked=False,k=key:self.open_theme_store(k))
         stores.setMenu(menu); stores.setToolTip(self.t('theme_unknown_store'))
-        tr=QHBoxLayout(); tr.addWidget(stores); self.themeInstallButton=self.button('theme_install_assets',self.install_theme_assets,icon='download'); tr.addWidget(self.themeInstallButton); tr.addStretch(1); c.addLayout(tr)
-        self.themeStatus=self.label(self.t('theme_apply_help'),small=True); c.addWidget(self.themeStatus)
-        theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_refresh',self.refresh_themes,icon='view-refresh'); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_restore',self.restore_appearance,icon='edit-undo'); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); self.themeApplyButton=self.button('theme_apply',self.apply_appearance,primary=True,icon='dialog-ok-apply'); theme_actions.addWidget(self.themeApplyButton); c.addLayout(theme_actions)
+        tr=QHBoxLayout(); tr.addWidget(stores); self.themeInstallButton=self.button('theme_short_install',self.install_theme_assets,icon='download'); self.themeInstallButton.setToolTip(self.t('theme_install_assets')); tr.addWidget(self.themeInstallButton); tr.addStretch(1); c.addLayout(tr)
+        self.themeStatus=self.label('',small=True); self.themeStatus.setToolTip(self.t('theme_apply_help')); self.themeStatus.hide(); c.addWidget(self.themeStatus)
+        theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_short_refresh',lambda:self.refresh_themes(),icon='view-refresh'); self.themeRefreshButton.setToolTip(self.t('theme_refresh')); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_short_restore',self.restore_appearance,icon='edit-undo'); self.themeRestoreButton.setToolTip(self.t('theme_restore')); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); c.addLayout(theme_actions)
         v.addWidget(f)
         v.addStretch(1)
 
@@ -314,18 +347,25 @@ class Window(QMainWindow):
             if item['id'] != display: display += '  ('+item['id']+')'
             if combo.findData(item['id']) < 0:
                 combo.addItem(display,item['id'])
-        target=match['id'] if match else current
-        if recommended.startswith('__store__:'):
-            target=current
-        elif match is None:
-            target=current
+        target=current
+        combo.setProperty('recommendedId',match['id'] if match else recommended)
         index=combo.findData(target) if target else -1
         combo.setCurrentIndex(max(0,index))
         combo.blockSignals(False)
 
     def theme_selection_changed(self,*_):
-        if hasattr(self,'themeStatus'):
-            self.themeStatus.setText(self.t('theme_apply_help'))
+        if not self._refreshing and hasattr(self,'themeStatus') and hasattr(self,'applyButton'):
+            self.themeStatus.setText(self.t('theme_apply_help')); self.update_controls()
+
+    def theme_dirty(self):
+        if not hasattr(self,'accentBox'):return False
+        return bool(self.theme_changes())
+
+    def theme_changes(self):
+        current=self.theme_scan.get('current',{})
+        values={k:c.currentData() for k,c in self.themeCombos.items()}
+        values['accent']=self.accentBox.currentData() or 'auto'
+        return ui_model.appearance_changes(current,values)
 
     def theme_select_recommended(self):
         for key,combo in self.themeCombos.items():
@@ -339,28 +379,30 @@ class Window(QMainWindow):
             else:
                 idx=combo.findData('__missing__:'+recommended)
                 if idx<0:
-                    idx=next((i for i in range(combo.count()) if combo.itemData(i)==recommended or combo.itemData(i) and str(combo.itemData(i)).casefold()==recommended.casefold()),-1)
+                    idx=combo.findData(combo.property('recommendedId'))
             if idx>=0:combo.setCurrentIndex(idx)
         self.accentBox.setCurrentIndex(max(0,self.accentBox.findData('auto')))
         self.theme_selection_changed()
 
-    def refresh_themes(self):
+    def refresh_themes(self, *, preserve=True):
         selected={k:c.currentData() for k,c in self.themeCombos.items()}
+        previous_current=self.theme_scan.get('current',{}); pending_accent=self.accentBox.currentData()
         self.theme_scan=self.theme_manager.scan(QStyleFactory.keys())
         for key,combo in self.themeCombos.items():
             recommended={'icons':'Tela','cursor':'Material Cursors','decoration':'__store__:decoration','plasma':'Ant-Dark','application':'Darkly','gtk':'Graphite-Blue-Light-Compact','colorscheme':self.theme_scan.get('current',{}).get('colorscheme','BreezeDark')}[key]
             list_key={'icons':'icons','cursor':'cursors','decoration':'decorations','plasma':'plasma','application':'application','gtk':'gtk','colorscheme':'colorscheme'}[key]
             self._populate_theme_combo(combo,key,list_key,recommended)
             old=selected.get(key)
-            if old is not None:
+            if preserve and old is not None and old!=previous_current.get(key):
                 idx=combo.findData(old)
                 if idx>=0:combo.setCurrentIndex(idx)
-        current_accent=self.theme_manager.current().get('accent','auto')
+        current_accent=self.theme_scan.get('current',{}).get('accent','auto')
+        if preserve and pending_accent and pending_accent!=previous_current.get('accent','auto'):current_accent=pending_accent
         idx=self.accentBox.findData(current_accent)
         if idx<0 and current_accent!='auto':self.accentBox.addItem(current_accent,current_accent);idx=self.accentBox.findData(current_accent)
         self.accentBox.setCurrentIndex(max(0,idx))
         self.themeStatus.setText(self.t('theme_installed')+': '+', '.join(k for k,v in self.theme_scan.items() if isinstance(v,list)))
-        self.refresh_capsule()
+        self.update_controls(); self.refresh_capsule()
 
     def open_theme_kcm(self,key):
         modules={'icons':'kcm_icons','cursor':'kcm_cursortheme','decoration':'kcm_kwindecoration','plasma':'kcm_desktoptheme','application':'kcm_style','gtk':'kcm_gtk','colorscheme':'kcm_colors'}
@@ -381,9 +423,7 @@ class Window(QMainWindow):
         QDesktopServices.openUrl(QUrl(item['url']))
 
     def theme_selections(self):
-        values={k:c.currentData() for k,c in self.themeCombos.items()}
-        values={k:v for k,v in values.items() if v!='__keep__'}
-        values['accent']=self.accentBox.currentData() or 'auto'
+        values=self.theme_changes()
         missing=[]
         for key,value in values.items():
             if not value or value=='__keep__':continue
@@ -408,11 +448,12 @@ class Window(QMainWindow):
         self.accentBox.setCurrentIndex(idx)
 
     def apply_appearance(self):
+        if self.process is not None or not self.theme_dirty():return
         try:
             result=self.theme_manager.apply(self.theme_selections(),QStyleFactory.keys())
             self.themeStatus.setText(self.t('theme_applied')+' '+result)
-            self.refresh_themes()
-            QMessageBox.information(self,'Pars Motion',self.t('theme_applied')+'\n\n'+result)
+            self.refresh_themes(preserve=False)
+            self.result_kind='saved'; self.update_banner()
         except (ThemeError,OSError,ValueError) as e:
             self.error(e)
 
@@ -421,7 +462,7 @@ class Window(QMainWindow):
         try:
             result=self.theme_manager.restore_backup()
             self.themeStatus.setText(result)
-            self.refresh_themes()
+            self.refresh_themes(preserve=False); self.result_kind='saved'; self.update_banner()
         except (ThemeError,OSError,ValueError) as e:self.error(e)
 
     def install_theme_assets(self):
@@ -456,8 +497,8 @@ class Window(QMainWindow):
         st=getattr(self,kind+'_state'); widgets=self.nativeCards[kind]; busy=self.process is not None
         key=('cursor_unknown' if st.error else 'cursor_unsupported' if not st.compatible else
              'cursor_ready' if st.available else 'cursor_relogin' if st.installed else 'cursor_missing')
-        text=self.t(key)
-        if kind=='shake' and st.available and not st.error and hasattr(self.shake,'vector_ready'):
+        text=self.t('enabled' if st.loaded and not st.error else key)
+        if kind=='shake' and not st.loaded and st.available and not st.error and hasattr(self.shake,'vector_ready'):
             text=self.t('shake_vector_ready' if self.shake.vector_ready() else 'shake_vector_fallback')
         widgets['status'].setText(text); widgets['status'].setToolTip(st.error or self.t('capsule_'+('unknown' if st.error else 'incompatible' if not st.compatible else 'active' if st.loaded else 'inactive' if st.available else 'relogin' if st.installed else 'missing')))
         toggle=widgets['toggle']; toggle.setChecked(st.loaded); toggle.setText(self.t('on' if st.loaded else 'off'))
@@ -558,13 +599,14 @@ class Window(QMainWindow):
 
     def navigate(self,key):
         self.tabs.setCurrentIndex(self.page_ids[key])
-        if key=='tray':self.animationScroll.ensureWidgetVisible(self.groups['tray'][0])
+        if key in ('apps','tray'):self.jump_effects(key)
 
     def gear_changed(self,*_):
         if 'settings' not in self.rows or not hasattr(self,'gearBox'):return
         key=self.gearBox.currentData() or 'classic'
         preview=self.rows['settings']['preview']; changed=key!=preview.gear_style
         preview.set_gear_style(key)
+        if key in self.gearChoices:self.gearChoices[key].setChecked(True)
         if changed and not self._refreshing and _:preview.play()
         self.selection_changed()
 
@@ -577,12 +619,18 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData()}
 
     def load_draft(self,draft):
         self._refreshing=True
         for key,b in self.checks.items():b.setChecked(key in draft['selected'])
-        self.paletteBox.setCurrentIndex(max(0,self.paletteBox.findData(draft['palette']))); self.google.setChecked(draft['google']); self.pin.setChecked(draft['pin']); self.arrangeTray.setChecked(draft['arrange']); self.migrate.setChecked(draft['migrate']); self.tabs.setCurrentIndex(draft['tab']); self.searchBox.setText(draft['search'])
+        self.paletteBox.setCurrentIndex(max(0,self.paletteBox.findData(draft['palette']))); self.google.setChecked(draft['google']); self.pin.setChecked(draft['pin']); self.arrangeTray.setChecked(draft['arrange']); self.migrate.setChecked(draft['migrate']); self.tabs.setCurrentIndex(draft['tab']); self.searchBox.setText(draft['search']); self.sectionBox.setCurrentIndex(max(0,self.sectionBox.findData(draft.get('category','all'))))
+        for key,value in draft.get('theme',{}).items():
+            combo=self.themeCombos.get(key)
+            if combo is not None and combo.findData(value)>=0:combo.setCurrentIndex(combo.findData(value))
+        accent=draft.get('accent')
+        if accent and self.accentBox.findData(accent)<0:self.accentBox.addItem(accent,accent)
+        if accent:self.accentBox.setCurrentIndex(self.accentBox.findData(accent))
         self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(draft.get('gear_style',self.info.get('gear_style','classic')))))
         self._refreshing=False; self.gear_changed(); self.palette_changed(); self.update_controls()
 
@@ -610,23 +658,27 @@ class Window(QMainWindow):
         safe=not busy and info.get('version')==SUPPORTED and not any(info.get(k) for k in ('drift','pending','error'))
         setup_mode=bool(draft['setup'] or (not info.get('live') and not draft['preferences_only']))
         self.iconUpdate.setVisible(bool(info.get('icon_update_available'))); self.iconUpdate.setEnabled(safe)
-        self.applyButton.setText(self.t('panel_setup' if setup_mode else 'panel_apply'))
-        self.applyButton.setEnabled(bool(safe and draft['dirty'])); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and draft['dirty'])
-        self.footerText.setText(self.t('changes_count',count=draft['count']) if draft['count'] else self.t('no_changes'))
-        self.footerHint.setText(self.t('layout_hint' if draft['layout'] else 'setup_hint' if draft['setup'] else 'live_hint'))
-        self.sidebarSystem.setText('Plasma '+str(info.get('version','?'))+'  ·  '+__version__)
+        appearance=self.tabs.currentIndex()==1
+        count=len(self.theme_changes()) if appearance else draft['count']
+        dirty=bool(count) if appearance else draft['dirty']
+        self.applyButton.setText(self.t('panel_apply' if appearance or not setup_mode else 'panel_setup'))
+        self.applyButton.setEnabled(bool((not busy if appearance else safe) and dirty)); self.reviewButton.setVisible(not appearance); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and dirty)
+        self.footerText.setText(self.t('changes_count',count=count) if count else self.t('no_changes'))
+        self.footerHint.setText(self.t('theme_apply_help' if appearance else 'layout_hint' if draft['layout'] else 'setup_hint' if draft['setup'] else 'live_hint')); self.footerText.setToolTip(self.footerHint.text())
+        self.sidebarSystem.setText('Plasma '+str(info.get('version','?')))
         self.pin.setEnabled(not busy and 'settings' in chosen); self.arrangeTray.setEnabled(not busy)
         self.google.setEnabled(not busy and 'clock' in chosen and bool(info.get('google_available'))); self.fontStatus.setText(self.t('font_present' if info.get('google_available') else 'font_missing'))
         self.migrate.setEnabled(not busy and bool(info.get('legacy'))); self.normalSize.setEnabled(safe); self.paletteBox.setEnabled(not busy)
         self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features'))) and not any(info.get(k) for k in ('drift','pending','error')))
         self.undoButton.setEnabled(not busy and bool(info.get('undo_available')) and not any(info.get(k) for k in ('drift','pending','error'))); self.recoverButton.setEnabled(not busy and bool(info.get('pending')))
         self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(safe and info.get('session')=='wayland'); self.clearAll.setEnabled(safe and info.get('session')=='wayland'); self.quickRefresh.setEnabled(not busy); self.progress.setVisible(busy)
-        for attr in ('themeApplyButton','themeInstallButton','themeRefreshButton','themeRestoreButton','themeRecommended'):
+        for attr in ('themeInstallButton','themeRefreshButton','themeRestoreButton','themeRecommended'):
             if hasattr(self,attr):getattr(self,attr).setEnabled(not busy)
         for combo in getattr(self,'themeCombos',{}).values():combo.setEnabled(not busy)
         if hasattr(self,'accentBox'):self.accentBox.setEnabled(not busy)
         if hasattr(self,'customAccentButton'):self.customAccentButton.setEnabled(not busy)
         self.gearBox.setEnabled(not busy)
+        for tile in self.gearChoices.values():tile.setEnabled(not busy)
         self.render_capsule_state()
 
     def update_banner(self):
@@ -640,7 +692,7 @@ class Window(QMainWindow):
         elif info.get('legacy'):kind='migration'
         elif not info.get('live') or not info.get('prepared'):kind='first'
         else:kind='ready'
-        self.bannerTitle.setText(self.t('effect_ready' if kind=='ready' else kind+'_title')); self.bannerText.setText(self.t(kind+'_text',version=version,supported=SUPPORTED)); self.bannerText.setVisible(kind not in ('ready','saved','first'))
+        self.bannerTitle.setText(self.t('effect_ready' if kind=='ready' else kind+'_title')); self.bannerText.setText(self.t(kind+'_text',version=version,supported=SUPPORTED)); self.bannerText.setVisible(kind not in ('ready','saved','first')); self.banner.setVisible(kind!='ready')
         self.bannerTitle.setToolTip(self.bannerText.text())
 
     def refresh(self,reset=False):
@@ -770,7 +822,7 @@ class Window(QMainWindow):
     def closeEvent(self,event):
         if self.process is not None:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
-        if self.draft()['dirty'] and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
+        if (self.draft()['dirty'] or self.theme_dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
         event.accept()
 
 

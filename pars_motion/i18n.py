@@ -15,6 +15,12 @@ MODES = ('auto', *LANGUAGES)
 
 # English | Turkish | German | French | Spanish
 MESSAGES = {
+    'theme_short_refresh': ('Refresh','Yenile','Aktualisieren','Actualiser','Actualizar'),
+    'theme_short_restore': ('Restore appearance','Görünümü geri al','Design wiederherstellen','Restaurer l’apparence','Restaurar apariencia'),
+    'theme_short_install': ('Install themes','Temaları kur','Designs installieren','Installer les thèmes','Instalar temas'),
+    'theme_short_custom': ('Custom color','Özel renk','Eigene Farbe','Couleur personnalisée','Color personalizado'),
+    'all_categories': ('All categories','Tüm kategoriler','Alle Kategorien','Toutes les catégories','Todas las categorías'),
+    'category_filter': ('Filter by category','Kategoriye göre filtrele','Nach Kategorie filtern','Filtrer par catégorie','Filtrar por categoría'),
     'jump_section': ('Jump to section','Bölüme git','Zum Abschnitt','Aller à la section','Ir a la sección'),
     'quick_pending_on': ('Pending effect toggles are replaced; chosen artwork and folder color are saved.','Bekleyen efekt seçimleri yerine tümü açılır; seçtiğin dişli ve klasör rengi kaydedilir.','Offene Effektauswahl wird ersetzt; Symbolstil und Ordnerfarbe werden gespeichert.','Les effets en attente sont remplacés ; le style et la couleur sont enregistrés.','Se sustituyen los efectos pendientes; se guardan el estilo y el color.'),
     'capsule_description': ('The pointer smoothly morphs into a grey capsule with a turquoise direction bar while scrolling, then returns to the current cursor.', 'Kaydırırken imleç, turkuaz yön çizgili gri kapsüle yumuşakça dönüşür; sonra mevcut imlece geri döner.', 'Beim Scrollen verwandelt sich der Zeiger sanft in eine graue Kapsel mit türkisem Richtungsbalken und anschließend zurück.', 'Au défilement, le pointeur se transforme en capsule grise avec un trait turquoise, puis reprend sa forme.', 'Al desplazarte, el puntero se transforma suavemente en una cápsula gris con una barra turquesa y luego vuelve.'),

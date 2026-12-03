@@ -1,19 +1,22 @@
 # Test status and live validation checklist
 
-Automated test suite: **81 passing** headless tests and **7 skipped** optional PyQt6 smoke tests as built. No real KDE session, Qt GUI runtime or privileged QML installation was available in the build environment. The individual earlier manual scripts were exercised on a Plasma 6.3.6 desktop, which is not a substitute for validating the combined application.
+Current v0.1.15 build: **120 core tests passed, zero skips**. The **17 GUI tests remain blocked** because real PyQt6 could not be installed in the build container. Full verification returns exit status 2; do not report a full pass. Live KDE/KWin tests remain separate.
 
-Run:
+Run from the extracted source directory as the ordinary desktop user:
 
 ```bash
-python3 -m unittest discover -s tests -v
-python3 -m compileall -q pars_motion
+bash verify.sh --install-deps
 ```
+
+This performs a genuine Qt offscreen rendering/click preflight. If it fails, explicit `--install-deps` allows APT to install `python3-pyqt6` with administrator approval and retry. `bash verify.sh --install-deps --gui-only` runs the 17 original GUI tests only; `bash verify.sh --probe-qt` tests just the Qt runtime. `--core-only` explicitly limits verification to the 120 non-GUI tests. These partial modes never report a full application pass. `PARS_TEST_PYTHON` can select an already prepared interpreter; automatic APT installation requires system Python.
+
+The runner uses isolated temporary home/config/cache/state/runtime paths, simulated desktop objects and offscreen Fusion Qt. It fails on missing Qt, insufficient test discovery, incomplete execution, errors, failures, skipped tests and expected failures. It never applies live desktop patches. System Qt installation is the only opt-in privileged operation. The full CI suite provisions PyQt6 separately.
 
 Coverage includes source anchor matching, duplicate/missing anchors, click/wheel preservation at the source level, optional font fallback, panel pinning and legacy removal, dry-run purity, applying/restoring all modules, reapplying a subset, migration backups, SHA-256 drift protection, symlink/target allowlist, rollback on an injected write error, undo, clipboard popup-state source wiring, and upgrading a clipboard component without changing the other selected features.
 
 ## Before public stable release — real KDE 6.3.6 test account/VM
 
-- [ ] All five GUI sections open in Turkish and English, including native light and dark themes, 100% and fractional display scaling. Verify selection/status labels, previews, in-app completion reporting without opening a terminal, and backup buttons.
+- [ ] All three GUI sections open in Turkish and English, including native light and dark themes, 100% and fractional display scaling. Verify selection/status labels, previews, in-app completion reporting without opening a terminal, and backup buttons.
 - [ ] Optional preferred tray configuration: inspect final visibility and order on the actual Plasma model. It does not guarantee a visual order.
 - [ ] Dry run lists only selected components and writes nothing. Test fresh and earlier manual installations separately.
 - [ ] Apply a subset, then all available modules; graphical sudo prompt and panel restart succeed.
@@ -107,3 +110,11 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - QML, gear artwork, Capsule Scroll and Fast Shake native source are unchanged from 0.1.12; verified by directory comparison.
 - [ ] Real desktop: check the compact gallery at minimum and wide sizes in all five languages, select each gear and preview, save multiple changes together, and reopen the app after login. Check actual rendered panel animations and graphical authorization.
 - [ ] Verify bulk enable after upgrading from older artwork, and per-card cursor startup opt-ins after testing.
+
+## 0.1.14 GUI acceptance
+
+- [ ] Run all 137 automated tests with PyQt6 and no skipped tests.
+- [ ] On the target desktop, inspect the three pages at narrow and wide sizes, dark/light palette and fractional DPI.
+- [ ] Test category and search, four clickable gear designs, folder colour and clock font, and the shared save action.
+- [ ] Ensure pending effect choices survive appearance navigation, and vice versa; confirm no unrequested appearance changes.
+- [ ] Verify the unchanged native and QML effects on actual Plasma 6.3.6 Wayland after restart/login.
