@@ -1,0 +1,124 @@
+"""Independent icon colors and lightweight SDDM selection UI."""
+from pathlib import Path
+import shutil
+import tempfile
+from PyQt6.QtCore import Qt, QSize, QProcess, QProcessEnvironment
+from PyQt6.QtGui import QColor, QPixmap, QIcon, QImageReader
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
+    QPushButton, QComboBox, QColorDialog, QMessageBox, QSizePolicy)
+from .icon_colors import KEYS
+from .sddm import THEMES
+from . import i18n, patches
+
+class ColorPage(QWidget):
+    def __init__(self, window, manager):
+        super().__init__(); self.w=window;self.manager=manager;self.saved={};self.values={};self.buttons={};self.resets={}
+        v=QVBoxLayout(self);v.setContentsMargins(0,0,0,0);v.setSpacing(12)
+        v.addWidget(window.label(window.t('colors_intro'),small=True))
+        for section,keys in [('apps',('folder','terminal','settings','launcher')),('tray',('wifi','sound','bluetooth','clipboard','control')),('clock_section',('clock',)),('colors_wave',('hover',))]:
+            f,l=window.card();l.addWidget(window.label(window.t(section),14,True));v.addWidget(f)
+            grid=QGridLayout();grid.setColumnStretch(0,1)
+            for row,key in enumerate(keys):
+                title,description=i18n.feature(window.language,key)
+                label=window.label(title,bold=True);label.setToolTip(description);grid.addWidget(label,row,0)
+                b=QPushButton();b.setMinimumWidth(125);b.setAccessibleName(title+' — '+window.t('theme_choose_color'));b.clicked.connect(lambda _=False,k=key:self.pick(k));self.buttons[key]=b;grid.addWidget(b,row,1)
+                r=window.button('colors_auto',lambda _=False,k=key:self.reset_one(k));self.resets[key]=r;grid.addWidget(r,row,2)
+            l.addLayout(grid)
+        row=QHBoxLayout();row.addWidget(window.button('colors_reset_all',self.reset_all));row.addStretch(1);v.addLayout(row)
+        v.addWidget(window.label(window.t('colors_scope'),small=True));v.addStretch(1)
+        self.reload()
+    def reload(self):
+        try:self.saved=self.manager.read();self.values=dict(self.saved)
+        except (OSError,ValueError) as e:self.saved={};self.values={};self.setEnabled(False);self.w.error(e)
+        self.render()
+    def render(self):
+        for key,b in self.buttons.items():
+            color=self.values.get(key)
+            pix=QPixmap(18,18);pix.fill(QColor(color or self.palette().highlight().color()))
+            b.setIcon(QIcon(pix));b.setText(color or self.w.t('colors_auto'));self.resets[key].setEnabled(bool(color))
+        # Animation preview widgets reuse existing small previews instead of creating new textures.
+        for key,row in self.w.rows.items():
+            preview=row.get('preview')
+            if preview is not None and hasattr(preview,'set_custom_color'):preview.set_custom_color(self.values.get(key))
+        self.w.selection_changed()
+    def pick(self,key):
+        current=QColor(self.values.get(key,'#00BFAE'));color=QColorDialog.getColor(current,self,self.w.t('theme_choose_color'))
+        if color.isValid():self.values[key]=color.name().upper();self.render()
+    def reset_one(self,key):self.values.pop(key,None);self.render()
+    def reset_all(self):self.values={};self.render()
+    def dirty(self):return self.saved!=self.values
+    def snapshot(self):return dict(self.values)
+    def restore_snapshot(self,data):
+        if data is not None:self.values=dict(data);self.render()
+    def apply(self):
+        try:self.manager.save(self.values,self.saved);self.saved=dict(self.values);self.render()
+        except (OSError,ValueError) as e:self.w.error(e)
+    def discard(self):self.reload()
+
+class SddmPage(QWidget):
+    def __init__(self,window,manager):
+        super().__init__();self.w=window;self.manager=manager;self.active='';self.ready={};self._loaded=False;self._temp=None
+        self.process=QProcess(self);self.process.finished.connect(self.preview_finished);self.process.errorOccurred.connect(self.preview_error)
+        v=QVBoxLayout(self);v.setContentsMargins(0,0,0,0);v.setSpacing(12)
+        f,l=window.card();v.addWidget(f);self.status=window.label('',13,True);l.addWidget(self.status)
+        row=QHBoxLayout();self.combo=QComboBox();self.combo.setAccessibleName(window.t('sddm_page'));self.combo.addItem(window.t('sddm_keep'),None)
+        for slug,name in THEMES.items():self.combo.addItem(name,slug)
+        self.combo.currentIndexChanged.connect(self.changed);row.addWidget(self.combo,1)
+        self.refresh_btn=window.button('refresh',self.reload,icon='view-refresh');row.addWidget(self.refresh_btn);l.addLayout(row)
+        self.image=QLabel();self.image.setAlignment(Qt.AlignmentFlag.AlignCenter);self.image.setMinimumHeight(190);self.image.setMaximumHeight(330);self.image.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred);l.addWidget(self.image)
+        self.detail=window.label('',small=True);l.addWidget(self.detail)
+        row=QHBoxLayout();self.install_btn=window.button('sddm_install',self.install,icon='folder-download');row.addWidget(self.install_btn);self.preview_btn=window.button('sddm_preview',self.preview,icon='media-playback-start');row.addWidget(self.preview_btn);l.addLayout(row)
+        f,l=window.card();v.addWidget(f);l.addWidget(window.label(window.t('sddm_safety'),small=True))
+        row=QHBoxLayout();self.restore_btn=window.button('sddm_restore',self.restore,icon='edit-undo');row.addWidget(self.restore_btn);row.addStretch(1);l.addLayout(row);l.addWidget(window.button('sddm_kde',self.open_kde,icon='preferences-system-login'));v.addStretch(1)
+    def selected(self):return self.combo.currentData()
+    def dirty(self):return bool(self.selected() and self.selected()!=self.active and self.ready.get(self.selected()))
+    def snapshot(self):return self.selected()
+    def restore_snapshot(self,slug):
+        if slug in THEMES:self.combo.setCurrentIndex(self.combo.findData(slug))
+    def reload(self,*_,reset=False):
+        prior=self.selected() if self._loaded and not reset and self.selected()!=self.active else None
+        self.active,_=self.manager.current();self.ready={slug:self.manager.installed(slug) for slug in THEMES};self._loaded=True
+        self.status.setText(self.w.t('sddm_active',name=THEMES.get(self.active,self.active or self.w.t('sddm_default'))))
+        self.combo.blockSignals(True);self.combo.setCurrentIndex(max(0,self.combo.findData(prior or self.active)));self.combo.blockSignals(False)
+        self.changed()
+    def changed(self,*_):
+        if not self._loaded:return
+        slug=self.selected();self.image.clear();self.preview_btn.setEnabled(bool(slug));self.install_btn.setEnabled(not all(self.ready.values()));self.restore_btn.setEnabled(self.active in THEMES)
+        if slug:
+            path=self.manager.preview_path(slug)/'preview.jpg'
+            if self.w.tabs.currentIndex()==5:
+                reader=QImageReader(str(path));size=reader.size()
+                if size.isValid():
+                    size.scale(QSize(min(640,max(120,self.w.tabs.widget(5).viewport().width()-65)),330),Qt.AspectRatioMode.KeepAspectRatio);reader.setScaledSize(size)
+                img=reader.read()
+                if not img.isNull():self.image.setPixmap(QPixmap.fromImage(img))
+            self.detail.setText(self.w.t('sddm_installed') if self.ready.get(slug) else self.w.t('sddm_not_installed'))
+        else:self.detail.setText(self.w.t('sddm_choose'))
+        self.w.selection_changed()
+    def install(self):
+        if self.w.ask(self.w.t('sddm_install'),self.w.t('sddm_install_confirm')):self.w.launch(['sddm-themes','install','--yes'])
+    def apply(self):
+        slug=self.selected()
+        if self.dirty() and self.w.ask(self.w.t('sddm_page'),self.w.t('sddm_apply_confirm',name=THEMES[slug])):self.w.launch(['sddm-themes','activate',slug,'--yes'])
+    def discard(self):self.reload(reset=True)
+    def restore(self):
+        if self.w.ask(self.w.t('sddm_restore'),self.w.t('sddm_restore_confirm')):self.w.launch(['sddm-themes','restore','--yes'])
+    def open_kde(self):
+        program=shutil.which('kcmshell6')
+        if program:QProcess.startDetached(program,['kcm_sddm'])
+        else:self.w.error('KDE SDDM settings module is unavailable.')
+    def preview(self):
+        slug=self.selected();binary=shutil.which('sddm-greeter-qt6');timeout=shutil.which('timeout')
+        if not slug or not binary or not timeout:self.w.error('sddm-greeter-qt6 or timeout unavailable.');return
+        if not self.w.ask(self.w.t('sddm_preview'),self.w.t('sddm_preview_note')):return
+        self.stop();self._temp=tempfile.TemporaryDirectory(prefix='pars-sddm-preview-');env=QProcessEnvironment.systemEnvironment();env.insert('QT_IM_MODULE','');self.process.setProcessEnvironment(env)
+        self.process.setStandardOutputFile('/dev/null');self.process.setStandardErrorFile('/dev/null')
+        self.process.start(timeout,['-k','2s','30s',binary,'--test-mode','--theme',str(self.manager.preview_path(slug)),'--socket',str(Path(self._temp.name)/'unused')])
+    def preview_finished(self,*_):
+        if self._temp:self._temp.cleanup();self._temp=None
+    def preview_error(self,*_):self.preview_finished();self.detail.setText(self.w.t('sddm_preview_failed'))
+    def stop(self):
+        if self.process.state()!=QProcess.ProcessState.NotRunning:
+            self.process.terminate()
+            if not self.process.waitForFinished(1000):self.process.kill();self.process.waitForFinished(500)
+        self.preview_finished();self.image.clear()

@@ -1,0 +1,33 @@
+{
+  "version": "1.0.2",
+  "themes": {
+    "pars-glass": {
+      "accepted_sha256": [
+        "da3a5fd4379c48bb1cd0b2b7a1716b54711ee0bd4eb52351207d1b960c86c529",
+        "7a2907097aa051024ecf2dd47ab27589581b203f394cffaffb410e1a4c4b2cd2"
+      ],
+      "new_sha256": "36baa494a9f3c093f2487e235c33ac84bd1f03befcf3e0319ba8cdb3fa6644c1"
+    },
+    "pars-neon": {
+      "accepted_sha256": [
+        "06b13574479ddde7ec0de1563d6bf61f7605d31de64215694b82a369618ad808",
+        "fa64d848c60875e4b96cfd56f6b6f61f5af90a550b09ba94243baf8f393737aa"
+      ],
+      "new_sha256": "21a47d97f473a76b71c46d6e4de5536b9a2fc99c2c41ae68a87146e1a1e68231"
+    },
+    "pars-anadolu": {
+      "accepted_sha256": [
+        "cab42d8592e6585874185f8c1572d8f61c1c389bb3525cf59f87cdfe9bef21eb",
+        "e28a26f93a91d944c0517df40bd546f026c0a2aca58e7bae929eb19c095acb61"
+      ],
+      "new_sha256": "e6d41cfd554363f5b58cb2cbce3e0b75ee70ce8a5368367edff4e571e5c7368f"
+    },
+    "pars-minimal": {
+      "accepted_sha256": [
+        "6874b8b1c9d9df56789e170abad0ed6da787bf1b84ee3f23dc2cb131a724f296",
+        "7ca4009bc97ff29cf919e29bef29db97635d53d68b2ae5b5ea2ee52f364070ce"
+      ],
+      "new_sha256": "47c14071b310e100bad0312f31e7013dfb56b373bfd567ba74cec175edee13bd"
+    }
+  }
+}

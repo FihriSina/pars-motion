@@ -277,17 +277,11 @@ class Engine:
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False,normal_size=True)
     @staticmethod
     def icon_refresh_keys():
-        return ('system/'+patches.TASK+'ParsMotionTask.qml',
-                'system/'+patches.TASK+'ParsMotionFolder.qml',
-                'system/'+patches.TASK+'ParsMotionGear.qml',
-                'system/'+patches.TASK+'ParsMotionState.qml',
-                'system/'+patches.TASK+'ParsMotionPrefs.qml',
-                'system/'+patches.TASK+'ParsMotionBridge.qml',
-                'system/'+patches.TRAY['clipboard']+'/contents/ui/ParsMotionTray.qml',
-                'system/'+patches.PANEL+'ParsMotionPanelWave.qml',
-                'system/'+patches.PANEL+'ParsMotionPrefs.qml',
-                'system/'+patches.PANEL+'ParsMotionBridge.qml',
-                'system/'+patches.PANEL+'ParsMotionLauncher.qml')
+        # Refresh every *managed* artwork/preference reader, not just clipboard.
+        # No unprepared module is installed by this operation.
+        keys=patches.allowed_keys()
+        return tuple(sorted((k for k in keys if k.rsplit('/',1)[-1].startswith('ParsMotion')
+            and k.endswith('.qml') and k.rsplit('/',1)[-1]!='ParsMotionCompact.qml'), key=lambda k:(not k.startswith('system/'+patches.TASK),k)))
     def refresh_icons(self):
         """Update the prepared icon artworks without changing any selection or layout."""
         self.check_session()
@@ -318,6 +312,10 @@ class Engine:
                 try:
                     task,_=patches.task_patch(bases[task_key].decode(),bases[main_key].decode(),set(data['features']))
                     desired[task_key]=task.encode()
+                except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
+            clock_key='system/'+patches.CLOCK+'DigitalClock.qml'
+            if clock_key in before:
+                try: desired[clock_key]=patches.clock_patch(bases[clock_key].decode(),data.get('google',False)).encode()
                 except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
             if set(data['features']) & {'hover','launcher'}:
                 panel_key='system/'+patches.PANEL+'main.qml'

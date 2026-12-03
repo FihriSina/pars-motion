@@ -21,6 +21,17 @@ Item {
         return runtimeFeatures === "all" || runtimeFeatures.split(",").indexOf(key) >= 0
     }
     property string palette: "auto"
+    property string colorOverrides: ""
+    property double lastAppearanceRead: 0
+    readonly property string colorsCommand: "kreadconfig6 --file pars-motion-colors.rc --group Colors --key Values --default none"
+    function colorFor(key, fallback) {
+        var entries=colorOverrides.split(";")
+        for (var i=0;i<entries.length;++i) {
+            var parts=entries[i].split(":")
+            if (parts.length===2 && parts[0]===key && /^#[0-9a-fA-F]{6}$/.test(parts[1])) return parts[1]
+        }
+        return fallback
+    }
     property color systemAccent: Kirigami.Theme.highlightColor
     property color customAccent: "transparent"
     property bool customValid: false
@@ -43,15 +54,21 @@ Item {
         if (h >= 190 && h < 260) return s < 0.52 ? colors.nord : colors.blue
         return colors.grey
     }
-    property color folderColor: chooseColor(accent, palette)
+    property color folderColor: colorFor("folder", chooseColor(accent, palette))
     Behavior on folderColor { ColorAnimation { duration: prefs.duration(320); easing.type: Easing.InOutCubic } }
     function refresh() {
         if (!reader.connectedSources.includes(runtimeCommand)) reader.connectSource(runtimeCommand)
+        // Runtime toggles retain the original 2.5 s response; expensive color
+        // and style reads are coalesced at 5 s instead of every timer tick.
+        var now=Date.now()
+        if (lastAppearanceRead && now-lastAppearanceRead<4900) return
+        lastAppearanceRead=now
         if (readWaveStyle && !reader.connectedSources.includes(waveStyleCommand)) reader.connectSource(waveStyleCommand)
         if (readLauncherStyle && !reader.connectedSources.includes(launcherStyleCommand)) reader.connectSource(launcherStyleCommand)
         if (!prefs.visible) return
         if (!reader.connectedSources.includes(accentCommand)) reader.connectSource(accentCommand)
         if (!reader.connectedSources.includes(customAccentCommand)) reader.connectSource(customAccentCommand)
+        if (!reader.connectedSources.includes(colorsCommand)) reader.connectSource(colorsCommand)
         if (readPalette && !reader.connectedSources.includes(paletteCommand)) reader.connectSource(paletteCommand)
         if (readGear && !reader.connectedSources.includes(gearCommand)) reader.connectSource(gearCommand)
     }
@@ -73,6 +90,8 @@ Item {
             } else if (sourceName === prefs.gearCommand) {
                 if (data.exitCode === undefined || Number(data.exitCode) === 0)
                     prefs.gearStyle = ["classic","gear","cogwheel","settings"].indexOf(output) >= 0 ? output : "classic"
+            } else if (sourceName === prefs.colorsCommand) {
+                if (data.exitCode === undefined || Number(data.exitCode) === 0) prefs.colorOverrides=output
             } else if (sourceName === prefs.paletteCommand) {
                 prefs.palette = output.toLowerCase()
             } else if (sourceName === prefs.accentCommand) {

@@ -35,7 +35,7 @@ class SoundPage(QWidget):
         self.assigned=QListWidget();self.assigned.setObjectName('soundAssignments');self.assigned.setMaximumHeight(115);ml.addWidget(self.assigned);self.remove=self.w.button('sounds_remove',self.remove_sound,icon='list-remove');ml.addWidget(self.remove,0,Qt.AlignmentFlag.AlignLeft);l.addWidget(self.mix_area);self.mix_area.hide()
         row=QHBoxLayout();row.addWidget(self.w.label(t('sounds_note'),small=True),1);row.addWidget(self.w.button('sounds_kde',self.open_kde,icon='preferences-desktop-sound'));v.addLayout(row)
         self.enabled.toggled.connect(self.changed);self.base.currentIndexChanged.connect(self.base_changed);self.source.currentIndexChanged.connect(self.populate);self.search.textChanged.connect(self.populate);self.events.currentItemChanged.connect(self.buttons);self.events.itemDoubleClicked.connect(lambda _:self.play_selected());self.personal.toggled.connect(self.mix_area.setVisible);self.assigned.currentItemChanged.connect(self.buttons)
-        self.reload(reset=True)
+        self.saved=(None,True,{});self._loaded=False;self._loading=False
     def text(self,event):
         pair=EVENT_NAMES.get(event)
         if pair:return pair[self.w.language=='tr']
@@ -44,9 +44,10 @@ class SoundPage(QWidget):
     def dirty(self):return bool(self.base.currentData() and self.state()!=self.saved)
     def changed(self,*_):
         if not self._loading:self.w.selection_changed()
-    def snapshot(self):return {'state':self.state(),'source':self.source.currentData(),'personal':self.personal.isChecked()}
+    def snapshot(self):return {'state':self.state(),'source':self.source.currentData(),'personal':self.personal.isChecked()} if self._loaded else None
     def restore_snapshot(self,data):
         if not data:return
+        if not self._loaded:self.reload(reset=True)
         base,enabled,overrides=data['state'];self._loading=True
         if self.base.findData(base)>=0:self.base.setCurrentIndex(self.base.findData(base))
         self.enabled.setChecked(enabled);self.overrides=dict(overrides);self.render_mix();self.personal.setChecked(data['personal']);self._loading=False
@@ -54,7 +55,7 @@ class SoundPage(QWidget):
         self.changed()
     def reload(self,*_,reset=False):
         prior=self.state() if hasattr(self,'saved') and not reset and self.state()!=self.saved and self.base.currentData() else None
-        self._loading=True;self.themes=self.manager.scan();active,enabled=self.manager.current();saved_mix=self.manager.mix_data(active)
+        self._loading=True;self._loaded=True;self.themes=self.manager.scan();active,enabled=self.manager.current();saved_mix=self.manager.mix_data(active)
         base,overrides=saved_mix if saved_mix and saved_mix[0] in self.themes else (active,{})
         self.saved=(base,enabled,dict(overrides));self.active.setText(self.w.t('sounds_current',name=self.themes[active].name if active in self.themes else active))
         self.base.clear();self.source.clear();self.base.addItem(self.w.t('sounds_choose'),None);self.source.addItem(self.w.t('sounds_choose'),None)

@@ -1,3 +1,7 @@
+## v0.1.37 customization checks
+
+`verify.py --core-only`: color isolation, migration compatibility, SDDM payload hashes, staged install, theme selection, recovery, drift refusal and rollback on failure. `node tests/check_panel_wave.js`: native and full-height tray paths; existing frame watchdog and native-click coordination. `node tests/check_wave_click.js` and `node tests/check_bridge.js`: transition and geometry checks. `verify.sh --install-deps --panel-qml`: target Qt GUI and panel QML checks, without reboot; new SDDM installation separately runs eight isolated greeter tests. Simulation is not proof of live Wayland rendering or measured memory savings.
+
 ## v0.1.36 sound tests
 
 Run `python verify.py --core-only` for backend tests. Run full `bash verify.sh --install-deps --panel-qml` on the target Plasma system. The test report separates file decoding, mocked config writes, and real GUI/playback.

@@ -69,6 +69,28 @@ class GuiTests(unittest.TestCase):
         with patch.object(manager,'apply') as apply,patch.object(page,'reload'):
             self.w.applyButton.click();self.assertTrue(apply.call_args.args[0].startswith('pars-sonic-custom-'))
         self.w.discardButton.click();self.assertFalse(page.dirty())
+    def test_independent_color_page_apply_and_reset(self):
+        self.w.navButtons[4].click();page=self.w.colorPage
+        self.assertEqual(self.w.tabs.tabText(4),'Simge Renkleri')
+        page.values={'wifi':'#FF0000','folder':'#00FF00'};page.render()
+        self.assertTrue(self.w.applyButton.isEnabled())
+        self.w.applyButton.click();self.assertEqual(page.manager.read(),page.values)
+        page.reset_one('wifi');self.w.applyButton.click()
+        self.assertEqual(page.manager.read(),{'folder':'#00FF00'})
+        self.assertEqual(self.w.rows['folder']['preview'].custom_color,'#00FF00')
+        self.assertIsNone(self.w.rows['wifi']['preview'].custom_color)
+    def test_sddm_page_staged_choice(self):
+        from pars_motion.sddm import THEMES
+        page=self.w.sddmPage
+        with patch.object(page.manager,'current',return_value=('breeze','/usr/share/sddm/themes')),patch.object(page.manager,'installed',return_value=True):
+            self.w.navButtons[5].click();self.app.processEvents()
+            self.assertEqual(self.w.tabs.tabText(5),'Oturum Açma Ekranı')
+            for slug in THEMES:
+                page.combo.setCurrentIndex(page.combo.findData(slug));self.assertTrue(page.dirty());self.assertTrue(self.w.applyButton.isEnabled())
+                self.assertFalse(self.w.grab().isNull())
+            with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+                self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate','pars-minimal','--yes'])
+            self.w.discardButton.click();self.assertFalse(page.dirty())
     def test_launcher_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
         self.w.launcherStyleBox.setCurrentIndex(self.w.launcherStyleBox.findData('anadolu-ufku'))
@@ -134,7 +156,7 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.iconUpdate.click();launch.assert_called_once_with(['refresh-icons','--yes'],preserve_draft=True)
     def test_direct_animation_tab_and_selection(self):
-        self.assertEqual(self.w.tabs.count(),4);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
+        self.assertEqual(self.w.tabs.count(),6);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')
     def test_preview_and_palette(self):
         for key,row in self.w.rows.items():

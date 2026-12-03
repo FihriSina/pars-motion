@@ -170,6 +170,8 @@ def tray_patch(text: str, mode: str) -> str:
     return replace_once(text,marker,marker+f'\n    // PARS_MOTION_PATCH\n    compactRepresentation: ParsMotionCompact {{\n        plasmoidItem: {root}\n        parsMode: "{name}"\n{extra}    }}\n',mode)
 
 def clock_patch(text: str, use_google: bool) -> str:
+    if not re.search(r"^import org\.kde\.kirigami(?: [0-9.]+)? as Kirigami\s*$",text,re.M):
+        text="import org.kde.kirigami as Kirigami\n"+text
     text=replace_once(text,'    id: main\n','    id: main\n    ParsMotionPrefs { id: parsClockPrefs }\n','Clock root')
     if use_google:
         start=text.index('        id: fontHelper\n') if '        id: fontHelper\n' in text else -1
@@ -196,7 +198,7 @@ def clock_patch(text: str, use_google: bool) -> str:
                     value: timeLabel.text
                     clockFont: parsClockPrefs.featureEnabled("clockfont") ? fontHelper.font : timeLabel.font
                     motionEnabled: parsClockPrefs.featureEnabled("clock")
-                    ink: Kirigami.Theme.textColor
+                    ink: parsClockPrefs.colorFor("clock", Kirigami.Theme.textColor)
                     horizontalPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                 }
                 Binding {

@@ -1,0 +1,68 @@
+PARS SDDM 1.0.2 — TEST RAPORU
+Temel: 1.0 ve 1.0.1 kaynak arşivleri, 4 tema, mevcut tasarımlar korunur.
+
+GERÇEKTEN ÇALIŞTIRILAN YEREL TESTLER
+- Python unittest: 15/15 başarılı.
+- Geometri denetimi: 4 tema × 3 seçici × 5 liste boyutu × 9 ekran çözünürlüğü = 540 kombinasyon; hesaplanan menü sınırları kontrol edildi.
+- Node.js: QML'den çıkarılan gerçek JavaScript işlevleri sahte modellerle yürütüldü; kullanıcı/menü, düzen seçimi, giriş ve güç onayı akışları geçti.
+- 1.0/1.0.1 karışık güncelleme, yedek, idempotent yeniden çalıştırma, geri dönüş, dosya hash'leri, bilinmeyen dosya ve sembolik bağlantı reddi, yazma/geri dönüş hatasında telafi testleri geçti.
+- Dört QML dosyasının ortak mantığı aynı; tasarım variant ve themeTitle değişkenleri farklı. Orijinal QML dışındaki tema dosyaları SHA256 ile karşılaştırıldı.
+- Python derleme ve bash sözdizimi kontrolleri geçti.
+- Ön kontrol çalıştırıcısının başarılı işaret araması, fallback, TypeError ve işaret yokluğu durumunda kurulumu reddetmesi sahte greeter ile test edildi.
+
+KURULUM ÖNCESİNDE KULLANICININ CİHAZINDA OTOMATİK KOŞULACAK TESTLER
+Her temada iki koşu: native (gerçek SDDM modelleri, ekran dışında), mock (sahte modeller ile yuvarlak fotoğraf piksel alfa kontrolü, kullanıcı ve gerçek isim değişimi, menü sınırları, klavye seçimi ve dış değişiklik, oturum seçimi, iptal, güç onayı, parola temizleme, giriş hatası, tekrar giriş engeli, manuel kullanıcı ve saat).
+Toplam 8 greeter test koşusu. Bu koşular bu raporun oluşturulduğu ortamda çalıştırılmadı; başarılı oldukları iddia edilmiyor. Kurucu hepsinden doğrulama işareti alana kadar sistem dosyalarına yazmaz.
+
+ORTAM SINIRI
+Debian 13 konteynerinde Qt 6 QML/SDDM greeter kurulu değil. Debian ve PyPI erişimi DNS/ağ engeli nedeniyle başarısız oldu. QML motorunda yükleme/çalışma, gerçek klavye sürücüsü, Wayland/X11 görüntüleme ve PAM doğrulaması burada test edilemedi. Fiziksel ekran görüntüsü alınmadı. Offscreen test gerçek giriş oturumu değildir.
+test_conflicting_backup (__main__.Safety.test_conflicting_backup) ... ok
+test_missing_asset (__main__.Safety.test_missing_asset) ... ok
+test_missing_theme_stops_everything (__main__.Safety.test_missing_theme_stops_everything) ... ok
+test_mixed_upgrade_restore (__main__.Safety.test_mixed_upgrade_restore) ... ok
+test_restore_transaction (__main__.Safety.test_restore_transaction) ... ok
+test_restore_unknown_stops (__main__.Safety.test_restore_unknown_stops) ... ok
+test_symlink_stops_everything (__main__.Safety.test_symlink_stops_everything) ... ok
+test_transaction_rolls_back (__main__.Safety.test_transaction_rolls_back) ... ok
+test_unknown_stops_everything (__main__.Safety.test_unknown_stops_everything) ... ok
+test_identical_common_logic (__main__.Source.test_identical_common_logic) ... ok
+test_javascript (__main__.Source.test_javascript) ... ok
+test_menu_geometry_and_scale (__main__.Source.test_menu_geometry_and_scale) ... ok
+test_mock_png (__main__.Source.test_mock_png) ... ok
+test_preflight_requires_pass_marker (__main__.Source.test_preflight_requires_pass_marker) ... ok
+test_source_and_assets (__main__.Source.test_source_and_assets) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.390s
+
+OK
+Guncellendi: pars-glass
+Guncellendi: pars-neon
+Guncellendi: pars-anadolu
+Guncellendi: pars-minimal
+4 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+0 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Geri alindi: pars-glass
+Geri alindi: pars-neon
+Geri alindi: pars-anadolu
+Geri alindi: pars-minimal
+4 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+0 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Guncellendi: pars-glass
+Guncellendi: pars-neon
+Guncellendi: pars-anadolu
+Guncellendi: pars-minimal
+4 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Guncellendi: pars-glass
+Guncellendi: pars-neon
+Guncellendi: pars-anadolu
+Guncellendi: pars-minimal
+4 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Geri alindi: pars-glass
+Guncellendi: pars-glass
+Guncellendi: pars-neon
+Guncellendi: pars-anadolu
+Guncellendi: pars-minimal
+4 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Guncellendi: pars-glass
+Geometry combinations: 540

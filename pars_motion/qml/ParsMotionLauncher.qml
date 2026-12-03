@@ -11,6 +11,7 @@ Item {
     property bool opened: false
     property string style: "pars-paw"
     property color accent: "#62b8a9"
+    property bool customColor: false
     property color gold: "#d5b46b"
     property color cream: "#eee3c5"
     property color sage: "#6e9a8d"
@@ -33,6 +34,7 @@ Item {
     onOpenedChanged: progress = opened ? 1 : 0
     onStyleChanged: artwork.requestPaint()
     onAccentChanged: artwork.requestPaint()
+    onCustomColorChanged: artwork.requestPaint()
     onGoldChanged: artwork.requestPaint()
     onCreamChanged: artwork.requestPaint()
     onSageChanged: artwork.requestPaint()
@@ -143,10 +145,10 @@ Item {
             circle(ctx,28,30,9,c); circle(ctx,45,22,9,c); circle(ctx,63,22,9,c); circle(ctx,80,31,8,c)
             ctx.beginPath(); ctx.moveTo(50,42); ctx.bezierCurveTo(34,35,27,53,22,65)
             ctx.bezierCurveTo(16,81,35,86,50,75); ctx.bezierCurveTo(65,86,84,81,78,65)
-            ctx.bezierCurveTo(73,53,66,35,50,42); ctx.closePath(); ctx.fillStyle=goldColor; ctx.fill()
+            ctx.bezierCurveTo(73,53,66,35,50,42); ctx.closePath(); ctx.fillStyle=customColor ? a : goldColor; ctx.fill()
         } else if (g === "pars-iris") {
             for (var i=0;i<8;++i) petal(ctx,i*Math.PI/4,i%2===0?goldColor:c)
-            circle(ctx,50,50,9,s); circle(ctx,50,50,3,c)
+            circle(ctx,50,50,9,customColor ? a : s); circle(ctx,50,50,3,c)
         } else if (g === "pars-pixel") {
             for (var y=0;y<3;++y) for (var x=0;x<3;++x) {
                 roundedRect(ctx,19+x*21,19+y*21,17,17,4,(x===2 && y===2)?a:((x+y)%2?goldColor:c),null,0)

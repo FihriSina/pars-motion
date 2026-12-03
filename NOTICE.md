@@ -46,3 +46,5 @@ The original upstream archives are included verbatim under `pars_motion/sound_pa
 - Modern Minimal UI 1.2 — cadecomposer, CC BY-SA 4.0 International. https://github.com/cadecomposer/modern-minimal-ui-sounds . Original README and license are included inside the archive.
 
 Enchanted and Smooth are NOT bundled: their redistribution permissions were not established. Users can import their own copies, retaining documentation. The manager does not download or redistribute other themes. Personal themes are created locally from the user's selected sound files; source licenses remain applicable to those files. The app itself remains GPL-3.0-or-later.
+
+The bundled Pars SDDM themes and original generated design assets are the previously supplied Pars SDDM Collection 1.0.2. They are included for this project without changes to the theme QML or artwork.

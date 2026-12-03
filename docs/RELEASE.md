@@ -1,3 +1,7 @@
+## v0.1.37 release status
+
+Candidate: SDDM collection 1.0.2, independent icon colors, full-height tray overflow and idle resource release. 221 core tests and JavaScript simulations passed. Target Qt/Wayland verification and memory measurement remain outstanding.
+
 ## v0.1.36 release status
 
 System Sounds candidate. Core and audio file tests pass; full Qt/KDE integration is outstanding. See `VERIFICATION-v0.1.36.txt` and `SYSTEM-SOUNDS.md`.

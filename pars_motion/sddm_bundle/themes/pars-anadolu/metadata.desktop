@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Anadolu Ufku
+Description=Pars Motion SDDM — Anadolu Ufku
+Author=Pars Motion
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Screenshot=preview.jpg
+Theme-Id=pars-anadolu
+Theme-API=2.0
+QtVersion=6

@@ -1,0 +1,49 @@
+"""Unprivileged SDDM chooser; privileged changes require explicit confirmation."""
+import os, re, sys, subprocess, shutil
+from pathlib import Path
+from .engine import run, MotionError
+
+BUNDLE=Path(__file__).resolve().parent/'sddm_bundle'
+THEMES={'pars-glass':'Pars Glass','pars-neon':'Pars Neon','pars-anadolu':'Anadolu Ufku','pars-minimal':'Pars Minimal'}
+
+class SddmManager:
+    def __init__(self,root=Path('/')): self.root=Path(root)
+    def current(self):
+        current='';directory='/usr/share/sddm/themes'
+        paths=[]
+        for p in ('usr/lib/sddm/sddm.conf.d','etc/sddm.conf.d'):paths.extend(sorted((self.root/p).glob('*.conf')))
+        paths.append(self.root/'etc/sddm.conf')
+        for p in paths:
+            try:text=p.read_text(encoding='utf-8')
+            except (OSError,UnicodeError):continue
+            section=''
+            for line in text.splitlines():
+                if line.strip().startswith('['):section=line.strip()
+                elif section=='[Theme]' and '=' in line:
+                    key,value=line.split('=',1)
+                    if key.strip()=='Current':current=value.strip()
+                    elif key.strip()=='ThemeDir':directory=value.strip()
+        return current,directory
+    def installed(self,slug):
+        import hashlib,json
+        if slug not in THEMES or self.current()[1]!='/usr/share/sddm/themes':return False
+        base=self.root/'usr/share/sddm/themes'/slug
+        try:
+            expected=json.loads((BUNDLE/'manifest.json').read_text())['themes'][slug]['new_sha256']
+            return not base.is_symlink() and (base/'metadata.desktop').is_file() and hashlib.sha256((base/'Main.qml').read_bytes()).hexdigest()==expected
+        except (OSError,ValueError,KeyError):return False
+    def preview_path(self,slug):
+        if slug not in THEMES: raise ValueError('Unknown theme')
+        return BUNDLE/'themes'/slug
+    def operation(self,action,slug=None):
+        if action not in ('install','activate','restore') or (action=='activate' and slug not in THEMES):raise ValueError('Invalid SDDM operation.')
+        if os.geteuid()==0: raise MotionError('Run Pars Motion as the normal desktop user.')
+        if action=='install':
+            # Full local Qt checks, before the only privileged write step.
+            try:result=subprocess.run([sys.executable,str(BUNDLE/'preflight.py')],cwd=BUNDLE,timeout=240)
+            except (OSError,subprocess.TimeoutExpired) as e:raise MotionError('SDDM preflight could not finish: '+str(e)) from e
+            if result.returncode:raise MotionError('SDDM preflight failed; no installation attempted.')
+        args=['sudo','-A' if os.environ.get('PARS_MOTION_GUI_AUTH')=='1' else '-v']
+        if args[-1]=='-v':run(args,capture=False,timeout=180);args=['sudo','-n']
+        result=run([*args,'--','/usr/bin/python3',str(BUNDLE/'install_manager.py'),action,*([slug] if slug else [])],capture=False,timeout=180)
+        return result.returncode

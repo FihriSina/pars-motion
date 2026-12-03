@@ -62,6 +62,7 @@ def parser():
     shake_upgrade=sub.add_parser('upgrade-shake',help='Build the trigger-duration update and back up the existing user-local library'); shake_upgrade.add_argument('--yes',action='store_true')
     vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES)
+    sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -86,7 +87,10 @@ def main(argv=None):
         return gui_main(getattr(args,'lang',None))
     engine=Engine()
     try:
-        if args.command=='all-effects':
+        if args.command=='sddm-themes':
+            from .sddm import SddmManager
+            if confirm(args,'Change only the requested SDDM theme setting? No service restart.'):SddmManager().operation(args.action,args.slug)
+        elif args.command=='all-effects':
             if not confirm(args,'Apply all compatible Pars Motion effects? Missing native effects may be compiled; panel changes may require authentication.'):return 0
             problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette,wave_style=args.wave_style,launcher_style=args.launcher_style)
             if problems:

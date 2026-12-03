@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.37 — Independent colors, SDDM and tray recovery
+
+- Add 11 independent per-animation color overrides with individual reset; preserve global KDE accent and existing folder palette. Retain original multicolor designs unless customized.
+- Route full-height single-row tray artwork through the existing input-transparent overflow surface; keep lightweight native transforms where vertical headroom permits. Preserve click cells, adaptive readback budget and watchdog.
+- Release idle overflow windows and captured images; bypass the image cache for transient copies. Coalesce appearance preference reads and load sound libraries/SDDM thumbnails on demand.
+- Integrate the exact four Pars SDDM 1.0.2 themes and test-mode preview. Never auto-select a theme or restart the display manager. Validate and preserve existing themes, back up explicit selection changes.
+- Keep existing sound themes, 24 Launcher Motion styles, pointer effects, geometry and original transaction mechanism. Real Qt/Wayland and memory measurements remain outstanding.
+
 ## 0.1.36 — System Sounds
 
 - Added a dedicated, localized System Sounds page, local archive import, installed theme discovery, event search, individual preview and demo playback.

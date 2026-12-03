@@ -1,0 +1,39 @@
+# Pars SDDM 1.0.2 — Dört tema için kararlılık güncellemesi
+
+Bu paket Pars Glass, Pars Neon, Anadolu Ufku ve Pars Minimal temalarının bilinen 1.0 / 1.0.1 sürümlerini günceller. Yeni tema tasarımı yüklemez; mevcut arka planlar, tema seçimleri ve Pars Motion dosyaları korunur.
+
+## Düzeltmeler
+
+- SDDM kullanıcısının fotoğrafı en-boy oranı korunarak ortadan kareye kırpılır ve gerçek dairesel maske ile çizilir. Yüklenemeyen fotoğrafta genel simge görünür. Canvas yalnızca kaynak veya boyut değiştiğinde yeniden çizilir; GPU shader veya yeni QML modülü gerekmez.
+- Kullanıcı, oturum ve klavye seçim listeleri tema ile aynı koordinat uzayında, koyu renkli ve sınırlı boyutta açılır. Aşağıda yer yoksa yukarı açılır. Fare, kaydırma, yön tuşları, Enter ve Esc desteklenir.
+- Klavye etiketi doğrudan SDDM'nin currentLayout değerinden türetilir. QML artık ComboBox içindeki geçici seçimi gerçek klavye durumu olarak göstermez. Desteklenmeyen klavye seçimi gizlenir. İngilizce veya Türkçe zorla seçilmez. Türkçe Q/F gibi farklı düzenler birbirine dönüştürülmez.
+- Gerçek kullanıcı adı ve görünen ad ayrıdır. Oturum, saat, tarih ve Caps Lock bilgisi sistemden gelmeye devam eder. Kullanıcı değişince parola temizlenir. Başarısız giriş mesajı, parola temizlendikten sonra gösterilir. Güç işlemlerinde ayrı onay korunur.
+- SDDM 0.21.0+git20250502.4fe234b-2 ile ilişkili upstream API (4fe234b) incelenmiştir. Bu sürümün Wayland greeter klavye arka ucu düzen değiştirmeyi desteklemez; oturum türünün Wayland olması ile greeter'ın Wayland çalışması farklıdır. Bu durumda temada sahte seçim gösterilmez. SDDM'nin sunduğu mevcut düzenler dışında yeni düzen eklenmez.
+
+## Tek komut, yeniden başlatmadan
+
+ZIP'i İndirilenler klasörüne kaydedin ve masaüstü terminalinde çalıştırın:
+
+```bash
+cd "$(xdg-user-dir DOWNLOAD)" && \
+tmp=$(mktemp -d) && \
+unzip -q Pars-SDDM-1.0.2.zip -d "$tmp" && \
+cd "$tmp/Pars-SDDM-1.0.2" && \
+bash install.sh
+```
+
+Kurucu önce mevcut dört dosyanın SHA256 değerlerini kontrol eder. Ardından kurulu `sddm-greeter-qt6` ile her temada iki ayrı test modu koşusu yürütür: yerel model yükleme ve sahte kullanıcı/klavye/oturum/giriş/güç modelleri. Bunlar ekran dışında (offscreen, yazılımsal çizim) yürütülür ve kullanılmayan, özel geçici bir soket adresine bağlanır. Gerçek parola, gerçek PAM doğrulaması veya gerçek güç işlemleri kullanılmaz. Testler başarı işareti vermeden hiçbir sistem dosyası değiştirilmez; zaman aşımı veya SDDM'nin gömülü temaya düşmesi başarı sayılmaz. Son aşamada yalnızca dört Main.qml dosyasını yazmak için sudo istenir.
+
+Her dosyanın önceki hali `.pars-sddm-1.0.2.bak` olarak kendi tema dizininde saklanır. Bilinmeyen/değiştirilmiş sürümler, eksik dosyalar ve çakışan yedekler reddedilir. Yazma hatasında tamamlanmış değişiklikler geri alınır. Aktif tema seçimi, SDDM servisi, PAM, Wayland/X11, mevcut InputMethod= ayarı ve ses/animasyon uygulaması değiştirilmez. Otomatik oturum kapatma veya yeniden başlatma yapılmaz.
+
+Otomatik kontroller başarılı olduğunda sonraki olağan oturum açma ekranı yeni kodu kullanır. İsteğe bağlı olarak, gerçek SDDM girişini değiştirmeden `bash preview.sh pars-anadolu` ile önizleme açılabilir. Bu gerekli değildir. Önizlemede gerçek parolanızı girmeyin.
+
+## Geri dönüş
+
+Paketi yeniden açıp içindeki `bash rollback.sh` komutunu çalıştırın. Önceki bilinen 1.0 veya 1.0.1 dosyaları geri yüklenir; yedekler korunur. SDDM servisi yeniden başlatılmaz. Acil durumda TTY (Ctrl+Alt+F3) üzerinden aynı işlem yapılabilir.
+
+## Test kapsamı ve sınırları
+
+Geliştirme ortamında Qt 6 ve SDDM greeter bulunmadığı, Debian/PyPI ağ erişimi olmadığı için burada gerçek Qt yürütmesi yapılmamıştır. 15 yerel test ve 540 hesaplanmış menü boyutlandırma/ekran kombinasyonu başarıyla geçmiştir. QML testleri pakette yer alır; bunların sonucu kurulumdan önce yerel bilgisayarda alınacaktır. Offscreen testler gerçek Wayland/X11 klavye kısayolları, fiziksel GPU veya PAM oturum açma davranışının kesin kanıtı değildir. PrtScr tuşuna özel herhangi bir işlem bu temalarda yoktur; klavye düzenini değiştiren gerçek sistem kısayolu ayrıca doğrulanmamıştır. Kullanıcının daha önce eklediği `InputMethod=` dosyası korunur. Bu ayarın etkin greeter üzerinde sonucu burada doğrulanmamıştır.
+
+Kaynaklar: https://github.com/sddm/sddm/wiki/Theming ; https://github.com/sddm/sddm/blob/4fe234b/src/greeter/KeyboardModel.h ; https://github.com/sddm/sddm/blob/4fe234b/src/greeter/waylandkeyboardbackend.cpp ; https://doc.qt.io/qt-6.8/qml-qtquick-controls-popup.html ; https://doc.qt.io/qt-6/qml-qtquick-context2d.html

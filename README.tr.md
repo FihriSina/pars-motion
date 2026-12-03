@@ -1,8 +1,12 @@
 # Pars Motion
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.36 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.37 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.37 — SDDM / Independent colors / Dock Wave
+
+**Simge Renkleri** sayfasında 11 animasyonun rengini ayrı ayrı seç veya sıfırla. Otomatik seçenek eski görünümü korur; KDE vurgu rengi değiştirilmez. **Oturum Açma Ekranı** bölümünde dört Pars SDDM 1.0.2 teması seçilebilir, bağımsız test modunda ön izlenebilir ve önceki tema geri alınabilir. Kurulu koleksiyon yeniden kurulmaz; yeni kurulum için sekiz yerel Qt greeter testi zorunludur. Tam boyutlu tepsi simgeleri geçici taşma katmanında büyür; boşta katman ve görüntü kaynakları serbest bırakılır. Mevcut animasyonlar ve sesler korunur. Canlı Qt/Wayland ve bellek ölçümü hedef bilgisayarda yapılmalıdır.
 
 ## v0.1.36 — Sistem Sesleri
 

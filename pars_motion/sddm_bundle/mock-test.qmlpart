@@ -1,0 +1,112 @@
+    // Test-only models. No connection to real login or power functions.
+    property var userModel: fixtureUsers
+    property var sessionModel: fixtureSessions
+    property var keyboard: fixtureKeyboard
+    property var sddm: fixtureProxy
+    ListModel {
+        id: fixtureUsers
+        property int lastIndex: 0
+        property string lastUser: "fixture-one"
+        property bool containsAllUsers: true
+        ListElement { name: "fixture-one"; realName: "Birinci Kullanıcı"; icon: "assets/test-square.png" }
+        ListElement { name: "fixture-two"; realName: "İkinci Kullanıcı"; icon: "assets/test-wide.png" }
+        ListElement { name: "fixture-three"; realName: ""; icon: "" }
+    }
+    ListModel {
+        id: fixtureSessions
+        property int lastIndex: 0
+        ListElement { name: "Plasma (Wayland)" }
+        ListElement { name: "Plasma (X11)" }
+    }
+    QtObject {
+        id: fixtureKeyboard
+        property bool enabled: true
+        property bool capsLock: false
+        property int currentLayout: 0
+        property var layouts: [{shortName:"us",longName:"English (US)"},{shortName:"tr",longName:"Turkish"},{shortName:"tr",longName:"Turkish (F)"}]
+    }
+    QtObject {
+        id: fixtureProxy
+        property bool canPowerOff: true
+        property bool canReboot: true
+        property bool canSuspend: true
+        property int calls: 0
+        property string lastName: ""
+        property int lastSession: -1
+        property bool passwordOK: false
+        property string powerAction: ""
+        signal loginFailed()
+        signal loginSucceeded()
+        signal socketDisconnected()
+        signal informationMessage(string message)
+        function login(name, secret, session) { calls++; lastName=name; lastSession=session; passwordOK=(secret==="fixture-not-real") }
+        function powerOff() { powerAction="shutdown" }
+        function reboot() { powerAction="restart" }
+        function suspend() { powerAction="sleep" }
+    }
+    property int testStep: 0
+    property int testRetries: 0
+    property double testStart: Date.now()
+    function checkMock(ok, label) { if (!ok) throw new Error(label) }
+    function checkMenu() {
+        checkMock(choicePanel.x >= 0 && choicePanel.y >= 0 && choicePanel.x+choicePanel.width <= stage.width && choicePanel.y+choicePanel.height <= stage.height, "menu bounds")
+        checkMock(choicePanel.height >= 48 && choicePanel.width > 0, "menu size")
+    }
+    function checkRound() {
+        checkMock(userAvatarImage.status===Image.Ready, "fixture photo")
+        var ctx=avatarCanvas.getContext("2d")
+        var corner=ctx.getImageData(0,0,1,1).data[3]
+        var center=ctx.getImageData(Math.floor(avatarCanvas.width/2),Math.floor(avatarCanvas.height/2),1,1).data[3]
+        checkMock(corner===0 && center>240, "circular alpha mask")
+    }
+    Timer {
+        id: testTimer
+        interval: 500; running: true; repeat: true
+        onTriggered: {
+            try {
+                if (testStep===0) {
+                    if (userAvatarImage.status!==Image.Ready || !avatarCanvas.available) { if (++testRetries>12) throw new Error("avatar load timeout"); return }
+                    checkMock(root.username==="fixture-one" && realNames.currentValue==="Birinci Kullanıcı", "initial user")
+                    checkMock(root.actualLayout===0 && root.layoutNames[0]==="İngilizce (ABD)", "initial keyboard")
+                    checkRound()
+                    password.text="clear-me"; root.revealed=true
+                    root.openChoices(users); checkMenu(); root.acceptChoice(1)
+                    checkMock(root.username==="fixture-two" && password.text==="" && !root.revealed, "switch user")
+                    testStep=1; testRetries=0
+                } else if(testStep===1) {
+                    if (userAvatarImage.status!==Image.Ready) { if (++testRetries>12) throw new Error("second avatar timeout"); return }
+                    checkRound()
+                    checkMock(realNames.currentValue==="İkinci Kullanıcı", "real name update")
+                    root.openChoices(layouts); checkMenu(); root.acceptChoice(1)
+                    checkMock(fixtureKeyboard.currentLayout===1 && root.actualLayout===1, "keyboard selection")
+                    fixtureKeyboard.currentLayout=2
+                    checkMock(root.actualLayout===2 && root.layoutNames[2]==="Turkish (F)", "external keyboard change")
+                    root.openChoices(sessions); checkMenu(); root.acceptChoice(1)
+                    checkMock(sessions.currentIndex===1, "session selection")
+                    root.openChoices(users); checkMenu(); root.closeChoices(true)
+                    checkMock(root.choiceControl===null && users.currentIndex===1, "cancel menu")
+                    root.askPower("restart"); checkMock(confirmOverlay.visible && fixtureProxy.powerAction==="", "power confirmation")
+                    cancelPower.clicked(); checkMock(!confirmOverlay.visible && fixtureProxy.powerAction==="", "cancel power")
+                    root.askPower("sleep"); confirmPower.clicked(); checkMock(fixtureProxy.powerAction==="sleep", "mock power confirm")
+                    fixtureKeyboard.enabled=false
+                    checkMock(!root.keyboardAvailable && !layouts.visible, "disabled keyboard hidden")
+                    password.text="fixture-not-real"; root.submitLogin()
+                    checkMock(fixtureProxy.calls===1 && fixtureProxy.passwordOK && fixtureProxy.lastName==="fixture-two" && fixtureProxy.lastSession===1 && password.text==="", "mock login")
+                    root.submitLogin(); checkMock(fixtureProxy.calls===1, "duplicate login blocked")
+                    fixtureProxy.loginFailed(); checkMock(!root.busy && root.failure && root.statusMessage.length>0, "login failure status")
+                    switchUser.clicked(); checkMock(root.manualUser, "manual username")
+                    manual.text="manual-fixture"; password.text="fixture-not-real"; root.submitLogin()
+                    checkMock(fixtureProxy.lastName==="manual-fixture", "manual login")
+                    fixtureProxy.loginFailed(); switchUser.clicked()
+                    root.openChoices(users); root.acceptChoice(2)
+                    checkMock(root.username==="fixture-three" && String(realNames.currentValue)==="", "missing avatar fallback")
+                    testStep=2
+                } else {
+                    checkMock(userAvatarImage.status===Image.Null, "no avatar source")
+                    checkMock(Math.abs(Date.now()-root.clockDate.getTime())<2500 && root.clockDate.getTime()>testStart, "live clock")
+                    console.log("PARS_SDDM_MOCK_PASS")
+                    testTimer.stop()
+                }
+            } catch(err) { console.error("PARS_SDDM_TEST_FAIL " + err.message); testTimer.stop() }
+        }
+    }

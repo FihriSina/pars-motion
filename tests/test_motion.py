@@ -345,8 +345,8 @@ class TransactionTests(unittest.TestCase):
     def test_refresh_icons_preserves_panel_runtime_and_other_files(self):
         import json
         self.e.apply_live({'settings','terminal','clipboard','wifi'},google=False)
-        keys=self.e.icon_refresh_keys()
         data=self.e.load()
+        keys=[k for k in self.e.icon_refresh_keys() if k in data['files']]
         # Simulate the previously installed v0.1.8 artwork and its valid manifest.
         for key in keys:
             old=self.e.read_target(key)+b'\n// old artwork\n'

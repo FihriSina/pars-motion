@@ -1,10 +1,14 @@
 # Pars Motion
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.36 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.37 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.37 — SDDM / Independent colors / Dock Wave
+
+Choose **Icon Colors** to change any of the 11 custom artwork colors separately. Automatic values retain prior settings; KDE accent is never edited by individual color choices. **Login Screen** includes the four tested-by-user SDDM 1.0.2 themes, an isolated preview and explicit activation/recovery. Existing installations are recognized; new installations must pass local greeter tests. Tray icons filling their cells use a bounded temporary overflow layer. Idle textures and windows are released. Existing preferences and features remain. No live Qt/Wayland measurement was available in the build environment.
 
 ## v0.1.36 — System Sounds
 

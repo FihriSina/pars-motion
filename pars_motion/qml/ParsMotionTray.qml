@@ -25,6 +25,7 @@ Item {
     property real copyProgress: mode === "copy" && popupOpen ? 1 : 0
     readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.24 : 1
     ParsMotionPrefs { id:prefs }
+    readonly property color iconInk: prefs.colorFor(featureKey, prefs.accent)
     Behavior on wifiLevel { NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
     Behavior on soundLevel { NumberAnimation {duration:prefs.duration(300);easing.type:Easing.OutCubic} }
     Behavior on muteProgress { NumberAnimation {duration:prefs.duration(280)} }
@@ -38,10 +39,10 @@ Item {
     onBtPowerChanged: canvas.requestPaint()
     onCopyProgressChanged: canvas.requestPaint()
     onUseCustomChanged: canvas.requestPaint()
-    Connections { target:prefs; function onAccentChanged(){ canvas.requestPaint() } }
+    onIconInkChanged: canvas.requestPaint()
     readonly property string wifiCommand: "nmcli -t -f IN-USE,SIGNAL device wifi list --rescan no"
     function readWifi(){
-        if(mode === "wifi" && wifiAvailable && !wifiReader.connectedSources.includes(wifiCommand))
+        if(mode === "wifi" && wifiAvailable && prefs.featureEnabled("wifi") && !wifiReader.connectedSources.includes(wifiCommand))
             wifiReader.connectSource(wifiCommand)
     }
     onWifiAvailableChanged: {
@@ -60,7 +61,7 @@ Item {
             disconnectSource(sourceName)
         }
     }
-    Timer {interval:2500;repeat:true;running:art.visible&&art.mode==="wifi";triggeredOnStart:true;onTriggered:art.readWifi()}
+    Timer {interval:2500;repeat:true;running:art.visible&&art.mode==="wifi"&&prefs.featureEnabled("wifi");triggeredOnStart:true;onTriggered:art.readWifi()}
     // Follow the clipboard applet popup state, not clipboard data or history events.
     Component.onCompleted:initialized=true
     Canvas {
@@ -76,7 +77,7 @@ Item {
             var c=getContext("2d");if(!c)return
             c.clearRect(0,0,width,height);c.save();c.scale(width/64,height/64);c.translate(32,32);c.scale(art.artScale,art.artScale);c.translate(-32,-32)
             c.lineCap="round";c.lineJoin="round";c.lineWidth=4.8
-            var ink=prefs.accent
+            var ink=art.iconInk
             function clamp(v){return Math.max(0,Math.min(1,v))}
             function path(points){c.beginPath();c.moveTo(points[0][0],points[0][1]);for(var i=1;i<points.length;i++)c.lineTo(points[i][0],points[i][1])}
             function rounded(x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath()}

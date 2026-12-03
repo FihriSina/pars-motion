@@ -121,6 +121,18 @@ check(ctx.trayObservers[0].effect.magnification>1.1,'fallback affects the neighb
 // Idle fade restores both native icons; no overlay needed.
 h.hovered=false;for(let i=0;i<30;i++)tick();check(ctx.trayObservers.every(o=>!o.effect||o.effect.magnification===1),'native fallback fades to idle');
 ctx.stop("");const removed=ctx.trayObservers[1].handler;const removedEffect=ctx.trayObservers[1].effect;rows.pop();grid.count=1;ctx.syncTrayObservers();check(removed.destroyed&&ctx.trayObservers.length===1,'removed tray entry observer is released');check(removedEffect.destroyed,'removed delegate transform released');
+// Full-height tray geometry cannot scale inside a Wayland panel window.
+// The same native click cell is retained while the overflow copy is displayed.
+ctx.stop("");ctx.recentStarts=[];ctx.failedItems=[];ctx.blockedUntilExit=false;
+grid.itemSize=44;trayCell.width=44;trayArt.width=44;trayArt.height=44;
+let full=ctx.trayItems(tray)[0];check(full.trayEntry&&!full.nativeTray&&full.w===44,'full-height icon routes to overflow');
+nested.containsMouse=true;nested.mouseX=20;nested.mouseY=20;
+for(let i=0;i<35;i++)tick();
+let fi=ctx.group.items.findIndex(v=>v.item===trayArt);let fullSlot=ctx.replicas[fi];
+check(ctx.presented&&fullSlot.scale>1.4&&!!fullSlot.result&&!!fullSlot.hider,'full-height tray scales using captured overflow');
+check(ctx.pointerPosition().x===359,'native tray hit cell still receives pointer');
+ctx.stop("");check(fullSlot.result===null&&!fullSlot.imageUrl&&!fullSlot.hider,'overflow capture and native hide released');
+nested.containsMouse=false;grid.itemSize=24;trayCell.width=32;trayArt.width=24;trayArt.height=36;
 // Stalled GPU readback is bounded across successive overlay generations.
 ctx.stop("");ctx.recentStarts=[];ctx.failedItems=[];ctx.blockedUntilExit=false;nativePointer={x:118,y:672};
 let callback=null,queued=0;

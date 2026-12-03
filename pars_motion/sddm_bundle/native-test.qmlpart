@@ -1,0 +1,22 @@
+    // Appended only to a temporary copy by preflight.py, never installed.
+    function checkNative(ok, label) { if (!ok) throw new Error(label) }
+    Timer {
+        interval: 1500; running: true; repeat: false
+        onTriggered: {
+            try {
+                checkNative(stage.width === 1600 && stage.height === 900, "stage")
+                checkNative(Math.abs(Date.now() - root.clockDate.getTime()) < 2500, "clock")
+                checkNative(card.width > 0 && card.height > 0, "card")
+                checkNative(sessions.count === sessionModel.count, "session model")
+                checkNative(users.count === userModel.count, "user model")
+                checkNative(layouts.visible === root.keyboardAvailable, "layout availability")
+                if (root.keyboardAvailable) checkNative(layouts.count === keyboard.layouts.length, "layout model")
+                if (sessions.count > 1) {
+                    root.openChoices(sessions)
+                    checkNative(root.choiceControl === sessions && choicePanel.width > 0 && choicePanel.height > 0, "session menu")
+                    root.closeChoices(false)
+                }
+                console.log("PARS_SDDM_NATIVE_PASS")
+            } catch (err) { console.error("PARS_SDDM_TEST_FAIL " + err.message) }
+        }
+    }

@@ -125,6 +125,12 @@ Item {
         wavePressedArt = null; wavePressUntil = 0; waveClickUntil = 0
         waveActivationUntil = 0; waveFocusHoldUntil = 0
         clearWaveSlots()
+        if (typeof waveWindowIdle !== "undefined" && waveWindow && !waveWindowIdle.running) waveWindowIdle.restart()
+    }
+    Timer {
+        id: waveWindowIdle
+        interval: 1800; repeat: false
+        onTriggered: if (!motion.waveShowing && motion.waveWindow) {var old=motion.waveWindow;motion.waveWindow=null;old.destroy()}
     }
     onWaveTrackingChanged: if (!waveTracking) cancelWave()
     HoverHandler {
@@ -395,6 +401,7 @@ Item {
         if (changed) waveRect=rect
         var placements=wavePositions(items,waveFocus,waveStrength,left+1,right-1)
         waveLayout=items.map(function(a,i) { return {art:a.art,x:placements[i].cx-left-a.w/2,y:a.y-top,scale:placements[i].scale} })
+        if (typeof waveWindowIdle !== "undefined") waveWindowIdle.stop()
         if (!waveWindow) {
             try { waveWindow=waveDialogComponent.createObject(motion) }
             catch (e) { console.warn("PARS_MOTION Dock Wave overlay:",e); waveFailed=true; cancelWave(); return }
@@ -478,7 +485,10 @@ Item {
     property bool folderOpen: false
     property bool terminalOpen: false
     property bool settingsOpen: false
-    readonly property color accent: prefs.accent
+    readonly property color accent: prefs.colorFor("hover", prefs.accent)
+    readonly property color terminalColor: prefs.colorFor("terminal", prefs.accent)
+    readonly property color settingsColor: prefs.colorFor("settings", prefs.accent)
+    readonly property bool settingsCustomColor: prefs.colorFor("settings", "") !== ""
     readonly property color folderColor: prefs.folderColor
     function duration(ms) { return prefs.duration(ms) }
     readonly property string settingsStyle: prefs.gearStyle

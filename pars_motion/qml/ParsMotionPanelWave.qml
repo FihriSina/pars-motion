@@ -298,9 +298,13 @@ Item {
             if (!cellRect || !artwork || !artwork.visible || artwork.width<2 || artwork.height<2) continue
             var size=typeof grid.itemSize==="number" && grid.itemSize>1 ? grid.itemSize : Math.min(artwork.width,artwork.height)
             size=Math.max(2,Math.min(size,cellRect.w,cellRect.h))
+            // A full-height cell has no vertical headroom. Use the existing
+            // input-transparent overflow surface for those visible single-row
+            // icons, rather than silently capping magnification at 1.0.
+            var overflow=tray.oneRowOrColumn && cellRect.h/size<1.35
             out.push({item:artwork, x:cellRect.cx-size/2, y:cellRect.y+(cellRect.h-size)/2,
                 w:size,h:size,cx:cellRect.cx,pitch:Math.max(1,cellRect.w),extra:1,hit:cellRect,
-                plugin:"systemtray["+i+"]",trayEntry:true,nativeTray:true,trayDelegate:cell.item})
+                plugin:"systemtray["+i+"]",trayEntry:true,nativeTray:!overflow,trayDelegate:cell.item})
         }
         var siblings=grid.parent ? grid.parent.children : []
         for (var j=0;j<siblings.length;++j) {
@@ -318,7 +322,7 @@ Item {
             var c=children[i], app=c && c.applet
             if (!c || !c.visible || !app || !app.plasmoid || String(app.plasmoid.pluginName)!=="org.kde.plasma.systemtray") continue
             var items=trayItems(app) || []
-            result=result.concat(items.filter(function(v){return v.nativeTray}))
+            result=result.concat(items.filter(function(v){return v.trayEntry}))
         }
         return result
     }
@@ -363,7 +367,7 @@ Item {
     function updateLocalTray(p, now) {
         // This independent native path is also active while an overflow
         // surface is preparing or rejected. No grabToImage is needed.
-        if (presented && group && group.items.some(function(v){return v.nativeTray})) return
+        if (presented && group && group.items.some(function(v){return v.trayEntry})) return
         if (!p && !trayLocalAmount) return
         var items=liveTrayGeometry(now,false)
         var hit=p && items.find(function(v){return v.item && pointInRect(p,v.hit)})
@@ -604,7 +608,7 @@ Item {
     function sameGroup(a,b) {
         return !!a && !!b && a.items.length===b.items.length && a.items.every(function(v,i) {
             var other=b.items[i]
-            if (v.item===other.item && v.item) return true
+            if (v.item===other.item && v.item && !!v.nativeTray===!!other.nativeTray) return true
             // Launcher -> startup -> window: reuse the live copy by identity
             // and position rather than restarting the entire panel surface.
             return !!v.taskState && v.taskState===other.taskState
@@ -690,7 +694,7 @@ Item {
     function stop(reason) {
         // Restore the native sources first, even when the compositor rejects the overlay.
         generation++
-        cachedGroups=[]; groupScanAt=0; trayScanAt=0; lastCopySync=0; lastFrameAt=0
+        cachedGroups=[]; groupScanAt=0; cachedTrayItems=[]; trayScanAt=0; lastCopySync=0; lastFrameAt=0
         lastLayoutAt=0; lastLayoutFocus=-1; lastLayoutStrength=-1
         var old=replicas || []
         for (var i=0;i<old.length;++i) {
@@ -698,12 +702,13 @@ Item {
             if (!slot) continue
             if (slot.hider) { slot.hider.sourceItem=null; slot.hider.destroy(); slot.hider=null }
             if (slot.taskCopy && slot.nativeItem) slot.nativeItem.panelWavePresented=false
-            slot.visible=false; slot.destroy()
+            slot.imageUrl=""; slot.result=null; slot.visible=false; slot.destroy()
         }
         replicas=[]; showing=false; presented=false; firstFrameSeen=false; group=null; strength=0; lastTick=0; lastHover=0
         startedAt=0; clickHoldUntil=0; modelGapAt=0
         releaseTasks()
         resetTrayTransforms()
+        if (typeof surfaceIdle !== "undefined" && surface && !surfaceIdle.running) surfaceIdle.restart()
         if (reason) {
             blockedUntilExit=true
             console.warn("PARS_MOTION_PANEL_WAVE_FALLBACK", reason)
@@ -748,6 +753,7 @@ Item {
         top=Math.max(screen.y,Math.floor(top)); bottom=Math.min(screen.y+screen.height,Math.ceil(bottom))
         if (right-left<2 || bottom-top<2) { stop("invalid surface bounds"); return }
         extent=Qt.rect(left,top,right-left,bottom-top)
+        if (typeof surfaceIdle !== "undefined") surfaceIdle.stop()
         if (!surface) surface=surfaceComponent.createObject(wave)
         report("HIT",g.items.map(function(a){return a.plugin || "widget"}).join(",")+" count="+g.items.length)
         if (!surface || !(surface.flags & Qt.WindowTransparentForInput)) { stop("input-transparent surface unavailable"); return }
@@ -802,6 +808,7 @@ Item {
                 if (!s.hider) { markCaptureFailure(s,"native hide guard unavailable"); return }
             }
         }
+        if (group && group.items.some(function(v){return v.trayEntry && !v.nativeTray})) resetTrayTransforms()
         presented=true
         console.warn("PARS_MOTION_PANEL_WAVE_PRESENTED",replicas.length,"tasks="+replicas.filter(function(s){return !!s.taskCopy}).length,"tray="+replicas.filter(function(s){return s.plugin.indexOf("systemtray[")===0}).length)
     }
@@ -996,8 +1003,14 @@ Item {
         id: launcherArt
         z: 1000
         style: prefs.launcherStyle
-        accent: prefs.accent
+        accent: prefs.colorFor("launcher", prefs.accent)
+        customColor: prefs.colorFor("launcher", "") !== ""
         duration: prefs.duration(440)
+    }
+    Timer {
+        id: surfaceIdle
+        interval: 1800; repeat: false
+        onTriggered: if (!wave.group && wave.surface) { var old=wave.surface; wave.surface=null; old.destroy() }
     }
     Timer {
         interval: 50; repeat: true; running: wave.launcherSafe; triggeredOnStart: true
@@ -1129,6 +1142,7 @@ Item {
                 visible: !copy.taskCopy && !copy.nativeTray
                 source: copy.imageUrl
                 asynchronous:true
+                cache:false
                 retainWhileLoading:true
                 fillMode: Image.PreserveAspectFit
                 smooth:true
@@ -1157,7 +1171,7 @@ Item {
     }
     Component.onCompleted: {
         console.warn("PARS_MOTION_PANEL_WAVE_READY v10")
-        report("PERFORMANCE_ENGINE","v0.1.35 bounded readback")
+        report("PERFORMANCE_ENGINE","v0.1.37 bounded readback and idle release")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {

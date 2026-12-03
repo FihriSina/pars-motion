@@ -231,7 +231,7 @@ Item {
                         width: Math.max(2, parent.width * .075)
                         height: Math.max(4, parent.height * .17)
                         radius: 1.5
-                        color: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
+                        color: art.motionState ? art.motionState.terminalColor : Kirigami.Theme.highlightColor
                         opacity: art.terminalProgress
                         scale: .45 + .55 * art.terminalProgress
                     }
@@ -260,7 +260,8 @@ Item {
                     sourceComponent: ParsMotionGear {
                         gearStyle: art.motionState ? art.motionState.settingsStyle : "classic"
                         progress: art.settingsProgress
-                        accent: art.motionState ? art.motionState.accent : Kirigami.Theme.highlightColor
+                        accent: art.motionState ? art.motionState.settingsColor : Kirigami.Theme.highlightColor
+                        customColor: art.motionState ? art.motionState.settingsCustomColor : false
                     }
                 }
                 // For ordinary applications the native startup indicator travels

@@ -6,6 +6,7 @@ Item {
     property string gearStyle: "classic"
     readonly property real turnAngle: gearStyle === "cogwheel" ? 180 : gearStyle === "classic" ? 55 : 90
     property color accent: "#00BFAE"
+    property bool customColor: false
     property bool ready: false
     Canvas {
         id: glyph
@@ -20,7 +21,7 @@ Item {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Component.onCompleted: requestPaint()
-        Connections { target: gear; function onAccentChanged() { glyph.requestPaint() } }
+        Connections { target: gear; function onAccentChanged() { glyph.requestPaint() } function onCustomColorChanged() { glyph.requestPaint() } }
         Connections {
             target: gear
             function onProgressChanged() { if (gear.gearStyle === "classic") glyph.requestPaint() }
@@ -56,8 +57,8 @@ Item {
             c.scale(width/536,height/536); c.translate(12,12)
             if (gear.gearStyle === "gear") {
                 circle(c,256,256,232,"#545c79")
-                circle(c,256,256,128,"#62adf5")
-                teeth(c,225,93,62,164,0,"#62adf5")
+                circle(c,256,256,128,gear.customColor ? gear.accent : "#62adf5")
+                teeth(c,225,93,62,164,0,gear.customColor ? gear.accent : "#62adf5")
                 circle(c,256,256,67.5,"#0f9de0"); circle(c,256,256,25.5,"#545c79")
             } else if (gear.gearStyle === "cogwheel") {
                 c.beginPath()
@@ -75,11 +76,11 @@ Item {
                 c.fillStyle = splitColor(c,0,512,"#6f94b9","#55779c"); c.fill()
                 c.beginPath(); c.arc(256,256,150,0,Math.PI*2); c.closePath()
                 c.moveTo(345,256); c.arc(256,256,89,0,Math.PI*2,true); c.closePath()
-                c.fillStyle = splitColor(c,106,406,"#99bed8","#82a8c8"); c.fill()
+                c.fillStyle = gear.customColor ? gear.accent : splitColor(c,106,406,"#99bed8","#82a8c8"); c.fill()
             } else {
                 circle(c,256,256,194,"#cccccc")
                 teeth(c,208,0,96,260,18,"#cccccc")
-                circle(c,256,256,139,"#888888"); circle(c,256,256,93.5,"#737373")
+                circle(c,256,256,139,gear.customColor ? gear.accent : "#888888"); circle(c,256,256,93.5,"#737373")
                 circle(c,256,256,51.5,"#ffffff")
             }
         }

@@ -176,7 +176,7 @@ class PanelWaveTests(unittest.TestCase):
     def test_capture_failure_is_isolated_and_compact_fallback_is_available(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('failedItems=failedItems.filter','if (v.obstacle || excluded(v.item))',
-                       'compact.visible && !excluded(compact)', 'nativeTray:true',
+                       'compact.visible && !excluded(compact)', 'nativeTray:!overflow',
                        'markCaptureFailure(slot,"native widget cannot be captured")',
                        'markCaptureFailure(s,"widget image unavailable")'):
             self.assertIn(marker,q)

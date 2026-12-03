@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Pars Glass
+Description=Pars Motion SDDM — Pars Glass
+Author=Pars Motion
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Screenshot=preview.jpg
+Theme-Id=pars-glass
+Theme-API=2.0
+QtVersion=6
