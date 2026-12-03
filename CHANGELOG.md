@@ -1,12 +1,5 @@
 # Changelog
 
-## 0.1.46 — Control Station icon motion
-
-- Integrate the six approved icon motions with Magnetic Lock as the default and retain the original Switch Slide as an explicit choice.
-- Match the HTML prototype and Qt widget preview using native QML rectangle geometry. A single reversible timeline runs only on expansion changes; no new animation timer, Canvas or shader. Honor the existing KDE animation duration and per-icon color.
-- Save Control Station style independently in a reversible user preference transaction; preserve all existing selections, layout, and 24 Launcher Motion styles.
-- Extend target preflight to compile the actual Control Station QML and exercise open/reverse/close. Core and JavaScript tests do not substitute for real Qt/KDE rendering.
-
 ## 0.1.45 — Dock Wave focused optimization
 
 - Keep native geometry, 1.7x zoom, both wave styles, easing, live task/tray/launcher art and watchdogs. Cache invariant geometry only for crowded-panel fit retries; the single-pass path remains lightweight.

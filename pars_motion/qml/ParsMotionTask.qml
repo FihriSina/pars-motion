@@ -216,24 +216,21 @@ Item {
                 }
 
                 // Match the Konsole overlay to its enlarged icon without wrapping other icons.
-                Item {
+                Loader {
                     anchors.fill: parent
-                    visible: art.terminal
+                    active: art.terminal
                     scale: art.terminal ? 1.12 : 1
                     transformOrigin: Item.Center
                     transform: Translate {
                         y: Math.min(art.height * .035, 1.5)
                            - 1.2 * Math.sin(Math.PI * art.terminalProgress)
                     }
-                    Rectangle {
-                        x: parent.width * (.69 + .10 * art.terminalProgress)
-                        y: parent.height * .66
-                        width: Math.max(2, parent.width * .075)
-                        height: Math.max(4, parent.height * .17)
-                        radius: 1.5
-                        color: art.motionState ? art.motionState.terminalColor : Kirigami.Theme.highlightColor
-                        opacity: art.terminalProgress
-                        scale: .45 + .55 * art.terminalProgress
+                    sourceComponent: Component {
+                        ParsMotionTerminal {
+                            progress: art.terminalProgress
+                            accent: art.motionState ? art.motionState.terminalColor : Kirigami.Theme.highlightColor
+                            style: art.motionState ? art.motionState.terminalStyle : "dock"
+                        }
                     }
                 }
 

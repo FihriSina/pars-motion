@@ -57,14 +57,12 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(draft['dirty']);self.assertTrue(draft['launcher_changed']);self.assertTrue(draft['preferences_only']);self.assertEqual(draft['count'],1)
         self.info['icon_update_available']=True
         self.assertFalse(ui_model.draft_state(self.info,{'hover'},'auto',False,launcher_style='anadolu-ufku')['preferences_only'])
-
-    def test_control_style_is_staged_and_independent(self):
-        self.info.update(managed=True,features=['control'],prepared=['control'],live=True,palette='auto')
-        self.assertFalse(ui_model.draft_state(self.info,{'control'},'auto',False,control_style='magnet')['dirty'])
-        draft=ui_model.draft_state(self.info,{'control'},'auto',False,control_style='signal')
-        self.assertTrue(draft['control_changed']);self.assertTrue(draft['preferences_only']);self.assertFalse(draft['launcher_changed']);self.assertFalse(draft['palette_only']);self.assertEqual(draft['count'],1)
+    def test_terminal_style_is_a_staged_preference(self):
+        self.info.update(managed=True,features=['terminal'],prepared=['terminal'],live=True,palette='auto',terminal_style='dock')
+        draft=ui_model.draft_state(self.info,{'terminal'},'auto',False,terminal_style='focus')
+        self.assertTrue(draft['dirty']);self.assertTrue(draft['terminal_changed']);self.assertTrue(draft['preferences_only']);self.assertEqual(draft['count'],1)
         self.info['icon_update_available']=True
-        self.assertFalse(ui_model.draft_state(self.info,{'control'},'auto',False,control_style='signal')['preferences_only'])
+        self.assertFalse(ui_model.draft_state(self.info,{'terminal'},'auto',False,terminal_style='focus')['preferences_only'])
 
     def test_combined_palette_and_gear(self):
         self.info.update(managed=True,features=[],prepared=[],live=True,gear_style='classic',palette='auto')

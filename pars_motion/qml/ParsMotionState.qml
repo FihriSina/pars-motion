@@ -513,9 +513,10 @@ Item {
     readonly property bool settingsCustomColor: prefs.colorFor("settings", "") !== ""
     readonly property color folderColor: prefs.folderColor
     function duration(ms) { return prefs.duration(ms) }
+    readonly property string terminalStyle: prefs.terminalStyle
     readonly property string settingsStyle: prefs.gearStyle
     readonly property string waveStyle: prefs.waveStyle
-    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled }
+    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled; readTerminalStyle: motion.terminalEnabled }
     property bool folderLaunchPending: false
     property bool terminalLaunchPending: false
     property bool settingsLaunchPending: false

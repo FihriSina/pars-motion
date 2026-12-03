@@ -14,6 +14,7 @@ FEATURES = ('folder', 'terminal', 'settings', 'hover', 'launcher', 'wifi', 'soun
 TASK_FEATURES = frozenset(FEATURES[:4])
 PALETTES = {'auto':None,'teal':'#00BFAE','nord':'#81A1C1','green':'#A3BE8C','blue':'#38A9DB','grey':'#9CA3AF'}
 WAVE_STYLES = ("follow", "fixed")
+TERMINAL_STYLES = ("dock", "trace", "fold", "relay", "roll", "focus")
 LAUNCHER_STYLES = (
     "pars-paw", "pars-iris", "pars-pixel", "pars-fold", "pars-nova", "pars-cascade",
     "pars-bloom", "pars-eclipse", "pars-flux", "pars-prism", "pars-helix", "pars-compass",
@@ -21,9 +22,6 @@ LAUNCHER_STYLES = (
     "bilge-feneri", "anadolu-rozeti", "ozgur-kanat", "acik-kaynak-agi",
     "bilge-sayfalari", "pardus-kalkani", "anadolu-ufku",
 )
-CONTROL_STYLES = ("magnet", "cascade", "orbit", "fold", "aperture", "signal", "reference")
-CONTROL_DEFAULT = "magnet"
-CONTROL_LABELS = dict(zip(CONTROL_STYLES, ("Magnetic Lock", "Precision Cascade", "Orbital Shift", "Kinetic Fold", "Twin Aperture", "Signal Relay", "Switch Slide")))
 GEAR_STYLES = ("classic", "gear", "cogwheel", "settings")
 QML = Path(__file__).parent/'qml'
 
@@ -250,7 +248,7 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
         p='system/'+TASK
         task,main=task_patch(read(p+'Task.qml'),read(p+'main.qml'),selected)
         put(p+'Task.qml',task);put(p+'main.qml',main)
-        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionBridge.qml'])
+        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionTerminal.qml','ParsMotionBridge.qml'])
     if panel_wave and (selected & {"hover", "launcher"}):
         p="system/"+PANEL
         put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
@@ -273,7 +271,7 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
 
 def allowed_keys() -> set[str]:
     """Hard allowlist, independent of manifests and caller input."""
-    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionBridge.qml']}
+    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionTerminal.qml','ParsMotionBridge.qml']}
     for mode,p in TRAY.items():
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
