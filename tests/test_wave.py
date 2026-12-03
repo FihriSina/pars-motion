@@ -185,7 +185,7 @@ class WaveTests(unittest.TestCase):
         self.assertIn('top=waveRect.y; bottom=waveRect.y+waveRect.height',state)
         self.assertIn('if (!items.length) { if (!hold) cancelWave(); return }',state)
         self.assertIn('if (!waveEligible) { if (!hold) cancelWave(); return }',state)
-        self.assertIn('waveTracking: !panelWaveOwner && waveSafe && (waveEligible ||',state)
+        self.assertIn('waveTracking: !panelWaveOwner && waveSafe && !panelWaveSuspended && (waveEligible ||',state)
 
     def test_running_marker_and_shadow_are_shared_artwork(self):
         art=patches.qml('ParsMotionTask.qml').decode()
@@ -222,8 +222,8 @@ class WaveTests(unittest.TestCase):
             self.assertIn(marker,art)
         for marker in ('iconMid-iconHalf-x,iconEdge-y','iconMid+iconHalf-x,iconEdge-y',
                        'anchorMid+anchorHalf-x,anchorEdge-y','anchorMid-anchorHalf-x,anchorEdge-y',
-                       'ctx.closePath()', 'ctx.createLinearGradient','onAnchorMidChanged: requestPaint()',
-                       'onIconEdgeChanged: requestPaint()', 'Qt.rgba(0,0,0,.46)'):
+                       'ctx.closePath()', 'ctx.createLinearGradient','onAnchorMidChanged: if (visible) requestPaint()',
+                       'onIconEdgeChanged: if (visible) requestPaint()', 'Qt.rgba(0,0,0,.46)'):
             self.assertIn(marker,bridge)
         self.assertNotIn('createRadialGradient',bridge)
         self.assertIn('bridge.lineTo(marker_x+mark_w/2,baseline)',preview)

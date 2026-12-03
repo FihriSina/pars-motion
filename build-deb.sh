@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-VERSION=0.1.34
+VERSION=0.1.36
 OUT=${1:-"$DIR/dist"}
 MAINTAINER=${PARS_MAINTAINER:-'Pars Motion contributors <maintainer@example.invalid>'}
 if [ -z "${PARS_MAINTAINER:-}" ]; then
@@ -52,7 +52,7 @@ Priority: optional
 Architecture: all
 Maintainer: $MAINTAINER
 Depends: python3 (>= 3.10), python3-pyqt6, sudo
-Recommends: fontconfig, git, sassc, gnome-themes-extra, gtk2-engines-murrine
+Recommends: fontconfig, git, sassc, gnome-themes-extra, gtk2-engines-murrine, pulseaudio-utils
 Description: State-aware animation manager for KDE Plasma 6.3.6
  Experimental Qt6 manager for selective task and tray animations.
  The application stages and verifies reversible QML changes only when

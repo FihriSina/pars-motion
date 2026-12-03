@@ -314,6 +314,36 @@ def resolve(mode, system=None):
     return mode if mode in LANGUAGES else detect_language(system)
 
 
+MESSAGES.update({
+ 'sounds_page':('System sounds','Sistem Sesleri','Systemklänge','Sons système','Sonidos del sistema'),
+ 'sounds_current':('Active theme: {name}','Etkin tema: {name}','Aktives Thema: {name}','Thème actif : {name}','Tema activo: {name}'),
+ 'sounds_theme':('Sound theme','Ses teması','Klangthema','Thème sonore','Tema de sonido'),
+ 'sounds_enable':('Enable notification sounds','Bildirim seslerini etkinleştir','Benachrichtigungstöne aktivieren','Activer les sons de notification','Activar sonidos de notificación'),
+ 'sounds_collection':('Install collection','Koleksiyonu kur','Sammlung installieren','Installer la collection','Instalar colección'),
+ 'sounds_import':('Import archive…','Arşiv ekle…','Archiv importieren…','Importer une archive…','Importar archivo…'),
+ 'sounds_preview':('Listen & compare','Dinle ve karşılaştır','Anhören & vergleichen','Écouter et comparer','Escuchar y comparar'),
+ 'sounds_demo':('Theme demo','Tema demosu','Themen-Demo','Démo du thème','Demo del tema'),
+ 'sounds_play':('Play','Dinle','Abspielen','Écouter','Escuchar'),
+ 'sounds_stop':('Stop','Durdur','Stopp','Arrêter','Detener'),
+ 'sounds_search':('Find a sound…','Ses ara…','Klang suchen…','Chercher un son…','Buscar sonido…'),
+ 'sounds_mix':('Edit individual sounds','Olay seslerini düzenle','Einzelne Klänge anpassen','Personnaliser les sons','Personalizar sonidos'),
+ 'sounds_assign':('Assign selected sound','Seçili sesi ata','Gewählten Klang zuweisen','Attribuer le son','Asignar sonido'),
+ 'sounds_remove':('Remove assignment','Atamayı kaldır','Zuordnung entfernen','Retirer l’attribution','Quitar asignación'),
+ 'sounds_target':('System event','Sistem olayı','Systemereignis','Événement système','Evento del sistema'),
+ 'sounds_no_player':('No audio player found. Install pulseaudio-utils or ffmpeg.','Ses oynatıcı bulunamadı. pulseaudio-utils veya ffmpeg kur.','Kein Audioplayer gefunden. pulseaudio-utils oder ffmpeg installieren.','Aucun lecteur audio. Installez pulseaudio-utils ou ffmpeg.','No hay reproductor. Instala pulseaudio-utils o ffmpeg.'),
+ 'sounds_playing':('Playing: {name}','Çalıyor: {name}','Wiedergabe: {name}','Lecture : {name}','Reproduciendo: {name}'),
+ 'sounds_failed':('Audio could not be played.','Ses oynatılamadı.','Klang konnte nicht abgespielt werden.','Impossible de lire le son.','No se pudo reproducir el sonido.'),
+ 'sounds_count':('{count} sounds','{count} ses','{count} Klänge','{count} sons','{count} sonidos'),
+ 'sounds_empty':('Choose a theme or install the collection.','Bir tema seç veya koleksiyonu kur.','Thema auswählen oder Sammlung installieren.','Choisissez un thème ou installez la collection.','Elige un tema o instala la colección.'),
+ 'sounds_choose':('Select theme','Tema seç','Thema auswählen','Choisir un thème','Elegir tema'),
+ 'sounds_installed':('Installed / available: {count}','Kurulu / kullanılabilir: {count}','Installiert / verfügbar: {count}','Installés / disponibles : {count}','Instalados / disponibles: {count}'),
+ 'sounds_missing':('Not found in Downloads: {names}','İndirilenler klasöründe bulunamadı: {names}','Nicht in Downloads gefunden: {names}','Introuvables dans Téléchargements : {names}','No encontrados en Descargas: {names}'),
+ 'sounds_note':('Only events supported by KDE and applications play automatically.','Yalnızca KDE ve uygulamaların desteklediği olaylar otomatik ses çıkarır.','Nur von KDE und Apps unterstützte Ereignisse werden automatisch abgespielt.','Seuls les événements pris en charge par KDE et les applications sont automatiques.','Solo se reproducen automáticamente los eventos compatibles con KDE y las aplicaciones.'),
+ 'sounds_kde':('Open KDE sound settings','KDE ses ayarlarını aç','KDE-Klangeinstellungen öffnen','Ouvrir les réglages sonores KDE','Abrir ajustes de sonido KDE'),
+ 'sounds_applied':('Sound settings saved.','Ses ayarları kaydedildi.','Klangeinstellungen gespeichert.','Réglages sonores enregistrés.','Ajustes de sonido guardados.'),
+ 'sounds_collection_tip':('Install bundled themes and look for your other downloaded archives.','Paketle gelen temaları kurar, diğer arşivleri İndirilenler klasöründe arar.','Installiert mitgelieferte Themen und sucht andere Archive in Downloads.','Installe les thèmes fournis et recherche les autres archives.','Instala los temas incluidos y busca otros archivos descargados.'),
+ 'sounds_mix_tip':('Choose a sound above, then assign it to an event. Apply creates a separate personal theme.','Yukarıdan bir ses seç, ardından bir olaya ata. Uygula, ayrı bir kişisel tema oluşturur.','Oben einen Klang wählen und einem Ereignis zuweisen. Anwenden erstellt ein eigenes Thema.','Choisissez un son et attribuez-le à un événement. Appliquer crée un thème distinct.','Elige un sonido y asígnalo a un evento. Aplicar crea un tema personal.')})
+
 def message(lang,key,**kwargs):
     return MESSAGES[key][list(LANGUAGES).index(resolve(lang))].format(**kwargs)
 

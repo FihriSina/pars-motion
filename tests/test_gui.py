@@ -43,6 +43,32 @@ class GuiTests(unittest.TestCase):
         self.w=Window('tr',engine=Fake(),language_path=root/'ui.json',capsule_controller=CapsuleFake(),shake_controller=CapsuleFake());self.w.show();self.app.processEvents()
     def tearDown(self):
         self.w.discard();self.w.refresh_themes(preserve=False);self.w.close();self.app.processEvents();self.tmp.cleanup()
+    def test_sound_page_preview_and_individual_assignment(self):
+        import zipfile
+        from PyQt6.QtCore import Qt
+        from pars_motion.sounds import SoundManager
+        root=Path(self.tmp.name)
+        manager=SoundManager(home=root,config_dir=root/'.config',data_dir=root/'data',system_dirs=[])
+        for tid,name in [('sound-a','Theme A'),('sound-b','Theme B')]:
+            path=root/(tid+'.zip')
+            with zipfile.ZipFile(path,'w') as z:
+                z.writestr('index.theme','[Sound Theme]\nName='+name+'\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n')
+                z.writestr('stereo/dialog-error.oga',b'fixture');z.writestr('stereo/message-new-instant.oga',b'fixture')
+            manager.import_archive(path)
+        page=self.w.soundPage;page.manager=manager;page.reload(reset=True)
+        self.w.navButtons[3].click();self.app.processEvents()
+        self.assertEqual(self.w.tabs.tabText(3),'Sistem Sesleri')
+        self.assertFalse(self.w.reviewButton.isVisible())
+        page.base.setCurrentIndex(page.base.findData('sound-a'));self.assertTrue(self.w.applyButton.isEnabled())
+        page.source.setCurrentIndex(page.source.findData('sound-b'));page.search.setText('Hata')
+        self.assertEqual(page.events.count(),1)
+        with patch.object(page,'play') as play:
+            page.play_btn.click();play.assert_called_once()
+        page.personal.setChecked(True);page.target.setCurrentIndex(page.target.findData('power-plug'));page.assign.click()
+        self.assertEqual(page.overrides['power-plug'],('sound-b','dialog-error'))
+        with patch.object(manager,'apply') as apply,patch.object(page,'reload'):
+            self.w.applyButton.click();self.assertTrue(apply.call_args.args[0].startswith('pars-sonic-custom-'))
+        self.w.discardButton.click();self.assertFalse(page.dirty())
     def test_launcher_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
         self.w.launcherStyleBox.setCurrentIndex(self.w.launcherStyleBox.findData('anadolu-ufku'))
@@ -108,7 +134,7 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.iconUpdate.click();launch.assert_called_once_with(['refresh-icons','--yes'],preserve_draft=True)
     def test_direct_animation_tab_and_selection(self):
-        self.assertEqual(self.w.tabs.count(),3);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
+        self.assertEqual(self.w.tabs.count(),4);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')
     def test_preview_and_palette(self):
         for key,row in self.w.rows.items():

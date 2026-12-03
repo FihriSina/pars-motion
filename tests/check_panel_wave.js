@@ -18,7 +18,7 @@ function item(x,y,w,h,plugin,extras={}){
 const a=item(100,654,36,36,'art',{appKey:'a',nativeTask:item(96,650,44,44),panelWavePresented:false});
 const b=item(144,654,36,36,'art',{appKey:'b',nativeTask:item(140,650,44,44),panelWavePresented:false,terminal:true});
 let arts=[a,b], nativePointer=null;
-const state={panelWaveOwner:null,panelTaskArts:()=>arts,panelPointerPosition:()=>nativePointer,
+const state={panelWaveOwner:null,suspended:false,suspendForPanelOverload(){this.suspended=true},panelTaskArts:()=>arts,panelPointerPosition:()=>nativePointer,
  sameWaveKey:(a,b)=>a===b,makePanelCopy(host,art){created++;return {artworkReady:true,sourceArt:art}},
  syncPanelCopy(copy,art){copy.sourceArt=art;copy.runningWindow=art.runningWindow}};
 const tasks=item(95,650,95,44,'org.kde.plasma.icontasks',{parsMotionState:state});
@@ -29,7 +29,7 @@ function container(app){return {isAppletContainer:true,visible:true,applet:app,w
 let panelLayout={children:[launcher,tasks,widget,clock].map(container),mapToGlobal:(x,y)=>({x:x+42,y:y+650})};
 let pointer={hovered:false,point:{position:{x:0,y:0}}};
 let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect:screen,safe:true,above:true,widgetHoverActive:true,
- wave:{},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
+ wave:{},launcherSafe:false,launcherArt:{progress:0,opened:false},captureScale:1.7,slowFrames:false,lateFrames:0,healthyFrames:0,lastFrameAt:0,retryAfter:0,captureInFlight:false,cachedGroups:[],groupScanAt:0,cachedTrayItems:[],trayScanAt:0,lastCopySync:0,lastLayoutAt:0,lastLayoutFocus:-1,lastLayoutStrength:-1,recentStarts:[],get frameInterval(){return this.slowFrames?33:16},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
  prefs:{duration:()=>140},Qt:{rect:(x,y,width,height)=>({x,y,width,height}),size:(width,height)=>({width,height}),WindowTransparentForInput:1},
  surfaceComponent:{createObject(){return {flags:1,host:{},get visible(){return ctx.showing}}}},
  replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get ready(){return this.nativeTray|| (this.taskCopy?this.taskCopy.artworkReady:!!this.result)},destroy(){this.destroyed=true}}}},
@@ -39,7 +39,7 @@ let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect
  hiderComponent:{createObject(_parent,props){hides++;return {...props,destroy(){assert.equal(this.sourceItem,null);restored++}}}}
 };
 vm.createContext(ctx);
-const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','excluded','markCaptureFailure','nativeRect','isTaskManager','trayItems','allLiveTrayItems','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','start','capture','finishPresentation','tick'];
+const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','excluded','markCaptureFailure','nativeRect','isTaskManager','trayItems','allLiveTrayItems','liveTrayGeometry','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','suspendTaskFallback','start','capture','finishPresentation','observeFrame','tick'];
 vm.runInContext(names.map(extract).join('\n'),ctx);
 function tick(ms=16,present=true){now+=ms;ctx.tick();if(present&&ctx.showing)ctx.finishPresentation()}
 check(ctx.pointerPosition()===null,'idle pointer');
@@ -55,7 +55,7 @@ check(l.width===24&&l.height===20&&l.x===11&&l.y===13,'launcher shadow uses actu
 launcher.children=[];
 check(ctx.hitGroup(g,101,651)===g[0],'native hit area, not just artwork');
 check(ctx.hitGroup(g,214,672)===g[0],'widget shares the same group');
-tick(16,false);check(state.panelWaveOwner===ctx.wave,'single owner claims native row');
+for(let i=0;i<3;i++)tick(16,false);check(state.panelWaveOwner===ctx.wave,'single owner claims native row');
 check(created===2&&captures===3,'only generic widgets captured; task copies live');
 check(ctx.replicas[0].launcherPaint.width>0,'launcher shadow geometry copied to independent layer');
 check(!a.panelWavePresented&&!b.panelWavePresented&&hides===0,'no native hidden before frame');
@@ -78,9 +78,10 @@ ctx.stop('test rollback');check(state.panelWaveOwner===null&&!replacement.panelW
 check(!ctx.showing&&ctx.replicas.length===0,'fallback clears layer');
 nativePointer=null;tick();check(!ctx.blockedUntilExit,'failure resets when pointer leaves');
 // A native widget capture rejection must never strand a hidden task row.
-widget.grabToImage=()=>false;nativePointer={x:118,y:672};tick();
+widget.grabToImage=()=>false;nativePointer={x:118,y:672};for(let i=0;i<3;i++)tick();
 check(state.panelWaveOwner===null&&!replacement.panelWavePresented,'capture failure releases task fallback');
 check(ctx.failedItems.includes(widget),'failed native widget isolated');
+check(ctx.blockedUntilExit,'failed capture does not immediately recreate the surface');
 // Geometry: extra width for Konsole, idle centers and non-overlap throughout.
 const mixed=ctx.groups(screen)[0].items;
 for(const amount of [0,.25,.5,.75,1]) for(const focus of [90,118,162,214]){
@@ -92,7 +93,7 @@ for(const amount of [0,.25,.5,.75,1]) for(const focus of [90,118,162,214]){
  }
 }
 // Native tray delegates: distinct art, nested MouseArea fallback, and removal.
-ctx.stop("");ctx.failedItems=[];ctx.blockedUntilExit=false;nativePointer=null;
+ctx.stop("");ctx.recentStarts=[];ctx.failedItems=[];ctx.blockedUntilExit=false;nativePointer=null;
 widget.grabToImage=function(cb){captures++;cb({url:"image://mock/"+captures});return true};
 const trayArt=item(342,654,24,36,'wifi');const trayCell=item(338,650,32,44,'trayCell',{iconContainer:trayArt,children:[]});
 const trayArt2=item(376,654,24,36,'sound');const trayCell2=item(372,650,32,44,'trayCell2',{iconContainer:trayArt2,children:[]});
@@ -120,4 +121,30 @@ check(ctx.trayObservers[0].effect.magnification>1.1,'fallback affects the neighb
 // Idle fade restores both native icons; no overlay needed.
 h.hovered=false;for(let i=0;i<30;i++)tick();check(ctx.trayObservers.every(o=>!o.effect||o.effect.magnification===1),'native fallback fades to idle');
 ctx.stop("");const removed=ctx.trayObservers[1].handler;const removedEffect=ctx.trayObservers[1].effect;rows.pop();grid.count=1;ctx.syncTrayObservers();check(removed.destroyed&&ctx.trayObservers.length===1,'removed tray entry observer is released');check(removedEffect.destroyed,'removed delegate transform released');
+// Stalled GPU readback is bounded across successive overlay generations.
+ctx.stop("");ctx.recentStarts=[];ctx.failedItems=[];ctx.blockedUntilExit=false;nativePointer={x:118,y:672};
+let callback=null,queued=0;
+const originalGrab=launcher.grabToImage;
+launcher.grabToImage=cb=>{queued++;callback=cb;return true};
+tick();check(ctx.captureInFlight&&queued===1,'one asynchronous GPU request outstanding');
+for(let i=0;i<10;i++)tick();check(queued===1,'no second request while GPU is busy');
+ctx.stop("");for(let i=0;i<10;i++)tick();check(queued===1&&!ctx.group,'no new surface while old GPU request outstanding');
+callback({url:'image://mock/stale'});check(!ctx.captureInFlight&&!ctx.group,'stale callback unlocks without mutating stopped overlay');
+launcher.grabToImage=originalGrab;
+for(let i=0;i<30;i++)tick();check(ctx.presented,'surface recovers after old callback');
+let before=captures;for(let i=0;i<60;i++)tick();check(captures-before<=5,'stable hover has bounded readbacks');
+for(let i=0;i<5;i++)tick(80);check(ctx.slowFrames,'late frames switch to adaptive 30 FPS');
+for(let i=0;i<5;i++)tick(100);check(!ctx.group&&ctx.blockedUntilExit&&ctx.retryAfter>now,'sustained delay restores native panel and backs off');
+check(state.panelWaveOwner===null&&!replacement.panelWavePresented,'watchdog releases native task artwork');
+check(state.suspended,'watchdog prevents immediate creation of standalone task overflow');
+nativePointer=null;ctx.stop("");ctx.retryAfter=0;ctx.slowFrames=false;ctx.recentStarts=[];ctx.blockedUntilExit=false;
+ctx.launcherSafe=true;ctx.launcherArt=item(42,650,44,44,'morph',{active:true,sourceItem:launcher,progress:0,opened:false,artworkRect:ctx.Qt.rect(5,5,34,34)});ctx.launcherWaveCaptureReported=false;
+nativePointer={x:65,y:672};for(let i=0;i<25;i++)tick();
+let morph=ctx.replicas.find(s=>s.launcherMorph);check(ctx.presented&&morph&&morph.capturedProgress===0,'launcher morph participates in optimized group');
+ctx.launcherArt.opened=true;for(let i=1;i<=10;i++){ctx.launcherArt.progress=i/10;tick(48)}
+for(let i=0;i<20;i++)tick();check(morph.capturedProgress===1,'final opened morph frame captured');
+ctx.launcherArt.opened=false;ctx.launcherArt.progress=0;for(let i=0;i<20;i++)tick();check(morph.capturedProgress===0,'final closed morph frame captured');
+ctx.stop("");ctx.recentStarts=[];ctx.blockedUntilExit=false;
+for(let i=0;i<3;i++){tick();ctx.stop("")}
+tick();check(!ctx.group&&ctx.blockedUntilExit&&ctx.retryAfter>now,'rapid overlay rebuild loop blocked');
 console.log(`${checks}/${checks} mixed-panel QML JavaScript checks passed (mock renderer, not Qt/Wayland).`);

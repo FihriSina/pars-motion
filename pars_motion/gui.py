@@ -28,12 +28,15 @@ from .preview import MotionPreview
 from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
 from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
 from .fast_shake import FastShakeController, SETTINGS
+from .sounds import SoundManager
+from .sound_page import SoundPage
 
 
 class Window(QMainWindow):
     def __init__(self, language=None, engine=None, language_path=None, capsule_controller=None, shake_controller=None):
         super().__init__()
         self.engine=engine or Engine()
+        self.sound_manager=SoundManager(home=self.engine.home,config_dir=self.engine.config_dir)
         self.theme_manager=ThemeManager(home=self.engine.home,config_dir=self.engine.config_dir,state_dir=self.engine.state.parent)
         self.capsule = capsule_controller or CapsuleController(home=self.engine.home, config_dir=self.engine.config_dir)
         self.capsule_state = CapsuleState()
@@ -83,6 +86,7 @@ class Window(QMainWindow):
 
     def build(self):
         self._refreshing=True; self.rows={}; self.checks={}; self.groups={}; self.themeCombos={}; self._columns=0
+        if hasattr(self,'soundPage'):self.soundPage.stop()
         old=self.takeCentralWidget()
         if old is not None:old.deleteLater()
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
@@ -94,7 +98,7 @@ class Window(QMainWindow):
         brand.addWidget(self.label('Pars Motion',13,True),1); side.addLayout(brand)
         side.addWidget(self.label('v'+__version__,small=True)); side.addSpacing(20)
         self.navButtons=[]; self.navGroup=QButtonGroup(sidebar); self.navGroup.setExclusive(True)
-        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'))):
+        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'),('sounds_page','preferences-desktop-sound'))):
             button=QPushButton(self.t(key)); button.setObjectName('nav'); button.setCheckable(True); button.setIcon(QIcon.fromTheme(icon)); button.setAccessibleName(self.t(key)); button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda _checked=False,index=i:self.tabs.setCurrentIndex(index)); self.navGroup.addButton(button,i); self.navButtons.append(button); side.addWidget(button)
         self.navButtons[0].setChecked(True); side.addStretch(1)
@@ -112,8 +116,9 @@ class Window(QMainWindow):
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.setTextVisible(False); self.progress.setFixedHeight(4); self.progress.hide(); area.addWidget(self.progress)
         self.quickBar=QWidget(); self.quickTools=QVBoxLayout(self.quickBar); self.quickTools.setContentsMargins(0,0,0,0); self.quickTools.setSpacing(6); area.addWidget(self.quickBar)
         self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.tabBar().hide(); area.addWidget(self.tabs,1)
-        self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2}
+        self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2,'sounds':3}
         self.build_animations(); self.build_appearance(); self.build_maintenance()
+        _,sound_layout=self.page('sounds_page','preferences-desktop-sound'); self.soundPage=SoundPage(self,self.sound_manager); sound_layout.addWidget(self.soundPage); sound_layout.addStretch(1)
         self.tabs.currentChanged.connect(self.tab_changed)
         footer=QFrame(); footer.setObjectName('footer'); fl=QHBoxLayout(footer); fl.setContentsMargins(16,12,16,12); fl.setSpacing(8)
         self.footerText=self.label('',11,True); self.footerText.setToolTip(self.t('short_hint')); fl.addWidget(self.footerText,1)
@@ -150,17 +155,20 @@ class Window(QMainWindow):
         self.reflow()
 
     def focus_search(self):
-        self.tabs.setCurrentIndex(0); self.searchBox.setFocus(); self.searchBox.selectAll()
+        if self.tabs.currentIndex()==3:self.soundPage.search.setFocus(); self.soundPage.search.selectAll()
+        else:self.tabs.setCurrentIndex(0); self.searchBox.setFocus(); self.searchBox.selectAll()
 
     def save_current_page(self):
         self.applyButton.click()
 
     def apply_current_page(self):
         if self.tabs.currentIndex()==1:self.apply_appearance()
+        elif self.tabs.currentIndex()==3:self.soundPage.apply()
         else:self.apply()
 
     def discard_current_page(self):
         if self.tabs.currentIndex()==1:self.refresh_themes(preserve=False)
+        elif self.tabs.currentIndex()==3:self.soundPage.discard()
         else:self.discard()
 
     def build_animations(self):
@@ -202,6 +210,8 @@ class Window(QMainWindow):
         self.quickBar.setVisible(index==0); self.pageTitle.setText(self.tabs.tabText(index)); self.navButtons[index].setChecked(True)
         if not self._refreshing:
             if index==0:self.refresh_cursors()
+            if index==3:self.soundPage.reload()
+            else:self.soundPage.stop()
             self.update_controls()
 
     def add_feature(self,key):
@@ -664,7 +674,7 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -679,6 +689,7 @@ class Window(QMainWindow):
         self.gearBox.setCurrentIndex(max(0,self.gearBox.findData(draft.get('gear_style',self.info.get('gear_style','classic')))))
         self.waveStyleBox.setCurrentIndex(max(0,self.waveStyleBox.findData(draft.get('wave_style',self.info.get('wave_style','follow')))))
         self.launcherStyleBox.setCurrentIndex(max(0,self.launcherStyleBox.findData(draft.get('launcher_style',self.info.get('launcher_style','pars-paw')))))
+        self.soundPage.restore_snapshot(draft.get('sounds'))
         self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
@@ -729,6 +740,12 @@ class Window(QMainWindow):
         self.launcherStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('launcher')))
         for tile in self.gearChoices.values():tile.setEnabled(not busy)
         self.render_capsule_state()
+        if self.tabs.currentIndex()==3:
+            sound_dirty=self.soundPage.dirty()
+            self.applyButton.setText(self.t('panel_apply')); self.applyButton.setEnabled(not busy and sound_dirty)
+            self.discardButton.setEnabled(not busy and sound_dirty); self.reviewButton.hide()
+            self.footerText.setText(self.t('changes_count',count=1) if sound_dirty else self.t('no_changes'))
+            self.footerText.setToolTip(self.t('sounds_note')); self.soundPage.setEnabled(not busy)
 
     def update_banner(self):
         info=self.info; version=info.get('version','?')
@@ -881,8 +898,8 @@ class Window(QMainWindow):
     def closeEvent(self,event):
         if self.process is not None:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
-        if (self.draft()['dirty'] or self.theme_dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
-        event.accept()
+        if (self.draft()['dirty'] or self.theme_dirty() or self.soundPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
+        self.soundPage.stop(); event.accept()
 
 
 def main(language=None):

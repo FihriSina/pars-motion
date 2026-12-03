@@ -67,20 +67,20 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('token!==generation',q)
     def test_idle_and_fallback_guards(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('if (!n || amount<=0)','Math.max(0,Math.min(1,amount))','if (!presented && now-shownAt>750)','now-s.requestedAt>700','prefs.duration(170) <= 0','panelContainment.userConfiguring','running: wave.safe','transformOrigin: wave.above?Item.Bottom:Item.Top','nextGrab=now+(moving?24:35)','pending<3'):
+        for marker in ('if (!n || amount<=0)','Math.max(0,Math.min(1,amount))','if (!presented && now-shownAt>750)','now-s.requestedAt>700','prefs.duration(170) <= 0','panelContainment.userConfiguring','running: wave.safe','transformOrigin: wave.above?Item.Bottom:Item.Top','nextGrab=now+(slowFrames?150:60)','captureInFlight'):
             self.assertIn(marker,q)
     def test_tray_has_direct_hover_and_native_mouse_fallback(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('function trayTargets()', 'function syncTrayObservers()', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(item,5)', 'item.mouseX', 'cell.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'trayEntry:true', 'trayMouseBridgeComponent.createObject', 'onPositionChanged(mouse)'):
+        for marker in ('function trayTargets()', 'function syncTrayObservers()', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(area,0)', 'item.mouseX', 'cell.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'trayEntry:true', 'trayMouseBridgeComponent.createObject', 'onPositionChanged(mouse)'):
             self.assertIn(marker,q)
         self.assertIn('if (!p && !group)',q)
-        self.assertIn('interval: 200; repeat: true; running: wave.safe',q)
+        self.assertIn('interval: 500; repeat: true; running: wave.safe',q)
 
     def test_tray_native_transform_without_capture_or_hide(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('visualTarget.transform.push(liveScale)', 'visualTarget.transform.push(liveShift)',
                        'Binding.RestoreBindingOrValue', 'if (!slot || slot.taskCopy || slot.nativeTray',
-                       'else if (!s.nativeTray)', '!r.nativeTray && !r.pending',
+                       'else if (!s.nativeTray)', '!s.nativeTray && !s.pending',
                        'if (v.nativeTray) applyTrayTransform', 'updateLocalTray(p,now)', 'resetTrayTransforms()',
                        'cellRect.cx-size/2', 'TRAY_LIVE', 'trayLocalAmount'):
             self.assertIn(marker,q)
@@ -89,7 +89,7 @@ class PanelWaveTests(unittest.TestCase):
     def test_launcher_motion_uses_native_icon_and_restores_it(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         art=patches.qml('ParsMotionLauncher.qml').decode()
-        for marker in ('function launcherApplet()', 'function launcherArtworkItem(item, depth)', 'function launcherGeometry(item)', 'function syncLauncher()', 'launcherArt.sourceItem=artwork', 'typeof app.plasmoid.expanded === \"boolean\"', 'interval: 32; repeat: true; running: wave.launcherSafe', 'style: prefs.launcherStyle', 'z: 1000'):
+        for marker in ('function launcherApplet()', 'function launcherArtworkItem(item, depth)', 'function launcherGeometry(item)', 'function syncLauncher()', 'launcherArt.sourceItem=artwork', 'typeof app.plasmoid.expanded === \"boolean\"', 'interval: 50; repeat: true; running: wave.launcherSafe', 'style: prefs.launcherStyle', 'z: 1000'):
             self.assertIn(marker,q)
         for marker in ('ShaderEffectSource {', 'hideSource: root.visible', 'live: true', 'property bool opened: false', 'property string style: "pars-paw"', 'function paintGlyph(ctx)', 'anadolu-ufku'):
             self.assertIn(marker,art)
@@ -152,11 +152,11 @@ class PanelWaveTests(unittest.TestCase):
     def test_launcher_wave_capture_is_hidpi_and_tracks_morph_frames(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('property real captureScale:', 'launcherMorph:true',
-                       'slot.launcherMorph ? Math.min(3.5,wave.captureScale*1.25)',
+                       'var factor=captureScale',
                        'Math.ceil(targetItem.width*factor)',
                        'Math.ceil(targetItem.height*factor)',
-                       'Math.abs(launcherArt.progress-(launcherArt.opened?1:0))>.003',
-                       'nextGrab=now+(moving?24:35)', 'mipmap:true', 'asynchronous:true'):
+                       'Math.abs(q.capturedProgress-launcherArt.progress)>.003',
+                       'nextGrab=now+(slowFrames?150:60)', 'mipmap:true', 'asynchronous:true'):
             self.assertIn(marker,q)
         self.assertIn('prefs.duration(170)',q)
         state=patches.qml('ParsMotionState.qml').decode()

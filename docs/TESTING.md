@@ -1,3 +1,11 @@
+## v0.1.36 sound tests
+
+Run `python verify.py --core-only` for backend tests. Run full `bash verify.sh --install-deps --panel-qml` on the target Plasma system. The test report separates file decoding, mocked config writes, and real GUI/playback.
+
+## v0.1.35 adaptive Dock Wave checks
+
+Run `bash verify.sh --install-deps --panel-qml` on the target KDE system before applying. Run `node tests/check_panel_wave.js` for the serial readback, stale callback, refresh budget, fallback, launcher endpoint and rebuild-loop regressions. Compare battery versus AC with the same power profile, testing moving and stationary pointer, all task/tray entries, fixed/follow shadow, launcher opening and closing, and responsiveness after a fallback. Watch for `PARS_MOTION_PANEL_WAVE_PERFORMANCE_ENGINE`, `PERFORMANCE` and `FALLBACK` diagnostics. These simulated checks do not certify actual GPU performance.
+
 ## v0.1.34 Launcher Motion viewport regression
 
 - [ ] With Anadolu Ufku selected, confirm the entire sun and both mountain layers are visible inside the launcher icon.

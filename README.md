@@ -1,10 +1,18 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.34 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.36 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.36 — System Sounds
+
+A dedicated page discovers user and system FreeDesktop sound themes, imports archives, previews individual events and demos using `paplay` or `ffplay`, and creates optional personal themes with per-event assignments. The collection button installs bundled Harmony 2, FreeDawn White and Modern Minimal UI, and searches Downloads for the user's Enchanted and Smooth archives. Theme application writes only KDE's Sounds/Theme and Sounds/Enable keys with KConfig notifications. No global input capture, background daemon or QML changes. Only events emitted by compatible applications play automatically. GUI and live KDE verification remain outstanding.
+
+## v0.1.35 — Adaptive Dock Wave performance
+
+Serialise GPU readbacks across overlay lifetimes, cache native geometry, throttle static artwork refresh and avoid repainting hidden shadows. The frame timer adapts from 16 ms to 33 ms under sustained delay; a watchdog restores native icons and prevents immediate overflow rebuilds. Existing preferences, launcher styles, tray transforms and wave geometry are retained. This is an alpha candidate; real Qt/Plasma/Wayland tests are required.
 
 ## v0.1.34 — Fix clipped Launcher Motion artwork
 

@@ -36,3 +36,13 @@ Original generic overlay code uses the native KDE Plasma 6.3.6 panel and system 
 ## Panel Wave V2 (0.1.22)
 
 Native applet container hover observers and explicit screen geometry follow the Plasma 6.3.6 panel containment API. The geometry/observer simulation in docs/panel-wave-v2-simulation.cjs is a snapshot of the tested QML JavaScript functions, with mock applets; it is not a KDE or Qt integration test.
+
+## Bundled sound collections (v0.1.36)
+
+The original upstream archives are included verbatim under `pars_motion/sound_packs/` as separately licensed works, not GPL relicensed:
+
+- Dream Sounds: Harmony 2 2.0.5 — Gianmarco Gargiulo, CC BY-SA 4.0 International. https://www.pling.com/p/2134858/ . Original README and license are included inside the archive.
+- FreeDawn White 1.25 — Spiral Flute, CC0 1.0 Universal. Original ReadMe and license are included inside the archive.
+- Modern Minimal UI 1.2 — cadecomposer, CC BY-SA 4.0 International. https://github.com/cadecomposer/modern-minimal-ui-sounds . Original README and license are included inside the archive.
+
+Enchanted and Smooth are NOT bundled: their redistribution permissions were not established. Users can import their own copies, retaining documentation. The manager does not download or redistribute other themes. Personal themes are created locally from the user's selected sound files; source licenses remain applicable to those files. The app itself remains GPL-3.0-or-later.

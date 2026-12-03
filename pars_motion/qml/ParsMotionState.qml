@@ -22,6 +22,23 @@ Item {
     // Only one compositor surface may own a task row at a time. The panel
     // coordinator claims it while preparing a combined group, releases on failure.
     property var panelWaveOwner: null
+    property bool panelWaveSuspended: false
+    function suspendForPanelOverload() {
+        panelWaveSuspended=true
+        panelWaveResume.restart()
+    }
+    Timer {
+        id: panelWaveResume
+        interval: 3000
+        repeat: true
+        onTriggered: {
+            // Do not recreate the independent task overflow while the same
+            // overloaded hover is still active. Resume after pointer exit.
+            if (!wavePointer.hovered && !motion.waveFallbackActive) {
+                stop(); motion.panelWaveSuspended=false
+            }
+        }
+    }
     readonly property Item waveContainer: waveRoot ? waveRoot.taskList : null
     readonly property bool waveSafe: hoverActive && !!waveRoot && !!waveContainer
                                          && waveRoot.iconsOnly && !waveRoot.vertical && duration(170) > 0
@@ -31,7 +48,7 @@ Item {
     readonly property bool waveEligible: waveSafe && waveContainer.rows === 1
     // A momentary rows change during launcher replacement is not an actual
     // drag or menu. Keep the existing surface until the bounded click hold ends.
-    readonly property bool waveTracking: !panelWaveOwner && waveSafe && (waveEligible || (waveShowing
+    readonly property bool waveTracking: !panelWaveOwner && waveSafe && !panelWaveSuspended && (waveEligible || (waveShowing
                                          && (wavePressUntil > 0 || waveClickUntil > 0 || waveActivationUntil > 0)))
     property Item waveFallbackTask: null
     readonly property bool waveFallbackActive: !!waveFallbackTask && waveFallbackTask.parent === waveContainer

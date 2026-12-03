@@ -29,7 +29,26 @@ Item {
         && GraphicsInfo.api !== GraphicsInfo.Software
     onLauncherSafeChanged: if (!launcherSafe) resetLauncher()
     readonly property bool above: !panelContainment || panelContainment.location !== PlasmaCore.Types.TopEdge
-    readonly property real captureScale: Math.max(2.0, Math.min(3.0, Screen.devicePixelRatio * 2.0))
+    // Size for the actual 1.7x maximum zoom, rather than a second
+    // oversampling pass. Slow hardware uses native DPR without extra zoom samples.
+    readonly property real captureScale: Math.max(1, Math.min(3, Screen.devicePixelRatio * (slowFrames ? 1 : 1.7)))
+    property bool slowFrames: false
+    property int lateFrames: 0
+    property int healthyFrames: 0
+    property double lastFrameAt: 0
+    property double retryAfter: 0
+    property bool captureInFlight: false
+    property var cachedGroups: []
+    property double groupScanAt: 0
+    property var cachedTrayItems: []
+    property double trayScanAt: 0
+    property double lastCopySync: 0
+    property double lastLauncherScan: 0
+    property double lastLayoutAt: 0
+    property real lastLayoutFocus: -1
+    property real lastLayoutStrength: -1
+    property var recentStarts: []
+    readonly property int frameInterval: slowFrames ? 33 : 16
     // Each native container also has its own passive observer. Reading its
     // handler directly avoids depending solely on an ancestor's hover state.
     readonly property bool widgetHoverActive: !!panelLayout && panelLayout.children.some(function(c) {
@@ -137,7 +156,7 @@ Item {
             if (!existing) {
                 var handler=null
                 try { handler=trayHoverComponent.createObject(item) } catch(e) { report("TRAY_OBSERVER_FALLBACK","native mouse tracking") }
-                existing={item:item,handler:handler,bridges:[],effect:null}
+                existing={item:item,handler:handler,bridges:[],effect:null,areas:[]}
             }
             // The real Plasma delegate's MouseArea has its own signal path,
             // independent of any ancestor HoverHandler or the overflow window.
@@ -152,7 +171,7 @@ Item {
                 var previous=existing.bridges[b]
                 if (previous && bridges.indexOf(previous)<0) previous.destroy()
             }
-            existing.bridges=bridges
+            existing.bridges=bridges; existing.areas=areas
             next.push(existing)
         }
         for (var j=0;j<trayObservers.length;++j) {
@@ -193,8 +212,13 @@ Item {
         for (var i=0;i<trayObservers.length;++i) {
             var o=trayObservers[i], item=o.item
             if (!item || !item.visible) continue
-            var p=nativeMousePosition(item,5)
-            if (pointInRect(p,nativeRect(item))) return p
+            var areas=o.areas || []
+            for (var a=0;a<areas.length;++a) {
+                var area=areas[a]
+                if (!area || !area.containsMouse) continue
+                var p=nativeMousePosition(area,0)
+                if (pointInRect(p,nativeRect(item))) return p
+            }
         }
         for (var j=0;j<trayObservers.length;++j) {
             var ob=trayObservers[j], cell=ob.item, h=ob.handler
@@ -245,8 +269,9 @@ Item {
             failedItems=failedItems.filter(function(v){return !!v}).concat([slot.nativeItem])
             report("CAPTURE_SKIPPED", slot.plugin+": "+reason)
         }
-        // Do not disable the whole panel for one incompatible native artwork.
-        stop("")
+        // Don't immediately recreate the overflow window on every timer tick
+        // while the pointer is still on an incompatible item.
+        stop("capture unavailable; retry after pointer exit")
     }
     function nativeRect(item) {
         if (!item || !item.visible || item.width < 2 || item.height < 2) return null
@@ -297,6 +322,12 @@ Item {
         }
         return result
     }
+    function liveTrayGeometry(now, force) {
+        if (force || !trayScanAt || now-trayScanAt>=120) {
+            cachedTrayItems=allLiveTrayItems(); trayScanAt=now
+        }
+        return cachedTrayItems
+    }
     function resetTrayTransforms() {
         for (var i=0;i<trayObservers.length;++i) {
             var effect=trayObservers[i].effect
@@ -332,9 +363,10 @@ Item {
     function updateLocalTray(p, now) {
         // This independent native path is also active while an overflow
         // surface is preparing or rejected. No grabToImage is needed.
-        var items=allLiveTrayItems()
-        var hit=p && items.find(function(v){return pointInRect(p,v.hit)})
         if (presented && group && group.items.some(function(v){return v.nativeTray})) return
+        if (!p && !trayLocalAmount) return
+        var items=liveTrayGeometry(now,false)
+        var hit=p && items.find(function(v){return v.item && pointInRect(p,v.hit)})
         if (!hit && !trayLocalAmount) return
         if (!items.length) {resetTrayTransforms();return}
         if (!trayLocalTime) {trayLocalTime=now-16;if (hit) {trayLocalX=p.x;trayLocalY=p.y}}
@@ -436,33 +468,39 @@ Item {
         var app=launcherApplet(), compact=app ? app.compactRepresentationItem : null
         if (!app || !compact) {resetLauncher();return}
         var changed=launcherTargetApplet!==app || launcherCompactItem!==compact || !launcherArt.sourceItem
+        var now=Date.now()
         var artwork=changed ? (launcherArtworkItem(compact,5) || compact) : launcherArt.sourceItem
         var rect=launcherGeometry(artwork)
         if (!rect) {resetLauncher();return}
         var point=mapFromGlobal(Qt.point(rect.x,rect.y))
+        var geometryChanged=launcherArt.x!==point.x || launcherArt.y!==point.y
+            || launcherArt.width!==rect.w || launcherArt.height!==rect.h
         launcherArt.x=point.x; launcherArt.y=point.y
         launcherArt.width=rect.w; launcherArt.height=rect.h
-        var painted=launcherArtworkRect(artwork,4)
         var nextArtworkRect
-        if (painted && painted.w>1 && painted.h>1) {
-            var paintedPoint=mapFromGlobal(Qt.point(painted.x,painted.y))
-            var paintX=paintedPoint.x-point.x, paintY=paintedPoint.y-point.y
-            var left=Math.max(0,paintX), top=Math.max(0,paintY)
-            var right=Math.min(rect.w,paintX+painted.w), bottom=Math.min(rect.h,paintY+painted.h)
-            if (right-left>1 && bottom-top>1)
-                nextArtworkRect=Qt.rect(left,top,right-left,bottom-top)
-        }
-        if (!nextArtworkRect || nextArtworkRect.width<2 || nextArtworkRect.height<2) {
-            // Some custom launcher icons do not expose paintedWidth/Height.
-            // Use a centred square rather than stretching into the full applet.
-            var side=Math.min(rect.w,rect.h)
-            nextArtworkRect=Qt.rect((rect.w-side)/2,(rect.h-side)/2,side,side)
-        }
-        if (Math.abs(launcherArt.artworkRect.x-nextArtworkRect.x)>.25
-                || Math.abs(launcherArt.artworkRect.y-nextArtworkRect.y)>.25
-                || Math.abs(launcherArt.artworkRect.width-nextArtworkRect.width)>.25
-                || Math.abs(launcherArt.artworkRect.height-nextArtworkRect.height)>.25)
-            launcherArt.artworkRect=nextArtworkRect
+        if (changed || geometryChanged || now-lastLauncherScan>=180) {
+            lastLauncherScan=now
+            var painted=launcherArtworkRect(artwork,4)
+            if (painted && painted.w>1 && painted.h>1) {
+                var paintedPoint=mapFromGlobal(Qt.point(painted.x,painted.y))
+                var paintX=paintedPoint.x-point.x, paintY=paintedPoint.y-point.y
+                var left=Math.max(0,paintX), top=Math.max(0,paintY)
+                var right=Math.min(rect.w,paintX+painted.w), bottom=Math.min(rect.h,paintY+painted.h)
+                if (right-left>1 && bottom-top>1)
+                    nextArtworkRect=Qt.rect(left,top,right-left,bottom-top)
+            }
+            if (!nextArtworkRect || nextArtworkRect.width<2 || nextArtworkRect.height<2) {
+                // Some custom launcher icons do not expose paintedWidth/Height.
+                // Use a centred square rather than stretching into the full applet.
+                var side=Math.min(rect.w,rect.h)
+                nextArtworkRect=Qt.rect((rect.w-side)/2,(rect.h-side)/2,side,side)
+            }
+            if (Math.abs(launcherArt.artworkRect.x-nextArtworkRect.x)>.25
+                    || Math.abs(launcherArt.artworkRect.y-nextArtworkRect.y)>.25
+                    || Math.abs(launcherArt.artworkRect.width-nextArtworkRect.width)>.25
+                    || Math.abs(launcherArt.artworkRect.height-nextArtworkRect.height)>.25)
+                launcherArt.artworkRect=nextArtworkRect
+        } else { nextArtworkRect=launcherArt.artworkRect }
         if (changed) {
             launcherArt.sourceItem=artwork
             launcherTargetApplet=app; launcherCompactItem=compact
@@ -652,6 +690,8 @@ Item {
     function stop(reason) {
         // Restore the native sources first, even when the compositor rejects the overlay.
         generation++
+        cachedGroups=[]; groupScanAt=0; trayScanAt=0; lastCopySync=0; lastFrameAt=0
+        lastLayoutAt=0; lastLayoutFocus=-1; lastLayoutStrength=-1
         var old=replicas || []
         for (var i=0;i<old.length;++i) {
             var slot=old[i]
@@ -676,7 +716,25 @@ Item {
     }
     onWidgetHoverActiveChanged: if (widgetHoverActive && safe) report("POINTER","native applet observer active")
     onAboveChanged: if (group) stop("")
+    function suspendTaskFallback(g) {
+        var states=[]
+        if (g) for (var i=0;i<g.items.length;++i) {
+            var state=g.items[i].taskState
+            if (state && states.indexOf(state)<0) states.push(state)
+        }
+        for (var j=0;j<states.length;++j)
+            if (typeof states[j].suspendForPanelOverload === "function") states[j].suspendForPanelOverload()
+    }
     function start(g, screen, x, now) {
+        // Model churn (or a changing panel layout) must not continuously
+        // allocate and destroy transparent overflow windows on hover.
+        recentStarts=recentStarts.filter(function(t){return now-t<1200})
+        if (recentStarts.length>=3) {
+            slowFrames=true; retryAfter=now+3000
+            suspendTaskFallback(g)
+            stop("repeated overlay rebuild; native panel restored"); return
+        }
+        recentStarts=recentStarts.concat([now])
         group=g; waveFocusX=x; strength=0; lastTick=now; lastHover=now; nextGrab=0; startedAt=now
         if (!claimTasks(g)) {stop("another panel owns task artwork");return}
         var top=Infinity,bottom=-Infinity
@@ -709,20 +767,26 @@ Item {
         replicas=made
     }
     function capture(slot, now) {
-        if (!slot || slot.taskCopy || slot.nativeTray || !slot.nativeItem || slot.pending) return
+        if (!slot || slot.taskCopy || slot.nativeTray || !slot.nativeItem || slot.pending || captureInFlight) return
         var token=generation, targetItem=slot.nativeItem
-        slot.pending=true; slot.requestedAt=now
-        // Small in-memory item image only. No desktop/window grabs, files, clipboard data or input injection.
-        var factor=slot.launcherMorph ? Math.min(3.5,wave.captureScale*1.25) : wave.captureScale
-        var tw=Math.max(2,Math.min(1024,Math.ceil(targetItem.width*factor)))
-        var th=Math.max(2,Math.min(512,Math.ceil(targetItem.height*factor)))
-        var ok=targetItem.grabToImage(function(result) {
-            if (token!==generation || !slot || slot.nativeItem!==targetItem) return
-            slot.pending=false
-            if (!result || !result.url || !String(result.url)) { markCaptureFailure(slot,"item capture failed"); return }
-            slot.result=result; slot.imageUrl=result.url; slot.capturedAt=Date.now()
-        },Qt.size(tw,th))
-        if (!ok) { slot.pending=false; markCaptureFailure(slot,"native widget cannot be captured") }
+        slot.capturedProgress=slot.launcherMorph ? launcherArt.progress : 0
+        slot.pending=true; slot.requestedAt=now; captureInFlight=true
+        // Bound the GPU readback across ALL generations, even when the old
+        // overlay is destroyed. A stalled request must never spawn a new queue.
+        var factor=captureScale
+        var tw=Math.max(2,Math.min(768,Math.ceil(targetItem.width*factor)))
+        var th=Math.max(2,Math.min(384,Math.ceil(targetItem.height*factor)))
+        var ok=false
+        try {
+            ok=targetItem.grabToImage(function(result) {
+                captureInFlight=false
+                if (token!==generation || !slot || slot.nativeItem!==targetItem) return
+                slot.pending=false
+                if (!result || !result.url || !String(result.url)) { markCaptureFailure(slot,"item capture failed"); return }
+                slot.result=result; slot.imageUrl=result.url; slot.capturedAt=Date.now()
+            },Qt.size(tw,th))
+        } catch(e) { ok=false }
+        if (!ok) { captureInFlight=false; slot.pending=false; markCaptureFailure(slot,"native widget cannot be captured") }
     }
     function finishPresentation() {
         if (!safe || !showing || presented || !surface || !surface.visible) return
@@ -741,6 +805,37 @@ Item {
         presented=true
         console.warn("PARS_MOTION_PANEL_WAVE_PRESENTED",replicas.length,"tasks="+replicas.filter(function(s){return !!s.taskCopy}).length,"tray="+replicas.filter(function(s){return s.plugin.indexOf("systemtray[")===0}).length)
     }
+    function observeFrame(now) {
+        // Timer delays are measured only while a wave is actually presented.
+        // An isolated late frame is normal; sustained overload is not.
+        var gap=lastFrameAt ? now-lastFrameAt : 0
+        lastFrameAt=now
+        if (!gap) return true
+        if (gap>=300) {
+            slowFrames=true; retryAfter=now+3000; lateFrames=0; healthyFrames=0
+            suspendTaskFallback(group)
+            stop("major frame delay; native panel restored"); return false
+        }
+        if (gap>Math.max(45,frameInterval*1.8)) {
+            lateFrames++; healthyFrames=0
+        } else {
+            lateFrames=Math.max(0,lateFrames-1); healthyFrames++
+        }
+        if (!slowFrames && lateFrames>=3) {
+            slowFrames=true; lateFrames=0; healthyFrames=0
+            report("PERFORMANCE","adaptive 30 FPS; reduced capture size")
+        } else if (slowFrames && lateFrames>=4) {
+            retryAfter=now+3000; lateFrames=0; healthyFrames=0
+            suspendTaskFallback(group)
+            stop("sustained frame delay; native panel restored")
+            return false
+        } else if (slowFrames && healthyFrames>=120) {
+            // Keep 30 FPS for the remainder of this hover; allow a fresh
+            // full-speed attempt after the pointer exits instead of oscillating.
+            healthyFrames=120
+        }
+        return true
+    }
     function tick() {
         if (!safe) { if (group) stop(""); else resetTrayTransforms(); return }
         var now=Date.now(), screen=screenRect
@@ -748,16 +843,27 @@ Item {
             report("BLOCKED","invalid screen geometry"); if (group) stop(""); return
         }
         var p=pointerPosition()
-        updateLocalTray(p,now)
-        if (!p && !group) { trayFocus=""; blockedUntilExit=false; return }
-        var all=groups(screen), hit=p?hitGroup(all,p.x,p.y):null
+        if (now>=retryAfter) updateLocalTray(p,now)
+        if (!p && !group) {
+            trayFocus=""; blockedUntilExit=false; lastFrameAt=0
+            if (now>=retryAfter && healthyFrames>=120) {slowFrames=false;lateFrames=0;healthyFrames=0}
+            return
+        }
+        if (now<retryAfter) return
+        if (presented && !observeFrame(now)) return
+        // Native geometry is comparatively slow to discover. Keep the
+        // animation at frame cadence but re-scan only when needed.
+        var scan=now<clickHoldUntil || !groupScanAt || !cachedGroups.length
+            || now-groupScanAt>=(slowFrames?120:64)
+        if (scan) {cachedGroups=groups(screen);groupScanAt=now}
+        var all=cachedGroups, hit=p?hitGroup(all,p.x,p.y):null
         var focusedTray=hit && hit.items.find(function(v) {
             var r=v.hit || v
             return v.trayEntry && p.x>=r.x && p.x<=r.x+r.w && p.y>=r.y-2 && p.y<=r.y+r.h+2
         })
         // Multi-row tray entries use the local path and may not be in a
         // shared overflow group. Keep their focus diagnostic stable too.
-        if (!focusedTray && p) focusedTray=allLiveTrayItems().find(function(v){return pointInRect(p,v.hit)})
+        if (!focusedTray && p) focusedTray=liveTrayGeometry(now,false).find(function(v){return v.item && pointInRect(p,v.hit)})
         var nextTrayFocus=focusedTray ? focusedTray.plugin : ""
         if (trayFocus!==nextTrayFocus) {
             trayFocus=nextTrayFocus
@@ -772,6 +878,7 @@ Item {
                 if (p && widgetHoverActive && !all.length) report("BLOCKED","no eligible visible widgets")
                 return
             }
+            if (captureInFlight) return
             start(hit,screen,p.x,now)
             if (!group) return
         }
@@ -792,8 +899,10 @@ Item {
         group=updated
         if (hit && sameGroup(hit,group)) lastHover=now
         var active=(hit && sameGroup(hit,group)) || (presented && (now-lastHover<110 || now<clickHoldUntil))
-        if (!active && !showing && now-lastHover>350) { stop(""); return }
+        if (!active && !showing && now-lastHover>180) { stop(""); return }
         // If native geometry changes substantially (panel slide, widget resize), restore first.
+        var syncCopies=scan || !lastCopySync || now-lastCopySync>=64
+        if (syncCopies) lastCopySync=now
         for (var i=0;i<replicas.length;++i) {
             var s=replicas[i], a=group.items[i]
             if (!s || !a.item || a.x<extent.x-2 || a.x+a.w>extent.x+extent.width+2
@@ -806,7 +915,7 @@ Item {
                     s.nativeItem=a.item
                     if (presented) a.item.panelWavePresented=true
                 }
-                a.taskState.syncPanelCopy(s.taskCopy,a.item)
+                if (syncCopies) a.taskState.syncPanelCopy(s.taskCopy,a.item)
             }
             if (!s.nativeItem) {report("RESET","native item disappeared");stop("");return}
             // Small native width jitter (e.g. clock/tray layout) does not
@@ -815,12 +924,11 @@ Item {
             if (a.launcherPaint) s.launcherPaint=a.launcherPaint
             if ((s.pending && now-s.requestedAt>700) || s.failed) { markCaptureFailure(s,"widget image unavailable"); return }
         }
-        var pending=replicas.filter(function(s){return s.pending}).length
         if (!showing) {
-            // Bound concurrent GPU readbacks during initial preparation.
-            for (var j=0;j<replicas.length && pending<3;++j) {
-                var r=replicas[j]
-                if (!r.taskCopy && !r.nativeTray && !r.pending && !r.result) {capture(r,now);pending++;if (!group)return}
+            // One initial readback per frame, and at most one outstanding.
+            if (!captureInFlight) {
+                var r=replicas.find(function(s){return !s.taskCopy && !s.nativeTray && !s.pending && !s.result})
+                if (r) {capture(r,now);if (!group)return}
             }
             if (replicas.every(function(s){return s.ready})) {
                 shownAt=now; firstFrameSeen=false
@@ -843,28 +951,44 @@ Item {
         if (!surface.visible || Math.abs(surface.x-extent.x)>2 || Math.abs(surface.y-extent.y)>2) {stop("overflow surface moved or hidden");return}
         var dt=Math.min(50,Math.max(1,now-lastTick)); lastTick=now
         var easing=1-Math.exp(-dt/Math.max(12,prefs.duration(170)/3.3))
-        if (active && hit && sameGroup(hit,group)) waveFocusX+=(p.x-waveFocusX)*easing
+        if (active && hit && sameGroup(hit,group)) {
+            waveFocusX+=(p.x-waveFocusX)*easing
+            if (Math.abs(p.x-waveFocusX)<.05) waveFocusX=p.x
+        }
         strength+=((active?1:0)-strength)*easing
         if (!active && strength<.012) {stop("");return}
-        var placements=positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))
-        for (var k=0;k<replicas.length;++k) {
-            var slot=replicas[k], v=group.items[k]
-            slot.x=placements[k].cx-extent.x-v.w/2; slot.y=v.y-extent.y; slot.scale=placements[k].scale
-            if (v.nativeTray) applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)
+        if (active && strength>.999) strength=1
+        // Keep the same geometry and easing, but stop solving and writing
+        // transforms once a stationary wave has settled.
+        if (scan || !lastLayoutAt || Math.abs(lastLayoutFocus-waveFocusX)>.025
+                || Math.abs(lastLayoutStrength-strength)>.0005) {
+            lastLayoutAt=now; lastLayoutFocus=waveFocusX; lastLayoutStrength=strength
+            var placements=positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))
+            for (var k=0;k<replicas.length;++k) {
+                var slot=replicas[k], v=group.items[k]
+                slot.x=placements[k].cx-extent.x-v.w/2; slot.y=v.y-extent.y; slot.scale=placements[k].scale
+                if (v.nativeTray) applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)
+            }
         }
         // Geometry runs at frame cadence; content updates are throttled to avoid continuous GPU readbacks.
         // Prefer the hovered widget, with fair refreshes for its neighbours.
-        if (pending<2 && now>=nextGrab) {
-            var best=null, age=-Infinity
+        if (!captureInFlight && active && now>=nextGrab) {
+            var best=null, score=0
             for (var l=0;l<replicas.length;++l) {
                 var q=replicas[l], item=group.items[l]
-                var morphMoving=item.launcherMorph && Math.abs(launcherArt.progress-(launcherArt.opened?1:0))>.003
-                var priority=(now-q.capturedAt)*(morphMoving?4.2:1)*(Math.abs(item.cx-waveFocusX)<item.pitch/2?3:1)
-                if (!q.taskCopy && !q.nativeTray && !q.pending && priority>age) {best=q;age=priority}
+                if (q.taskCopy || q.nativeTray || q.pending) continue
+                var morphChanged=item.launcherMorph && Math.abs(q.capturedProgress-launcherArt.progress)>.003
+                var near=Math.abs(item.cx-waveFocusX)<item.pitch*1.5
+                // Static launchers need no recurring captures. A morph gets
+                // priority, including its final frame. Other widgets refresh
+                // slowly enough to avoid a permanent GPU readback loop.
+                var minAge=morphChanged ? (slowFrames?100:48) : item.launcherMorph ? 4000
+                    : isApplicationLauncher(item.plugin) ? 4000 : near ? 500 : 1600
+                var priority=(now-q.capturedAt)/minAge
+                if (priority>=1 && priority>score) {best=q;score=priority}
             }
-            if (best && age>100) {
-                var moving=best.launcherMorph && Math.abs(launcherArt.progress-(launcherArt.opened?1:0))>.003
-                nextGrab=now+(moving?24:35);capture(best,now)
+            if (best) {
+                nextGrab=now+(slowFrames?150:60);capture(best,now)
             }
         }
     }
@@ -876,17 +1000,17 @@ Item {
         duration: prefs.duration(440)
     }
     Timer {
-        interval: 32; repeat: true; running: wave.launcherSafe; triggeredOnStart: true
+        interval: 50; repeat: true; running: wave.launcherSafe; triggeredOnStart: true
         onTriggered: { try { wave.syncLauncher() } catch(e) { wave.report("LAUNCHER_FALLBACK",String(e)) } }
     }
     Timer {
-        interval: (pointer.hovered || wave.widgetHoverActive || !!wave.group || wave.trayLocalAmount>.012 || wave.trayObservers.some(function(o){return o.handler && o.handler.hovered})) ? 16 : 100
+        interval: (pointer.hovered || wave.widgetHoverActive || !!wave.group || wave.trayLocalAmount>.012 || wave.trayObservers.some(function(o){return o.handler && o.handler.hovered})) ? wave.frameInterval : 160
         repeat:true
         running: wave.safe
         onTriggered: { try { wave.tick() } catch (e) { wave.stop(String(e)) } }
     }
     Timer {
-        interval: 200; repeat: true; running: wave.safe; triggeredOnStart: true
+        interval: 500; repeat: true; running: wave.safe; triggeredOnStart: true
         onTriggered: { try { wave.syncTrayObservers() } catch(e) { wave.report("TRAY_OBSERVER_FALLBACK","observer sync failed") } }
     }
     Component {
@@ -981,6 +1105,7 @@ Item {
             property bool pending:false
             property double requestedAt:0
             property double capturedAt:0
+            property real capturedProgress: -1
             readonly property bool ready: nativeTray || (taskCopy ? taskCopy.artworkReady : picture.status===Image.Ready)
             readonly property bool failed: !nativeTray && !taskCopy && picture.status===Image.Error
             transformOrigin: wave.above?Item.Bottom:Item.Top
@@ -1032,6 +1157,7 @@ Item {
     }
     Component.onCompleted: {
         console.warn("PARS_MOTION_PANEL_WAVE_READY v10")
+        report("PERFORMANCE_ENGINE","v0.1.35 bounded readback")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {

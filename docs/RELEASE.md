@@ -1,3 +1,11 @@
+## v0.1.36 release status
+
+System Sounds candidate. Core and audio file tests pass; full Qt/KDE integration is outstanding. See `VERIFICATION-v0.1.36.txt` and `SYSTEM-SOUNDS.md`.
+
+## v0.1.35 release status
+
+Experimental performance candidate. Core and JS simulation checks passed; Qt GUI/QML preflight and target Plasma/Wayland validation were unavailable in the build environment. Verify on Plasma 6.3.6 before applying. Do not present simulated frame delays as measured FPS.
+
 ## v0.1.34 release status
 
 The Launcher Motion Canvas now uses the full logical item viewport. The previous DPR-multiplied canvasSize could leave the default canvasWindow at the smaller item dimensions and clip the glyph. Regression coverage checks the full viewport and Anadolu Ufku geometry. Run the full verification and validate live Plasma/Wayland rendering before promotion.

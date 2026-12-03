@@ -1,0 +1,16 @@
+PARS MOTION v0.1.36 - System Sounds
+
+BASE: delivered v0.1.35-source ZIP. All QML files are byte-identical to v0.1.35. No changes to existing Dock Wave, Launcher Motion or native cursor implementations.
+
+CORE: python verify.py --core-only
+210/210 tests, 0 failures, 0 errors, 0 skips. Includes 9 new sound-manager tests: bundled archive import, duplicate import, traversal and link protection, internal symlink materialization, mixed theme inheritance, invalid assignments, local collection handling and simulated KDE write rollback.
+
+USER ARCHIVES: all 5 imported into an isolated temporary data directory.
+Harmony 2: 50 event files; Enchanted: 40; FreeDawn White: 83; Modern Minimal UI (KDE directory only): 44; Smooth: 60.
+Total: 277 event/demo files, 208 unique audio byte streams; all 208 decoded with FFmpeg without errors. Alias files included in event count. This is a file-decode check, not an audible-quality or desktop playback test.
+
+DISTRIBUTION: 3 licensed upstream archives included unchanged; Enchanted and Smooth remain local imports (redistribution terms not established). All installed themes automatically listed. Prior Pars Sonic Tactile installer is not a sound archive; its installed theme will be discovered if present.
+
+BLOCKED: verify.py --probe-qt could not import PyQt6. New GUI interaction test authored, not executed. Full Qt, QML preflight, real KDE/Wayland and audible playback NOT verified. User should run verify.sh --install-deps --panel-qml on target before installing. No claim of full suite pass.
+
+DESIGN: theme selection and notification enable setting are staged until Apply. Preview only invokes paplay or ffplay on demand. Per-event mixes create a separate theme; no change to originals. Only supported KDE/application events are automatically played. No global clicks hooked. KDE config changes use kwriteconfig6 --notify; rollback tested with mock, not live KDE.

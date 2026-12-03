@@ -1,8 +1,16 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.34 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.36 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.36 — Sistem Sesleri
+
+Sol menüden **Sistem Sesleri** bölümünü aç. Kurulu KDE ses temaları otomatik listelenir. **Koleksiyonu kur** düğmesi paketle gelen Harmony 2, FreeDawn White ve Modern Minimal UI temalarını kurar; Enchanted ve Smooth arşivlerini İndirilenler klasöründe arar. Eksik arşivleri **Arşiv ekle** ile seçebilirsin. Tema ve sesler uygulama içinden dinlenebilir (`paplay` veya `ffplay`). **Olay seslerini düzenle** ile farklı temalardan ses seçip ayrı bir kişisel tema oluşturabilirsin. Uygula, KDE'nin ses teması ve bildirim sesi ayarlarını kaydeder; mevcut animasyonlara dokunmaz. Sadece KDE ve uygulamaların desteklediği olaylar otomatik çalar. GUI ve gerçek KDE oturum testi hedef bilgisayarda yapılmalıdır.
+
+## v0.1.35 — Uyarlamalı Dock Wave performansı
+
+GPU görüntü yakalamaları tek bekleyen istekle sınırlanır. Panel geometrisi önbelleğe alınır; sabit görseller seyrek yenilenir ve görünmeyen gölgeler çizilmez. Gecikme artarsa 16 ms yerine 33 ms güncelleme aralığına geçilir. Aşırı gecikmede özgün KDE paneli geri yüklenir ve tekrarlı taşma penceresi oluşturma döngüsü engellenir. Mevcut tercihler, 24 başlatıcı tasarımı, tepsi dönüşümleri ve dalga geometrisi korunur. Gerçek Qt/Plasma/Wayland doğrulaması gereklidir.
 
 ## v0.1.34 — Başlatıcı çizim alanı kırpılma düzeltmesi
 

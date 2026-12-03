@@ -1,0 +1,65 @@
+PARS MOTION v0.1.35 - Adaptive Dock Wave Performance
+Release status: experimental alpha / target validation required
+
+INPUT
+User-supplied pars-motion.zip, v0.1.34; Git HEAD c9c8c76.
+Changes were applied to a separate source copy, not the original archive.
+Target: Pardus, KDE Plasma 6.3.6, Wayland.
+
+CHANGES
+- One outstanding GPU grabToImage request across overlay generations.
+  A stale callback releases the global gate without modifying destroyed replicas.
+- Capture factor: native DPR x 1.7 (maximum 3), native DPR when adaptive slow mode
+  is active; dimensions capped at 768 x 384. Reduced sampling can reduce sharpness.
+- Static artwork refresh: minimum 500 ms near pointer, 1600 ms elsewhere,
+  4000 ms for launcher idle; moving launcher priority and final frame refresh.
+- Geometry scans at 64/120 ms; tray geometry at 120 ms; native tray mouse area
+  discovery at 500 ms. Reuse discovered mouse areas and skip repeated stationary
+  layout solves between scans. Launcher geometry scan at 180 ms unless changed.
+- Frame timer 16 ms / 33 ms targets (not measured FPS). Major delay >=300 ms,
+  sustained delay or repeated overlay creation triggers native fallback and
+  a 3 s retry delay. Independent task overflow is suspended during overload until
+  the pointer leaves; normal incompatible-widget fallback remains available.
+- Skip hidden bridge Canvas paints. Preserve the original path geometry,
+  max zoom, existing native tray transforms, both indicator modes, all 24 styles,
+  v0.1.34 launcher viewport, native click targets and preference transactions.
+
+TEST RESULTS (executed in build container, Python 3.13.5)
+ok
+
+----------------------------------------------------------------------
+Ran 201 tests in 4.989s
+
+OK
+Summary: 201/201 executed, 0 failures, 0 errors, 0 skipped, 0 expected failures, 0 unexpected successes.
+CORE ONLY PASSED; full verification remains incomplete.
+174/174 mixed-panel QML JavaScript checks passed (mock renderer, not Qt/Wayland).
+26/26 simulated QML JavaScript transition checks passed (not live Qt/Wayland).
+2400/2400 shared QML bridge coordinate checks passed (geometry, not GPU rendering).
+
+FULL QT/QML VERIFICATION ATTEMPT
+Python: /usr/bin/python3 (3.13.5)
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, qVersion
+ModuleNotFoundError: No module named 'PyQt6'
+BLOCKED: real Qt GUI could not be started. No full-suite pass is reported.
+Pardus/Debian: bash verify.sh --install-deps
+Or install python3-pyqt6 for /usr/bin/python3 and rerun.
+
+LIMITATIONS
+No PyQt6 available in the build environment. Full GUI suite and QML compilation
+were blocked before execution; no GUI or live Wayland performance pass is claimed.
+The JS tests execute extracted QML functions with mock objects, not a real GPU.
+The root cause on the user's laptop is unconfirmed; the changes address identified
+source-level bottlenecks and prevent retry storms, but cannot guarantee no freeze.
+The DEB retains the project's default placeholder maintainer metadata.
+
+TARGET INSTALLATION (ordinary desktop user, after downloading source ZIP)
+cd "$(xdg-user-dir DOWNLOAD)" && tmp=$(mktemp -d) && \
+  unzip -q pars-motion-v0.1.35-source.zip -d "$tmp" && cd "$tmp" && \
+  bash verify.sh --install-deps --panel-qml && bash install.sh && \
+  "$HOME/.local/bin/pars-motion" refresh-icons --yes
+The verification chain stops if the target checks fail. If Dock Wave was disabled
+for recovery, re-enable with pars-motion dock-wave on --yes after installation.
+Do not install the DEB as well if using the user-level ZIP installation.

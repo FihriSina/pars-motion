@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.36 — System Sounds
+
+- Added a dedicated, localized System Sounds page, local archive import, installed theme discovery, event search, individual preview and demo playback.
+- Added personal theme creation with content-addressed per-event overrides and reversible KDE sound selection, without modifying source themes or animation settings.
+- Bundled three explicitly licensed, unchanged upstream archives; Enchanted and Smooth use the user's locally downloaded files. Existing local themes are retained.
+- Sound theme selection uses KDE's KConfig notification mechanism; no persistent audio process or global input interception.
+- Preserved v0.1.35 Dock Wave source and 24 launcher styles. Core and audio-decode checks completed; real Qt/KDE integration remains unverified.
+
+## 0.1.35 — Adaptive Dock Wave performance
+
+- Limit asynchronous GPU readbacks to one outstanding request, including stale overlay generations; bound capture resolution and refresh static artwork less often. Preserve morph end frames and native tray transforms.
+- Cache panel and tray geometry, reuse discovered tray mouse areas, throttle launcher painted-bound searches and avoid solving stationary layouts on every tick. Skip Canvas repaint requests for hidden connection shadows.
+- Adapt the timer from 16 ms to 33 ms after repeated delays. Restore native panel artwork after major or sustained delays or rapid overlay rebuilds, temporarily suppress standalone task overflow, and wait before retry.
+- Keep all 24 launcher designs, the v0.1.34 logical viewport, geometry, click targets and existing preference/transaction mechanisms.
+- Add simulation checks for delayed and stale captures, readback budget, adaptive mode, watchdog, final morph frames and rebuild loops. Real Qt and target Wayland tests are outstanding.
+
 ## 0.1.34 — Fix clipped Launcher Motion canvas viewport
 
 - Keep the Canvas logical viewport equal to its visible QML item size instead of multiplying canvasSize by the screen DPR. The previous mismatch left the default visible window at the smaller item size and clipped most of the glyph; this caused the half-visible Anadolu Ufku sun.
