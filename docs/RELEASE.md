@@ -1,11 +1,11 @@
-# Publishing v0.1.15
+# Publishing v0.1.16
 
 This is an experimental alpha, not a stable or universally compatible KDE release. Validate on a real Plasma 6.3.6 installation before recommending it to other users.
 
 1. Create a GitHub repository (suggested name: `pars-motion`). Upload the contents of this source directory, including hidden files and the license. No account URL or author identity has been assumed.
 2. Review the project name, README, license and upstream notices. Set your real public project maintainer metadata for Debian packages. Build with `PARS_MAINTAINER='Your project name <your-public-email>' bash build-deb.sh`.
 3. Run `bash verify.sh` (zero skips required) and the [live KDE checklist](TESTING.md). Fix discovered QML compatibility problems before labeling the release stable.
-4. Create tag `v0.1.15` and mark the GitHub release as a **pre-release**. Attach the source ZIP and optional `.deb`, together with their SHA-256 checksums. Clearly label Plasma 6.3.6 only.
+4. Create tag `v0.1.16` and mark the GitHub release as a **pre-release**. Attach the source ZIP and optional `.deb`, together with their SHA-256 checksums. Clearly label Plasma 6.3.6 only.
 
 Suggested GitHub description: **State-aware KDE Plasma 6 panel animations with a Qt desktop manager, live accent palettes, and reversible QML patches.**
 
@@ -35,3 +35,7 @@ Candidate only: core tests passed, Qt test execution and real Plasma validation 
 ## v0.1.15 release status
 
 120 core tests passed; 17 Qt GUI tests blocked. Run `bash verify.sh --install-deps` on a provisioned Debian/Pardus environment. Live Plasma validation remains outstanding.
+
+## v0.1.16 release status
+
+129 core tests and 20,000 JavaScript geometry cases passed. Run all 147 tests (including 18 GUI tests) and the real desktop checklist before promoting beyond experimental. Dock Wave adapts to fixed native panel cells rather than expanding the panel outside its surface.

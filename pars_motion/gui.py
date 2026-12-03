@@ -208,7 +208,12 @@ class Window(QMainWindow):
         title,description=i18n.feature(self.language,key)
         f,c=self.card(); f.setToolTip(description); f.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
         main=QHBoxLayout(); main.setSpacing(12)
-        preview=MotionPreview(key); preview.setFixedSize(78,68); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)
+        preview=MotionPreview(key); preview.setAccessibleName(title+' — '+self.t('demo_only')); preview.setToolTip(description)
+        if key=='hover':
+            preview.setMinimumSize(78,68); preview.setMaximumSize(16777215,68)
+            preview.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+        else:
+            preview.setFixedSize(78,68); main.addWidget(preview,0,Qt.AlignmentFlag.AlignVCenter)
         text=QVBoxLayout(); text.setSpacing(5); text.addWidget(self.label(title,12,True)); status=self.label('',small=True); status.setToolTip(description); text.addWidget(status); main.addLayout(text,1); c.addLayout(main)
         actions=QHBoxLayout(); actions.setSpacing(8)
         if key in ('wifi','sound'):
@@ -220,6 +225,7 @@ class Window(QMainWindow):
         else:
             demo=self.button('next_minute' if key=='clock' else 'try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); actions.addWidget(demo); actions.addStretch(1)
         toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title); toggle.setCursor(Qt.CursorShape.PointingHandCursor); toggle.toggled.connect(self.selection_changed); main.addWidget(toggle,0,Qt.AlignmentFlag.AlignVCenter)
+        if key=='hover':c.addWidget(preview)
         c.addLayout(actions)
         if key=='settings':
             style_row=QHBoxLayout(); self.gearBox=QComboBox(); self.gearBox.setIconSize(QSize(24,24)); self.gearBox.setAccessibleName(self.t('gear_style')); self.gearBox.setToolTip(self.t('gear_style_tip'))

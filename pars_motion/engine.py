@@ -228,6 +228,19 @@ class Engine:
         with self.lock():
             plan=self.live_plan(selected,google=google,migrate=migrate)
             return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate,palette=palette,gear_style=gear_style)
+    def set_dock_wave(self,enabled):
+        """Toggle/upgrade only the existing hover feature; retain all other choices."""
+        self.check_session()
+        with self.lock():
+            previous=self.load()
+            selected=set(previous.get('active',previous['features']))
+            if not enabled and 'hover' not in selected:
+                return 'Dock Wave is already off.'
+            if enabled:selected.add('hover')
+            else:selected.discard('hover')
+            google=previous.get('live_google',previous.get('google',False))
+            plan=self.live_plan(selected,google=google)
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
     def apply_palette(self,value):
         return self.apply_preferences(palette=value)
     def apply_preferences(self,*,palette=None,gear_style=None):
@@ -494,7 +507,10 @@ class Engine:
             pid=run(['systemctl','--user','show',SERVICE,'-p','MainPID','--value'],check=False).stdout.strip()
             if pid.isdigit() and pid!='0':
                 log=run(['journalctl','--user','-u',SERVICE,'_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
-                bad=[line for line in log.splitlines() if fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths))]
+                wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
+                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml'))]
+                bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
+                     or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))
                 if not require_gear or 'PARS_MOTION_READY settings' in log:break
             if require_gear:time.sleep(1)

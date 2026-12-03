@@ -1,10 +1,16 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.15 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.16 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
+
+## v0.1.16 — Dock Wave
+
+Eski görev simgesi hareketi artık **Dock Wave**. Mevcut `hover` ayar kimliği korunur. Efektler bölümünde fareyle canlı önizle veya Dene düğmesini kullan; ardından Aç ve Kaydet ve uygula. Fareye en yakın simge en fazla büyür; dalga üç simge aralığına yayılır, 140 ms yumuşak geçiş kullanılır. Boşluk uygunsa ayrılmış normal boyuta göre en fazla %70 büyür. Yerel yatay ve tek sıralı Yalnızca Simgeli Görev Yöneticisi hücreleri sabit kalır; çizimler hücre içinde yukarı doğru büyür ve hafifçe kayar. Tıklama alanları, panel yüksekliği ve yerleşim değiştirilmez. Dar panellerde büyütme otomatik azalır; boşluk ayırmak için normal simgeler biraz küçülebilir. Dikey/çok sıralı veya metinli görev yöneticisinde ve azaltılmış hareket ayarında normal simgeler kullanılır. Panelin dışına taşan veya panel çerçevesini büyüten tam macOS Dock davranışı bu sürümde yoktur. Diğer animasyon çizimleri ve tercihler korunur.
+
+Güncellemeden sonra `~/.local/bin/pars-motion dock-wave on --yes` (DEB kurulumu için `/usr/bin/pars-motion`) komutuyla yalnız bu efekti kalıcı aç. `dock-wave off --yes` yalnız bu efekti kapatır; `dock-wave status` kayıtlı tercihi gösterir. Değişiklikler geri alınabilir. Kurulumdan önce zorunlu testleri çalıştır. Bu ortamda 129 çekirdek testi ve 20.000 JavaScript geometri örneği başarılı; PyQt6 bulunmadığından 18 GUI testi çalıştırılamadı. Canlı KDE Plasma 6.3.6 doğrulaması ayrıca gereklidir.
 
 ## v0.1.15 — Qt testlerini hazırlama ve çalıştırma
 
@@ -63,7 +69,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.15_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.16_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.

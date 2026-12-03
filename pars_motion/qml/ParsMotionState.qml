@@ -13,6 +13,65 @@ Item {
     readonly property bool terminalActive: terminalEnabled && prefs.featureEnabled("terminal")
     readonly property bool settingsActive: settingsEnabled && prefs.featureEnabled("settings")
     readonly property bool hoverActive: hoverEnabled && prefs.featureEnabled("hover")
+    // One passive pointer observer per native task list; no overlay takes clicks.
+    // The list is the real KDE GridLayout, not a replacement launcher.
+    property Item waveRoot: null
+    readonly property Item waveContainer: waveRoot ? waveRoot.taskList : null
+    readonly property bool waveEligible: hoverActive && !!waveRoot && !!waveContainer
+                                         && waveRoot.iconsOnly && !waveRoot.vertical
+                                         && waveContainer.rows === 1 && duration(140) > 0
+    readonly property bool waveTracking: waveEligible && !waveRoot.dragSource
+                                         && !(waveRoot.groupDialog && waveRoot.groupDialog.visible)
+                                         && (!waveRoot.plasmoid || !waveRoot.plasmoid.userConfiguring)
+    // Native containsMouse is a fallback for themes/input paths that do not
+    // deliver a continuous hover position to the GridLayout's observer.
+    property Item waveFallbackTask: null
+    readonly property bool waveFallbackActive: !!waveFallbackTask && waveFallbackTask.parent === waveContainer
+                                              && waveFallbackTask.containsMouse
+    readonly property bool waveActive: waveTracking && (wavePointer.hovered || waveFallbackActive)
+    readonly property real waveX: wavePointer.hovered ? wavePointer.point.position.x
+        : waveFallbackActive ? waveFallbackTask.x + waveFallbackTask.width / 2 : 0
+    function noteNativeHover(task, inside) {
+        if (inside && task && task.parent === waveContainer) waveFallbackTask = task
+        else if (waveFallbackTask === task) waveFallbackTask = null
+    }
+    function registerWaveRoot(root) {
+        if (root && root.iconsOnly && waveRoot !== root) waveRoot = root
+    }
+    HoverHandler {
+        id: wavePointer
+        parent: motion.waveContainer || motion
+        target: null
+        enabled: motion.waveTracking
+        blocking: false
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+    }
+    // Cosine falloff: the nearest icon grows most, and three icon pitches
+    // are enough to settle smoothly into the unchanged native dock.
+    function waveWeight(distance) {
+        var d = Math.abs(distance)
+        return d >= 3 ? 0 : (1 + Math.cos(Math.PI * d / 3)) / 2
+    }
+    function wavePush(distance) {
+        return Math.abs(distance) >= 3 ? 0 : Math.sin(Math.PI * distance / 3) * waveWeight(distance)
+    }
+    // Fixed native hitboxes. Reserve room for a 70% zoom when it fits; never
+    // cross into an adjacent task or draw beyond the task's actual panel bounds.
+    // Keep idle icons readable (up to 24 logical pixels minimum where space permits).
+    function waveGeometry(cw, ch, aw, ah, cx, cy, extra, weight, push) {
+        if (cw <= 0 || ch <= 0 || aw <= 0 || ah <= 0)
+            return {scale: 1, dx: 0, dy: 0}
+        var pad = Math.min(3, Math.min(cw, ch) * 0.10)
+        var ew = aw * extra, eh = ah * extra + (extra > 1 ? 4 : 0)
+        var cap = Math.min((cw - 2 * pad) / ew, (ch - 2 * pad) / eh)
+        var rest = Math.min(1, cap, Math.max(Math.min(1, 24 / Math.min(aw, ah)), cap / 1.7))
+        var peak = Math.min(cap, rest * 1.7)
+        var scale = rest + (peak - rest) * Math.max(0, Math.min(1, weight))
+        var slack = Math.max(0, cw - 2 * pad - ew * scale)
+        var centerX = cw / 2 + slack * 0.40 * Math.max(-1, Math.min(1, push))
+        var centerY = ch - pad - eh * scale / 2
+        return {scale: scale, dx: centerX - cx, dy: centerY - cy}
+    }
     property bool initialized: false
     property bool folderOpen: false
     property bool terminalOpen: false

@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QFont, QPalette, QPixmap
 from PyQt6.QtWidgets import QWidget
-from . import patches
+from . import patches, wave_math
 
 
 class MotionPreview(QWidget):
@@ -24,6 +24,89 @@ class MotionPreview(QWidget):
         self.level_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.level_animation.valueChanged.connect(self._level)
         self.minute=35; self.previous_minute=34; self.clock_rolling=False
+        self.wave_pointer=None; self.wave_strength=0.
+        if key=='hover':
+            self.setMouseTracking(True)
+            self.wave_fade=QVariantAnimation(self); self.wave_fade.setDuration(140)
+            self.wave_fade.setEasingCurve(QEasingCurve.Type.OutCubic)
+            self.wave_fade.valueChanged.connect(self._wave_strength_changed)
+            self.wave_follow=QVariantAnimation(self); self.wave_follow.setDuration(100)
+            self.wave_follow.setEasingCurve(QEasingCurve.Type.OutCubic)
+            self.wave_follow.valueChanged.connect(self._wave_pointer_changed)
+
+    def _wave_strength_changed(self,value):
+        self.wave_strength=float(value); self.update()
+
+    def _wave_pointer_changed(self,value):
+        self.wave_pointer=float(value); self.update()
+
+    def wave_slots(self):
+        # Fixed five native click slots, just as in the real panel.
+        pitch=max(1.,min(60.,(self.width()-12)/5))
+        return (self.width()-5*pitch)/2,pitch
+
+    def mouseMoveEvent(self,event):
+        if self.key=='hover':
+            self.animation.stop()
+            left,pitch=self.wave_slots()
+            pointer=(event.position().x()-left)/pitch-.5
+            if self.wave_pointer is None or self.wave_strength<.01:
+                self.wave_pointer=pointer
+            self.wave_follow.stop(); self.wave_follow.setStartValue(self.wave_pointer)
+            self.wave_follow.setEndValue(pointer); self.wave_follow.start()
+            if self.wave_fade.endValue()!=1. or self.wave_strength<.01:
+                self.wave_fade.stop(); self.wave_fade.setStartValue(self.wave_strength)
+                self.wave_fade.setEndValue(1.); self.wave_fade.start()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self,event):
+        if self.key=='hover':
+            self.wave_follow.stop(); self.wave_fade.stop()
+            self.wave_fade.setStartValue(self.wave_strength); self.wave_fade.setEndValue(0.)
+            self.wave_fade.start()
+        super().leaveEvent(event)
+
+    def paint_wave(self,p):
+        left,pitch=self.wave_slots()
+        cell_h=max(1.,min(54.,self.height()-10))
+        top=(self.height()-cell_h)/2
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor('#34434f'))
+        p.drawRoundedRect(QRectF(left-3,top-2,5*pitch+6,cell_h+4),12,12)
+        if self.animation.state()==QVariantAnimation.State.Running:
+            focus=-2+8*self.phase
+            strength=min(1., self.phase*8, (1-self.phase)*8)
+        else:
+            focus=self.wave_pointer if self.wave_pointer is not None else 2.
+            strength=self.wave_strength
+        native=max(1.,min(pitch-4,cell_h-4))
+        colors=('#00bfae','#647480','#62adf5','#e98540','#91a5bc')
+        for i,color in enumerate(colors):
+            d=i-focus
+            g=wave_math.geometry(pitch,cell_h,native,native,pitch/2,cell_h/2,1.,
+                                 strength*wave_math.weight(d),strength*wave_math.push(d))
+            size=native*g['scale']; x=left+i*pitch+pitch/2+g['dx']-size/2
+            y=top+cell_h/2+g['dy']-size/2
+            p.save();p.translate(x,y);p.scale(size/32,size/32)
+            p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(color))
+            p.drawRoundedRect(QRectF(0,0,32,32),7,7)
+            p.setBrush(QColor('#e4edf0'))
+            if i==0:
+                p.drawRoundedRect(QRectF(5,9,22,17),3,3);p.drawRoundedRect(QRectF(5,6,11,8),2,2)
+            elif i==1:
+                p.setPen(QPen(QColor('#e4edf0'),2.5,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap))
+                p.drawLine(QPointF(7,10),QPointF(13,16));p.drawLine(QPointF(13,16),QPointF(7,22));p.drawLine(QPointF(17,22),QPointF(24,22))
+            elif i==2:
+                p.drawEllipse(QPointF(16,16),10,10);p.setBrush(QColor(color));p.drawEllipse(QPointF(16,16),4,4)
+                p.setBrush(QColor('#e4edf0'))
+                for j in range(8):
+                    p.save();p.translate(16,16);p.rotate(j*45);p.drawRoundedRect(QRectF(-2,-13,4,6),1,1);p.restore()
+            elif i==3:
+                p.drawEllipse(QPointF(16,16),11,11);p.setBrush(QColor('#496ba0'));p.drawEllipse(QPointF(16,16),7,7)
+            else:
+                p.drawRoundedRect(QRectF(8,5,16,23),2,2)
+                p.setPen(QPen(QColor(color),1.5));p.drawLine(QPointF(11,12),QPointF(21,12));p.drawLine(QPointF(11,17),QPointF(21,17));p.drawLine(QPointF(11,22),QPointF(18,22))
+            p.restore()
+
 
     def _advance(self, value):
         self.phase=float(value); self.copy_phase=self.phase; self.update()
@@ -41,6 +124,10 @@ class MotionPreview(QWidget):
 
     def play(self):
         self.animation.stop()
+        if self.key=='hover':
+            self.wave_fade.stop(); self.wave_follow.stop(); self.wave_pointer=None; self.wave_strength=0.
+            self.animation.setDuration(1600); self.animation.setEasingCurve(QEasingCurve.Type.Linear)
+            self.animation.setStartValue(0.); self.animation.setEndValue(1.); self.animation.start(); return
         if self.key=='clock':
             self.previous_minute=self.minute; self.minute=(self.minute+1)%60; self.clock_rolling=True
             start,end=0.,1.; self.animation.setDuration(330)
@@ -62,6 +149,8 @@ class MotionPreview(QWidget):
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#202b33'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
+        if self.key=='hover':
+            self.paint_wave(p); p.end(); return
         accent=self.palette_accent()
         folder=QColor(patches.PALETTES.get(self.folder_palette) or self.auto_folder(accent))
         size=max(1,min(61,w-8,h-8)); p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
@@ -108,12 +197,6 @@ class MotionPreview(QWidget):
         elif key=='control':
             for j in range(2):
                 yy=13+j*25;rect(8,yy,48,18,9,col(accent,.24+.25*z));dot(17+30*(z if j==0 else 1-z),yy+9,7,'#c1cbd2')
-        elif key=='hover':
-            p.save();p.translate(32,32-3*z);p.scale(1+.10*z,1+.10*z);p.translate(-32,-32)
-            rect(8,8,48,48,11,'#465c69')
-            for yy in (19,34):
-                for xx in (19,34):rect(xx,yy,11,11,3,'#c4d2dc')
-            p.restore()
         elif key=='wifi':
             p.translate(32,32);p.scale(1.14,1.14);p.translate(-32,-32)
             level=self.wifi/25

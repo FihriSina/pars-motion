@@ -147,6 +147,29 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(self.w.sectionBox.currentData(),'mouse');self.assertEqual(self.w.theme_changes(),{'accent':'#00BFAE'})
         self.assertTrue(self.w.gearChoices['cogwheel'].isChecked())
 
+    def test_dock_wave_preview_and_toggle(self):
+        from PyQt6.QtCore import QPoint
+        preview=self.w.rows['hover']['preview']
+        self.assertTrue(preview.hasMouseTracking())
+        self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('apps'))
+        self.app.processEvents()
+        self.assertTrue(self.w.rows['hover']['card'].isVisible())
+        self.w.animationScroll.ensureWidgetVisible(preview);self.app.processEvents()
+        self.assertFalse(preview.grab().isNull())
+        self.w.rows['hover']['demo'].click();QTest.qWait(60)
+        self.assertGreater(preview.animation.currentTime(),0)
+        self.assertFalse(preview.grab().isNull())
+        # Deliver a real Qt pointer event to the preview, not a synthetic phase.
+        preview.animation.stop()
+        QTest.mouseMove(preview,QPoint(5,5));QTest.mouseMove(preview,QPoint(preview.width()//2,preview.height()//2))
+        QTest.qWait(200)
+        self.assertIsNotNone(preview.wave_pointer)
+        self.assertGreater(preview.wave_strength,.9)
+        self.assertFalse(preview.grab().isNull())
+        self.w.checks['hover'].click()
+        self.assertIn('hover',self.w.selected())
+        self.w.discard();self.assertNotIn('hover',self.w.selected())
+
     def test_all_pages_render_all_locales_and_sizes(self):
         for lang in i18n.LANGUAGES:
             self.w.languageBox.setCurrentIndex(self.w.languageBox.findData(lang));self.app.processEvents()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.16 — Dock Wave
+
+- Replaced the old single-icon hover effect using the same persistent feature ID.
+- Passive shared pointer observer, three-pitch cosine falloff, 140 ms easing, proportional scaling capped by real native task cells; supports horizontal single-row icon-only task managers.
+- Interactive Qt preview and dedicated `dock-wave on/off/status` commands. Existing layout, theme and effect selections preserved; safe transactional update/undo retained.
+- Added nine core regression tests and one mandatory GUI test. Previous two source assertions now tolerate indentation inside the new visual wrapper without weakening the original artwork checks.
+- 129 core tests passed; 20,000 direct JavaScript geometry cases passed. Full suite blocked by missing PyQt6 (18 GUI tests pending). Real Plasma integration must be validated separately.
+
 ## 0.1.15 — Runnable strict Qt verification
 
 - Add a real offscreen Qt rendering and click preflight, run in a child process to detect import and platform failures.

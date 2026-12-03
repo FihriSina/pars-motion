@@ -1,6 +1,6 @@
 # Test status and live validation checklist
 
-Current v0.1.15 build: **120 core tests passed, zero skips**. The **17 GUI tests remain blocked** because real PyQt6 could not be installed in the build container. Full verification returns exit status 2; do not report a full pass. Live KDE/KWin tests remain separate.
+Current v0.1.16 build: **129 core tests passed, zero skips**. The build also executed the actual QML JavaScript geometry functions for 20,000 seeded cases against the Python reference, all within bounds. **18 mandatory GUI tests could not run** in the build environment (no PyQt6). Full verification returns exit status 2; do not report a full pass. The target user previously passed all 137 tests of v0.1.15; that does not certify this release. Live KDE/KWin tests remain separate.
 
 Run from the extracted source directory as the ordinary desktop user:
 
@@ -8,7 +8,7 @@ Run from the extracted source directory as the ordinary desktop user:
 bash verify.sh --install-deps
 ```
 
-This performs a genuine Qt offscreen rendering/click preflight. If it fails, explicit `--install-deps` allows APT to install `python3-pyqt6` with administrator approval and retry. `bash verify.sh --install-deps --gui-only` runs the 17 original GUI tests only; `bash verify.sh --probe-qt` tests just the Qt runtime. `--core-only` explicitly limits verification to the 120 non-GUI tests. These partial modes never report a full application pass. `PARS_TEST_PYTHON` can select an already prepared interpreter; automatic APT installation requires system Python.
+This performs a genuine Qt offscreen rendering/click preflight. If it fails, explicit `--install-deps` allows APT to install `python3-pyqt6` with administrator approval and retry. `bash verify.sh --install-deps --gui-only` runs the 18 GUI tests only; `bash verify.sh --probe-qt` tests just the Qt runtime. `--core-only` explicitly limits verification to the 129 non-GUI tests. These partial modes never report a full application pass. `PARS_TEST_PYTHON` can select an already prepared interpreter; automatic APT installation requires system Python.
 
 The runner uses isolated temporary home/config/cache/state/runtime paths, simulated desktop objects and offscreen Fusion Qt. It fails on missing Qt, insufficient test discovery, incomplete execution, errors, failures, skipped tests and expected failures. It never applies live desktop patches. System Qt installation is the only opt-in privileged operation. The full CI suite provisions PyQt6 separately.
 
@@ -113,8 +113,18 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 
 ## 0.1.14 GUI acceptance
 
-- [ ] Run all 137 automated tests with PyQt6 and no skipped tests.
+- [ ] Run all 147 automated tests with PyQt6 and no skipped tests.
 - [ ] On the target desktop, inspect the three pages at narrow and wide sizes, dark/light palette and fractional DPI.
 - [ ] Test category and search, four clickable gear designs, folder colour and clock font, and the shared save action.
 - [ ] Ensure pending effect choices survive appearance navigation, and vice versa; confirm no unrequested appearance changes.
 - [ ] Verify the unchanged native and QML effects on actual Plasma 6.3.6 Wayland after restart/login.
+
+
+## v0.1.16 Dock Wave live validation
+
+- [ ] Run `bash verify.sh --install-deps` (147 tests; zero skips).
+- [ ] Upgrade v0.1.15 using the same installation method. Run `pars-motion dock-wave on --yes`; verify existing folder and gear artwork preferences, other effects, pinned apps and panel configuration remain intact.
+- [ ] Test single horizontal icon-only panel: slow/fast pointer movement, first/last icon, click/drag/context menu, tooltips, group popups, leaving the panel and rapid re-entry. Confirm no QML warnings and no wrong click targets.
+- [ ] Verify smaller panel height and 100%/fractional display scale; zoom should shrink to fit. No drawing outside fixed slots. Check artwork of Dolphin, Konsole and all four gears, with and without Dock Wave.
+- [ ] Test top panel, vertical/multi-row and global reduced-motion settings; normal artwork should remain in unsupported configurations. Verify icon state after logout/login.
+- [ ] Turn Dock Wave off and on without touching other features; undo the last transaction and check existing settings remain intact.
