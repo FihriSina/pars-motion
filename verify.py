@@ -477,7 +477,7 @@ def main(argv=None):
         suite = load_suite(selected)
         count = suite.countTestCases()
         # Missing or undiscoverable tests must not lead to a false green result.
-        minimum = {'core': 188, 'gui': 21, 'full': 209}[selected]
+        minimum = {'core': 190, 'gui': 21, 'full': 211}[selected]
         if count < minimum:
             print(f'FAIL: only {count} tests discovered; expected at least {minimum}.', file=sys.stderr)
             return 1

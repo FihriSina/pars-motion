@@ -1,6 +1,13 @@
+## v0.1.34 Launcher Motion viewport regression
+
+- [ ] With Anadolu Ufku selected, confirm the entire sun and both mountain layers are visible inside the launcher icon.
+- [ ] Repeat with Pars Paw, Pars Iris, Pars Pixel and one geometric design; none should be clipped at any edge.
+- [ ] Test 100%, 125%, 150% and 200% display scaling. Canvas logical size must match the visible QML item; ShaderEffectSource capture remains DPR-aware.
+- [ ] Open/close the launcher repeatedly while hovering; Dock Wave magnification, system tray transforms, fixed marker and native click target remain intact.
+
 # Test status and live validation checklist
 
-Current v0.1.16 build: **129 core tests passed, zero skips**. The build also executed the actual QML JavaScript geometry functions for 20,000 seeded cases against the Python reference, all within bounds. **18 mandatory GUI tests could not run** in the build environment (no PyQt6). Full verification returns exit status 2; do not report a full pass. The target user previously passed all 137 tests of v0.1.15; that does not certify this release. Live KDE/KWin tests remain separate.
+Current v0.1.34 build: see the release-specific verification report. The 0.1.34 regression covers the full logical Launcher Motion Canvas viewport and Anadolu Ufku geometry. The build also executed the actual QML JavaScript geometry functions for 20,000 seeded cases against the Python reference, all within bounds. **18 mandatory GUI tests could not run** in the build environment (no PyQt6). Full verification returns exit status 2; do not report a full pass. The target user previously passed all 137 tests of v0.1.15; that does not certify this release. Live KDE/KWin tests remain separate.
 
 Run from the extracted source directory as the ordinary desktop user:
 

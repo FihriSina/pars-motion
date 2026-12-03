@@ -2,6 +2,7 @@
 // A visual-only morph layered over the native Kickoff/Kicker compact icon.
 // ShaderEffectSource keeps the user's selected icon theme and custom artwork.
 import QtQuick
+import QtQuick.Window
 
 Item {
     id: root
@@ -13,52 +14,92 @@ Item {
     property color gold: "#d5b46b"
     property color cream: "#eee3c5"
     property color sage: "#6e9a8d"
-    property int duration: 380
+    property int duration: 440
+    // Actual icon paint bounds inside the compact applet item. The native
+    // compact item can be taller/wider than the glyph itself.
+    property rect artworkRect: Qt.rect(0, 0, 0, 0)
+    property real glyphInset: 0.96
+    readonly property real renderDpr: Math.max(1, Math.min(3, Screen.devicePixelRatio))
     property real progress: opened ? 1 : 0
     visible: active && !!sourceItem
     clip: false
 
     Behavior on progress {
-        NumberAnimation { duration: Math.max(0, root.duration); easing.type: Easing.InOutCubic }
+        NumberAnimation {
+            duration: Math.max(0, root.duration)
+            easing.type: root.opened ? Easing.OutCubic : Easing.InCubic
+        }
     }
     onOpenedChanged: progress = opened ? 1 : 0
     onStyleChanged: artwork.requestPaint()
-    onProgressChanged: artwork.requestPaint()
     onAccentChanged: artwork.requestPaint()
+    onGoldChanged: artwork.requestPaint()
+    onCreamChanged: artwork.requestPaint()
+    onSageChanged: artwork.requestPaint()
+    onArtworkRectChanged: artwork.requestPaint()
+    onGlyphInsetChanged: artwork.requestPaint()
 
-    ShaderEffectSource {
-        id: original
+    Item {
+        id: morphLayer
         anchors.fill: parent
-        sourceItem: root.sourceItem
-        hideSource: root.visible
-        live: true
-        recursive: true
-        smooth: true
-        opacity: 1 - root.progress
-        scale: 1 - .13 * root.progress
-        rotation: -7 * root.progress
-    }
 
-    Canvas {
-        id: artwork
-        anchors.fill: parent
-        opacity: root.progress
-        scale: .72 + .28 * root.progress
-        rotation: root.style === "pars-iris" ? 95 * (1-root.progress)
-                 : root.style === "pars-compass" ? -65 * (1-root.progress)
-                 : root.style === "pars-prism" ? 22 * (1-root.progress)
-                 : 0
-        antialiasing: true
-        onPaint: {
-            var ctx = getContext("2d")
-            if (!ctx) return
-            ctx.clearRect(0, 0, width, height)
-            ctx.save()
-            ctx.scale(width / 100, height / 100)
-            ctx.lineCap = "round"
-            ctx.lineJoin = "round"
-            root.paintGlyph(ctx)
-            ctx.restore()
+        ShaderEffectSource {
+            id: original
+            anchors.fill: parent
+            sourceItem: root.sourceItem
+            hideSource: root.visible
+            live: true
+            recursive: true
+            smooth: true
+            mipmap: true
+            textureSize: Qt.size(Math.max(1, Math.ceil(root.width * root.renderDpr)),
+                                 Math.max(1, Math.ceil(root.height * root.renderDpr)))
+            opacity: 1 - root.progress
+            scale: 1 - .06 * root.progress
+            rotation: -4 * root.progress
+        }
+
+        Canvas {
+            id: artwork
+            // Keep the capture layer over the full native item, but draw the
+            // replacement glyph only inside the real painted icon rectangle.
+            x: root.artworkRect.width > 0 ? root.artworkRect.x : 0
+            y: root.artworkRect.height > 0 ? root.artworkRect.y : 0
+            width: root.artworkRect.width > 0 ? root.artworkRect.width : root.width
+            height: root.artworkRect.height > 0 ? root.artworkRect.height : root.height
+            // Canvas.canvasSize is the logical drawing viewport. Multiplying it
+            // by DPR while leaving the default canvasWindow at the item size
+            // exposes only the top-left portion of the glyph (notably the
+            // Anadolu Ufku sun). Qt Quick applies the screen DPR at composition.
+            canvasSize: Qt.size(Math.max(1, Math.ceil(width)),
+                                Math.max(1, Math.ceil(height)))
+            renderTarget: Canvas.Image
+            opacity: root.progress
+            scale: .94 + .06 * root.progress
+            rotation: root.style === "pars-iris" ? 72 * (1-root.progress)
+                     : root.style === "pars-compass" ? -48 * (1-root.progress)
+                     : root.style === "pars-prism" ? 14 * (1-root.progress)
+                     : 0
+            antialiasing: true
+            onCanvasSizeChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d")
+                if (!ctx) return
+                ctx.clearRect(0, 0, canvasSize.width, canvasSize.height)
+                ctx.save()
+                // Glyphs are designed on a square 100x100 viewBox. Fit that
+                // square uniformly into the painted icon bounds so non-square
+                // applet containers cannot stretch or crop the artwork.
+                var side = Math.max(1, Math.min(canvasSize.width, canvasSize.height) * root.glyphInset)
+                ctx.translate((canvasSize.width - side) / 2, (canvasSize.height - side) / 2)
+                ctx.scale(side / 100, side / 100)
+                ctx.lineCap = "round"
+                ctx.lineJoin = "round"
+                root.paintGlyph(ctx)
+                ctx.restore()
+            }
         }
     }
 

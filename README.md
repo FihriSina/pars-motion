@@ -1,10 +1,18 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.31 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.34 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.34 — Fix clipped Launcher Motion artwork
+
+The Canvas now uses its full logical item viewport. The previous DPR-multiplied canvasSize left the default visible window smaller than the drawing surface, clipping the Anadolu Ufku sun and other glyph artwork. Native high-DPI ShaderEffectSource capture remains enabled. All 24 designs and Dock Wave V8 are preserved. Live Wayland rendering still requires target verification.
+
+## v0.1.33 — Smooth, high-DPI Launcher Motion
+
+Device-pixel-ratio-aware vector rendering, directional easing, fewer per-frame canvas repaints, sharper launcher/widget captures and a smoother 170 ms Dock Wave response. Native click targets and the 24 designs are preserved. Live Wayland rendering still requires target verification.
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, the native Kickoff/Kicker launcher, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. Launcher Motion offers 24 selectable icon morphs and preserves the native launcher click target. It preserves your existing dock and Panel Colorizer. No additional widgets or dock are required.
 

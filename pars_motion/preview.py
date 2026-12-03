@@ -27,7 +27,7 @@ class MotionPreview(QWidget):
         self.wave_pointer=None; self.wave_strength=0.; self.wave_style="follow"
         if key=='hover':
             self.setMouseTracking(True)
-            self.wave_fade=QVariantAnimation(self); self.wave_fade.setDuration(140)
+            self.wave_fade=QVariantAnimation(self); self.wave_fade.setDuration(170)
             self.wave_fade.setEasingCurve(QEasingCurve.Type.OutCubic)
             self.wave_fade.valueChanged.connect(self._wave_strength_changed)
             self.wave_follow=QVariantAnimation(self); self.wave_follow.setDuration(100)

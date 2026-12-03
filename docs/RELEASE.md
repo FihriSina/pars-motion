@@ -1,3 +1,7 @@
+## v0.1.34 release status
+
+The Launcher Motion Canvas now uses the full logical item viewport. The previous DPR-multiplied canvasSize could leave the default canvasWindow at the smaller item dimensions and clip the glyph. Regression coverage checks the full viewport and Anadolu Ufku geometry. Run the full verification and validate live Plasma/Wayland rendering before promotion.
+
 # Publishing v0.1.16
 
 This is an experimental alpha, not a stable or universally compatible KDE release. Validate on a real Plasma 6.3.6 installation before recommending it to other users.

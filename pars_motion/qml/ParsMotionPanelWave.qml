@@ -17,7 +17,7 @@ Item {
         : panelContainment.userConfiguring || (panelContainment.corona && panelContainment.corona.editMode) ? "panel edit mode"
         : panelRoot.dragAndDropping || panelRoot.appletRequestsInhibitDnD ? "dragging"
         : !prefs.featureEnabled("hover") ? "effect disabled"
-        : prefs.duration(140) <= 0 ? "reduced motion"
+        : prefs.duration(170) <= 0 ? "reduced motion"
         : GraphicsInfo.api === GraphicsInfo.Software ? "software renderer"
         : ""
     readonly property bool safe: inactiveReason === ""
@@ -29,6 +29,7 @@ Item {
         && GraphicsInfo.api !== GraphicsInfo.Software
     onLauncherSafeChanged: if (!launcherSafe) resetLauncher()
     readonly property bool above: !panelContainment || panelContainment.location !== PlasmaCore.Types.TopEdge
+    readonly property real captureScale: Math.max(2.0, Math.min(3.0, Screen.devicePixelRatio * 2.0))
     // Each native container also has its own passive observer. Reading its
     // handler directly avoids depending solely on an ancestor's hover state.
     readonly property bool widgetHoverActive: !!panelLayout && panelLayout.children.some(function(c) {
@@ -338,7 +339,7 @@ Item {
         if (!items.length) {resetTrayTransforms();return}
         if (!trayLocalTime) {trayLocalTime=now-16;if (hit) {trayLocalX=p.x;trayLocalY=p.y}}
         var dt=Math.min(50,Math.max(1,now-trayLocalTime));trayLocalTime=now
-        var ease=1-Math.exp(-dt/Math.max(12,prefs.duration(140)/3.3))
+        var ease=1-Math.exp(-dt/Math.max(12,prefs.duration(170)/3.3))
         if (hit) {trayLocalX+=(p.x-trayLocalX)*ease;trayLocalY+=(p.y-trayLocalY)*ease}
         trayLocalAmount+=((hit?1:0)-trayLocalAmount)*ease
         if (!hit && trayLocalAmount<.012) {resetTrayTransforms();return}
@@ -441,10 +442,32 @@ Item {
         var point=mapFromGlobal(Qt.point(rect.x,rect.y))
         launcherArt.x=point.x; launcherArt.y=point.y
         launcherArt.width=rect.w; launcherArt.height=rect.h
+        var painted=launcherArtworkRect(artwork,4)
+        var nextArtworkRect
+        if (painted && painted.w>1 && painted.h>1) {
+            var paintedPoint=mapFromGlobal(Qt.point(painted.x,painted.y))
+            var paintX=paintedPoint.x-point.x, paintY=paintedPoint.y-point.y
+            var left=Math.max(0,paintX), top=Math.max(0,paintY)
+            var right=Math.min(rect.w,paintX+painted.w), bottom=Math.min(rect.h,paintY+painted.h)
+            if (right-left>1 && bottom-top>1)
+                nextArtworkRect=Qt.rect(left,top,right-left,bottom-top)
+        }
+        if (!nextArtworkRect || nextArtworkRect.width<2 || nextArtworkRect.height<2) {
+            // Some custom launcher icons do not expose paintedWidth/Height.
+            // Use a centred square rather than stretching into the full applet.
+            var side=Math.min(rect.w,rect.h)
+            nextArtworkRect=Qt.rect((rect.w-side)/2,(rect.h-side)/2,side,side)
+        }
+        if (Math.abs(launcherArt.artworkRect.x-nextArtworkRect.x)>.25
+                || Math.abs(launcherArt.artworkRect.y-nextArtworkRect.y)>.25
+                || Math.abs(launcherArt.artworkRect.width-nextArtworkRect.width)>.25
+                || Math.abs(launcherArt.artworkRect.height-nextArtworkRect.height)>.25)
+            launcherArt.artworkRect=nextArtworkRect
         if (changed) {
             launcherArt.sourceItem=artwork
             launcherTargetApplet=app; launcherCompactItem=compact
             report("LAUNCHER_SOURCE",String(app.plasmoid.pluginName || "kickoff"))
+            report("LAUNCHER_BOUNDS",Math.round(rect.w)+"x"+Math.round(rect.h)+" paint="+Math.round(nextArtworkRect.width)+"x"+Math.round(nextArtworkRect.height))
         }
         launcherArt.active=true
         var expanded=false
@@ -503,8 +526,8 @@ Item {
                     w:launcherArt.width,h:launcherArt.height,
                     cx:launcherPoint.x+launcherArt.width/2,
                     pitch:Math.max(1,Math.min(a.w,a.h*1.35)),extra:1,
-                    hit:a,plugin:plugin,
-                    launcherPaint:Qt.rect(0,0,launcherArt.width,launcherArt.height)}
+                    hit:a,plugin:plugin,launcherMorph:true,
+                    launcherPaint:launcherArt.artworkRect}
                 if (!launcherWaveCaptureReported) {
                     launcherWaveCaptureReported=true
                     report("LAUNCHER_WAVE_CAPTURE","morph artwork joins Dock Wave")
@@ -674,7 +697,7 @@ Item {
         var made=[]
         for (var j=0;j<g.items.length;++j) {
             var v=g.items[j]
-            var copy=replicaComponent.createObject(surface.host,{nativeItem:v.item, nativeTray:!!v.nativeTray, plugin:v.plugin || "widget", launcherPaint:v.launcherPaint || Qt.rect(0,0,0,0), x:v.x-left, nativeX:v.x-left, y:v.y-top, width:v.w, height:v.h})
+            var copy=replicaComponent.createObject(surface.host,{nativeItem:v.item, nativeTray:!!v.nativeTray, launcherMorph:!!v.launcherMorph, plugin:v.plugin || "widget", launcherPaint:v.launcherPaint || Qt.rect(0,0,0,0), x:v.x-left, nativeX:v.x-left, y:v.y-top, width:v.w, height:v.h})
             if (!copy) { replicas=made; stop("replica creation failed"); return }
             made.push(copy)
             replicas=made.slice() // ensure exception cleanup owns every created replica
@@ -690,7 +713,9 @@ Item {
         var token=generation, targetItem=slot.nativeItem
         slot.pending=true; slot.requestedAt=now
         // Small in-memory item image only. No desktop/window grabs, files, clipboard data or input injection.
-        var tw=Math.max(2,Math.min(1024,Math.ceil(targetItem.width*1.7))), th=Math.max(2,Math.min(256,Math.ceil(targetItem.height*1.7)))
+        var factor=slot.launcherMorph ? Math.min(3.5,wave.captureScale*1.25) : wave.captureScale
+        var tw=Math.max(2,Math.min(1024,Math.ceil(targetItem.width*factor)))
+        var th=Math.max(2,Math.min(512,Math.ceil(targetItem.height*factor)))
         var ok=targetItem.grabToImage(function(result) {
             if (token!==generation || !slot || slot.nativeItem!==targetItem) return
             slot.pending=false
@@ -817,7 +842,7 @@ Item {
         }
         if (!surface.visible || Math.abs(surface.x-extent.x)>2 || Math.abs(surface.y-extent.y)>2) {stop("overflow surface moved or hidden");return}
         var dt=Math.min(50,Math.max(1,now-lastTick)); lastTick=now
-        var easing=1-Math.exp(-dt/Math.max(12,prefs.duration(140)/3.3))
+        var easing=1-Math.exp(-dt/Math.max(12,prefs.duration(170)/3.3))
         if (active && hit && sameGroup(hit,group)) waveFocusX+=(p.x-waveFocusX)*easing
         strength+=((active?1:0)-strength)*easing
         if (!active && strength<.012) {stop("");return}
@@ -833,10 +858,14 @@ Item {
             var best=null, age=-Infinity
             for (var l=0;l<replicas.length;++l) {
                 var q=replicas[l], item=group.items[l]
-                var priority=(now-q.capturedAt)*(Math.abs(item.cx-waveFocusX)<item.pitch/2?3:1)
+                var morphMoving=item.launcherMorph && Math.abs(launcherArt.progress-(launcherArt.opened?1:0))>.003
+                var priority=(now-q.capturedAt)*(morphMoving?4.2:1)*(Math.abs(item.cx-waveFocusX)<item.pitch/2?3:1)
                 if (!q.taskCopy && !q.nativeTray && !q.pending && priority>age) {best=q;age=priority}
             }
-            if (best && age>100) { nextGrab=now+35;capture(best,now) }
+            if (best && age>100) {
+                var moving=best.launcherMorph && Math.abs(launcherArt.progress-(launcherArt.opened?1:0))>.003
+                nextGrab=now+(moving?24:35);capture(best,now)
+            }
         }
     }
     ParsMotionLauncher {
@@ -844,7 +873,7 @@ Item {
         z: 1000
         style: prefs.launcherStyle
         accent: prefs.accent
-        duration: prefs.duration(380)
+        duration: prefs.duration(440)
     }
     Timer {
         interval: 32; repeat: true; running: wave.launcherSafe; triggeredOnStart: true
@@ -938,6 +967,7 @@ Item {
             id: copy
             property Item nativeItem: null
             property bool nativeTray: false
+            property bool launcherMorph: false
             property real nativeX: 0
             property string plugin: "widget"
             property rect launcherPaint: Qt.rect(0,0,0,0)
@@ -973,10 +1003,11 @@ Item {
                 anchors.fill: parent
                 visible: !copy.taskCopy && !copy.nativeTray
                 source: copy.imageUrl
-                asynchronous:false
+                asynchronous:true
                 retainWhileLoading:true
                 fillMode: Image.PreserveAspectFit
                 smooth:true
+                mipmap:true
                 transform: Translate { y: wave.above ? -copy.launcherLift : copy.launcherLift }
             }
         }

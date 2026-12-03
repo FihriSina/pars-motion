@@ -1,8 +1,16 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.31 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.34 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
+
+## v0.1.34 — Başlatıcı çizim alanı kırpılma düzeltmesi
+
+Canvas artık QML öğesinin tam mantıksal çizim alanını kullanıyor. Önceki DPR çarpanlı canvasSize, görünür alanı çizim yüzeyinden küçük bırakıp Anadolu Ufku güneşini ve diğer simgeleri kırpıyordu. Yerel yüksek çözünürlüklü ShaderEffectSource yakalaması korunuyor. 24 tasarım ve Dock Wave V8 değişmedi. Canlı Wayland görünümü hedef sistemde doğrulanmalıdır.
+
+## v0.1.33 — Daha akıcı ve yüksek çözünürlüklü Launcher Motion
+
+Cihaz piksel oranına uyumlu vektör çizimi, yönlü easing, kare başına gereksiz Canvas yenilemesinin kaldırılması, daha net başlatıcı/widget yakalamaları ve daha yumuşak 170 ms Dock Wave tepkisi. Yerel tıklama alanları ve 24 tasarım korunur. Canlı Wayland görünümü hedef sistemde doğrulanmalıdır.
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, yerel KDE Kickoff/Kicker başlatıcısı, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Launcher Motion 24 başlatıcı dönüşümü sunar; yerel simgeyi ve tıklama alanını korur. Mevcut dock ve Panel Colorizer korunur; yeni dock veya widget gerekmez.
 

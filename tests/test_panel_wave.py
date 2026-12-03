@@ -67,7 +67,7 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('token!==generation',q)
     def test_idle_and_fallback_guards(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('if (!n || amount<=0)','Math.max(0,Math.min(1,amount))','if (!presented && now-shownAt>750)','now-s.requestedAt>700','prefs.duration(140) <= 0','panelContainment.userConfiguring','running: wave.safe','transformOrigin: wave.above?Item.Bottom:Item.Top','nextGrab=now+35','pending<3'):
+        for marker in ('if (!n || amount<=0)','Math.max(0,Math.min(1,amount))','if (!presented && now-shownAt>750)','now-s.requestedAt>700','prefs.duration(170) <= 0','panelContainment.userConfiguring','running: wave.safe','transformOrigin: wave.above?Item.Bottom:Item.Top','nextGrab=now+(moving?24:35)','pending<3'):
             self.assertIn(marker,q)
     def test_tray_has_direct_hover_and_native_mouse_fallback(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
@@ -103,9 +103,64 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('isApplicationLauncher(plugin) && launcherSafe && launcherArt.active && launcherArt.sourceItem',q)
         self.assertIn('item:launcherArt',q)
         self.assertIn('hit:a,plugin:plugin',q)
-        self.assertIn('launcherPaint:Qt.rect(0,0,launcherArt.width,launcherArt.height)',q)
+        self.assertIn('launcherPaint:launcherArt.artworkRect',q)
         self.assertIn('LAUNCHER_WAVE_CAPTURE',q)
         self.assertIn('launcherWaveCaptureReported=false',q)
+
+    def test_launcher_glyph_fits_actual_painted_icon_bounds(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        art=patches.qml('ParsMotionLauncher.qml').decode()
+        for marker in ('var painted=launcherArtworkRect(artwork,4)',
+                       'var paintX=paintedPoint.x-point.x, paintY=paintedPoint.y-point.y',
+                       'var right=Math.min(rect.w,paintX+painted.w), bottom=Math.min(rect.h,paintY+painted.h)',
+                       'launcherArt.artworkRect=nextArtworkRect',
+                       'launcherPaint:launcherArt.artworkRect',
+                       'LAUNCHER_BOUNDS', 'Math.min(rect.w,paintX+painted.w)'):
+            self.assertIn(marker,q)
+        for marker in ('property rect artworkRect: Qt.rect(0, 0, 0, 0)',
+                       'x: root.artworkRect.width > 0 ? root.artworkRect.x : 0',
+                       'width: root.artworkRect.width > 0 ? root.artworkRect.width : root.width',
+                       'Math.min(canvasSize.width, canvasSize.height) * root.glyphInset',
+                       'ctx.translate((canvasSize.width - side) / 2, (canvasSize.height - side) / 2)',
+                       'ctx.scale(side / 100, side / 100)'):
+            self.assertIn(marker,art)
+
+    def test_launcher_morph_uses_hidpi_canvas_and_directional_easing(self):
+        art=patches.qml('ParsMotionLauncher.qml').decode()
+        for marker in ('import QtQuick.Window', 'Screen.devicePixelRatio',
+                       'canvasSize: Qt.size', 'renderTarget: Canvas.Image',
+                       'onCanvasSizeChanged: requestPaint()',
+                       'textureSize: Qt.size', 'mipmap: true',
+                       'root.opened ? Easing.OutCubic : Easing.InCubic',
+                       'scale: .94 + .06 * root.progress'):
+            self.assertIn(marker,art)
+        self.assertNotIn('onProgressChanged: artwork.requestPaint()',art)
+        self.assertIn('duration: prefs.duration(440)',patches.qml('ParsMotionPanelWave.qml').decode())
+
+    def test_launcher_canvas_uses_full_logical_viewport(self):
+        art=patches.qml('ParsMotionLauncher.qml').decode()
+        self.assertIn('canvasSize: Qt.size(Math.max(1, Math.ceil(width)),',art)
+        self.assertIn('Math.max(1, Math.ceil(height)))',art)
+        self.assertNotIn('Math.ceil(width * root.renderDpr)',art)
+        self.assertNotIn('Math.ceil(height * root.renderDpr)',art)
+        self.assertIn('default canvasWindow at the item size',art)
+        # Anadolu Ufku must be painted wholly inside the same 100x100 viewBox.
+        self.assertIn('circle(ctx,50,37,19,goldColor)',art)
+        self.assertIn('path(ctx,[[8,73],[31,45],[46,62],[63,38],[92,73]]',art)
+        self.assertIn('path(ctx,[[8,79],[33,61],[48,75],[71,53],[92,79]]',art)
+
+    def test_launcher_wave_capture_is_hidpi_and_tracks_morph_frames(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        for marker in ('property real captureScale:', 'launcherMorph:true',
+                       'slot.launcherMorph ? Math.min(3.5,wave.captureScale*1.25)',
+                       'Math.ceil(targetItem.width*factor)',
+                       'Math.ceil(targetItem.height*factor)',
+                       'Math.abs(launcherArt.progress-(launcherArt.opened?1:0))>.003',
+                       'nextGrab=now+(moving?24:35)', 'mipmap:true', 'asynchronous:true'):
+            self.assertIn(marker,q)
+        self.assertIn('prefs.duration(170)',q)
+        state=patches.qml('ParsMotionState.qml').decode()
+        self.assertIn('var ease=1-Math.exp(-dt/55)',state)
 
     def test_native_container_hover_and_screen_binding(self):
         updated=patches.panel_wave_patch(PANEL_SOURCE)

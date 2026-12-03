@@ -93,7 +93,7 @@ class WaveTests(unittest.TestCase):
         self.assertIn('target: null',state)
         self.assertIn('waveContainer.rows === 1',state)
         self.assertIn('!waveRoot.vertical',state)
-        self.assertIn('duration(140) > 0',state)
+        self.assertIn('duration(170) > 0',state)
         self.assertIn('waveFallbackTask.containsMouse',state)
         self.assertIn('motionState.registerWaveRoot(nativeTask.tasksRoot)',art)
         self.assertIn('a.nativeTask.parent !== waveContainer',state)

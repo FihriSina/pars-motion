@@ -24,7 +24,7 @@ Item {
     property var panelWaveOwner: null
     readonly property Item waveContainer: waveRoot ? waveRoot.taskList : null
     readonly property bool waveSafe: hoverActive && !!waveRoot && !!waveContainer
-                                         && waveRoot.iconsOnly && !waveRoot.vertical && duration(140) > 0
+                                         && waveRoot.iconsOnly && !waveRoot.vertical && duration(170) > 0
                                          && !waveRoot.dragSource
                                          && !(waveRoot.groupDialog && waveRoot.groupDialog.visible)
                                          && (!waveRoot.plasmoid || !waveRoot.plasmoid.userConfiguring)
@@ -338,7 +338,7 @@ Item {
         if (!active && waveStrength <= .012) { cancelWave(); return }
         var dt=waveTime ? Math.min(50,Math.max(1,now-waveTime)) : 16
         waveTime=now
-        var ease=1-Math.exp(-dt/42)
+        var ease=1-Math.exp(-dt/55)
         if (pointerActive && now >= waveFocusHoldUntil) {
             if (waveStrength <= .012) waveFocus=target
             else waveFocus+=(target-waveFocus)*ease

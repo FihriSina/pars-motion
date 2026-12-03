@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.34 — Fix clipped Launcher Motion canvas viewport
+
+- Keep the Canvas logical viewport equal to its visible QML item size instead of multiplying canvasSize by the screen DPR. The previous mismatch left the default visible window at the smaller item size and clipped most of the glyph; this caused the half-visible Anadolu Ufku sun.
+- Retain DPR-aware native ShaderEffectSource capture for the original icon and Dock Wave morph frames; Qt Quick composes the logical Canvas at the display scale.
+- Add a regression test covering the full logical viewport and the complete Anadolu Ufku drawing coordinates. All 24 launcher designs, Dock Wave V8, tray transforms, fixed shadow and native click targets remain unchanged.
+- Live Plasma/Wayland appearance still requires target verification.
+
+
+## 0.1.33 — Launcher glyph bounds and clipping fix
+
+- Draw Launcher Motion artwork inside the native icon's actual painted bounds instead of the larger compact applet layout box.
+- Fit every glyph to a centred square with uniform scaling, preserving circles and preventing tall/wide applet containers from cropping the selected design.
+- Keep the full native capture and click target intact; pass the painted bounds to Dock Wave's fixed indicator bridge.
+- Preserve all 24 launcher styles, the selected style, system-tray transforms, and Dock Wave V8 behavior. Live Wayland rendering still requires target verification.
+
+## 0.1.32 - Smooth, high-DPI Launcher Motion
+
+- Render Launcher Motion glyphs on a device-pixel-ratio-aware Canvas and capture native icon artwork at higher resolution. The canvas is no longer repainted on every animation frame; scene-graph transforms animate the already-rendered vector artwork.
+- Use directional cubic easing, a restrained scale/rotation range and a slightly longer transition for a calmer KDE-native morph.
+- Increase Dock Wave pointer/strength easing and refresh launcher morph captures at a higher cadence while the menu is transitioning; decode updated widget images asynchronously with mipmaps.
+- Preserve the 24 launcher styles, native launcher click target, system-tray transforms, fixed indicator bridge and Dock Wave V8 geometry. Live Wayland rendering must still be checked on the target desktop.
+
 ## 0.1.31 — Launcher / Dock Wave integration fix
 
 - Dock Wave now captures the active Launcher Motion morph artwork rather than the hidden native compact icon, so the launcher remains in the shared magnification group.
