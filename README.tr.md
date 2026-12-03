@@ -1,14 +1,19 @@
 # Pars Motion
 
-**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.12 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli ve imleç efektleri için tek kontrol merkezi** · v0.1.13 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
 Dolphin klasörü, Konsole imleci, Soft Gear, görev simgeleri, Wi-Fi, ses, Bluetooth, pano geçmişi, saat ve isteğe bağlı Control Station animasyonlarını yönetir. Başlatıcıya ve Panel Colorizer'a dokunmaz; yeni dock veya widget eklemez.
 
-## Ayarlar simgesi tasarımları (v0.1.12)
+## v0.1.13 — Tek uygulama, ortak kaydetme
 
-Efektler > Ayarlar kartında Soft Gear (klasik), Gear, Cogwheel ve Settings arasında seçim yap. **Dene** ile önizle, **Simgeyi uygula** ile kaydet. Yeni üç stil sabit kare içinde tam merkezden döner (90°, 180°, 90°); 1250 ms açılış/kapanış, KDE animasyon hızıyla uyumlu. Boşta dönmez. Yeni stillerde simgeye özgü hover ölçeklemesi ve yukarı kaydırma uygulanmaz. Seçim `~/.config/pars-motion-gear.rc` dosyasında saklanır (XDG_CONFIG_HOME varsa orada). Kurulu önceki sürümden geçişte bir kez **Simgeleri güncelle** veya `pars-motion refresh-icons --yes` gerekir. CLI: `pars-motion gear-style gear` (veya `classic`, `cogwheel`, `settings`). Diğer efektlerin seçimi ve panel yerleşimi korunur.
+- **Efektler:** 10 panel animasyonu ve Capsule Scroll ile Fast Shake Vector. Arama, bölüm seçici, Dene ve Aç/Kapat kartları; desteklenmeyen bileşenler etkinleştirilemez.
+- **Sistem Ayarları:** Soft Gear, Gear, Cogwheel ve Settings seçenekleri. Seçince örnek oynar; **Dene** ile tekrar göster. Dört seçenek ve diğer panel efektleri **Kaydet ve uygula** ile birlikte kaydedilir. Yeni üç stilin orijinal V2 renkleri, merkezlenmiş kare çizimi ve 1250 ms dönüşü korunur.
+- **Tümünü kur ve aç:** Mevcut efektleri ve gerekiyorsa yeni çizimleri uygular; bekleyen dişli ve klasör rengini de kaydeder. Uyumlu imleç eklentilerini mevcut kurulumlarından kullanır. Yeni eklentide yeniden giriş gerekebilir; testten sonra karttan **Oturum açılışında** seçilir. Görünüm temaları kendiliğinden değiştirilmez.
+- **Bakım:** Son panel/tercih işlemi geri alınabilir. Dişli rengi ve panel seçimi aynı işlemde kaydedildiyse birlikte geri döner. Hazır bileşenlerde yalnızca tercih değişimi için yeniden başlatma veya yönetici izni gerekmez. Simgeleri güncelle kısayolu mevcut kurulum eski çizimleri içerdiğinde görünür.
+
+Seçimler XDG kullanıcı yapılandırma dizininde (`~/.config/pars-motion-live.rc`, `~/.config/pars-motion-gear.rc`, `~/.config/pars-motionrc`) saklanır. Temalar ayrı Görünüm bölümünden bilinçli olarak uygulanır. Kurulum veya güncelleme panel düzenini kendiliğinden değiştirmez.
 
 ## Panel simgeleri (v0.1.11)
 
@@ -22,7 +27,7 @@ V6/V7 katmanlı Dolphin klasörü tam boyutlu olarak geri getirildi. Dolphin aç
 
 ### Günlük kullanım
 
-Uygulamayı aç. Efektler sekmesinde imleç kartlarındaki anahtarlar anında çalışır. Panel kartlarındaki seçimler için **Paneli uygula** düğmesine bas. Bütün uyumlu efektleri birlikte kullanmak için üstteki **Tümünü kur ve aç** düğmesini seç. Ayarlar ve görünüm birbirinden ayrıdır. Yeni yerel kurulumdan sonra gerekirse oturumu kapatıp aç ve yeniden etkinleştir. Kurulu Vector eklentisi ve özel görseller güncelleme sırasında yeniden kurulmaz.
+Uygulamayı aç. Efektler sekmesinde imleç kartlarındaki anahtarlar anında çalışır. Panel kartları ve dişli tasarımı için **Kaydet ve uygula** düğmesine bas. Bütün uyumlu efektleri birlikte kullanmak için üstteki **Tümünü kur ve aç** düğmesini seç. Ayarlar ve görünüm birbirinden ayrıdır. Yeni yerel kurulumdan sonra gerekirse oturumu kapatıp aç ve yeniden etkinleştir. Kurulu Vector eklentisi ve özel görseller güncelleme sırasında yeniden kurulmaz.
 
 
 - **Capsule Scroll – Smooth Morph:** KWin 6.3.6 Wayland sistem geneli efekti, 220 ms geçiş, gri kapsül ve turkuaz yön çizgisi. Efektler bölümünde anında Aç/Kapat ve isteğe bağlı oturum açılışı kontrolü. Mevcut eklenti değiştirilmez.
@@ -44,7 +49,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 İki yöntemden birini seç:
 
-- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.12_all.deb` çalıştır.
+- **DEB:** Paket yöneticisinden dosyayı aç veya dosyanın klasöründe `sudo apt install ./pars-motion_0.1.13_all.deb` çalıştır.
 - **ZIP:** Dosyayı çıkartıp `pars-motion` klasöründe normal kullanıcı olarak `bash install.sh` çalıştır.
 
 Uygulama menüsünden **Pars Motion**'ı aç. Güncellemeden önce eski uygulamayı kapat; aynı kurulum yöntemini kullan. v0.1.4 ile hazırlanmış animasyonlar aynı QML bileşenlerini kullanır; yalnızca yeni arayüzü açman yeterlidir. Sistem dosyaları ancak açıkça uygularsan değişir.
@@ -70,7 +75,7 @@ Görünüm bölümünde kurulu seçenekler otomatik listelenir; simge teması, i
 
 Tela, Graphite GTK’nin gereksinimi olan Tela Circle ve Graphite GTK GitHub'dan yalnızca kullanıcı hesabına kurulabilir. Graphite'ın libadwaita bağlantısı kurulmadan önce mevcut GTK4 özelleştirmeleri yedeklenir. KDE Store #2132516 pencere dekorasyonunun başlığı bu derleme ortamında doğrulanamadığından uygulama verilen bağlantıyı ürün numarasıyla gösterir; Ant-Dark (#1464321) Plasma biçemi olarak doğrulanmıştır; kurulumdan sonra kurulu temalar listesine ekler. Global tema uygulaması kullanılmaz; panel ve masaüstü yerleşimi değiştirilmez.
 
-Dolphin ve Konsole, seçili temanın asıl uygulama simgelerini kullanır. Soft Gear açıkken Sistem Ayarları için merkezlenmiş gri dişli çizilir; efekt kapalıyken tema simgesi geri gelir. Simge teması dosyaları değiştirilmez. Uygulama simgesi hicolor PNG/SVG boyutlarında kaydedilir ve KDE uygulama önbelleği paket kurulumunda yenilenir.
+Dolphin animasyonu açıkken özel katmanlı klasör çizimi kullanılır; efekt kapalıyken seçili tema simgesi geri gelir. Konsole tema simgesini ve özel imleç katmanını kullanır. Sistem Ayarları açık efektte seçilen dört dişli tasarımından birini, efekt kapalıyken tema simgesini kullanır. Simge teması dosyaları değiştirilmez. Uygulama simgesi hicolor PNG/SVG boyutlarında kaydedilir ve KDE uygulama önbelleği paket kurulumunda yenilenir.
 
 ## Capsule Scroll
 
@@ -99,4 +104,4 @@ pars-motion undo
 pars-motion restore
 ```
 
-**Test ve sınırlar:** 79 otomatik test başarılı, altı grafik arayüz testi PyQt6 eksikliği nedeniyle atlandı. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).
+**Test ve sınırlar:** Güncel test sonuçları docs/TESTING.md ve sürüm test günlüğündedir. Grafik arayüz testleri PyQt6 eksikliği nedeniyle atlanabilir. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).

@@ -223,13 +223,15 @@ class Engine:
         plan.notes.append('Prepared components: '+', '.join(sorted(prepared)))
         plan.notes.append('Enabled animations: '+(', '.join(sorted(selected)) or '(none)'))
         return plan
-    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False,palette=None):
+    def apply_live(self,selected,*,google=True,migrate=False,pin=False,arrange_tray=False,palette=None,gear_style=None):
         self.check_session()
         with self.lock():
             plan=self.live_plan(selected,google=google,migrate=migrate)
-            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate,palette=palette)
+            return self.commit(plan,pin=pin and 'settings' in selected,arrange_tray=arrange_tray,migrate=migrate,palette=palette,gear_style=gear_style)
     def apply_palette(self,value):
-        # Palette changes are user-only transactions, not QML installations.
+        return self.apply_preferences(palette=value)
+    def apply_preferences(self,*,palette=None,gear_style=None):
+        # Preference-only changes never install QML or restart Plasma.
         self.check_session()
         with self.lock():
             if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')
@@ -239,7 +241,7 @@ class Engine:
                 if sha(before[key])!=rec['installed_sha']:raise MotionError('A managed file changed outside Pars Motion: '+key)
                 bases[key]=self.base_bytes(key,rec)
             plan=Plan(set(data['features']),before.copy(),before,bases,data.get('google',False),active=set(data['active']) if 'active' in data else None,live_google=data.get('live_google',False),preserve_runtime=True)
-            return self.commit(plan,pin=False,arrange_tray=False,migrate=False,palette=value)
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False,palette=palette,gear_style=gear_style)
     def normalize_tray(self):
         self.check_session()
         with self.lock():
@@ -302,13 +304,25 @@ class Engine:
             if match and match[1] in patches.GEAR_STYLES:return match[1]
         except (OSError,UnicodeError):pass
         return 'classic'
+    def gear_preference(self):
+        """Strict transaction read, distinguishing no preference from classic."""
+        if self.gear_config.is_symlink():raise MotionError('Symlinked gear preference is unsupported.')
+        if not self.gear_config.exists():return None
+        try:match=re.fullmatch(r'\[Settings\]\s+Style=([a-z]+)\s*',self.gear_config.read_text(encoding='utf-8'))
+        except (OSError,UnicodeError) as e:raise MotionError('Unreadable gear preference.') from e
+        if not match or match[1] not in patches.GEAR_STYLES:raise MotionError('Invalid gear preference.')
+        return match[1]
+    def write_gear_preference(self,value):
+        if value is not None and value not in patches.GEAR_STYLES:raise MotionError('Unknown gear style.')
+        if self.gear_config.is_symlink():raise MotionError('Symlinked gear preference is unsupported.')
+        if value is None:self.gear_config.unlink(missing_ok=True)
+        else:atomic(self.gear_config,('[Settings]\nStyle='+value+'\n').encode('utf-8'))
+        if self.gear_preference()!=value:raise MotionError('Gear preference write verification failed.')
     def set_gear_style(self,value):
         if value not in patches.GEAR_STYLES:raise MotionError('Unknown gear style.')
         if os.geteuid()==0:raise MotionError('Run as the desktop user, not root.')
         with self.lock():
-            if self.gear_config.is_symlink():raise MotionError('Symlinked gear preference is unsupported.')
-            atomic(self.gear_config,('[Settings]\nStyle='+value+'\n').encode('utf-8'))
-            if self.gear_style()!=value:raise MotionError('Gear preference write verification failed.')
+            self.write_gear_preference(value)
     def palette(self):
         try:
             if shutil.which('kreadconfig6'):
@@ -389,10 +403,13 @@ class Engine:
         with self.lock():
             plan=self.plan(set(),google=False)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
-    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False,palette=None):
+    def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False,palette=None,gear_style=None):
         if palette is not None and palette not in patches.PALETTES:raise MotionError('Unknown palette.')
         palette_before=self.palette() if palette is not None else None
         palette_changed=palette is not None and palette_before!=palette
+        if gear_style is not None and gear_style not in patches.GEAR_STYLES:raise MotionError('Unknown gear style.')
+        gear_before=self.gear_preference() if gear_style is not None else None
+        gear_changed=gear_style is not None and gear_style!=(gear_before or 'classic')
         changes=plan.changed
         old_runtime=self.runtime_value()
         new_runtime=old_runtime if plan.preserve_runtime else None if plan.active is None else ','.join(sorted(plan.active|({'clockfont'} if plan.live_google else set()))) or 'none'
@@ -400,7 +417,7 @@ class Engine:
         if panel_edit:
             old_panel,new_panel,_=self.panel_plan(migrate,pin=pin,arrange_tray=arrange_tray,normal_size=normal_size)
             panel_edit=old_panel!=new_panel
-        if not changes and not panel_edit and old_runtime==new_runtime and not palette_changed:return 'No changes needed.'
+        if not changes and not panel_edit and old_runtime==new_runtime and not palette_changed and not gear_changed:return 'No changes needed.'
         restart=bool(changes or panel_edit)
         if changes:self.auth(changes)
         tx=self.state/'transactions'/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]);tx.mkdir(parents=True,mode=0o700)
@@ -408,6 +425,7 @@ class Engine:
         if old_manifest is not None:atomic(tx/'manifest.before.json',old_manifest)
         journal={'schema':1,'transaction':tx.name,'files':{},'panel':False,'manifest_existed':old_manifest is not None,'runtime_before':old_runtime,'runtime_after':new_runtime}
         if palette_changed:journal.update(palette_before=palette_before,palette_after=palette)
+        if gear_changed:journal.update(gear_before=gear_before,gear_after=gear_style)
         for key,after in changes.items():
             before=plan.before[key]
             if before is not None:atomic(tx/'before'/key,before)
@@ -439,6 +457,9 @@ class Engine:
                 if self.palette()!=palette_before:raise MotionError('Folder palette changed outside the transaction.')
                 self.set_palette(palette)
                 if self.palette()!=palette:raise MotionError('Palette write verification failed.')
+            if gear_changed:
+                if self.gear_preference()!=gear_before:raise MotionError('Gear preference changed outside the transaction.')
+                self.write_gear_preference(gear_style)
             if restart:
                 self.service('start');stopped=False
                 time.sleep(3)
@@ -495,6 +516,8 @@ class Engine:
             raise MotionError('Live settings changed outside the saved transaction.')
         if 'palette_before' in data and self.palette() not in (data['palette_before'],data['palette_after']):
             raise MotionError('Folder palette changed outside the saved transaction.')
+        if 'gear_before' in data and self.gear_preference() not in (data['gear_before'],data['gear_after']):
+            raise MotionError('Gear preference changed outside the saved transaction.')
         if data.get('panel') and not allow_panel:
             raise MotionError('Interrupted operation included panel layout. Run recover --restore-panel to explicitly restore the backed-up layout.')
         restart=bool(files or data.get('panel') or already_stopped)
@@ -508,6 +531,8 @@ class Engine:
             if 'palette_before' in data and self.palette()!=data['palette_before']:
                 self.set_palette(data['palette_before'])
                 if self.palette()!=data['palette_before']:raise MotionError('Palette recovery verification failed.')
+            if 'gear_before' in data and self.gear_preference()!=data['gear_before']:
+                self.write_gear_preference(data['gear_before'])
             if data.get('manifest_existed'):atomic(self.manifest,(tx/'manifest.before.json').read_bytes())
             else:self.manifest.unlink(missing_ok=True)
         finally:
@@ -530,6 +555,7 @@ class Engine:
             tx=self.state/'transactions'/name
             data=json.loads((tx/'transaction.json').read_text())
             if 'palette_after' in data and self.palette()!=data['palette_after']:raise MotionError('Folder palette changed after the last transaction.')
+            if 'gear_after' in data and self.gear_preference()!=data['gear_after']:raise MotionError('Gear preference changed after the last transaction.')
             if data.get('panel') and not restore_panel:raise MotionError('This transaction changed the panel layout. Use undo --restore-panel only if you want to restore the full pre-transaction layout.')
             for key,rec in data['files'].items():
                 if sha(self.read_target(key))!=rec['after']:raise MotionError('File changed after the last transaction: '+key)

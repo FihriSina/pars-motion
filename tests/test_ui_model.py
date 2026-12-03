@@ -38,6 +38,17 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(ui_model.feature_status('folder',self.info,{'folder'}),'legacy_selected')
         self.assertEqual(ui_model.feature_status('settings',self.info,set()),'legacy')
         self.assertEqual(ui_model.feature_status('wifi',self.info,{'wifi'}),'selected')
+    def test_gear_only_is_a_pending_preference(self):
+        self.info.update(managed=True,features=['settings'],prepared=['settings'],live=True,gear_style='classic',palette='auto')
+        draft=ui_model.draft_state(self.info,{'settings'},'auto',False,gear_style='gear')
+        self.assertTrue(draft['dirty']);self.assertEqual(draft['count'],1);self.assertTrue(draft['gear_changed']);self.assertTrue(draft['preferences_only']);self.assertFalse(draft['palette_only'])
+        self.info['icon_update_available']=True
+        draft=ui_model.draft_state(self.info,{'settings'},'auto',False,gear_style='gear')
+        self.assertFalse(draft['preferences_only'])
+    def test_combined_palette_and_gear(self):
+        self.info.update(managed=True,features=[],prepared=[],live=True,gear_style='classic',palette='auto')
+        draft=ui_model.draft_state(self.info,set(),'nord',False,gear_style='settings')
+        self.assertEqual(draft['count'],2);self.assertTrue(draft['preferences_only'])
     def test_missing_component_not_selected(self):
         self.info['available']['control']=False
         self.assertNotIn('control',ui_model.initial_selection(self.info))

@@ -1,6 +1,6 @@
 # Pars Motion
 
-**One control centre for KDE panel and pointer effects** · v0.1.12 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel and pointer effects** · v0.1.13 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -8,9 +8,9 @@
 
 Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. It preserves your existing dock, launcher and Panel Colorizer. No additional widgets or dock are required.
 
-## Settings icon styles (v0.1.12)
+## v0.1.13 — Unified controls
 
-Choose Soft Gear (classic), Gear, Cogwheel or Settings in Effects > Settings. Try the preview, then Apply icon. The three new styles rotate around the fixed square centre (90°, 180°, 90°), with 1250 ms state transitions respecting KDE animation speed, no idle spinning and no icon-specific hover scaling/lift. The style is stored in the XDG configuration directory (`pars-motion-gear.rc`). After upgrading existing panel artwork, use Update icons or `pars-motion refresh-icons --yes` once. CLI: `pars-motion gear-style gear` (also `classic`, `cogwheel`, `settings`). Other selections and panel layout remain unchanged.
+All ten panel effects and both cursor effects remain available. The Settings card offers Soft Gear, Gear, Cogwheel and Settings with the approved V2 colours and fixed-centre animation. Selecting a design previews it; **Save & apply** saves the design and panel choices together, with transactional undo. Install & enable all updates older artwork even if all effects are already selected and saves the pending gear and folder palette. Cursor startup remains an explicit per-card opt-in after testing. Theme changes are separate and are never applied implicitly. Search and category navigation share a compact row, and optional update and diagnostic actions remain available.
 
 ## Panel icon update (v0.1.11)
 
@@ -41,7 +41,7 @@ sudo apt install python3-pyqt6 sudo fontconfig
 
 Choose one installation method:
 
-- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.12_all.deb` from its directory.
+- **Debian package:** open the `.deb` in your package manager, or run `sudo apt install ./pars-motion_0.1.13_all.deb` from its directory.
 - **Source ZIP:** extract, open a terminal inside `pars-motion`, and run `bash install.sh` as your normal user. The manager is installed in your user account.
 
 Open **Pars Motion** from the application menu. The manager does not patch Plasma until you explicitly apply changes. Update using the same installation method as before; keep your backups. Close the older app before updating. An existing v0.1.4 prepared installation uses the same QML components; simply open the new UI.
@@ -56,7 +56,7 @@ Open **Pars Motion** from the application menu. The manager does not patch Plasm
 
 The **Appearance** page discovers installed options and lets you choose each layer independently:
 
-- **Icon theme:** Tela (KDE Store #1279924). Dolphin and Konsole retain their selected-theme icons. System Settings uses a centered grey gear when Soft Gear is enabled; the theme icon is retained as fallback. No icon-theme files are modified.
+- **Icon theme:** Tela (KDE Store #1279924). Dolphin uses the layered folder when its effect is enabled; Konsole uses the theme icon with a cursor overlay. System Settings uses the selected one of four gear designs when enabled. Disabled effects fall back to the theme icons. No icon-theme files are modified.
 - **Cursor theme:** Material Cursors (KDE Store #1346778). Capsule Scroll – Smooth Morph is now a native system-wide KWin 6.3.6 Wayland effect, controlled from Effects → Mouse & cursor. Existing installations are detected and reused. No cursor theme files are changed.
 - **Window decoration:** the supplied KDE Store item #2132516. Its title could not be independently verified in the build environment, so the app preserves the exact link and lists installed Aurorae decorations after refresh.
 - **Plasma style:** Ant-Dark (KDE Store #1464321).
@@ -106,6 +106,6 @@ For a transaction with panel layout changes, `undo --restore-panel` or `recover 
 
 This is an **alpha** release, not a universal Plasma theme. System QML patches may affect other user accounts. Authorization is requested only for actual privileged file operations; passwords are never stored. The desktop session must provide the Plasma user systemd service and KDE configuration commands. Wi-Fi needs NetworkManager/nmcli. Control Station is optional and must already be installed. Google Sans is not bundled. Exact tray order and every live animation still need real-session testing.
 
-**Validation for v0.1.12:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
+**Validation for v0.1.13:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.

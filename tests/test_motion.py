@@ -424,6 +424,34 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.e.panel.read_text(),original.replace('scaleIconsToFit=true','scaleIconsToFit=false'))
         self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.status()['features'],features)
         self.e.undo(restore_panel=True);self.assertEqual(self.e.panel.read_text(),original)
+    def test_gear_preferences_only_are_undoable_without_restart(self):
+        self.e.apply_live({'settings','folder'})
+        panel=self.e.panel.read_bytes(); runtime=self.e.runtime_value(); before=self.e.manifest.read_bytes()
+        self.assertFalse(self.e.gear_config.exists())
+        with patch.object(self.e,'auth') as auth,patch.object(self.e,'service') as service:
+            self.e.apply_preferences(gear_style='cogwheel')
+            self.assertEqual(self.e.gear_style(),'cogwheel');self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.panel.read_bytes(),panel)
+            self.e.undo();self.assertFalse(self.e.gear_config.exists());self.assertEqual(self.e.manifest.read_bytes(),before)
+            service.assert_not_called();auth.assert_called_once_with({})
+    def test_gear_with_effect_toggle_and_palette_undoes_together(self):
+        self.e.apply_live({'folder'});self.e.set_gear_style('gear');value=['auto']
+        with patch.object(self.e,'palette',side_effect=lambda:value[0]),patch.object(self.e,'set_palette',side_effect=lambda v:value.__setitem__(0,v)),patch.object(self.e,'service') as service:
+            self.e.apply_live({'folder','settings'},palette='nord',gear_style='settings')
+            self.assertEqual(self.e.gear_style(),'settings');self.assertEqual(value[0],'nord');self.assertEqual(set(self.e.status()['features']),{'settings','folder'})
+            self.e.undo();self.assertEqual(self.e.gear_style(),'gear');self.assertEqual(value[0],'auto');self.assertEqual(self.e.status()['features'],['folder']);service.assert_not_called()
+    def test_gear_transaction_refuses_drift_on_undo(self):
+        self.e.apply_live({'settings'});self.e.apply_preferences(gear_style='gear');self.e.set_gear_style('settings')
+        with self.assertRaisesRegex(MotionError,'Gear preference changed'):self.e.undo()
+        self.assertEqual(self.e.gear_style(),'settings');self.assertFalse(self.e.pending.exists())
+    def test_gear_write_failure_recovers_preference_and_runtime(self):
+        self.e.apply_live({'folder'});self.e.set_gear_style('gear');before=self.e.manifest.read_bytes();runtime=self.e.runtime_value()
+        original=self.e.write_gear_preference
+        def fail_once(v):
+            original(v)
+            if v=='cogwheel':raise MotionError('Injected preference failure')
+        with patch.object(self.e,'write_gear_preference',side_effect=fail_once):
+            with self.assertRaisesRegex(MotionError,'Injected preference failure'):self.e.apply_live({'folder','settings'},gear_style='cogwheel')
+        self.assertEqual(self.e.gear_style(),'gear');self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(self.e.manifest.read_bytes(),before);self.assertFalse(self.e.pending.exists())
     def test_palette_transactions_are_user_only_and_undoable(self):
         self.e.apply_live({'folder'})
         value=['auto']

@@ -71,11 +71,15 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(preview.gear_style,style)
             if style!='classic':self.assertFalse(preview.gear_pixmap.isNull())
             preview.play();self.app.processEvents();self.assertFalse(preview.grab().isNull())
-        with patch.object(self.w.engine,'set_gear_style',create=True) as save:
-            self.w.gearApply.click();save.assert_called_once_with('settings')
-        self.assertFalse(self.w.gearApply.isEnabled())
-        self.assertFalse(self.w.draft()['dirty'])
+        self.assertTrue(self.w.draft()['gear_changed']);self.assertTrue(self.w.applyButton.isEnabled());self.assertTrue(self.w.discardButton.isEnabled())
+        with patch.object(self.w,'launch') as launch:
+            self.w.applyButton.click();launch.assert_called_once_with(['preferences','--gear-style','settings'])
+        self.w.discard();self.assertEqual(self.w.gearBox.currentData(),'classic');self.assertFalse(self.w.draft()['dirty'])
 
+    def test_bulk_preserves_staged_artwork(self):
+        self.w.gearBox.setCurrentIndex(self.w.gearBox.findData('cogwheel')); self.w.paletteBox.setCurrentIndex(self.w.paletteBox.findData('teal'))
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.selectAll.click();launch.assert_called_once_with(['all-effects','on','--yes','--gear-style','cogwheel','--palette','teal'])
     def test_language_switch_preserves_pending_changes(self):
         self.w.checks['wifi'].setChecked(True);self.w.paletteBox.setCurrentIndex(self.w.paletteBox.findData('teal'));self.w.tabs.setCurrentIndex(1)
         for lang in i18n.LANGUAGES:

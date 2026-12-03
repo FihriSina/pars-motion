@@ -100,3 +100,10 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - Pure Python and simulated managed-file tests: 112 discovered, 102 passed, 10 optional GUI tests skipped (PyQt6 absent). Added persistent style reload, invalid/symlinked preference protection, and managed refresh coverage.
 - Browser Canvas comparison: the three new QML drawing functions were evaluated as JavaScript using Chromium Canvas, compared with the bundled V2 preview art and checked at six angles per design. No clipping, centre drift or meaningful filled-area change was found. This is not a Qt/QML runtime test.
 - Live KDE Plasma 6.3.6 Wayland rendering and the PyQt6 settings selector require validation on the target desktop.
+
+## 0.1.13 unified workflow
+
+- 121 tests discovered: 110 passed, 11 optional PyQt6 smoke tests skipped (runtime absent). New tests cover saving and undoing a gear preference, combined gear/palette/effect transactions, drift refusal, preference failure recovery, pending UI state, and bulk artwork refresh.
+- QML, gear artwork, Capsule Scroll and Fast Shake native source are unchanged from 0.1.12; verified by directory comparison.
+- [ ] Real desktop: check the compact gallery at minimum and wide sizes in all five languages, select each gear and preview, save multiple changes together, and reopen the app after login. Check actual rendered panel animations and graphical authorization.
+- [ ] Verify bulk enable after upgrading from older artwork, and per-card cursor startup opt-ins after testing.

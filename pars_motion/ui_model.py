@@ -5,7 +5,7 @@ from . import patches
 FEATURES = {
     'folder': ('Dolphin', 'Dolphin', 'The folder opens and a document rises when Dolphin starts; both reverse when its last window closes.', 'Dolphin açılınca klasör kapağı açılır ve belge yükselir. Son pencere kapanınca eski haline döner.'),
     'terminal': ('Konsole', 'Konsole', 'An accent-colored cursor slides into the terminal icon when Konsole opens.', 'Terminal açıldığında simgedeki imleç kayarak belirir; kapanınca kaybolur.'),
-    'settings': ('System Settings', 'Sistem Ayarları', 'Soft Gear: a metallic gear rotates and takes the system accent while the application is open.', 'Soft Gear: uygulama açılınca metalik dişli döner ve sistemin vurgu rengini alır.'),
+    'settings': ('System Settings', 'Sistem Ayarları', 'Choose one of four centered gear designs that rotate when Settings opens or closes.', 'Ayarlar açılıp kapanırken dönen dört merkezlenmiş dişli tasarımından birini seç.'),
     'hover': ('Task icon motion', 'Uygulama simgesi hareketi', 'Existing task icons lift and enlarge slightly on hover, and shrink on press.', 'Görev yöneticisindeki simgeler fareyle üzerine gelince hafifçe büyür, tıklanınca küçülür.'),
     'control': ('Control Station', 'Control Station', 'The switches slide when the existing optional Control Station widget opens or closes.', 'Mevcut Control Station aracı açılıp kapanırken kontrol anahtarları kayar. Araç ayrıca kurulu olmalıdır.'),
     'wifi': ('Wi-Fi signal', 'Wi-Fi sinyali', 'Four signal levels follow the active wireless connection. Other network states retain the original icon.', 'Dört sinyal kademesi gerçek kablosuz bağlantıyı takip eder. Diğer ağ durumlarında özgün simge korunur.'),
@@ -55,7 +55,7 @@ def changes(info, selected):
     return set(selected)-installed, installed-set(selected), set(selected)&installed
 
 
-def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False):
+def draft_state(info, selected, palette, google, *, pin=False, arrange=False, migrate=False, gear_style=None):
     """Describe pending user choices independently of Qt. A staged toggle isn't active.
 
     Setup still has to be explicitly confirmed; maintenance requests are never
@@ -68,13 +68,15 @@ def draft_state(info, selected, palette, google, *, pin=False, arrange=False, mi
     selected &= available
     google=bool(google and 'clock' in selected and info.get('google_available'))
     palette_changed=palette!=info.get('palette','auto')
+    gear_changed=gear_style is not None and gear_style!=info.get('gear_style','classic')
     font_changed=google!=bool(info.get('google'))
     layout=bool((pin and 'settings' in selected) or arrange)
     migration=bool(migrate and info.get('legacy') and selected)
     setup=bool(selected and (not info.get('live') or not selected<=prepared))
     feature_changes=len(selected ^ active)
-    count=feature_changes+int(palette_changed)+int(font_changed)+int(layout)+int(migration)
+    count=feature_changes+int(palette_changed)+int(gear_changed)+int(font_changed)+int(layout)+int(migration)
+    preferences_only=bool((palette_changed or gear_changed) and not (feature_changes or font_changed or layout or migration or setup or (gear_changed and info.get('icon_update_available'))))
     return {'selected':selected, 'setup':setup, 'count':count,
-            'dirty':bool(count or setup), 'palette_changed':palette_changed,
+            'dirty':bool(count or setup), 'palette_changed':palette_changed, 'gear_changed':gear_changed,
             'font_changed':font_changed, 'layout':layout, 'migration':migration,
-            'palette_only':bool(palette_changed and not (feature_changes or font_changed or layout or migration or setup))}
+            'preferences_only':preferences_only, 'palette_only':preferences_only and not gear_changed}

@@ -40,6 +40,16 @@ class BulkTests(unittest.TestCase):
     def test_failure_reported_and_other_effect_continues(self):
         self.cap.reject=True;self.shake.st=CapsuleState(True,True,False,False,True)
         self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake]),['capsulescroll: Refused']);self.assertTrue(self.shake.st.loaded)
+    def test_update_already_active_icons_and_selected_gear(self):
+        self.engine.info['features']=['folder','wifi','clock'];self.engine.info['icon_update_available']=True
+        self.assertEqual(all_effects(self.engine,True,controllers=[]),[])
+        self.assertEqual(len(self.engine.calls),1)
+        self.engine.info['icon_update_available']=False
+        self.assertEqual(all_effects(self.engine,True,controllers=[],gear_style='cogwheel',palette='teal'),[])
+        self.assertEqual(self.engine.calls[-1][1],{'google':True,'migrate':False,'gear_style':'cogwheel','palette':'teal'})
+    def test_bulk_off_does_not_write_pending_artwork(self):
+        self.assertEqual(all_effects(self.engine,False,controllers=[],gear_style='gear',palette='teal'),[])
+        self.assertEqual(self.engine.calls[0][1],{'google':True,'migrate':False})
     def test_no_mutation_on_unsupported_or_drift(self):
         self.engine.info['drift']=['changed']
         with self.assertRaises(MotionError):all_effects(self.engine,True,controllers=[self.cap,self.shake])

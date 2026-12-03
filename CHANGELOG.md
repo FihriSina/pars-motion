@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.13 — Unified effect and artwork workflow
+
+- Preserve all existing panel, cursor and appearance modules, including all four Settings artwork styles.
+- One staged Save & apply workflow for panel choices, palette and gear. Gear settings participate in verified transactions, rollback and undo; preference-only saves never restart Plasma.
+- Bulk enable updates older managed artwork and saves pending artwork choices even if the active effects are unchanged. Bulk disable leaves saved artwork preferences alone.
+- Compact navigation and search, clearer card titles, automatic gear preview on selection and less redundant text. Existing native binaries, themes, panel layout and startup choices are preserved.
+
 ## 0.1.12 — Selectable centred Settings gears
 
 - Add three fixed-size, pure-rotation V2 preview designs alongside classic Soft Gear.

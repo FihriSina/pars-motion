@@ -39,6 +39,7 @@ def parser():
         if name=='apply':
             a.add_argument('--yes',action='store_true')
             a.add_argument('--palette',choices=list(patches.PALETTES),help='Save the folder palette in the same reversible transaction (requires --live)')
+            a.add_argument('--gear-style',choices=patches.GEAR_STYLES,help='Save Settings artwork in the same transaction (requires --live)')
     for name in ('restore','recover','undo'):
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
@@ -46,13 +47,14 @@ def parser():
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
     gear=sub.add_parser('gear-style',help='Read or save the Settings icon style');gear.add_argument('value',nargs='?',choices=patches.GEAR_STYLES)
+    prefs=sub.add_parser('preferences',help='Save artwork preferences together, with undo');prefs.add_argument('--gear-style',choices=patches.GEAR_STYLES);prefs.add_argument('--palette',choices=list(patches.PALETTES))
     assets=sub.add_parser('install-assets',help='Install recommended user-scoped icon and GTK themes');assets.add_argument('--yes',action='store_true');assets.add_argument('--no-tela',action='store_true');assets.add_argument('--no-graphite',action='store_true')
     capsule=sub.add_parser('capsule',help='Control the native Capsule Scroll effect'); capsule.add_argument('action',choices=['status','on','off','startup-on','startup-off'])
     cap_install=sub.add_parser('install-capsule',help='Compile and install Capsule Scroll without activating it'); cap_install.add_argument('--yes',action='store_true')
     shake=sub.add_parser('shake',help='Control Fast Shake Vector'); shake.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings'])
     shake_install=sub.add_parser('install-shake',help='Compile the Vector effect and optional private SVG assets'); shake_install.add_argument('--yes',action='store_true')
     vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
-    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true')
+    allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES))
     return p
 
 def show_plan(engine,args):
@@ -79,7 +81,7 @@ def main(argv=None):
     try:
         if args.command=='all-effects':
             if not confirm(args,'Apply all compatible Pars Motion effects? Missing native effects may be compiled; panel changes may require authentication.'):return 0
-            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy)
+            problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette)
             if problems:
                 print('Some operations could not be completed:\n'+'\n'.join(problems),file=sys.stderr)
                 return 1
@@ -112,6 +114,9 @@ def main(argv=None):
         elif args.command=='gear-style':
             if args.value:engine.set_gear_style(args.value)
             print('Settings icon style:',engine.gear_style())
+        elif args.command=='preferences':
+            if args.gear_style is None and args.palette is None:raise MotionError('Select at least one preference.')
+            print('Completed:',engine.apply_preferences(palette=args.palette,gear_style=args.gear_style))
         elif args.command=='palette':
             if args.value:
                 if args.transaction:engine.apply_palette(args.value)
@@ -125,9 +130,9 @@ def main(argv=None):
         elif args.command=='apply':
             show_plan(engine,args)
             if not confirm(args,'Apply these system QML changes and restart Plasma?'):return 0
-            if args.palette is not None and not args.live:raise MotionError('--palette requires --live.')
+            if (args.palette is not None or args.gear_style is not None) and not args.live:raise MotionError('Artwork preferences require --live.')
             apply=engine.apply_live if args.live else engine.apply
-            extra={'palette':args.palette} if args.live else {}
+            extra={'palette':args.palette,'gear_style':args.gear_style} if args.live else {}
             print('Completed:',apply(args.features,google=not args.no_google,migrate=args.migrate_legacy,pin=args.pin_settings,arrange_tray=args.arrange_tray,**extra))
         elif args.command=='refresh-icons':
             if not confirm(args,'Update installed Dolphin, settings, Konsole and clipboard artwork and restart the Plasma panel?'):return 0
