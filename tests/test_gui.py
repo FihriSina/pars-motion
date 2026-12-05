@@ -193,6 +193,50 @@ class GuiTests(unittest.TestCase):
         preview=self.w.nativeCards['wind']['preview'];preview.play();preview.animation.setCurrentTime(260);self.assertFalse(preview.grab().isNull())
         preview.animation.setCurrentTime(preview.animation.duration());self.assertEqual(preview.phase,1.)
 
+    def test_wind_position_dialog_cancel_save_reset_and_scopes(self):
+        from PyQt6.QtWidgets import QRadioButton,QComboBox
+        from PyQt6.QtCore import Qt
+        from pars_motion.wind_shift import DEFAULTS
+        from pars_motion.preview import MotionPreview
+        self.w.resize(760,600);self.app.processEvents()
+        seen=[]
+        def interact(save):
+            dialog=self.w.findChild(QDialog,'windSettingsDialog')
+            try:
+                buttons=dialog.findChildren(QRadioButton)
+                self.assertEqual(len(buttons),9)
+                self.assertTrue(dialog.findChild(QRadioButton,'windPosition8').isChecked())
+                for pos in range(1,10):
+                    button=dialog.findChild(QRadioButton,'windPosition'+str(pos));self.assertTrue(button.accessibleName());button.click()
+                    preview=dialog.findChild(MotionPreview,'windLivePreview');self.assertEqual(preview.wind_settings['position'],pos)
+                    monitor,area=preview.wind_preview_area();self.assertTrue(monitor.contains(area))
+                dialog.findChild(QComboBox,'windSize').setCurrentIndex(0)
+                preview=dialog.findChild(MotionPreview,'windLivePreview');preview.play_wind(-1);preview.animation.setCurrentTime(280);self.assertFalse(preview.grab().isNull());self.assertEqual(preview.wind_direction,-1)
+                preview.play_wind(1);self.assertEqual(preview.wind_direction,1)
+                if save:dialog.accept()
+                else:dialog.reject()
+                seen.append(True)
+            except BaseException as exc:
+                seen.append(exc)
+                if dialog:dialog.reject()
+        QTimer.singleShot(0,lambda:interact(False));self.w.wind_settings();self.assertEqual(seen,[True]);self.assertEqual(self.w.wind.settings(),DEFAULTS)
+        self.app.processEvents();seen.clear();QTimer.singleShot(0,lambda:interact(True));self.w.wind_settings();self.assertEqual(seen,[True]);self.assertEqual(self.w.wind.settings()['position'],9);self.assertEqual(self.w.wind.settings()['size'],'small')
+        self.app.processEvents()
+        def reset():
+            dialog=self.w.findChild(QDialog,'windSettingsDialog')
+            try:
+                button=next(b for b in dialog.findChildren(QPushButton) if b.text()==self.w.t('wind_reset'));button.click();dialog.accept()
+            except BaseException as exc:
+                seen.append(exc)
+                if dialog:dialog.reject()
+        QTimer.singleShot(0,reset);self.w.wind_settings();self.assertEqual(seen,[True]);self.assertEqual(self.w.wind.settings(),DEFAULTS)
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.bulk(True,'desktop');launch.assert_called_once_with(['all-effects','on','--yes','--scope','desktop'],preserve_draft=True)
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.bulk(True,'panel');launch.assert_called_once_with(['all-effects','on','--yes','--scope','panel'])
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.apply_recommended();launch.assert_called_once_with(['recommended-effects','--yes'],preserve_draft=True)
+
     def test_wave_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.waveStyleBox.currentData(),'follow')
         self.w.waveStyleBox.setCurrentIndex(self.w.waveStyleBox.findData('fixed'))

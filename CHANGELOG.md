@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.50 — Wind Shift position and scoped effects (validation candidate)
+
+- Nine logical screen zones; bottom middle (8) by default. Medium 300 x 145 and small 210 x 100 logical pixels, both capped at 84% of the selected cell.
+- Legacy Wind Shift settings retain style, tint and intensity. Interactive position selector, finite two-direction preview, size and scoped reset.
+- Explicit bulk activation includes Wind Shift; panel-only and desktop-only scopes, separate recommended design defaults preserving colors. Individual result reporting; panel and native rollback remain independent.
+- Wind Shift native capability marker, verified backup, atomic replacement and compositor-session gate; old libraries require an explicit update and a new login.
+- Full KDE/Wayland validation remains required.
+
 ## 0.1.49 — Scroll-preserved live cursor
 
 - Fast Shake keeps its actual enlarged cursor scale on nonzero scroll events in either direction, including events during the shrink or grow transition. Renew the hold with the configured duration (minimum 550 ms while scrolling); the existing live cursor shape and hotspot remain in use.

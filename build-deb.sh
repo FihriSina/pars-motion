@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-VERSION=0.1.49
+VERSION=0.1.50
 OUT=${1:-"$DIR/dist"}
 MAINTAINER=${PARS_MAINTAINER:-'Pars Motion contributors <maintainer@example.invalid>'}
 if [ -z "${PARS_MAINTAINER:-}" ]; then
@@ -24,6 +24,10 @@ cp "$DIR/LICENSE" "$ROOT/usr/share/doc/pars-motion/copyright"
 cp "$DIR/NOTICE.md" "$DIR/README.md" "$DIR/README.tr.md" "$ROOT/usr/share/doc/pars-motion/"
 cp "$DIR/CHANGELOG.md" "$ROOT/usr/share/doc/pars-motion/"
 cp -a "$DIR/docs" "$ROOT/usr/share/doc/pars-motion/"
+if [ -d "$DIR/wallpapers" ]; then
+    mkdir -p "$ROOT/usr/share/pars-motion"
+    cp -a "$DIR/wallpapers" "$ROOT/usr/share/pars-motion/"
+fi
 cat > "$ROOT/usr/bin/pars-motion" <<'WRAPPER'
 #!/bin/sh
 exec /usr/bin/python3 /usr/lib/pars-motion/launch.py "$@"

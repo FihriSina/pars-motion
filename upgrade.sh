@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.49 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.50 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
@@ -38,8 +38,8 @@ if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.
     esac
 fi
 
-# The user separately installs and enables the native Wind Shift plugin.
-printf '\nKonsole: Efektler > Uygulama simgeleri. Konsole acik olmalidir.\nWind Shift: Efektler > Masaustu Efektleri > Pars Wind Shift > Kur.\n'
+# The user explicitly installs or updates the native Wind Shift plugin.
+printf '\nKonsole: Efektler > Uygulama simgeleri. Konsole acik olmalidir.\nWind Shift: Efektler > Masaustu Efektleri > Pars Wind Shift > Kur / Native guncelleme gerekli.\n'
 
 printf "
-Cursor Scroll fix (native libraries): run bash upgrade-cursor-scroll.sh separately, then log out and back in.\n"
+Cursor Scroll fix (native libraries): if needed, run bash upgrade-cursor-scroll.sh separately, then log out and back in.\n"

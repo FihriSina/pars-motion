@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QComboBox, QVBoxLayout, QHBoxLayout, QGridLayout,
     QScrollArea, QSlider, QMessageBox, QPlainTextEdit, QDialog,
     QDialogButtonBox, QTabWidget, QLineEdit, QProgressBar, QSizePolicy, QFileDialog,
-    QFormLayout, QSpinBox, QDoubleSpinBox, QMenu, QToolButton, QButtonGroup,
+    QFormLayout, QSpinBox, QDoubleSpinBox, QMenu, QToolButton, QButtonGroup, QRadioButton,
 )
 from . import __version__, patches, ui_model, i18n
 from .engine import Engine, MotionError, SUPPORTED
@@ -28,7 +28,7 @@ from .preview import MotionPreview
 from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
 from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
 from .fast_shake import FastShakeController, SETTINGS
-from .wind_shift import WindController, STYLES as WIND_STYLES, COLORS as WIND_COLORS, DEFAULTS as WIND_DEFAULTS
+from .wind_shift import WindController, STYLES as WIND_STYLES, COLORS as WIND_COLORS, DEFAULTS as WIND_DEFAULTS, SIZES as WIND_SIZES
 from .sounds import SoundManager
 from .sound_page import SoundPage
 from .icon_colors import IconColors, ColorDefaults, folder_color
@@ -201,6 +201,8 @@ class Window(QMainWindow):
         self.searchBox=QLineEdit(); self.searchBox.setPlaceholderText(self.t('search')); self.searchBox.setAccessibleName(self.t('search')); self.searchBox.setClearButtonEnabled(True); self.searchBox.setMinimumWidth(100); self.searchBox.textChanged.connect(self.reflow)
         self.selectAll=self.button('quick_all',lambda:self.bulk(True),primary=True,icon='dialog-ok-apply'); self.selectAll.setToolTip(self.t('quick_on_help')); tools.addWidget(self.selectAll)
         self.clearAll=self.button('quick_off',lambda:self.bulk(False),icon='media-playback-stop'); self.clearAll.setToolTip(self.t('quick_off_help')); tools.addWidget(self.clearAll)
+        self.quickMenu=QToolButton();self.quickMenu.setText(self.t('quick_setup'));self.quickMenu.setAccessibleName(self.t('quick_setup'));self.quickMenu.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu=QMenu(self.quickMenu);menu.addAction(self.t('quick_panel'),lambda:self.bulk(True,'panel'));menu.addAction(self.t('quick_desktop'),lambda:self.bulk(True,'desktop'));menu.addAction(self.t('quick_recommended'),self.apply_recommended);self.quickMenu.setMenu(menu);tools.addWidget(self.quickMenu)
         tools.addStretch(1)
         self.iconUpdate=self.button('icon_update',self.refresh_icons,icon='view-refresh'); self.iconUpdate.setToolTip(self.t('icon_update_tip')); self.quickTools.addWidget(self.iconUpdate,0,Qt.AlignmentFlag.AlignLeft)
         self.quickRefresh=self.button('refresh',lambda:self.refresh(False),icon='view-refresh'); self.quickRefresh.setText('' if not self.quickRefresh.icon().isNull() else self.t('refresh')); self.quickRefresh.setAccessibleName(self.t('refresh')); self.quickRefresh.setToolTip(self.t('refresh')); tools.addWidget(self.quickRefresh)
@@ -619,11 +621,19 @@ class Window(QMainWindow):
         text=self.t('enabled' if st.loaded and not st.error else key)
         if kind=='shake' and not st.loaded and st.available and not st.error and hasattr(self.shake,'vector_ready'):
             text=self.t('shake_vector_ready' if self.shake.vector_ready() else 'shake_vector_fallback')
+        if kind=='wind':
+            if getattr(st,'update_required',False):text=self.t('wind_upgrade')
+            elif getattr(st,'pending_login',False):text=self.t('cursor_relogin')
+            try:
+                values=self.wind.settings();widgets['preview'].set_wind_settings(values);text+=' · '+self.t('wind_pos_'+str(values['position']))
+            except (ScrollCursorError,OSError,ValueError):pass
         widgets['status'].setText(text); widgets['status'].setToolTip(st.error or self.t('capsule_'+('unknown' if st.error else 'incompatible' if not st.compatible else 'active' if st.loaded else 'inactive' if st.available else 'relogin' if st.installed else 'missing')))
         toggle=widgets['toggle']; toggle.setChecked(st.loaded); toggle.setText(self.t('on' if st.loaded else 'off'))
-        toggle.setEnabled(not busy and not st.error and st.compatible and st.available)
-        startup=widgets['startup']; startup.setChecked(st.startup); startup.setEnabled(not busy and (st.startup or (not st.error and st.compatible and st.loaded)))
-        install=widgets['install']; install.setVisible(st.compatible and not st.available and not st.installed and not st.error); install.setEnabled(not busy)
+        toggle.setEnabled(not busy and not st.error and st.compatible and st.available and (st.loaded or not (getattr(st,'update_required',False) or getattr(st,'pending_login',False))))
+        startup=widgets['startup']; startup.setChecked(st.startup); startup.setEnabled(not busy and (st.startup or (not st.error and st.compatible and st.loaded and not getattr(st,'update_required',False) and not getattr(st,'pending_login',False))))
+        install=widgets['install'];upgrade=kind=='wind' and getattr(st,'update_required',False)
+        if kind=='wind':install.setText(self.t('wind_upgrade' if upgrade else 'cursor_install_short'))
+        install.setVisible(st.compatible and not st.error and (upgrade or (not st.available and not st.installed))); install.setEnabled(not busy)
         if widgets['settings']:widgets['settings'].setEnabled(not busy and (kind=='wind' or (st.compatible and st.installed and not st.error)))
 
     def render_capsule_state(self):self.render_cursor_state('capsule'); self.render_cursor_state('shake'); self.render_cursor_state('wind')
@@ -653,18 +663,24 @@ class Window(QMainWindow):
 
     def install_cursor(self,kind):
         if self.process is not None:return
-        if self.ask(self.t('cursor_install_short'),self.t({'capsule':'capsule_install_note','shake':'shake_install_note','wind':'wind_install_note'}[kind])):
+        if self.ask(self.t('wind_upgrade' if kind=='wind' and getattr(self.wind_state,'update_required',False) else 'cursor_install_short'),self.t({'capsule':'capsule_install_note','shake':'shake_install_note','wind':'wind_install_note'}[kind])):
             self.launch([{'capsule':'install-capsule','shake':'install-shake','wind':'install-wind'}[kind],'--yes'],preserve_draft=True)
 
     def wind_settings(self):
         if self.process is not None:return
         try:values=self.wind.settings()
         except (ScrollCursorError,OSError,ValueError) as e:self.error(e);return
-        dialog=QDialog(self);dialog.setWindowTitle('Pars Wind Shift');dialog.setMinimumWidth(350)
-        layout=QVBoxLayout(dialog);layout.addWidget(self.label(self.t('wind_description'),small=True));form=QFormLayout()
-        style=QComboBox();color=QComboBox();strength=QSpinBox();strength.setRange(15,100);strength.setSuffix(' %');strength.setValue(values['intensity'])
+        dialog=QDialog(self);dialog.setObjectName('windSettingsDialog');dialog.setWindowTitle('Pars Wind Shift');dialog.setMinimumWidth(390)
+        layout=QVBoxLayout(dialog);description=self.label(self.t('wind_description'),small=True);description.setWordWrap(True);layout.addWidget(description)
+        layout.addWidget(self.label(self.t('wind_position'),12,True));grid=QGridLayout();group=QButtonGroup(dialog);group.setExclusive(True)
+        for position in range(1,10):
+            button=QRadioButton(self.t('wind_pos_'+str(position)));button.setObjectName('windPosition'+str(position));button.setAccessibleName(self.t('wind_pos_'+str(position)));button.setStyleSheet('QRadioButton:checked { font-weight: bold; }');group.addButton(button,position);grid.addWidget(button,(position-1)//3,(position-1)%3)
+        group.button(values['position']).setChecked(True);layout.addLayout(grid)
+        form=QFormLayout();style=QComboBox();style.setObjectName('windStyle');color=QComboBox();color.setObjectName('windColor');strength=QSpinBox();strength.setObjectName('windIntensity');strength.setRange(15,100);strength.setSuffix(' %');strength.setValue(values['intensity']);size=QComboBox();size.setObjectName('windSize')
         for key,name in WIND_STYLES.items():style.addItem(name,key)
         style.setCurrentIndex(style.findData(values['style']))
+        for key in WIND_SIZES:size.addItem(self.t('wind_size_'+key),key)
+        size.setCurrentIndex(size.findData(values['size']))
         for name,hexcolor in WIND_COLORS.items():color.addItem(ColorPage.swatch(hexcolor),name+' · '+hexcolor,hexcolor)
         if color.findData(values['color'])<0:color.addItem(ColorPage.swatch(values['color']),values['color'],values['color'])
         color.setCurrentIndex(color.findData(values['color']))
@@ -675,16 +691,20 @@ class Window(QMainWindow):
                 if color.findData(h)<0:color.addItem(ColorPage.swatch(h),h,h)
                 color.setCurrentIndex(color.findData(h))
         custom=self.button('theme_short_custom',pick);row=QWidget();rl=QHBoxLayout(row);rl.setContentsMargins(0,0,0,0);rl.addWidget(color,1);rl.addWidget(custom)
-        form.addRow(self.t('wind_style'),style);form.addRow(self.t('theme_choose_color'),row);form.addRow(self.t('wind_intensity'),strength);layout.addLayout(form)
-        preview=MotionPreview('wind');preview.setFixedSize(230,130);layout.addWidget(preview,0,Qt.AlignmentFlag.AlignCenter)
-        def selection():return {'style':style.currentData(),'color':color.currentData(),'intensity':strength.value()}
-        def sample(*_):preview.set_wind_settings(selection());preview.play()
-        style.currentIndexChanged.connect(sample);color.currentIndexChanged.connect(sample);strength.valueChanged.connect(sample);preview.set_wind_settings(selection());layout.addWidget(self.button('try',sample))
+        form.addRow(self.t('wind_style'),style);form.addRow(self.t('theme_choose_color'),row);form.addRow(self.t('wind_intensity'),strength);form.addRow(self.t('wind_size'),size);layout.addLayout(form)
+        preview=MotionPreview('wind');preview.setObjectName('windLivePreview');preview.setFixedSize(294,174);layout.addWidget(preview,0,Qt.AlignmentFlag.AlignCenter)
+        def selection():return {'style':style.currentData(),'color':color.currentData(),'intensity':strength.value(),'position':group.checkedId(),'size':size.currentData()}
+        def sample(*_):preview.set_wind_settings(selection());preview.play_wind(preview.wind_direction)
+        def reset():
+            group.button(WIND_DEFAULTS['position']).setChecked(True);style.setCurrentIndex(style.findData(WIND_DEFAULTS['style']));color.setCurrentIndex(color.findData(WIND_DEFAULTS['color']));strength.setValue(WIND_DEFAULTS['intensity']);size.setCurrentIndex(size.findData(WIND_DEFAULTS['size']));sample()
+        group.idClicked.connect(sample);style.currentIndexChanged.connect(sample);color.currentIndexChanged.connect(sample);strength.valueChanged.connect(sample);size.currentIndexChanged.connect(sample);preview.set_wind_settings(selection())
+        row=QHBoxLayout();row.addWidget(self.button('wind_try_left',lambda:preview.play_wind(-1)));row.addWidget(self.button('wind_try_right',lambda:preview.play_wind(1)));row.addStretch();row.addWidget(self.button('wind_reset',reset));layout.addLayout(row)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel);buttons.button(QDialogButtonBox.StandardButton.Save).setText(self.t('save'));buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.t('cancel'))
         buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)
         if dialog.exec()==QDialog.DialogCode.Accepted:
-            try:self.wind.save_settings(selection());self.nativeCards['wind']['preview'].set_wind_settings(selection())
+            try:self.wind.save_settings(selection());self.render_cursor_state('wind')
             except (ScrollCursorError,OSError,ValueError) as e:self.error(e)
+        preview.animation.stop();dialog.deleteLater()
 
     def shake_settings(self):
         if self.process is not None:return
@@ -735,12 +755,19 @@ class Window(QMainWindow):
         if self.process is None and self.ask(self.t('shake_vector'),self.t('shake_install_note')):
             self.launch(['install-shake-vectors','--yes'],preserve_draft=True)
 
-    def bulk(self,enabled):
+    def apply_recommended(self):
         if self.process is not None:return
-        text=self.t('quick_on_help' if enabled else 'quick_off_help')
-        if self.draft()['dirty']:text+='\n'+self.t('quick_pending_on' if enabled else 'quick_pending')
-        if not self.ask(self.t('quick_all' if enabled else 'quick_off'),text):return
+        if self.ask(self.t('quick_recommended'),self.t('quick_recommended_help')):
+            self.launch(['recommended-effects','--yes'],preserve_draft=True)
+
+    def bulk(self,enabled,scope='all'):
+        if self.process is not None:return
+        text=self.t('quick_panel_help' if scope=='panel' else 'quick_desktop_help' if scope=='desktop' else 'quick_on_help' if enabled else 'quick_off_help')
+        if scope!='desktop' and self.draft()['dirty']:text+='\n'+self.t('quick_pending_on' if enabled else 'quick_pending')
+        if not self.ask(self.t('quick_panel' if scope=='panel' else 'quick_desktop' if scope=='desktop' else 'quick_all' if enabled else 'quick_off'),text):return
         args=['all-effects','on' if enabled else 'off','--yes']
+        if scope!='all':args+=['--scope',scope]
+        if scope=='desktop':self.launch(args,preserve_draft=True);return
         if enabled and self.migrate.isChecked() and self.info.get('legacy'):args.append('--migrate-legacy')
         if enabled and self.draft()['gear_changed']:args+=['--gear-style',self.gearBox.currentData()]
         if enabled and self.draft()['wave_changed']:args+=['--wave-style',self.waveStyleBox.currentData()]
@@ -875,7 +902,7 @@ class Window(QMainWindow):
         self.migrate.setEnabled(not busy and bool(info.get('legacy'))); self.normalSize.setEnabled(safe); self.paletteBox.setEnabled(not busy)
         self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features'))) and not any(info.get(k) for k in ('drift','pending','error')))
         self.undoButton.setEnabled(not busy and bool(info.get('undo_available')) and not any(info.get(k) for k in ('drift','pending','error'))); self.recoverButton.setEnabled(not busy and bool(info.get('pending')))
-        self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(safe and info.get('session')=='wayland'); self.clearAll.setEnabled(safe and info.get('session')=='wayland'); self.quickRefresh.setEnabled(not busy); self.progress.setVisible(busy)
+        self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(safe and info.get('session')=='wayland'); self.clearAll.setEnabled(safe and info.get('session')=='wayland'); self.quickMenu.setEnabled(safe and info.get('session')=='wayland'); self.quickRefresh.setEnabled(not busy); self.progress.setVisible(busy)
         for attr in ('themeInstallButton','themeRefreshButton','themeRestoreButton','themeRecommended'):
             if hasattr(self,attr):getattr(self,attr).setEnabled(not busy)
         for combo in getattr(self,'themeCombos',{}).values():combo.setEnabled(not busy)
@@ -1059,7 +1086,14 @@ class Window(QMainWindow):
         if hasattr(self,'themeCombos'):
             self.refresh_themes()
         if self.operation=='sddm-themes' and self.tabs.currentIndex()==5:self.sddmPage.reload(reset=(code==0 and self.operation_args[1]!="install"))
-        if code==0 and self.preserved_draft:self.load_draft(self.preserved_draft)
+        desktop_only=self.operation=='all-effects' and '--scope' in self.operation_args and 'desktop' in self.operation_args
+        if self.preserved_draft and (code==0 or desktop_only or self.operation=='recommended-effects'):
+            if self.operation=='recommended-effects':
+                # Explicit recommended action supersedes only these two panel design drafts.
+                for key,default in (('control_style',patches.CONTROL_DEFAULT),('terminal_style',patches.TERMINAL_DEFAULT)):
+                    self.preserved_draft[key]=self.info.get(key,default)
+            self.load_draft(self.preserved_draft)
+        if self.operation=='all-effects' and code==0:self.dialog_text(self.t('quick_all'),self.t('quick_done'),self.last_log or '')
         if code!=0:
             if self.operation=='all-effects':self.dialog_text(self.t('quick_all'),self.t('quick_partial'),self.last_log or 'No operation result received.')
             else:self.error(self.last_log or 'No operation result received.')

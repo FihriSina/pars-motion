@@ -1,0 +1,74 @@
+PARS MOTION v0.1.50 - WIND SHIFT POSITION & ALL EFFECTS
+Dogrulama adayi / validation candidate - 5 December 2026
+
+SOURCE
+Input: Pars-motion.zip (flat archive; 336 files, 366 entries)
+Input SHA256: 7b58141f0e558515fd2c2458c081bcf6b9867732ed5c2397385cba4132c53d77
+Verified embedded input version: 0.1.49. ZIP CRC test and path/symlink validation passed.
+Output source version: 0.1.50; Wind native capability 0.2.0 / PARS_WIND_POSITION_V1.
+Input hash/root differ from the earlier handover reference; the actual provided 0.1.49 source was used.
+
+IMPLEMENTED
+- Wind settings: position 1-9, default 8 (bottom middle); size small 210x100 or medium 300x145 logical pixels. Both capped by 84% of each cell. Legacy style/color/intensity preserved. Separate color, size, position, style, intensity and two finite preview directions.
+- GUI: native radio-button grid with translated accessible names, selected-cell highlight, screen mock-up and animated stroke preview, save/cancel/reset, selected position on card; five locales. Actual Qt GUI render not tested here.
+- Bulk activation covers compatible panel, cursor and Wind Shift effects; scoped panel-only and desktop-only actions and a separate recommendation action. Recommendation changes Control Station/Konsole styles and Wind style/position/size/intensity, not colors. Existing saved choices stay intact during Enable All. No optional art downloads via bulk.
+- Result reporting and a per-operation JSON audit in the user state directory (bulk-operations). Panel and native operations are independent. No global atomic rollback is claimed; inspect the recorded states before manual reversal.
+- Wind native upgrade verifies KWin version/Wayland/OpenGL, package versions, compiled capability marker and dependencies. Builds in a temporary directory; backs up the old user-local library by hash, unloads the old running effect, atomically replaces the file and verifies the bytes. Startup flag is not altered. A compositor session identity gate prevents same-session activation. KWin supportInformation must report positionGeometryRevision: 1 for runtime verification. Explicit rollback checks the original and current hashes. A missing or interrupted record is reported, not silently overwritten.
+- Unchanged existing panel QML, scroll/cursor sources, themes, sounds, assets and 44 wallpaper files. Byte-for-byte comparison against actual input: no missing files; 314 of 336 original files unchanged. Existing scroll-upgrade command remains separate; disk marker is not proof of a live cursor binary until new login.
+
+EXECUTED TESTS (actual results)
+Environment: Debian GNU/Linux 13 (trixie) container; Python 3.13.5 (/usr/bin/python3); no live Pardus/Plasma/Wayland session.
+1. Input baseline: bash verify.sh --core-only -> 283/283, no failures/errors/skips.
+2. Final source: bash verify.sh --core-only -> 299/299, no failures/errors/skips; 16 more tests than baseline. Includes production-header C++ geometry, native scroll control-flow fixture and simulated Wind native transactions.
+3. C++ Wind geometry: 8,064 screen-cell-size cases and 36,650,880 stroke-pair samples (both directions; 3 styles, 3 intensity values, progress steps, fractional and negative coordinates). Tests check bounds, default position, sizes and direction. This is not a compositor test.
+4. JS separate checks: bridge 2,400/2,400; Control Station geometry 14,014 HTML/QML and 14,014 QML/Python matches; mixed-panel mock 277/277; click/transition mock 26/26; Dock Wave geometry 30,000/30,000 (v0.1.44 vs current).
+5. Python compileall and shell sh -n checks passed. launch.py --version -> 0.1.50.
+6. Qt GUI: bash verify.sh --gui-only -> exit 2, PyQt6 missing. A new GUI interaction test was added but could not run. A bounded pip attempt found no available PyQt6 distribution in this environment.
+7. Target QML: bash verify.sh --panel-qml -> exit 2 before QML validation, PyQt6 missing. No real QML render result.
+8. Native KWin build: cmake -S pars_motion/wind_native ... -> exit 1, ECMConfig.cmake missing; matching Qt/KWin dev headers not installed. No native .so was compiled here. No KWin ABI or live GPU/CPU/RAM/FPS measurement.
+9. KWin 6.3.6 Debian source reference review: effecthandler.h/.cpp (3-argument desktopChanging, desktopChanged, screenLockingChanged, desktopToRight/Left, runtime supportInformation), effect.h (chain ordering), workspace.cpp (OpenGL support text). URLs below. API source inspection is not a native compile/ABI result.
+
+TARGET ACCEPTANCE - NOT YET PERFORMED
+- Run upgrade.sh as ordinary user; mandatory verify.sh --panel-qml cannot be bypassed. A failure stops before app replacement. A GUI/native build or real render failure must be investigated before using as a stable release.
+- Check pars-motion --version, pars-motion status --json, pars-motion wind status. Review effect result journal; install-wind compiles or updates the native library only after explicit consent. If installed/pending, log out and in before enabling; do not reboot or restart KWin/SDDM unnecessarily.
+- Test both swipe directions, all nine positions and size/style/colour combinations; cancellation, reversal, edges, lock, reduced animation, multiple screens/HiDPI, panel overlap. The geometry is constrained to a small cell cluster, but actual panel overlap and gesture behavior are not measured here. Signal does not expose finger count in this version.
+- Test real Konsole/Control Station open-close, Dock Wave on battery, native scroll preservation, GUI dark/light and 760 px layout, real QML preflight, native compositor visual and long-run performance. No claims of live performance.
+- Existing v0.1.49 cursor libraries: if scroll-priority marker missing use pars-motion upgrade-cursor-scroll --yes or bash upgrade-cursor-scroll.sh, then new login; not automatically overwritten by bulk.
+
+MANUAL ROLLBACK
+- App only: from extracted 0.1.50 source, bash install.sh --rollback (requires previous app backup, current app 0.1.50). User gallery and preferences untouched.
+- Panel only: pars-motion undo --yes, ONLY if the intended transaction is still latest; inspect status and audit. For interrupted panel operation use pars-motion recover, not force-copy.
+- Native Wind: pars-motion rollback-wind --yes, only for recorded verified old library; requires new login. Does not roll back app or Wind settings. If no previous library, turn it off using pars-motion wind off. Native toggles and startup states may be restored separately using audit and individual commands. No one-click global rollback.
+
+External API references (Debian KWin 4:6.3.6-1):
+https://sources.debian.org/src/kwin/4%3A6.3.6-1/src/effect/effecthandler.h
+https://sources.debian.org/src/kwin/4%3A6.3.6-1/src/effect/effecthandler.cpp
+https://sources.debian.org/src/kwin/4%3A6.3.6-1/src/effect/effect.h
+https://sources.debian.org/src/kwin/4%3A6.3.6-1/src/workspace.cpp
+
+SOURCE DIFFERENCE (before report files)
+Modified files:
+CHANGELOG.md
+README.md
+README.tr.md
+build-deb.sh
+install.py
+pars_motion/__init__.py
+pars_motion/__main__.py
+pars_motion/bulk.py
+pars_motion/gui.py
+pars_motion/i18n.py
+pars_motion/preview.py
+pars_motion/wind_native/CMakeLists.txt
+pars_motion/wind_native/parswindshift.json
+pars_motion/wind_native/wind_geometry.h
+pars_motion/wind_native/wind_shift.cpp
+pars_motion/wind_shift.py
+pyproject.toml
+tests/check_wind_geometry.cpp
+tests/test_bulk.py
+tests/test_gui.py
+tests/test_wind.py
+upgrade.sh
+Added files:
+tests/test_wind_native.py

@@ -1,10 +1,16 @@
 """Safe user preferences, CLI and independent wind controller."""
 import tempfile
+import io
+import contextlib
+from unittest.mock import patch
+from types import SimpleNamespace
+import subprocess
+import shutil
 import unittest
 from pathlib import Path
-from pars_motion.wind_shift import WindController,DEFAULTS,STYLES
+from pars_motion.wind_shift import WindController,DEFAULTS,STYLES,wind_area
 from pars_motion.scroll_cursor import ScrollCursorError
-from pars_motion.__main__ import parser
+from pars_motion.__main__ import parser, main
 
 class WindTests(unittest.TestCase):
     def setUp(self):
@@ -16,7 +22,7 @@ class WindTests(unittest.TestCase):
         for key in STYLES:
             values={'style':key,'color':'#ab12cd','intensity':55}
             self.controller.save_settings(values)
-            self.assertEqual(self.controller.settings(),{**values,'color':'#AB12CD'})
+            self.assertEqual(self.controller.settings(),{**DEFAULTS,**values,'color':'#AB12CD'})
     def test_invalid_inputs_never_write(self):
         for key,value in [('style','unknown'),('color','#bad'),('intensity',101),('intensity',0),('color','red')]:
             with self.assertRaises(ValueError):self.controller.save_settings({**DEFAULTS,key:value})
@@ -31,3 +37,45 @@ class WindTests(unittest.TestCase):
         args=parser().parse_args(['wind','configure','--style','veil','--color','#123456','--intensity','45'])
         self.assertEqual((args.style,args.color,args.intensity),('veil','#123456',45))
         args=parser().parse_args(['preferences','--terminal-style','dock']);self.assertEqual(args.terminal_style,'dock')
+
+    def test_legacy_preferences_and_every_position(self):
+        p=self.controller.settings_path;p.parent.mkdir();p.write_text('[General]\nstyle=gale\ncolor=#123456\nintensity=42\n')
+        self.assertEqual(self.controller.settings(),{**DEFAULTS,'style':'gale','color':'#123456','intensity':42})
+        for position in range(1,10):
+            for size in ('small','medium'):
+                self.controller.save_settings({'position':position,'size':size})
+                reopened=WindController(home=self.tmp.name,config_dir=p.parent)
+                self.assertEqual(reopened.settings(),{**DEFAULTS,'style':'gale','color':'#123456','intensity':42,'position':position,'size':size})
+    def test_invalid_position_size_and_legacy_fallback(self):
+        p=self.controller.settings_path;p.parent.mkdir();p.write_text('[General]\nstyle=veil\ncolor=#123456\nintensity=42\nposition=broken\nsize=huge\n')
+        self.assertEqual(self.controller.settings(),{**DEFAULTS,'style':'veil','color':'#123456','intensity':42})
+        old=p.read_bytes()
+        for key,value in [('position',0),('position',10),('position',True),('position','8'),('size','huge'),('size',[]),('intensity',True)]:
+            with self.assertRaises(ValueError):self.controller.save_settings({key:value})
+            self.assertEqual(old,p.read_bytes())
+    def test_partial_cli_and_failed_atomic_write(self):
+        self.controller.save_settings({'style':'veil','color':'#123456','intensity':40})
+        p=self.controller.settings_path
+        fake=SimpleNamespace(home=Path(self.tmp.name),config_dir=p.parent)
+        with patch('pars_motion.__main__.Engine',return_value=fake),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(['wind','configure','--position','2','--size','small']),0)
+        wanted={**DEFAULTS,'style':'veil','color':'#123456','intensity':40,'position':2,'size':'small'}
+        self.assertEqual(self.controller.settings(),wanted)
+        with patch('pars_motion.wind_shift.atomic',side_effect=OSError('write failed')):
+            with self.assertRaises(OSError):self.controller.save_settings({'position':3})
+        self.assertEqual(self.controller.settings(),wanted)
+        self.controller.save_settings(DEFAULTS);self.assertEqual(self.controller.settings(),DEFAULTS)
+    def test_python_geometry_and_cpp_production_geometry(self):
+        for x,y in ((0,0),(-2560.25,-720.5),(1920,0)):
+            for w,h in ((320,240),(1920,1080),(720,1280),(7680,600),(1366.5,768.25)):
+                for pos in range(1,10):
+                    for size in ('small','medium'):
+                        a,b,c,d=wind_area(x,y,w,h,pos,size);col,row=(pos-1)%3,(pos-1)//3
+                        self.assertAlmostEqual(a+c/2,x+(col+.5)*w/3);self.assertAlmostEqual(b+d/2,y+(row+.5)*h/3)
+                        self.assertGreaterEqual(a,x+col*w/3);self.assertLessEqual(a+c,x+(col+1)*w/3+1e-8)
+                        self.assertGreaterEqual(b,y+row*h/3);self.assertLessEqual(b+d,y+(row+1)*h/3+1e-8)
+        compiler=shutil.which('c++') or shutil.which('g++');self.assertIsNotNone(compiler)
+        source=Path(__file__).with_name('check_wind_geometry.cpp');out=Path(self.tmp.name)/'geometry'
+        result=subprocess.run([compiler,'-std=c++17','-O2','-Wall','-Wextra','-Werror',str(source),'-o',str(out)],capture_output=True,text=True,timeout=30)
+        self.assertEqual(result.returncode,0,result.stderr)
+        result=subprocess.run([str(out)],capture_output=True,text=True,timeout=30);self.assertEqual(result.returncode,0,result.stderr);print(result.stdout.strip())

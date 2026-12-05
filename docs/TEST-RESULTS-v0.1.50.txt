@@ -1,0 +1,1477 @@
+
+=== v0.1.49 baseline ===
+Python: /usr/bin/python3 (3.13.5)
+Scope: core; 283 tests; skips forbidden.
+test_all_enable_reuses_existing_plugins (test_bulk.BulkTests.test_all_enable_reuses_existing_plugins) ... Unavailable optional panel components skipped: control
+Panel effects updated.
+capsulescroll: active.
+parsfastshake: active.
+ok
+test_bulk_off_does_not_write_pending_artwork (test_bulk.BulkTests.test_bulk_off_does_not_write_pending_artwork) ... Panel effects updated.
+ok
+test_disable_all_and_restore_clock_choice (test_bulk.BulkTests.test_disable_all_and_restore_clock_choice) ... Panel effects updated.
+capsulescroll: off.
+parsfastshake: off.
+Unavailable optional panel components skipped: control
+Panel effects updated.
+capsulescroll: active.
+parsfastshake: active.
+ok
+test_failure_reported_and_other_effect_continues (test_bulk.BulkTests.test_failure_reported_and_other_effect_continues) ... Unavailable optional panel components skipped: control
+Panel effects updated.
+parsfastshake: active.
+ok
+test_missing_effect_installed_not_forced_loaded (test_bulk.BulkTests.test_missing_effect_installed_not_forced_loaded) ... Unavailable optional panel components skipped: control
+Panel effects updated.
+parsfastshake: active.
+ok
+test_no_mutation_on_unsupported_or_drift (test_bulk.BulkTests.test_no_mutation_on_unsupported_or_drift) ... ok
+test_update_already_active_icons_and_selected_gear (test_bulk.BulkTests.test_update_already_active_icons_and_selected_gear) ... Unavailable optional panel components skipped: control
+Panel effects updated.
+Unavailable optional panel components skipped: control
+Panel effects updated.
+ok
+test_dbus_error_distinct_from_off (test_capsule.CapsuleTests.test_dbus_error_distinct_from_off) ... ok
+test_enable_and_disable (test_capsule.CapsuleTests.test_enable_and_disable) ... ok
+test_installed_but_not_discovered (test_capsule.CapsuleTests.test_installed_but_not_discovered) ... ok
+test_native_sources_keep_confirmed_design_and_factory (test_capsule.CapsuleTests.test_native_sources_keep_confirmed_design_and_factory) ... ok
+test_readonly_discovery (test_capsule.CapsuleTests.test_readonly_discovery) ... ok
+test_refused_load_not_persisted (test_capsule.CapsuleTests.test_refused_load_not_persisted) ... ok
+test_startup_requires_live_test (test_capsule.CapsuleTests.test_startup_requires_live_test) ... ok
+test_wrong_version_or_x11 (test_capsule.CapsuleTests.test_wrong_version_or_x11) ... ok
+test_each_motion_has_distinct_character (test_control_math.ControlGeometryTests.test_each_motion_has_distinct_character) ... ok
+test_geometry_inside_icon_at_all_phases (test_control_math.ControlGeometryTests.test_geometry_inside_icon_at_all_phases) ... ok
+test_live_replica_reuses_geometry_without_polling (test_control_math.ControlGeometryTests.test_live_replica_reuses_geometry_without_polling) ... ok
+test_no_new_render_timer_canvas_or_shader (test_control_math.ControlGeometryTests.test_no_new_render_timer_canvas_or_shader) ... ok
+test_styles_and_exact_resting_endpoints (test_control_math.ControlGeometryTests.test_styles_and_exact_resting_endpoints) ... ok
+test_missing_optional_capsule_not_installed (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_missing_optional_capsule_not_installed) ... Original plugin backups: /tmp/tmp42xv2s2k/state/scroll-backup-7oidsdvi
+Updated cursor libraries on disk. Log out and back in; runtime and startup settings were not changed.
+ok
+test_pair_updates_and_backups (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_pair_updates_and_backups) ... Original plugin backups: /tmp/tmpylxklfw1/state/scroll-backup-_k2r63w4
+Updated cursor libraries on disk. Log out and back in; runtime and startup settings were not changed.
+Cursor scroll fix already installed on disk. Log out and back in if not done since upgrading.
+ok
+test_second_build_failure_preserves_both (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_second_build_failure_preserves_both) ... ok
+test_second_replace_failure_rolls_back_first (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_second_replace_failure_rolls_back_first) ... Original plugin backups: /tmp/tmp2z8kh3s9/state/scroll-backup-ctk3u7fr
+ok
+test_actual_axis_handler_and_capsule_guard (test_cursor_scroll_upgrade.NativeScrollBehaviorTests.test_actual_axis_handler_and_capsule_guard) ... ok
+test_active_blue_not_qt_green_on_first_launch (test_customization.IndependentColorTests.test_active_blue_not_qt_green_on_first_launch) ... ok
+test_all_localizations (test_customization.IndependentColorTests.test_all_localizations) ... ok
+test_bad_values_stale_and_symlink (test_customization.IndependentColorTests.test_bad_values_stale_and_symlink) ... ok
+test_control_palette_isolation_and_independent_save (test_customization.IndependentColorTests.test_control_palette_isolation_and_independent_save) ... ok
+test_custom_accent_override_reset_and_isolation (test_customization.IndependentColorTests.test_custom_accent_override_reset_and_isolation) ... ok
+test_each_color_independent_and_reset (test_customization.IndependentColorTests.test_each_color_independent_and_reset) ... ok
+test_parse_color_and_original_palette (test_customization.IndependentColorTests.test_parse_color_and_original_palette) ... ok
+test_preserve_global_accent_and_folder_palette (test_customization.IndependentColorTests.test_preserve_global_accent_and_folder_palette) ... ok
+test_qml_color_wiring (test_customization.IndependentColorTests.test_qml_color_wiring) ... ok
+test_reopen_refresh_reflects_external_change (test_customization.IndependentColorTests.test_reopen_refresh_reflects_external_change) ... ok
+test_theme_palette_when_accent_auto_or_transparent (test_customization.IndependentColorTests.test_theme_palette_when_accent_auto_or_transparent) ... ok
+test_unavailable_color_is_not_claimed_as_active (test_customization.IndependentColorTests.test_unavailable_color_is_not_claimed_as_active) ... ok
+test_drift_rejected_before_any_changes (test_customization.SddmIntegrationTests.test_drift_rejected_before_any_changes) ... ok
+test_exact_bundle_hashes (test_customization.SddmIntegrationTests.test_exact_bundle_hashes) ... ok
+test_install_is_inactive_and_repeatable (test_customization.SddmIntegrationTests.test_install_is_inactive_and_repeatable) ... ok
+test_install_rollback_on_failure (test_customization.SddmIntegrationTests.test_install_rollback_on_failure) ... ok
+test_switch_all_and_restore (test_customization.SddmIntegrationTests.test_switch_all_and_restore) ... ok
+test_unknown_theme_and_custom_directory_rejected (test_customization.SddmIntegrationTests.test_unknown_theme_and_custom_directory_rejected) ... ok
+test_already_disabled_stock_not_reenabled (test_fast_shake.FastShakeTests.test_already_disabled_stock_not_reenabled) ... ok
+test_compiled_native_detector (test_fast_shake.FastShakeTests.test_compiled_native_detector) ... ok
+test_concurrent_library_change_aborts_upgrade (test_fast_shake.FastShakeTests.test_concurrent_library_change_aborts_upgrade) ... ok
+test_failed_native_build_keeps_original_library (test_fast_shake.FastShakeTests.test_failed_native_build_keeps_original_library) ... ok
+test_live_load_and_stock_restoration (test_fast_shake.FastShakeTests.test_live_load_and_stock_restoration) ... ok
+test_native_detector_used_by_effect (test_fast_shake.FastShakeTests.test_native_detector_used_by_effect) ... ok
+test_native_sources_match_vector_revision (test_fast_shake.FastShakeTests.test_native_sources_match_vector_revision) ... ok
+test_old_library_cannot_claim_trigger_support (test_fast_shake.FastShakeTests.test_old_library_cannot_claim_trigger_support) ... ok
+test_read_only_status (test_fast_shake.FastShakeTests.test_read_only_status) ... ok
+test_refused_load_rolls_back (test_fast_shake.FastShakeTests.test_refused_load_rolls_back) ... ok
+test_restore_absent_stock_config (test_fast_shake.FastShakeTests.test_restore_absent_stock_config) ... ok
+test_settings_ranges_and_effect_only_refresh (test_fast_shake.FastShakeTests.test_settings_ranges_and_effect_only_refresh) ... ok
+test_symlinked_native_library_refused (test_fast_shake.FastShakeTests.test_symlinked_native_library_refused) ... ok
+test_trigger_only_preserves_other_preferences_and_runtime (test_fast_shake.FastShakeTests.test_trigger_only_preserves_other_preferences_and_runtime) ... ok
+test_trigger_setting_defaults_and_bounds (test_fast_shake.FastShakeTests.test_trigger_setting_defaults_and_bounds) ... ok
+test_upgrade_backs_up_old_inode_and_keeps_runtime_and_startup (test_fast_shake.FastShakeTests.test_upgrade_backs_up_old_inode_and_keeps_runtime_and_startup) ... Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-glass (next normal SDDM start; no reboot or service restart).
+Selected: pars-neon (next normal SDDM start; no reboot or service restart).
+Selected: pars-anadolu (next normal SDDM start; no reboot or service restart).
+Selected: pars-minimal (next normal SDDM start; no reboot or service restart).
+Selected: pars-fluent (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow-signature (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow-pure (next normal SDDM start; no reboot or service restart).
+Geri donuldu: breeze. Yalniz [Theme] Current degistirildi.
+Oturum ve servis yeniden baslatilmadi. Gerekirse calismalarinizi kaydettikten sonra yeniden baslatin.
+Previous library backup: /tmp/tmptvn1c_yj/.local/share/pars-fast-shake/plugin-backup-_wp6wjwb/parsfastshake.so
+Fast Shake upgraded on disk. Log out and back in to use the new native code. Startup preference unchanged.
+ok
+test_appearance_keeps_unchanged_choices (test_gallery.GalleryModelTests.test_appearance_keeps_unchanged_choices) ... ok
+test_category_search (test_gallery.GalleryModelTests.test_category_search) ... ok
+test_responsive_columns (test_gallery.GalleryModelTests.test_responsive_columns) ... ok
+test_all_greeter_themes_have_explicit_pointer_choice (test_hotfix.SddmHotfixTests.test_all_greeter_themes_have_explicit_pointer_choice) ... ok
+test_collection_assets_and_manifest (test_hotfix.SddmHotfixTests.test_collection_assets_and_manifest) ... ok
+test_flow_keeps_native_login_and_hidden_layout_access (test_hotfix.SddmHotfixTests.test_flow_keeps_native_login_and_hidden_layout_access) ... ok
+test_known_previous_theme_is_upgraded_and_rollback_is_scoped (test_hotfix.SddmHotfixTests.test_known_previous_theme_is_upgraded_and_rollback_is_scoped) ... ok
+test_new_flow_variants_have_distinct_branding_and_native_controls (test_hotfix.SddmHotfixTests.test_new_flow_variants_have_distinct_branding_and_native_controls) ... ok
+test_six_theme_collection_migrates_known_recovery_helper_and_keeps_preferences (test_hotfix.SddmHotfixTests.test_six_theme_collection_migrates_known_recovery_helper_and_keeps_preferences) ... ok
+test_six_to_eight_preserves_installed_theme_assets_and_recovery_state (test_hotfix.SddmHotfixTests.test_six_to_eight_preserves_installed_theme_assets_and_recovery_state) ... ok
+test_unknown_recovery_helper_or_theme_conflict_blocks_collection_install (test_hotfix.SddmHotfixTests.test_unknown_recovery_helper_or_theme_conflict_blocks_collection_install) ... ok
+test_clean_start_no_implicit_changes (test_i18n.DraftTests.test_clean_start_no_implicit_changes) ... ok
+test_clock_font_is_effective_only_with_clock_enabled (test_i18n.DraftTests.test_clock_font_is_effective_only_with_clock_enabled) ... ok
+test_new_component_requires_setup_and_layout_opt_in (test_i18n.DraftTests.test_new_component_requires_setup_and_layout_opt_in) ... ok
+test_palette_only_is_not_a_setup (test_i18n.DraftTests.test_palette_only_is_not_a_setup) ... ok
+test_saved_and_user_only_changes (test_i18n.DraftTests.test_saved_and_user_only_changes) ... ok
+test_cli_all_languages_and_transaction_palette (test_i18n.LanguageTests.test_cli_all_languages_and_transaction_palette) ... ok
+test_every_feature_has_a_title_and_description_in_each_language (test_i18n.LanguageTests.test_every_feature_has_a_title_and_description_in_each_language) ... ok
+test_every_message_has_five_translations_and_same_placeholders (test_i18n.LanguageTests.test_every_message_has_five_translations_and_same_placeholders) ... ok
+test_language_persists_and_corrupt_settings_fall_back (test_i18n.LanguageTests.test_language_persists_and_corrupt_settings_fall_back) ... ok
+test_locale_variants_and_fallback (test_i18n.LanguageTests.test_locale_variants_and_fallback) ... ok
+test_ui_literal_message_keys_are_present (test_i18n.LanguageTests.test_ui_literal_message_keys_are_present) ... ok
+test_arrange_system_tray (test_motion.PatchTests.test_arrange_system_tray) ... ok
+test_clipboard_follows_popup_state_and_does_not_read_contents (test_motion.PatchTests.test_clipboard_follows_popup_state_and_does_not_read_contents) ... ok
+test_clock_font_optional (test_motion.PatchTests.test_clock_font_optional) ... ok
+test_compact_retains_click_handler (test_motion.PatchTests.test_compact_retains_click_handler) ... ok
+test_control_retains_click_and_custom_image (test_motion.PatchTests.test_control_retains_click_and_custom_image) ... ok
+test_dolphin_full_size_layered_folder (test_motion.PatchTests.test_dolphin_full_size_layered_folder) ... ok
+test_dolphin_theme_icon_fallback (test_motion.PatchTests.test_dolphin_theme_icon_fallback) ... ok
+test_existing_custom_representation_refused (test_motion.PatchTests.test_existing_custom_representation_refused) ... ok
+test_graphical_auth_does_not_run_a_terminal (test_motion.PatchTests.test_graphical_auth_does_not_run_a_terminal) ... ok
+test_live_components_keep_native_fallback (test_motion.PatchTests.test_live_components_keep_native_fallback) ... ok
+test_multiple_anchors_abort (test_motion.PatchTests.test_multiple_anchors_abort) ... ok
+test_multiple_panels_without_target_refused (test_motion.PatchTests.test_multiple_panels_without_target_refused) ... ok
+test_normal_size_preserves_all_other_settings (test_motion.PatchTests.test_normal_size_preserves_all_other_settings) ... ok
+test_panel_pinning_and_legacy_removal (test_motion.PatchTests.test_panel_pinning_and_legacy_removal) ... ok
+test_pin_idempotent (test_motion.PatchTests.test_pin_idempotent) ... ok
+test_refined_icon_geometry (test_motion.PatchTests.test_refined_icon_geometry) ... ok
+test_task_anchors (test_motion.PatchTests.test_task_anchors) ... ok
+test_volume_retains_wheel (test_motion.PatchTests.test_volume_retains_wheel) ... ok
+test_wrong_anchor_aborts (test_motion.PatchTests.test_wrong_anchor_aborts) ... ok
+test_apply_and_restore (test_motion.TransactionTests.test_apply_and_restore) ... Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+pars-glass: Onceki QML yedegi yok; tema korunuyor.
+pars-neon: Onceki QML yedegi yok; tema korunuyor.
+pars-minimal: Onceki QML yedegi yok; tema korunuyor.
+Geri alindi: pars-anadolu
+1 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-anadolu (next normal SDDM start; no reboot or service restart).
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-fluent (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow (next normal SDDM start; no reboot or service restart).
+Geri donuldu: breeze. Yalniz [Theme] Current degistirildi.
+Oturum ve servis yeniden baslatilmadi. Gerekirse calismalarinizi kaydettikten sonra yeniden baslatin.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-flow (next normal SDDM start; no reboot or service restart).
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-flow-signature (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow-pure (next normal SDDM start; no reboot or service restart).
+Geri donuldu: breeze. Yalniz [Theme] Current degistirildi.
+Oturum ve servis yeniden baslatilmadi. Gerekirse calismalarinizi kaydettikten sonra yeniden baslatin.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Backup / transaction: /tmp/tmpx7knyv7c/state/transactions/20261205-191833-6b402e3f
+System Settings pinned without replacing the other launchers.
+Legacy Animated System Settings applet 9 removed from panel; package files retained for recovery.
+Backup / transaction: /tmp/tmpx7knyv7c/state/transactions/20261205-191833-84513833
+ok
+test_apply_with_tray_arrangement (test_motion.TransactionTests.test_apply_with_tray_arrangement) ... Backup / transaction: /tmp/tmp4rngygct/state/transactions/20261205-191833-11149936
+Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.
+Tray icon sizes were preserved.
+ok
+test_backup_checksum_refused (test_motion.TransactionTests.test_backup_checksum_refused) ... Backup / transaction: /tmp/tmps6uler15/state/transactions/20261205-191833-0c671a1e
+ok
+test_control_optional_not_implicitly_prepared (test_motion.TransactionTests.test_control_optional_not_implicitly_prepared) ... Backup / transaction: /tmp/tmpi1oevs4n/state/transactions/20261205-191833-c344ffc1
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpi1oevs4n/state/transactions/20261205-191833-d418e24a
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_control_refresh_and_optional_widget_preserve_selection (test_motion.TransactionTests.test_control_refresh_and_optional_widget_preserve_selection) ... Backup / transaction: /tmp/tmpuw393z2q/state/transactions/20261205-191834-a9d78b98
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder, hover, launcher
+Backup / transaction: /tmp/tmpuw393z2q/state/transactions/20261205-191834-4055cd6d
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, launcher
+Backup / transaction: /tmp/tmpuw393z2q/state/transactions/20261205-191834-25f4bf67
+Backup / transaction: /tmp/tmpuw393z2q/state/transactions/20261205-191834-ac2d82c2
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder, hover, launcher
+ok
+test_control_style_defaults_and_preference_transactions (test_motion.TransactionTests.test_control_style_defaults_and_preference_transactions) ... Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-3d2f27b5
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, hover, launcher
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-5821fa37
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-a6936031
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-171f8fcc
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-28b06ed4
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-329797bd
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-db3201c0
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp7fdciuhi/state/transactions/20261205-191834-25e6caed
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_control_style_invalid_and_symlink_refused (test_motion.TransactionTests.test_control_style_invalid_and_symlink_refused) ... ok
+test_control_style_rollback_and_drift (test_motion.TransactionTests.test_control_style_rollback_and_drift) ... Backup / transaction: /tmp/tmpzhhzrcph/state/transactions/20261205-191834-4da84d6a
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder
+Backup / transaction: /tmp/tmpzhhzrcph/state/transactions/20261205-191835-2386cece
+Transaction failed; restoring the pre-operation snapshot: Injected control preference failure
+Backup / transaction: /tmp/tmpzhhzrcph/state/transactions/20261205-191835-8509b9aa
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_dry_run_all_does_not_write (test_motion.TransactionTests.test_dry_run_all_does_not_write) ... ok
+test_external_drift_refused (test_motion.TransactionTests.test_external_drift_refused) ... Backup / transaction: /tmp/tmpq05c7rg5/state/transactions/20261205-191835-d0b67922
+ok
+test_gear_preferences_only_are_undoable_without_restart (test_motion.TransactionTests.test_gear_preferences_only_are_undoable_without_restart) ... Backup / transaction: /tmp/tmpv5rnp0oz/state/transactions/20261205-191835-92d12ab9
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+Backup / transaction: /tmp/tmpv5rnp0oz/state/transactions/20261205-191835-43518129
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_gear_style_invalid_or_symlinked_config (test_motion.TransactionTests.test_gear_style_invalid_or_symlinked_config) ... ok
+test_gear_style_persists_across_engine_instances (test_motion.TransactionTests.test_gear_style_persists_across_engine_instances) ... Backup / transaction: /tmp/tmpxhq31b72/state/transactions/20261205-191835-1c5ed914
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, settings
+ok
+test_gear_style_refresh_includes_state_and_preference_reader (test_motion.TransactionTests.test_gear_style_refresh_includes_state_and_preference_reader) ... ok
+test_gear_transaction_refuses_drift_on_undo (test_motion.TransactionTests.test_gear_transaction_refuses_drift_on_undo) ... Backup / transaction: /tmp/tmpeyhimx9i/state/transactions/20261205-191835-b6f10e88
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: settings
+Backup / transaction: /tmp/tmpeyhimx9i/state/transactions/20261205-191835-00d541b2
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_gear_with_effect_toggle_and_palette_undoes_together (test_motion.TransactionTests.test_gear_with_effect_toggle_and_palette_undoes_together) ... Backup / transaction: /tmp/tmpdxhl2xv9/state/transactions/20261205-191835-b1a247ac
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpdxhl2xv9/state/transactions/20261205-191836-df3539a8
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+ok
+test_gear_write_failure_recovers_preference_and_runtime (test_motion.TransactionTests.test_gear_write_failure_recovers_preference_and_runtime) ... Backup / transaction: /tmp/tmpiztnxa4l/state/transactions/20261205-191836-b3de9470
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpiztnxa4l/state/transactions/20261205-191836-a06c8373
+Transaction failed; restoring the pre-operation snapshot: Injected preference failure
+ok
+test_layout_is_reread_after_shell_stops (test_motion.TransactionTests.test_layout_is_reread_after_shell_stops) ... Backup / transaction: /tmp/tmpnkodvgsm/state/transactions/20261205-191836-19f79e6f
+Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.
+Tray icon sizes were preserved.
+ok
+test_legacy_migration_requires_opt_in_and_backup (test_motion.TransactionTests.test_legacy_migration_requires_opt_in_and_backup) ... Backup / transaction: /tmp/tmpr0s2f7m_/state/transactions/20261205-191836-a29a5006
+Legacy baseline: /tmp/tmpr0s2f7m_/home/KDE-Dock-Fix-test/Task.qml.original
+Legacy baseline: /tmp/tmpr0s2f7m_/home/KDE-Dock-Fix-test/main.qml.original
+Backup / transaction: /tmp/tmpr0s2f7m_/state/transactions/20261205-191836-b23e406b
+ok
+test_live_apply_prepares_native_then_toggles_without_sudo_or_restart (test_motion.TransactionTests.test_live_apply_prepares_native_then_toggles_without_sudo_or_restart) ... Backup / transaction: /tmp/tmps5dqsqdm/state/transactions/20261205-191836-1f35cc2b
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, clock, folder
+Backup / transaction: /tmp/tmps5dqsqdm/state/transactions/20261205-191836-acc7ddbb
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, sound, wifi
+Backup / transaction: /tmp/tmps5dqsqdm/state/transactions/20261205-191836-aab75ff7
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: (none)
+Backup / transaction: /tmp/tmps5dqsqdm/state/transactions/20261205-191836-8e0a5c06
+ok
+test_live_dry_run_and_auth_failure_do_not_write (test_motion.TransactionTests.test_live_dry_run_and_auth_failure_do_not_write) ... ok
+test_live_install_failure_restores_runtime_and_manifest (test_motion.TransactionTests.test_live_install_failure_restores_runtime_and_manifest) ... Backup / transaction: /tmp/tmpx5toho9t/state/transactions/20261205-191836-c7db32b8
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpx5toho9t/state/transactions/20261205-191837-ef2df7be
+Transaction failed; restoring the pre-operation snapshot: Injected write failure
+ok
+test_local_override_refused (test_motion.TransactionTests.test_local_override_refused) ... ok
+test_missing_google_font_fallback (test_motion.TransactionTests.test_missing_google_font_fallback) ... ok
+test_missing_launcher_defaults_refused (test_motion.TransactionTests.test_missing_launcher_defaults_refused) ... ok
+test_new_unselected_module_does_not_cause_privileged_update (test_motion.TransactionTests.test_new_unselected_module_does_not_cause_privileged_update) ... Backup / transaction: /tmp/tmp98kc_314/state/transactions/20261205-191837-cdd442ef
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal
+Enabled animations: folder
+Backup / transaction: /tmp/tmp98kc_314/state/transactions/20261205-191837-c827d905
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal
+Enabled animations: folder, sound
+ok
+test_normalize_tray_only_user_layout_no_auth (test_motion.TransactionTests.test_normalize_tray_only_user_layout_no_auth) ... Backup / transaction: /tmp/tmptw3xxwha/state/transactions/20261205-191837-4a722d26
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder
+Backup / transaction: /tmp/tmptw3xxwha/state/transactions/20261205-191837-071fc61a
+Normal KDE tray sizing restored for 1 tray(s); other panel settings preserved.
+ok
+test_palette_transactions_are_user_only_and_undoable (test_motion.TransactionTests.test_palette_transactions_are_user_only_and_undoable) ... Backup / transaction: /tmp/tmpf9mnke0u/state/transactions/20261205-191837-23ed3090
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpf9mnke0u/state/transactions/20261205-191837-0a850598
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_palette_with_toggle_is_one_undoable_transaction (test_motion.TransactionTests.test_palette_with_toggle_is_one_undoable_transaction) ... Backup / transaction: /tmp/tmp_lrtydwe/state/transactions/20261205-191837-69b007d8
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmp_lrtydwe/state/transactions/20261205-191837-034fedfc
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, wifi
+ok
+test_reapply_subset_restores_disabled (test_motion.TransactionTests.test_reapply_subset_restores_disabled) ... Backup / transaction: /tmp/tmpg_36o3y8/state/transactions/20261205-191837-4acea51c
+Backup / transaction: /tmp/tmpg_36o3y8/state/transactions/20261205-191837-72423bca
+ok
+test_reapply_upgraded_clipboard_preserves_other_features (test_motion.TransactionTests.test_reapply_upgraded_clipboard_preserves_other_features) ... Backup / transaction: /tmp/tmpsb96xs8o/state/transactions/20261205-191837-2b183938
+Backup / transaction: /tmp/tmpsb96xs8o/state/transactions/20261205-191837-2a75d579
+Backup / transaction: /tmp/tmpsb96xs8o/state/transactions/20261205-191837-29840504
+ok
+test_refresh_folder_only_preserves_other_modules_and_preferences (test_motion.TransactionTests.test_refresh_folder_only_preserves_other_modules_and_preferences) ... Backup / transaction: /tmp/tmphx1bygse/state/transactions/20261205-191838-c6839eb4
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, settings, terminal, wifi
+Backup / transaction: /tmp/tmphx1bygse/state/transactions/20261205-191838-2204c403
+ok
+test_refresh_icons_preserves_panel_runtime_and_other_files (test_motion.TransactionTests.test_refresh_icons_preserves_panel_runtime_and_other_files) ... Backup / transaction: /tmp/tmptyqgiu4y/state/transactions/20261205-191838-8a25f841
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, settings, terminal, wifi
+Backup / transaction: /tmp/tmptyqgiu4y/state/transactions/20261205-191838-045a09c6
+ok
+test_refresh_icons_refuses_unmanaged_or_drifted_files (test_motion.TransactionTests.test_refresh_icons_refuses_unmanaged_or_drifted_files) ... Backup / transaction: /tmp/tmpj67q9f0x/state/transactions/20261205-191838-ff5343ba
+ok
+test_rollback_on_write_failure (test_motion.TransactionTests.test_rollback_on_write_failure) ... Backup / transaction: /tmp/tmp284lhy1_/state/transactions/20261205-191838-5df1b911
+Transaction failed; restoring the pre-operation snapshot: Injected write failure
+ok
+test_status_tracks_layout_snapshot (test_motion.TransactionTests.test_status_tracks_layout_snapshot) ... Backup / transaction: /tmp/tmpz6v21xv6/state/transactions/20261205-191838-9a7453a9
+Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.
+Tray icon sizes were preserved.
+ok
+test_status_tracks_managed_empty_and_undo (test_motion.TransactionTests.test_status_tracks_managed_empty_and_undo) ... Backup / transaction: /tmp/tmpb9k7emcv/state/transactions/20261205-191838-8e71652b
+Backup / transaction: /tmp/tmpb9k7emcv/state/transactions/20261205-191838-9c764dc2
+ok
+test_target_allowlist_and_symlink (test_motion.TransactionTests.test_target_allowlist_and_symlink) ... ok
+test_terminal_missing_component_is_added_and_undoable (test_motion.TransactionTests.test_terminal_missing_component_is_added_and_undoable) ... Backup / transaction: /tmp/tmpbh7ukb3h/state/transactions/20261205-191838-b84c6e7f
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, hover, terminal
+Backup / transaction: /tmp/tmpbh7ukb3h/state/transactions/20261205-191839-1e2eb258
+ok
+test_terminal_preference_drift_and_invalid_value (test_motion.TransactionTests.test_terminal_preference_drift_and_invalid_value) ... Backup / transaction: /tmp/tmpq2o3wyfv/state/transactions/20261205-191839-7824d142
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: terminal
+Backup / transaction: /tmp/tmpq2o3wyfv/state/transactions/20261205-191839-ad0d0749
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_terminal_renderer_has_no_per_frame_capture_or_timer (test_motion.TransactionTests.test_terminal_renderer_has_no_per_frame_capture_or_timer) ... ok
+test_terminal_styles_persist_and_undo_without_panel_restart (test_motion.TransactionTests.test_terminal_styles_persist_and_undo_without_panel_restart) ... Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-6ee435ec
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder, terminal
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-0517536f
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-53079d66
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-27f1c93b
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-2c5e3359
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-73684dc8
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-bd15d02b
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp1wu5h3nc/state/transactions/20261205-191839-26973df5
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_undo_restores_previous_working_state (test_motion.TransactionTests.test_undo_restores_previous_working_state) ... Backup / transaction: /tmp/tmptla5sar7/state/transactions/20261205-191839-136a5741
+Backup / transaction: /tmp/tmptla5sar7/state/transactions/20261205-191839-d7b5de29
+ok
+test_build_only_installs_when_hover_prepared (test_panel_wave.PanelWaveTests.test_build_only_installs_when_hover_prepared) ... ok
+test_capture_failure_is_isolated_and_compact_fallback_is_available (test_panel_wave.PanelWaveTests.test_capture_failure_is_isolated_and_compact_fallback_is_available) ... ok
+test_combined_model_replacement_and_bounded_capture (test_panel_wave.PanelWaveTests.test_combined_model_replacement_and_bounded_capture) ... ok
+test_combined_task_widget_surface_uses_live_task_art (test_panel_wave.PanelWaveTests.test_combined_task_widget_surface_uses_live_task_art) ... ok
+test_custom_item_properties_do_not_shadow_qt_item_members (test_panel_wave.PanelWaveTests.test_custom_item_properties_do_not_shadow_qt_item_members) ... ok
+test_idle_and_fallback_guards (test_panel_wave.PanelWaveTests.test_idle_and_fallback_guards) ... ok
+test_launcher_canvas_uses_full_logical_viewport (test_panel_wave.PanelWaveTests.test_launcher_canvas_uses_full_logical_viewport) ... ok
+test_launcher_glyph_fits_actual_painted_icon_bounds (test_panel_wave.PanelWaveTests.test_launcher_glyph_fits_actual_painted_icon_bounds) ... ok
+test_launcher_morph_uses_hidpi_canvas_and_directional_easing (test_panel_wave.PanelWaveTests.test_launcher_morph_uses_hidpi_canvas_and_directional_easing) ... ok
+test_launcher_motion_uses_native_icon_and_restores_it (test_panel_wave.PanelWaveTests.test_launcher_motion_uses_native_icon_and_restores_it) ... ok
+test_launcher_wave_uses_live_timeline_and_hidpi_fallback (test_panel_wave.PanelWaveTests.test_launcher_wave_uses_live_timeline_and_hidpi_fallback) ... ok
+test_native_container_hover_and_screen_binding (test_panel_wave.PanelWaveTests.test_native_container_hover_and_screen_binding) ... ok
+test_panel_patch_keeps_native_applet_loader_and_layout (test_panel_wave.PanelWaveTests.test_panel_patch_keeps_native_applet_loader_and_layout) ... ok
+test_qtquick_215_native_hover_observer (test_panel_wave.PanelWaveTests.test_qtquick_215_native_hover_observer) ... ok
+test_runtime_diagnostics_distinguish_disabled_and_capture_failure (test_panel_wave.PanelWaveTests.test_runtime_diagnostics_distinguish_disabled_and_capture_failure) ... ok
+test_runtime_discovery_not_icon_name_list (test_panel_wave.PanelWaveTests.test_runtime_discovery_not_icon_name_list) ... ok
+test_screen_overflow_is_not_limited_to_native_task_boundary (test_panel_wave.PanelWaveTests.test_screen_overflow_is_not_limited_to_native_task_boundary) ... ok
+test_sources_are_not_hidden_until_presented (test_panel_wave.PanelWaveTests.test_sources_are_not_hidden_until_presented) ... ok
+test_tray_has_direct_hover_and_native_mouse_fallback (test_panel_wave.PanelWaveTests.test_tray_has_direct_hover_and_native_mouse_fallback) ... ok
+test_tray_native_transform_without_capture_or_hide (test_panel_wave.PanelWaveTests.test_tray_native_transform_without_capture_or_hide) ... ok
+test_drift_and_local_override_refused (test_panel_wave.PanelWaveTransactionTests.test_drift_and_local_override_refused) ... Backup / transaction: /tmp/tmp8y7tjc5f/state/transactions/20261205-191839-8c675bed
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: hover
+ok
+test_final_property_error_blocks_even_without_outer_type_error (test_panel_wave.PanelWaveTransactionTests.test_final_property_error_blocks_even_without_outer_type_error) ... ok
+test_foreign_panel_patch_refused_without_write (test_panel_wave.PanelWaveTransactionTests.test_foreign_panel_patch_refused_without_write) ... ok
+test_gui_refresh_adds_extension_without_enabling_other_effects (test_panel_wave.PanelWaveTransactionTests.test_gui_refresh_adds_extension_without_enabling_other_effects) ... Backup / transaction: /tmp/tmpi902bxz6/state/transactions/20261205-191840-d59d5db4
+Panel containment source not found: Dock Wave remains task-only.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+Backup / transaction: /tmp/tmpi902bxz6/state/transactions/20261205-191840-c311dcc6
+Backup / transaction: /tmp/tmpi902bxz6/state/transactions/20261205-191840-cfb2ba71
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, settings
+Backup / transaction: /tmp/tmpi902bxz6/state/transactions/20261205-191840-32f0e0d2
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+ok
+test_install_failure_rolls_back_new_files_and_task_state (test_panel_wave.PanelWaveTransactionTests.test_install_failure_rolls_back_new_files_and_task_state) ... Backup / transaction: /tmp/tmp7vhnsbit/state/transactions/20261205-191840-3b3f156d
+Transaction failed; restoring the pre-operation snapshot: Injected write failure
+ok
+test_launcher_feature_installs_native_panel_morph_and_style (test_panel_wave.PanelWaveTransactionTests.test_launcher_feature_installs_native_panel_morph_and_style) ... Backup / transaction: /tmp/tmp497ael9_/state/transactions/20261205-191840-7b811f71
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: launcher
+ok
+test_launcher_style_preference_is_user_only_and_reversible (test_panel_wave.PanelWaveTransactionTests.test_launcher_style_preference_is_user_only_and_reversible) ... Backup / transaction: /tmp/tmpcbz7neua/state/transactions/20261205-191840-dae6f192
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover
+Backup / transaction: /tmp/tmpcbz7neua/state/transactions/20261205-191840-4a25bf4c
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_launcher_style_rejects_external_drift_and_symlinks (test_panel_wave.PanelWaveTransactionTests.test_launcher_style_rejects_external_drift_and_symlinks) ... Backup / transaction: /tmp/tmpwkxs57jn/state/transactions/20261205-191840-472502f7
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_missing_ready_marker_blocks_panel_install (test_panel_wave.PanelWaveTransactionTests.test_missing_ready_marker_blocks_panel_install) ... ok
+test_new_version_requires_both_ready_markers (test_panel_wave.PanelWaveTransactionTests.test_new_version_requires_both_ready_markers) ... qml: PARS_MOTION_PANEL_WAVE_READY v12
+qml: PARS_MOTION_TASK_WAVE_READY v9
+Plasma service is active. Visual behavior still needs testing on this machine.
+ok
+test_ready_marker_required_for_panel_install (test_panel_wave.PanelWaveTransactionTests.test_ready_marker_required_for_panel_install) ... qml: PARS_MOTION_PANEL_WAVE_READY v12
+Plasma service is active. Visual behavior still needs testing on this machine.
+ok
+test_refresh_adds_control_replica_without_enabling_widget (test_panel_wave.PanelWaveTransactionTests.test_refresh_adds_control_replica_without_enabling_widget) ... Backup / transaction: /tmp/tmpgfr6t5v9/state/transactions/20261205-191841-62291601
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover
+Backup / transaction: /tmp/tmpgfr6t5v9/state/transactions/20261205-191841-7ae258fd
+ok
+test_refresh_upgrades_old_manifest_with_bridge_and_undo (test_panel_wave.PanelWaveTransactionTests.test_refresh_upgrades_old_manifest_with_bridge_and_undo) ... Backup / transaction: /tmp/tmppyxccdwh/state/transactions/20261205-191841-c5d76a02
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover
+Backup / transaction: /tmp/tmppyxccdwh/state/transactions/20261205-191841-6a6d6caa
+ok
+test_upgrade_from_task_only_and_undo (test_panel_wave.PanelWaveTransactionTests.test_upgrade_from_task_only_and_undo) ... Backup / transaction: /tmp/tmpda18p3ur/state/transactions/20261205-191841-f25cd191
+Panel containment source not found: Dock Wave remains task-only.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, settings
+Backup / transaction: /tmp/tmpda18p3ur/state/transactions/20261205-191841-2cc7ef51
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, settings
+ok
+test_versioned_hover_error_is_reported_not_just_missing_ready (test_panel_wave.PanelWaveTransactionTests.test_versioned_hover_error_is_reported_not_just_missing_ready) ... ok
+test_cache_quiet_window_uses_both_timestamps (test_performance.PerformanceTests.test_cache_quiet_window_uses_both_timestamps) ... ok
+test_file_version_tracks_replacement_and_rejects_links (test_performance.PerformanceTests.test_file_version_tracks_replacement_and_rejects_links) ... ok
+test_repeat_import_does_not_rehash_unchanged_library (test_performance.PerformanceTests.test_repeat_import_does_not_rehash_unchanged_library) ... ok
+test_same_tick_same_size_edit_is_not_a_duplicate (test_performance.PerformanceTests.test_same_tick_same_size_edit_is_not_a_duplicate) ... ok
+test_same_tick_source_edit_during_copy_is_not_published (test_performance.PerformanceTests.test_same_tick_source_edit_during_copy_is_not_published) ... ok
+test_source_changed_mid_copy_is_not_published (test_performance.PerformanceTests.test_source_changed_mid_copy_is_not_published) ... ok
+test_weight_and_entry_limits_lru (test_performance.PerformanceTests.test_weight_and_entry_limits_lru) ... ok
+test_collection_missing_and_available (test_sounds.SoundTests.test_collection_missing_and_available) ... ok
+test_duplicate_import_preserves_existing (test_sounds.SoundTests.test_duplicate_import_preserves_existing) ... ok
+test_escape_link_rejected (test_sounds.SoundTests.test_escape_link_rejected) ... ok
+test_import_traversal_rejected (test_sounds.SoundTests.test_import_traversal_rejected) ... ok
+test_invalid_mix_source (test_sounds.SoundTests.test_invalid_mix_source) ... ok
+test_kde_write_and_rollback_on_failure (test_sounds.SoundTests.test_kde_write_and_rollback_on_failure) ... ok
+test_mix_no_change_to_base (test_sounds.SoundTests.test_mix_no_change_to_base) ... ok
+test_real_bundled_archives (test_sounds.SoundTests.test_real_bundled_archives) ... ok
+test_tar_symlink_materialized (test_sounds.SoundTests.test_tar_symlink_materialized) ... ok
+test_accent_accepts_auto_or_hex (test_themes.ThemeDiscoveryTests.test_accent_accepts_auto_or_hex) ... ok
+test_all_animation_colors_can_use_custom_accent (test_themes.ThemeDiscoveryTests.test_all_animation_colors_can_use_custom_accent) ... ok
+test_apply_refuses_uninstalled_theme_without_writing (test_themes.ThemeDiscoveryTests.test_apply_refuses_uninstalled_theme_without_writing) ... ok
+test_desktop_icon_is_registered_in_hicolor (test_themes.ThemeDiscoveryTests.test_desktop_icon_is_registered_in_hicolor) ... ok
+test_ini_update_preserves_unrelated_settings (test_themes.ThemeDiscoveryTests.test_ini_update_preserves_unrelated_settings) ... ok
+test_invalid_accent_is_refused (test_themes.ThemeDiscoveryTests.test_invalid_accent_is_refused) ... ok
+test_restore_appearance_backup (test_themes.ThemeDiscoveryTests.test_restore_appearance_backup) ... ok
+test_restore_replaces_graphite_created_symlink (test_themes.ThemeDiscoveryTests.test_restore_replaces_graphite_created_symlink) ... ok
+test_scans_color_schemes (test_themes.ThemeDiscoveryTests.test_scans_color_schemes) ... ok
+test_scans_user_themes (test_themes.ThemeDiscoveryTests.test_scans_user_themes) ... ok
+test_store_links_keep_user_selected_ids (test_themes.ThemeDiscoveryTests.test_store_links_keep_user_selected_ids) ... ok
+test_task_icons_remain_from_selected_theme_except_active_custom_art (test_themes.ThemeDiscoveryTests.test_task_icons_remain_from_selected_theme_except_active_custom_art) ... ok
+test_theme_manager_has_no_privileged_commands (test_themes.ThemeDiscoveryTests.test_theme_manager_has_no_privileged_commands) ... ok
+test_interruption_is_not_success (test_ui_model.RunnerTests.test_interruption_is_not_success) ... 
+Cancelled. Check the saved transaction if needed.
+ok
+test_success_and_error_exit_codes (test_ui_model.RunnerTests.test_success_and_error_exit_codes) ... ok
+test_combined_palette_and_gear (test_ui_model.SelectionTests.test_combined_palette_and_gear) ... ok
+test_control_style_is_staged_and_independent (test_ui_model.SelectionTests.test_control_style_is_staged_and_independent) ... ok
+test_every_feature_has_a_description_and_category (test_ui_model.SelectionTests.test_every_feature_has_a_description_and_category) ... ok
+test_first_launch_is_selection_not_installation (test_ui_model.SelectionTests.test_first_launch_is_selection_not_installation) ... ok
+test_gear_only_is_a_pending_preference (test_ui_model.SelectionTests.test_gear_only_is_a_pending_preference) ... ok
+test_launcher_style_is_a_staged_preference (test_ui_model.SelectionTests.test_launcher_style_is_a_staged_preference) ... ok
+test_legacy_is_not_managed (test_ui_model.SelectionTests.test_legacy_is_not_managed) ... ok
+test_managed_empty_stays_empty (test_ui_model.SelectionTests.test_managed_empty_stays_empty) ... ok
+test_managed_subset_preserved (test_ui_model.SelectionTests.test_managed_subset_preserved) ... ok
+test_missing_component_not_selected (test_ui_model.SelectionTests.test_missing_component_not_selected) ... ok
+test_states_for_managed_and_pending_changes (test_ui_model.SelectionTests.test_states_for_managed_and_pending_changes) ... ok
+test_terminal_style_staged_independent_of_control (test_ui_model.SelectionTests.test_terminal_style_staged_independent_of_control) ... ok
+test_wave_style_is_a_staged_preference (test_ui_model.SelectionTests.test_wave_style_is_a_staged_preference) ... ok
+test_explicit_install_reprobes (test_verification.VerificationTests.test_explicit_install_reprobes) ... ok
+test_failed_install_does_not_continue (test_verification.VerificationTests.test_failed_install_does_not_continue) ... ok
+test_isolation_restores_environment (test_verification.VerificationTests.test_isolation_restores_environment) ... ok
+test_missing_qt_blocks_without_install_or_discovery (test_verification.VerificationTests.test_missing_qt_blocks_without_install_or_discovery) ... ok
+test_missing_test_discovery_fails_closed (test_verification.VerificationTests.test_missing_test_discovery_fails_closed) ... ok
+test_native_both_ready_is_full_compile (test_verification.VerificationTests.test_native_both_ready_is_full_compile) ... ok
+test_native_identical_plasma_runtime_import_is_deferred (test_verification.VerificationTests.test_native_identical_plasma_runtime_import_is_deferred) ... ok
+test_native_loading_or_patched_only_error_never_deferred (test_verification.VerificationTests.test_native_loading_or_patched_only_error_never_deferred) ... ok
+test_native_other_diagnostics_never_deferred (test_verification.VerificationTests.test_native_other_diagnostics_never_deferred) ... ok
+test_panel_probe_compiles_both_native_root_and_controller (test_verification.VerificationTests.test_panel_probe_compiles_both_native_root_and_controller) ... ok
+test_panel_qml_compile_error_blocks_install_path_and_suite (test_verification.VerificationTests.test_panel_qml_compile_error_blocks_install_path_and_suite) ... ok
+test_panel_qml_missing_bindings_installs_and_reprobes (test_verification.VerificationTests.test_panel_qml_missing_bindings_installs_and_reprobes) ... ok
+test_panel_qml_probe_timeout_is_failure (test_verification.VerificationTests.test_panel_qml_probe_timeout_is_failure) ... ok
+test_panel_qml_success_continues_to_full_suite (test_verification.VerificationTests.test_panel_qml_success_continues_to_full_suite) ... ok
+test_probe_timeout_and_abort_block (test_verification.VerificationTests.test_probe_timeout_and_abort_block) ... ok
+test_stage_real_native_panel_without_editing_original (test_verification.VerificationTests.test_stage_real_native_panel_without_editing_original) ... ok
+test_stage_refuses_unmanaged_panel_patch (test_verification.VerificationTests.test_stage_refuses_unmanaged_panel_patch) ... ok
+test_successful_probe_does_not_install (test_verification.VerificationTests.test_successful_probe_does_not_install) ... ok
+test_busctl_json_string_transport (test_wallpapers.WallpaperTests.test_busctl_json_string_transport) ... ok
+test_duplicate_title_does_not_overwrite (test_wallpapers.WallpaperTests.test_duplicate_title_does_not_overwrite) ... ok
+test_external_slideshow_is_not_misrepresented (test_wallpapers.WallpaperTests.test_external_slideshow_is_not_misrepresented) ... ok
+test_js_escaping_and_scope (test_wallpapers.WallpaperTests.test_js_escaping_and_scope) ... ok
+test_known_original_content_has_own_name (test_wallpapers.WallpaperTests.test_known_original_content_has_own_name) ... ok
+test_native_slideshow_selected_subset_links_and_persistence (test_wallpapers.WallpaperTests.test_native_slideshow_selected_subset_links_and_persistence) ... ok
+test_nested_import_cleans_names_and_deduplicates (test_wallpapers.WallpaperTests.test_nested_import_cleans_names_and_deduplicates) ... ok
+test_preconditions_fail_without_writes (test_wallpapers.WallpaperTests.test_preconditions_fail_without_writes) ... ok
+test_preset_seconds (test_wallpapers.WallpaperTests.test_preset_seconds) ... ok
+test_scan_only_reads_and_never_calls_plasma (test_wallpapers.WallpaperTests.test_scan_only_reads_and_never_calls_plasma) ... ok
+test_single_current_activity_one_monitor_and_readback (test_wallpapers.WallpaperTests.test_single_current_activity_one_monitor_and_readback) ... ok
+test_switch_to_single_stops_native_slideshow (test_wallpapers.WallpaperTests.test_switch_to_single_stops_native_slideshow) ... ok
+test_symlinked_library_rejected (test_wallpapers.WallpaperTests.test_symlinked_library_rejected) ... ok
+test_unconfirmed_or_missing_screen_no_success (test_wallpapers.WallpaperTests.test_unconfirmed_or_missing_screen_no_success) ... ok
+test_anticipation_starts_only_for_accepted_launcher_and_expires (test_wave.WaveTests.test_anticipation_starts_only_for_accepted_launcher_and_expires) ... ok
+test_audio_badge_and_fixed_marker_implementation (test_wave.WaveTests.test_audio_badge_and_fixed_marker_implementation) ... ok
+test_click_holds_existing_window_and_missing_row_geometry (test_wave.WaveTests.test_click_holds_existing_window_and_missing_row_geometry) ... ok
+test_click_through_overflow_window_and_native_fallback (test_wave.WaveTests.test_click_through_overflow_window_and_native_fallback) ... ok
+test_cosine_falloff_and_continuity (test_wave.WaveTests.test_cosine_falloff_and_continuity) ... ok
+test_fixed_shadow_connects_exact_marker_and_icon_edges (test_wave.WaveTests.test_fixed_shadow_connects_exact_marker_and_icon_edges) ... ok
+test_fixed_shadow_does_not_require_a_running_window (test_wave.WaveTests.test_fixed_shadow_does_not_require_a_running_window) ... ok
+test_geometry_invalid_cells (test_wave.WaveTests.test_geometry_invalid_cells) ... ok
+test_geometry_no_overlap_or_vertical_clipping (test_wave.WaveTests.test_geometry_no_overlap_or_vertical_clipping) ... ok
+test_incompatible_native_startup_or_click_hook_refused (test_wave.WaveTests.test_incompatible_native_startup_or_click_hook_refused) ... ok
+test_independent_replicas_survive_model_replacement (test_wave.WaveTests.test_independent_replicas_survive_model_replacement) ... ok
+test_native_passive_observer_and_uniform_visual_transform (test_wave.WaveTests.test_native_passive_observer_and_uniform_visual_transform) ... ok
+test_no_idle_scale_even_on_dense_panel (test_wave.WaveTests.test_no_idle_scale_even_on_dense_panel) ... ok
+test_no_native_reveal_until_independent_copy_presented (test_wave.WaveTests.test_no_native_reveal_until_independent_copy_presented) ... ok
+test_peak_and_readability (test_wave.WaveTests.test_peak_and_readability) ... ok
+test_press_and_release_keep_existing_magnification (test_wave.WaveTests.test_press_and_release_keep_existing_magnification) ... ok
+test_real_activation_precedes_native_launch_and_startup_indicator_follows_art (test_wave.WaveTests.test_real_activation_precedes_native_launch_and_startup_indicator_follows_art) ... ok
+test_running_marker_and_shadow_are_shared_artwork (test_wave.WaveTests.test_running_marker_and_shadow_are_shared_artwork) ... ok
+test_same_feature_id_and_translations (test_wave.WaveTests.test_same_feature_id_and_translations) ... ok
+test_enable_disable_preserves_other_effects_preferences_and_layout (test_wave.WaveTransactionTests.test_enable_disable_preserves_other_effects_preferences_and_layout) ... Backup / transaction: /tmp/tmp04dg6yn8/state/transactions/20261205-191843-99c26919
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, folder, settings, wifi
+Backup / transaction: /tmp/tmp04dg6yn8/state/transactions/20261205-191843-b92e0a94
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, folder, hover, settings, wifi
+Backup / transaction: /tmp/tmp04dg6yn8/state/transactions/20261205-191843-5ec948df
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, folder, settings, wifi
+ok
+test_enable_updates_older_managed_artwork_and_preserves_other_files (test_wave.WaveTransactionTests.test_enable_updates_older_managed_artwork_and_preserves_other_files) ... Backup / transaction: /tmp/tmpibjxk1_p/state/transactions/20261205-191843-cde22994
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, hover
+Backup / transaction: /tmp/tmpibjxk1_p/state/transactions/20261205-191843-0567ba9b
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, hover
+ok
+test_gui_icon_refresh_upgrades_native_click_hook_with_rollback (test_wave.WaveTransactionTests.test_gui_icon_refresh_upgrades_native_click_hook_with_rollback) ... Backup / transaction: /tmp/tmptqnl0e3m/state/transactions/20261205-191843-38530bd5
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, hover, settings
+Backup / transaction: /tmp/tmptqnl0e3m/state/transactions/20261205-191844-9e555a65
+ok
+test_off_fresh_is_noop_and_external_drift_is_refused (test_wave.WaveTransactionTests.test_off_fresh_is_noop_and_external_drift_is_refused) ... Backup / transaction: /tmp/tmpmu19b1zb/state/transactions/20261205-191844-9b94e370
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+ok
+test_wave_style_rejects_symlink_and_drift (test_wave.WaveTransactionTests.test_wave_style_rejects_symlink_and_drift) ... Backup / transaction: /tmp/tmphfj794fo/state/transactions/20261205-191844-2874ccc8
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: hover
+ok
+test_wave_style_user_only_and_undo (test_wave.WaveTransactionTests.test_wave_style_user_only_and_undo) ... Backup / transaction: /tmp/tmpuv19w_kb/state/transactions/20261205-191844-007358d9
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, wifi
+Backup / transaction: /tmp/tmpuv19w_kb/state/transactions/20261205-191844-7573612b
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_cli (test_wind.WindTests.test_cli) ... ok
+test_config_symlink_refused (test_wind.WindTests.test_config_symlink_refused) ... ok
+test_default_and_three_styles (test_wind.WindTests.test_default_and_three_styles) ... ok
+test_invalid_inputs_never_write (test_wind.WindTests.test_invalid_inputs_never_write) ... ok
+
+----------------------------------------------------------------------
+Ran 283 tests in 15.244s
+
+OK
+Summary: 283/283 executed, 0 failures, 0 errors, 0 skipped, 0 expected failures, 0 unexpected successes.
+CORE ONLY PASSED; full verification remains incomplete.
+
+=== v0.1.50 final core ===
+Python: /usr/bin/python3 (3.13.5)
+Scope: core; 299 tests; skips forbidden.
+test_all_enable_reuses_existing_plugins (test_bulk.BulkTests.test_all_enable_reuses_existing_plugins) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+capsulescroll: before loaded=True, startup=True
+capsulescroll: already active.
+parsfastshake: before loaded=True, startup=True
+parsfastshake: already active.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_bulk_off_does_not_write_pending_artwork (test_bulk.BulkTests.test_bulk_off_does_not_write_pending_artwork) ... Panel effects updated. Transaction: None
+Panel clock: off
+Panel control: skipped (unavailable)
+Panel folder: off
+Panel wifi: off
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_default_construction_includes_wind_on_and_off (test_bulk.BulkTests.test_default_construction_includes_wind_on_and_off) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+capsulescroll: before loaded=True, startup=True
+capsulescroll: already active.
+parsfastshake: before loaded=True, startup=True
+parsfastshake: already active.
+parswindshift: before loaded=False, startup=False
+parswindshift: active.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+Panel effects updated. Transaction: None
+Panel clock: off
+Panel control: skipped (unavailable)
+Panel folder: off
+Panel wifi: off
+capsulescroll: before loaded=True, startup=True
+capsulescroll: off.
+parsfastshake: before loaded=True, startup=True
+parsfastshake: off.
+parswindshift: before loaded=True, startup=False
+parswindshift: off.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_disable_all_and_restore_clock_choice (test_bulk.BulkTests.test_disable_all_and_restore_clock_choice) ... Panel effects updated. Transaction: None
+Panel clock: off
+Panel control: skipped (unavailable)
+Panel folder: off
+Panel wifi: off
+capsulescroll: before loaded=True, startup=True
+capsulescroll: off.
+parsfastshake: before loaded=True, startup=True
+parsfastshake: off.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: active
+Panel control: skipped (unavailable)
+Panel folder: active
+Panel wifi: active
+capsulescroll: before loaded=False, startup=False
+capsulescroll: active.
+parsfastshake: before loaded=False, startup=False
+parsfastshake: active.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_failure_reported_and_other_effect_continues (test_bulk.BulkTests.test_failure_reported_and_other_effect_continues) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+capsulescroll: before loaded=True, startup=True
+parsfastshake: before loaded=False, startup=False
+parsfastshake: active.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_missing_effect_installed_not_forced_loaded (test_bulk.BulkTests.test_missing_effect_installed_not_forced_loaded) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+capsulescroll: before loaded=False, startup=False
+parsfastshake: before loaded=True, startup=True
+parsfastshake: already active.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_no_mutation_on_unsupported_or_drift (test_bulk.BulkTests.test_no_mutation_on_unsupported_or_drift) ... ok
+test_private_audit_records_native_and_panel_without_overwriting (test_bulk.BulkTests.test_private_audit_records_native_and_panel_without_overwriting) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+parswindshift: before loaded=False, startup=False
+parswindshift: active.
+Bulk operation record: /tmp/tmppm_wsfh9/state/bulk-operations/bulk-zekl30ni.json
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+Panel effects updated. Transaction: None
+Panel clock: off
+Panel control: skipped (unavailable)
+Panel folder: off
+Panel wifi: off
+parswindshift: before loaded=True, startup=False
+parswindshift: off.
+Bulk operation record: /tmp/tmppm_wsfh9/state/bulk-operations/bulk-9ddn91te.json
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_recommended_preserves_color (test_bulk.BulkTests.test_recommended_preserves_color) ... Panel preference transaction: tx
+Recommended design settings applied; all colors preserved.
+ok
+test_scopes_are_isolated (test_bulk.BulkTests.test_scopes_are_isolated) ... parswindshift: before loaded=False, startup=False
+parswindshift: active.
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_update_already_active_icons_and_selected_gear (test_bulk.BulkTests.test_update_already_active_icons_and_selected_gear) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: already active
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: already active
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_wind_upgrade_and_pending_login (test_bulk.BulkTests.test_wind_upgrade_and_pending_login) ... Unavailable optional panel components skipped: control
+Panel effects updated. Transaction: None
+Panel clock: already active
+Panel control: skipped (unavailable)
+Panel folder: already active
+Panel wifi: active
+capsulescroll: before loaded=True, startup=True
+capsulescroll: already active.
+parsfastshake: before loaded=True, startup=True
+parsfastshake: already active.
+parswindshift: before loaded=True, startup=True
+Panel and native effects are independent operations; undo only reverses the latest panel/preference transaction. Native toggles and Wind Shift rollback are separate.
+ok
+test_dbus_error_distinct_from_off (test_capsule.CapsuleTests.test_dbus_error_distinct_from_off) ... ok
+test_enable_and_disable (test_capsule.CapsuleTests.test_enable_and_disable) ... ok
+test_installed_but_not_discovered (test_capsule.CapsuleTests.test_installed_but_not_discovered) ... ok
+test_native_sources_keep_confirmed_design_and_factory (test_capsule.CapsuleTests.test_native_sources_keep_confirmed_design_and_factory) ... ok
+test_readonly_discovery (test_capsule.CapsuleTests.test_readonly_discovery) ... ok
+test_refused_load_not_persisted (test_capsule.CapsuleTests.test_refused_load_not_persisted) ... ok
+test_startup_requires_live_test (test_capsule.CapsuleTests.test_startup_requires_live_test) ... ok
+test_wrong_version_or_x11 (test_capsule.CapsuleTests.test_wrong_version_or_x11) ... ok
+test_each_motion_has_distinct_character (test_control_math.ControlGeometryTests.test_each_motion_has_distinct_character) ... ok
+test_geometry_inside_icon_at_all_phases (test_control_math.ControlGeometryTests.test_geometry_inside_icon_at_all_phases) ... ok
+test_live_replica_reuses_geometry_without_polling (test_control_math.ControlGeometryTests.test_live_replica_reuses_geometry_without_polling) ... ok
+test_no_new_render_timer_canvas_or_shader (test_control_math.ControlGeometryTests.test_no_new_render_timer_canvas_or_shader) ... ok
+test_styles_and_exact_resting_endpoints (test_control_math.ControlGeometryTests.test_styles_and_exact_resting_endpoints) ... ok
+test_missing_optional_capsule_not_installed (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_missing_optional_capsule_not_installed) ... Original plugin backups: /tmp/tmp5in94z2q/state/scroll-backup-0xjvy50m
+Updated cursor libraries on disk. Log out and back in; runtime and startup settings were not changed.
+ok
+test_pair_updates_and_backups (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_pair_updates_and_backups) ... Original plugin backups: /tmp/tmpppbihjfe/state/scroll-backup-h7s96i7q
+Updated cursor libraries on disk. Log out and back in; runtime and startup settings were not changed.
+Cursor scroll fix already installed on disk. Log out and back in if not done since upgrading.
+ok
+test_second_build_failure_preserves_both (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_second_build_failure_preserves_both) ... ok
+test_second_replace_failure_rolls_back_first (test_cursor_scroll_upgrade.CursorScrollUpgradeTests.test_second_replace_failure_rolls_back_first) ... Original plugin backups: /tmp/tmpla758d5w/state/scroll-backup-6xdzkde0
+ok
+test_actual_axis_handler_and_capsule_guard (test_cursor_scroll_upgrade.NativeScrollBehaviorTests.test_actual_axis_handler_and_capsule_guard) ... ok
+test_active_blue_not_qt_green_on_first_launch (test_customization.IndependentColorTests.test_active_blue_not_qt_green_on_first_launch) ... ok
+test_all_localizations (test_customization.IndependentColorTests.test_all_localizations) ... ok
+test_bad_values_stale_and_symlink (test_customization.IndependentColorTests.test_bad_values_stale_and_symlink) ... ok
+test_control_palette_isolation_and_independent_save (test_customization.IndependentColorTests.test_control_palette_isolation_and_independent_save) ... ok
+test_custom_accent_override_reset_and_isolation (test_customization.IndependentColorTests.test_custom_accent_override_reset_and_isolation) ... ok
+test_each_color_independent_and_reset (test_customization.IndependentColorTests.test_each_color_independent_and_reset) ... ok
+test_parse_color_and_original_palette (test_customization.IndependentColorTests.test_parse_color_and_original_palette) ... ok
+test_preserve_global_accent_and_folder_palette (test_customization.IndependentColorTests.test_preserve_global_accent_and_folder_palette) ... ok
+test_qml_color_wiring (test_customization.IndependentColorTests.test_qml_color_wiring) ... ok
+test_reopen_refresh_reflects_external_change (test_customization.IndependentColorTests.test_reopen_refresh_reflects_external_change) ... ok
+test_theme_palette_when_accent_auto_or_transparent (test_customization.IndependentColorTests.test_theme_palette_when_accent_auto_or_transparent) ... ok
+test_unavailable_color_is_not_claimed_as_active (test_customization.IndependentColorTests.test_unavailable_color_is_not_claimed_as_active) ... ok
+test_drift_rejected_before_any_changes (test_customization.SddmIntegrationTests.test_drift_rejected_before_any_changes) ... ok
+test_exact_bundle_hashes (test_customization.SddmIntegrationTests.test_exact_bundle_hashes) ... ok
+test_install_is_inactive_and_repeatable (test_customization.SddmIntegrationTests.test_install_is_inactive_and_repeatable) ... ok
+test_install_rollback_on_failure (test_customization.SddmIntegrationTests.test_install_rollback_on_failure) ... ok
+test_switch_all_and_restore (test_customization.SddmIntegrationTests.test_switch_all_and_restore) ... ok
+test_unknown_theme_and_custom_directory_rejected (test_customization.SddmIntegrationTests.test_unknown_theme_and_custom_directory_rejected) ... ok
+test_already_disabled_stock_not_reenabled (test_fast_shake.FastShakeTests.test_already_disabled_stock_not_reenabled) ... ok
+test_compiled_native_detector (test_fast_shake.FastShakeTests.test_compiled_native_detector) ... ok
+test_concurrent_library_change_aborts_upgrade (test_fast_shake.FastShakeTests.test_concurrent_library_change_aborts_upgrade) ... ok
+test_failed_native_build_keeps_original_library (test_fast_shake.FastShakeTests.test_failed_native_build_keeps_original_library) ... ok
+test_live_load_and_stock_restoration (test_fast_shake.FastShakeTests.test_live_load_and_stock_restoration) ... ok
+test_native_detector_used_by_effect (test_fast_shake.FastShakeTests.test_native_detector_used_by_effect) ... ok
+test_native_sources_match_vector_revision (test_fast_shake.FastShakeTests.test_native_sources_match_vector_revision) ... ok
+test_old_library_cannot_claim_trigger_support (test_fast_shake.FastShakeTests.test_old_library_cannot_claim_trigger_support) ... ok
+test_read_only_status (test_fast_shake.FastShakeTests.test_read_only_status) ... ok
+test_refused_load_rolls_back (test_fast_shake.FastShakeTests.test_refused_load_rolls_back) ... ok
+test_restore_absent_stock_config (test_fast_shake.FastShakeTests.test_restore_absent_stock_config) ... ok
+test_settings_ranges_and_effect_only_refresh (test_fast_shake.FastShakeTests.test_settings_ranges_and_effect_only_refresh) ... ok
+test_symlinked_native_library_refused (test_fast_shake.FastShakeTests.test_symlinked_native_library_refused) ... ok
+test_trigger_only_preserves_other_preferences_and_runtime (test_fast_shake.FastShakeTests.test_trigger_only_preserves_other_preferences_and_runtime) ... ok
+test_trigger_setting_defaults_and_bounds (test_fast_shake.FastShakeTests.test_trigger_setting_defaults_and_bounds) ... ok
+test_upgrade_backs_up_old_inode_and_keeps_runtime_and_startup (test_fast_shake.FastShakeTests.test_upgrade_backs_up_old_inode_and_keeps_runtime_and_startup) ... Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-glass (next normal SDDM start; no reboot or service restart).
+Selected: pars-neon (next normal SDDM start; no reboot or service restart).
+Selected: pars-anadolu (next normal SDDM start; no reboot or service restart).
+Selected: pars-minimal (next normal SDDM start; no reboot or service restart).
+Selected: pars-fluent (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow-signature (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow-pure (next normal SDDM start; no reboot or service restart).
+Geri donuldu: breeze. Yalniz [Theme] Current degistirildi.
+Oturum ve servis yeniden baslatilmadi. Gerekirse calismalarinizi kaydettikten sonra yeniden baslatin.
+Previous library backup: /tmp/tmpixuzf3vz/.local/share/pars-fast-shake/plugin-backup-g65zxjlg/parsfastshake.so
+Fast Shake upgraded on disk. Log out and back in to use the new native code. Startup preference unchanged.
+ok
+test_appearance_keeps_unchanged_choices (test_gallery.GalleryModelTests.test_appearance_keeps_unchanged_choices) ... ok
+test_category_search (test_gallery.GalleryModelTests.test_category_search) ... ok
+test_responsive_columns (test_gallery.GalleryModelTests.test_responsive_columns) ... ok
+test_all_greeter_themes_have_explicit_pointer_choice (test_hotfix.SddmHotfixTests.test_all_greeter_themes_have_explicit_pointer_choice) ... ok
+test_collection_assets_and_manifest (test_hotfix.SddmHotfixTests.test_collection_assets_and_manifest) ... ok
+test_flow_keeps_native_login_and_hidden_layout_access (test_hotfix.SddmHotfixTests.test_flow_keeps_native_login_and_hidden_layout_access) ... ok
+test_known_previous_theme_is_upgraded_and_rollback_is_scoped (test_hotfix.SddmHotfixTests.test_known_previous_theme_is_upgraded_and_rollback_is_scoped) ... ok
+test_new_flow_variants_have_distinct_branding_and_native_controls (test_hotfix.SddmHotfixTests.test_new_flow_variants_have_distinct_branding_and_native_controls) ... ok
+test_six_theme_collection_migrates_known_recovery_helper_and_keeps_preferences (test_hotfix.SddmHotfixTests.test_six_theme_collection_migrates_known_recovery_helper_and_keeps_preferences) ... ok
+test_six_to_eight_preserves_installed_theme_assets_and_recovery_state (test_hotfix.SddmHotfixTests.test_six_to_eight_preserves_installed_theme_assets_and_recovery_state) ... ok
+test_unknown_recovery_helper_or_theme_conflict_blocks_collection_install (test_hotfix.SddmHotfixTests.test_unknown_recovery_helper_or_theme_conflict_blocks_collection_install) ... ok
+test_clean_start_no_implicit_changes (test_i18n.DraftTests.test_clean_start_no_implicit_changes) ... ok
+test_clock_font_is_effective_only_with_clock_enabled (test_i18n.DraftTests.test_clock_font_is_effective_only_with_clock_enabled) ... ok
+test_new_component_requires_setup_and_layout_opt_in (test_i18n.DraftTests.test_new_component_requires_setup_and_layout_opt_in) ... ok
+test_palette_only_is_not_a_setup (test_i18n.DraftTests.test_palette_only_is_not_a_setup) ... ok
+test_saved_and_user_only_changes (test_i18n.DraftTests.test_saved_and_user_only_changes) ... ok
+test_cli_all_languages_and_transaction_palette (test_i18n.LanguageTests.test_cli_all_languages_and_transaction_palette) ... ok
+test_every_feature_has_a_title_and_description_in_each_language (test_i18n.LanguageTests.test_every_feature_has_a_title_and_description_in_each_language) ... ok
+test_every_message_has_five_translations_and_same_placeholders (test_i18n.LanguageTests.test_every_message_has_five_translations_and_same_placeholders) ... ok
+test_language_persists_and_corrupt_settings_fall_back (test_i18n.LanguageTests.test_language_persists_and_corrupt_settings_fall_back) ... ok
+test_locale_variants_and_fallback (test_i18n.LanguageTests.test_locale_variants_and_fallback) ... ok
+test_ui_literal_message_keys_are_present (test_i18n.LanguageTests.test_ui_literal_message_keys_are_present) ... ok
+test_arrange_system_tray (test_motion.PatchTests.test_arrange_system_tray) ... ok
+test_clipboard_follows_popup_state_and_does_not_read_contents (test_motion.PatchTests.test_clipboard_follows_popup_state_and_does_not_read_contents) ... ok
+test_clock_font_optional (test_motion.PatchTests.test_clock_font_optional) ... ok
+test_compact_retains_click_handler (test_motion.PatchTests.test_compact_retains_click_handler) ... ok
+test_control_retains_click_and_custom_image (test_motion.PatchTests.test_control_retains_click_and_custom_image) ... ok
+test_dolphin_full_size_layered_folder (test_motion.PatchTests.test_dolphin_full_size_layered_folder) ... ok
+test_dolphin_theme_icon_fallback (test_motion.PatchTests.test_dolphin_theme_icon_fallback) ... ok
+test_existing_custom_representation_refused (test_motion.PatchTests.test_existing_custom_representation_refused) ... ok
+test_graphical_auth_does_not_run_a_terminal (test_motion.PatchTests.test_graphical_auth_does_not_run_a_terminal) ... ok
+test_live_components_keep_native_fallback (test_motion.PatchTests.test_live_components_keep_native_fallback) ... ok
+test_multiple_anchors_abort (test_motion.PatchTests.test_multiple_anchors_abort) ... ok
+test_multiple_panels_without_target_refused (test_motion.PatchTests.test_multiple_panels_without_target_refused) ... ok
+test_normal_size_preserves_all_other_settings (test_motion.PatchTests.test_normal_size_preserves_all_other_settings) ... ok
+test_panel_pinning_and_legacy_removal (test_motion.PatchTests.test_panel_pinning_and_legacy_removal) ... ok
+test_pin_idempotent (test_motion.PatchTests.test_pin_idempotent) ... ok
+test_refined_icon_geometry (test_motion.PatchTests.test_refined_icon_geometry) ... ok
+test_task_anchors (test_motion.PatchTests.test_task_anchors) ... ok
+test_volume_retains_wheel (test_motion.PatchTests.test_volume_retains_wheel) ... ok
+test_wrong_anchor_aborts (test_motion.PatchTests.test_wrong_anchor_aborts) ... ok
+test_apply_and_restore (test_motion.TransactionTests.test_apply_and_restore) ... Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+pars-glass: Onceki QML yedegi yok; tema korunuyor.
+pars-neon: Onceki QML yedegi yok; tema korunuyor.
+pars-minimal: Onceki QML yedegi yok; tema korunuyor.
+Geri alindi: pars-anadolu
+1 tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-anadolu (next normal SDDM start; no reboot or service restart).
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-fluent (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow (next normal SDDM start; no reboot or service restart).
+Geri donuldu: breeze. Yalniz [Theme] Current degistirildi.
+Oturum ve servis yeniden baslatilmadi. Gerekirse calismalarinizi kaydettikten sonra yeniden baslatin.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-flow (next normal SDDM start; no reboot or service restart).
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Selected: pars-flow-signature (next normal SDDM start; no reboot or service restart).
+Selected: pars-flow-pure (next normal SDDM start; no reboot or service restart).
+Geri donuldu: breeze. Yalniz [Theme] Current degistirildi.
+Oturum ve servis yeniden baslatilmadi. Gerekirse calismalarinizi kaydettikten sonra yeniden baslatin.
+Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.
+Backup / transaction: /tmp/tmpzk2mw18w/state/transactions/20261205-192608-3d0b6543
+System Settings pinned without replacing the other launchers.
+Legacy Animated System Settings applet 9 removed from panel; package files retained for recovery.
+Backup / transaction: /tmp/tmpzk2mw18w/state/transactions/20261205-192609-786b5c04
+ok
+test_apply_with_tray_arrangement (test_motion.TransactionTests.test_apply_with_tray_arrangement) ... Backup / transaction: /tmp/tmpguu0yunq/state/transactions/20261205-192609-bfb42a7e
+Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.
+Tray icon sizes were preserved.
+ok
+test_backup_checksum_refused (test_motion.TransactionTests.test_backup_checksum_refused) ... Backup / transaction: /tmp/tmpv3x3ioyq/state/transactions/20261205-192609-6f50d29c
+ok
+test_control_optional_not_implicitly_prepared (test_motion.TransactionTests.test_control_optional_not_implicitly_prepared) ... Backup / transaction: /tmp/tmp3gcftzu0/state/transactions/20261205-192609-601103cb
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmp3gcftzu0/state/transactions/20261205-192609-2e364863
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_control_refresh_and_optional_widget_preserve_selection (test_motion.TransactionTests.test_control_refresh_and_optional_widget_preserve_selection) ... Backup / transaction: /tmp/tmp_8u8a7i1/state/transactions/20261205-192609-86ab569a
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder, hover, launcher
+Backup / transaction: /tmp/tmp_8u8a7i1/state/transactions/20261205-192609-e6487cd0
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, launcher
+Backup / transaction: /tmp/tmp_8u8a7i1/state/transactions/20261205-192609-5a2b512c
+Backup / transaction: /tmp/tmp_8u8a7i1/state/transactions/20261205-192609-787bb05e
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder, hover, launcher
+ok
+test_control_style_defaults_and_preference_transactions (test_motion.TransactionTests.test_control_style_defaults_and_preference_transactions) ... Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192609-c488c8df
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, hover, launcher
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192609-58d0f348
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192609-fa76a9c3
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192609-9fbc87c0
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192610-347462df
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192610-27afef0e
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192610-120f611a
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmp3fjuzv6d/state/transactions/20261205-192610-9759b946
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_control_style_invalid_and_symlink_refused (test_motion.TransactionTests.test_control_style_invalid_and_symlink_refused) ... ok
+test_control_style_rollback_and_drift (test_motion.TransactionTests.test_control_style_rollback_and_drift) ... Backup / transaction: /tmp/tmpt9m1arlc/state/transactions/20261205-192610-86bb4609
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder
+Backup / transaction: /tmp/tmpt9m1arlc/state/transactions/20261205-192610-f3c6ba43
+Transaction failed; restoring the pre-operation snapshot: Injected control preference failure
+Backup / transaction: /tmp/tmpt9m1arlc/state/transactions/20261205-192610-154270c0
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_dry_run_all_does_not_write (test_motion.TransactionTests.test_dry_run_all_does_not_write) ... ok
+test_external_drift_refused (test_motion.TransactionTests.test_external_drift_refused) ... Backup / transaction: /tmp/tmp5mgj50h2/state/transactions/20261205-192610-4f636182
+ok
+test_gear_preferences_only_are_undoable_without_restart (test_motion.TransactionTests.test_gear_preferences_only_are_undoable_without_restart) ... Backup / transaction: /tmp/tmpl9ri6uor/state/transactions/20261205-192610-7b5369d0
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+Backup / transaction: /tmp/tmpl9ri6uor/state/transactions/20261205-192610-495ecfd5
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_gear_style_invalid_or_symlinked_config (test_motion.TransactionTests.test_gear_style_invalid_or_symlinked_config) ... ok
+test_gear_style_persists_across_engine_instances (test_motion.TransactionTests.test_gear_style_persists_across_engine_instances) ... Backup / transaction: /tmp/tmpxy7mem96/state/transactions/20261205-192610-a20bb796
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, settings
+ok
+test_gear_style_refresh_includes_state_and_preference_reader (test_motion.TransactionTests.test_gear_style_refresh_includes_state_and_preference_reader) ... ok
+test_gear_transaction_refuses_drift_on_undo (test_motion.TransactionTests.test_gear_transaction_refuses_drift_on_undo) ... Backup / transaction: /tmp/tmp8ktt5jka/state/transactions/20261205-192610-e0afca7d
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: settings
+Backup / transaction: /tmp/tmp8ktt5jka/state/transactions/20261205-192610-5322cea1
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_gear_with_effect_toggle_and_palette_undoes_together (test_motion.TransactionTests.test_gear_with_effect_toggle_and_palette_undoes_together) ... Backup / transaction: /tmp/tmpwr_e6qs3/state/transactions/20261205-192610-b0a9c943
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpwr_e6qs3/state/transactions/20261205-192611-d881171e
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+ok
+test_gear_write_failure_recovers_preference_and_runtime (test_motion.TransactionTests.test_gear_write_failure_recovers_preference_and_runtime) ... Backup / transaction: /tmp/tmp2orn7zh7/state/transactions/20261205-192611-f3ba438a
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmp2orn7zh7/state/transactions/20261205-192611-6e046691
+Transaction failed; restoring the pre-operation snapshot: Injected preference failure
+ok
+test_layout_is_reread_after_shell_stops (test_motion.TransactionTests.test_layout_is_reread_after_shell_stops) ... Backup / transaction: /tmp/tmpknl07y_5/state/transactions/20261205-192611-e564386c
+Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.
+Tray icon sizes were preserved.
+ok
+test_legacy_migration_requires_opt_in_and_backup (test_motion.TransactionTests.test_legacy_migration_requires_opt_in_and_backup) ... Backup / transaction: /tmp/tmpa30bfpu1/state/transactions/20261205-192611-c33a5f5d
+Legacy baseline: /tmp/tmpa30bfpu1/home/KDE-Dock-Fix-test/Task.qml.original
+Legacy baseline: /tmp/tmpa30bfpu1/home/KDE-Dock-Fix-test/main.qml.original
+Backup / transaction: /tmp/tmpa30bfpu1/state/transactions/20261205-192611-4d3dbc31
+ok
+test_live_apply_prepares_native_then_toggles_without_sudo_or_restart (test_motion.TransactionTests.test_live_apply_prepares_native_then_toggles_without_sudo_or_restart) ... Backup / transaction: /tmp/tmpyikguzrz/state/transactions/20261205-192611-b66dd1fa
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, clock, folder
+Backup / transaction: /tmp/tmpyikguzrz/state/transactions/20261205-192611-3481411e
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, sound, wifi
+Backup / transaction: /tmp/tmpyikguzrz/state/transactions/20261205-192611-7bf01412
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: (none)
+Backup / transaction: /tmp/tmpyikguzrz/state/transactions/20261205-192611-412f7f9b
+ok
+test_live_dry_run_and_auth_failure_do_not_write (test_motion.TransactionTests.test_live_dry_run_and_auth_failure_do_not_write) ... ok
+test_live_install_failure_restores_runtime_and_manifest (test_motion.TransactionTests.test_live_install_failure_restores_runtime_and_manifest) ... Backup / transaction: /tmp/tmpx7umy604/state/transactions/20261205-192611-6a831c9e
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpx7umy604/state/transactions/20261205-192611-226350fb
+Transaction failed; restoring the pre-operation snapshot: Injected write failure
+ok
+test_local_override_refused (test_motion.TransactionTests.test_local_override_refused) ... ok
+test_missing_google_font_fallback (test_motion.TransactionTests.test_missing_google_font_fallback) ... ok
+test_missing_launcher_defaults_refused (test_motion.TransactionTests.test_missing_launcher_defaults_refused) ... ok
+test_new_unselected_module_does_not_cause_privileged_update (test_motion.TransactionTests.test_new_unselected_module_does_not_cause_privileged_update) ... Backup / transaction: /tmp/tmp2wzfpohp/state/transactions/20261205-192611-9556a989
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal
+Enabled animations: folder
+Backup / transaction: /tmp/tmp2wzfpohp/state/transactions/20261205-192612-b14cfc4b
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal
+Enabled animations: folder, sound
+ok
+test_normalize_tray_only_user_layout_no_auth (test_motion.TransactionTests.test_normalize_tray_only_user_layout_no_auth) ... Backup / transaction: /tmp/tmpdi91fgoo/state/transactions/20261205-192612-532c4294
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder
+Backup / transaction: /tmp/tmpdi91fgoo/state/transactions/20261205-192612-4097032d
+Normal KDE tray sizing restored for 1 tray(s); other panel settings preserved.
+ok
+test_palette_transactions_are_user_only_and_undoable (test_motion.TransactionTests.test_palette_transactions_are_user_only_and_undoable) ... Backup / transaction: /tmp/tmpr4cq6r5x/state/transactions/20261205-192612-89cbbd13
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpr4cq6r5x/state/transactions/20261205-192612-f6c921c7
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_palette_with_toggle_is_one_undoable_transaction (test_motion.TransactionTests.test_palette_with_toggle_is_one_undoable_transaction) ... Backup / transaction: /tmp/tmpkiqbz999/state/transactions/20261205-192612-7e068ed7
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+Backup / transaction: /tmp/tmpkiqbz999/state/transactions/20261205-192612-555fa131
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, wifi
+ok
+test_reapply_subset_restores_disabled (test_motion.TransactionTests.test_reapply_subset_restores_disabled) ... Backup / transaction: /tmp/tmpa_tj7u5h/state/transactions/20261205-192612-1177f691
+Backup / transaction: /tmp/tmpa_tj7u5h/state/transactions/20261205-192612-b85d73c6
+ok
+test_reapply_upgraded_clipboard_preserves_other_features (test_motion.TransactionTests.test_reapply_upgraded_clipboard_preserves_other_features) ... Backup / transaction: /tmp/tmpb8dfxzio/state/transactions/20261205-192612-122f1ac2
+Backup / transaction: /tmp/tmpb8dfxzio/state/transactions/20261205-192612-484cca65
+Backup / transaction: /tmp/tmpb8dfxzio/state/transactions/20261205-192612-171e8844
+ok
+test_refresh_folder_only_preserves_other_modules_and_preferences (test_motion.TransactionTests.test_refresh_folder_only_preserves_other_modules_and_preferences) ... Backup / transaction: /tmp/tmph1op9mho/state/transactions/20261205-192612-885a18d3
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, settings, terminal, wifi
+Backup / transaction: /tmp/tmph1op9mho/state/transactions/20261205-192612-26dce2c9
+ok
+test_refresh_icons_preserves_panel_runtime_and_other_files (test_motion.TransactionTests.test_refresh_icons_preserves_panel_runtime_and_other_files) ... Backup / transaction: /tmp/tmpiisa0w63/state/transactions/20261205-192613-76f0f4f6
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, settings, terminal, wifi
+Backup / transaction: /tmp/tmpiisa0w63/state/transactions/20261205-192613-543ea94d
+ok
+test_refresh_icons_refuses_unmanaged_or_drifted_files (test_motion.TransactionTests.test_refresh_icons_refuses_unmanaged_or_drifted_files) ... Backup / transaction: /tmp/tmpzd35iywl/state/transactions/20261205-192613-65ac242a
+ok
+test_rollback_on_write_failure (test_motion.TransactionTests.test_rollback_on_write_failure) ... Backup / transaction: /tmp/tmpk8ag9kne/state/transactions/20261205-192613-d2b52236
+Transaction failed; restoring the pre-operation snapshot: Injected write failure
+ok
+test_status_tracks_layout_snapshot (test_motion.TransactionTests.test_status_tracks_layout_snapshot) ... Backup / transaction: /tmp/tmp_b5nwufw/state/transactions/20261205-192613-3a02be56
+Preferred tray configuration prepared for Wi-Fi, Audio, Bluetooth and Clipboard. Plasma determines final display order.
+Tray icon sizes were preserved.
+ok
+test_status_tracks_managed_empty_and_undo (test_motion.TransactionTests.test_status_tracks_managed_empty_and_undo) ... Backup / transaction: /tmp/tmp_nx04kgt/state/transactions/20261205-192613-a92c6859
+Backup / transaction: /tmp/tmp_nx04kgt/state/transactions/20261205-192613-c7e8dcab
+ok
+test_target_allowlist_and_symlink (test_motion.TransactionTests.test_target_allowlist_and_symlink) ... ok
+test_terminal_missing_component_is_added_and_undoable (test_motion.TransactionTests.test_terminal_missing_component_is_added_and_undoable) ... Backup / transaction: /tmp/tmpcv5vqwxd/state/transactions/20261205-192613-487a6e33
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, hover, terminal
+Backup / transaction: /tmp/tmpcv5vqwxd/state/transactions/20261205-192613-42f496c8
+ok
+test_terminal_preference_drift_and_invalid_value (test_motion.TransactionTests.test_terminal_preference_drift_and_invalid_value) ... Backup / transaction: /tmp/tmp5jgkce2j/state/transactions/20261205-192613-e227dc42
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: terminal
+Backup / transaction: /tmp/tmp5jgkce2j/state/transactions/20261205-192613-90a41aa4
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_terminal_renderer_has_no_per_frame_capture_or_timer (test_motion.TransactionTests.test_terminal_renderer_has_no_per_frame_capture_or_timer) ... ok
+test_terminal_styles_persist_and_undo_without_panel_restart (test_motion.TransactionTests.test_terminal_styles_persist_and_undo_without_panel_restart) ... Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192613-27f3d0e1
+Prepared components: bluetooth, clipboard, clock, control, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: control, folder, terminal
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-9687dfcd
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-da334bdc
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-dd8c2ecc
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-83d550f4
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-9bbbab85
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-66e40c5f
+User preferences saved. No administrator authentication or Plasma restart needed.
+Backup / transaction: /tmp/tmpoqx89kj7/state/transactions/20261205-192614-834e0613
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_undo_restores_previous_working_state (test_motion.TransactionTests.test_undo_restores_previous_working_state) ... Backup / transaction: /tmp/tmpf2haxq5d/state/transactions/20261205-192614-6d6b1a84
+Backup / transaction: /tmp/tmpf2haxq5d/state/transactions/20261205-192614-ec6f130c
+ok
+test_build_only_installs_when_hover_prepared (test_panel_wave.PanelWaveTests.test_build_only_installs_when_hover_prepared) ... ok
+test_capture_failure_is_isolated_and_compact_fallback_is_available (test_panel_wave.PanelWaveTests.test_capture_failure_is_isolated_and_compact_fallback_is_available) ... ok
+test_combined_model_replacement_and_bounded_capture (test_panel_wave.PanelWaveTests.test_combined_model_replacement_and_bounded_capture) ... ok
+test_combined_task_widget_surface_uses_live_task_art (test_panel_wave.PanelWaveTests.test_combined_task_widget_surface_uses_live_task_art) ... ok
+test_custom_item_properties_do_not_shadow_qt_item_members (test_panel_wave.PanelWaveTests.test_custom_item_properties_do_not_shadow_qt_item_members) ... ok
+test_idle_and_fallback_guards (test_panel_wave.PanelWaveTests.test_idle_and_fallback_guards) ... ok
+test_launcher_canvas_uses_full_logical_viewport (test_panel_wave.PanelWaveTests.test_launcher_canvas_uses_full_logical_viewport) ... ok
+test_launcher_glyph_fits_actual_painted_icon_bounds (test_panel_wave.PanelWaveTests.test_launcher_glyph_fits_actual_painted_icon_bounds) ... ok
+test_launcher_morph_uses_hidpi_canvas_and_directional_easing (test_panel_wave.PanelWaveTests.test_launcher_morph_uses_hidpi_canvas_and_directional_easing) ... ok
+test_launcher_motion_uses_native_icon_and_restores_it (test_panel_wave.PanelWaveTests.test_launcher_motion_uses_native_icon_and_restores_it) ... ok
+test_launcher_wave_uses_live_timeline_and_hidpi_fallback (test_panel_wave.PanelWaveTests.test_launcher_wave_uses_live_timeline_and_hidpi_fallback) ... ok
+test_native_container_hover_and_screen_binding (test_panel_wave.PanelWaveTests.test_native_container_hover_and_screen_binding) ... ok
+test_panel_patch_keeps_native_applet_loader_and_layout (test_panel_wave.PanelWaveTests.test_panel_patch_keeps_native_applet_loader_and_layout) ... ok
+test_qtquick_215_native_hover_observer (test_panel_wave.PanelWaveTests.test_qtquick_215_native_hover_observer) ... ok
+test_runtime_diagnostics_distinguish_disabled_and_capture_failure (test_panel_wave.PanelWaveTests.test_runtime_diagnostics_distinguish_disabled_and_capture_failure) ... ok
+test_runtime_discovery_not_icon_name_list (test_panel_wave.PanelWaveTests.test_runtime_discovery_not_icon_name_list) ... ok
+test_screen_overflow_is_not_limited_to_native_task_boundary (test_panel_wave.PanelWaveTests.test_screen_overflow_is_not_limited_to_native_task_boundary) ... ok
+test_sources_are_not_hidden_until_presented (test_panel_wave.PanelWaveTests.test_sources_are_not_hidden_until_presented) ... ok
+test_tray_has_direct_hover_and_native_mouse_fallback (test_panel_wave.PanelWaveTests.test_tray_has_direct_hover_and_native_mouse_fallback) ... ok
+test_tray_native_transform_without_capture_or_hide (test_panel_wave.PanelWaveTests.test_tray_native_transform_without_capture_or_hide) ... ok
+test_drift_and_local_override_refused (test_panel_wave.PanelWaveTransactionTests.test_drift_and_local_override_refused) ... Backup / transaction: /tmp/tmpqfzpgp_x/state/transactions/20261205-192614-808d2df1
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: hover
+ok
+test_final_property_error_blocks_even_without_outer_type_error (test_panel_wave.PanelWaveTransactionTests.test_final_property_error_blocks_even_without_outer_type_error) ... ok
+test_foreign_panel_patch_refused_without_write (test_panel_wave.PanelWaveTransactionTests.test_foreign_panel_patch_refused_without_write) ... ok
+test_gui_refresh_adds_extension_without_enabling_other_effects (test_panel_wave.PanelWaveTransactionTests.test_gui_refresh_adds_extension_without_enabling_other_effects) ... Backup / transaction: /tmp/tmpers82ycw/state/transactions/20261205-192614-8ff6450f
+Panel containment source not found: Dock Wave remains task-only.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+Backup / transaction: /tmp/tmpers82ycw/state/transactions/20261205-192614-aa89eacd
+Backup / transaction: /tmp/tmpers82ycw/state/transactions/20261205-192614-65a7e494
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, settings
+Backup / transaction: /tmp/tmpers82ycw/state/transactions/20261205-192614-5af449a1
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, settings
+ok
+test_install_failure_rolls_back_new_files_and_task_state (test_panel_wave.PanelWaveTransactionTests.test_install_failure_rolls_back_new_files_and_task_state) ... Backup / transaction: /tmp/tmp7f723nx9/state/transactions/20261205-192614-58d48e49
+Transaction failed; restoring the pre-operation snapshot: Injected write failure
+ok
+test_launcher_feature_installs_native_panel_morph_and_style (test_panel_wave.PanelWaveTransactionTests.test_launcher_feature_installs_native_panel_morph_and_style) ... Backup / transaction: /tmp/tmp3s0owykz/state/transactions/20261205-192614-ec7cd29e
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: launcher
+ok
+test_launcher_style_preference_is_user_only_and_reversible (test_panel_wave.PanelWaveTransactionTests.test_launcher_style_preference_is_user_only_and_reversible) ... Backup / transaction: /tmp/tmp5x4xebd5/state/transactions/20261205-192615-ff4e073f
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover
+Backup / transaction: /tmp/tmp5x4xebd5/state/transactions/20261205-192615-3fce0610
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_launcher_style_rejects_external_drift_and_symlinks (test_panel_wave.PanelWaveTransactionTests.test_launcher_style_rejects_external_drift_and_symlinks) ... Backup / transaction: /tmp/tmph85ygtmo/state/transactions/20261205-192615-5e71fd57
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_missing_ready_marker_blocks_panel_install (test_panel_wave.PanelWaveTransactionTests.test_missing_ready_marker_blocks_panel_install) ... ok
+test_new_version_requires_both_ready_markers (test_panel_wave.PanelWaveTransactionTests.test_new_version_requires_both_ready_markers) ... qml: PARS_MOTION_PANEL_WAVE_READY v12
+qml: PARS_MOTION_TASK_WAVE_READY v9
+Plasma service is active. Visual behavior still needs testing on this machine.
+ok
+test_ready_marker_required_for_panel_install (test_panel_wave.PanelWaveTransactionTests.test_ready_marker_required_for_panel_install) ... qml: PARS_MOTION_PANEL_WAVE_READY v12
+Plasma service is active. Visual behavior still needs testing on this machine.
+ok
+test_refresh_adds_control_replica_without_enabling_widget (test_panel_wave.PanelWaveTransactionTests.test_refresh_adds_control_replica_without_enabling_widget) ... Backup / transaction: /tmp/tmp58zpqfkn/state/transactions/20261205-192615-fb06d0f5
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover
+Backup / transaction: /tmp/tmp58zpqfkn/state/transactions/20261205-192615-0bbbcc73
+ok
+test_refresh_upgrades_old_manifest_with_bridge_and_undo (test_panel_wave.PanelWaveTransactionTests.test_refresh_upgrades_old_manifest_with_bridge_and_undo) ... Backup / transaction: /tmp/tmpr8945qlk/state/transactions/20261205-192615-16027853
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover
+Backup / transaction: /tmp/tmpr8945qlk/state/transactions/20261205-192615-c108490e
+ok
+test_upgrade_from_task_only_and_undo (test_panel_wave.PanelWaveTransactionTests.test_upgrade_from_task_only_and_undo) ... Backup / transaction: /tmp/tmpdlde4mn1/state/transactions/20261205-192615-c729dc7e
+Panel containment source not found: Dock Wave remains task-only.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, settings
+Backup / transaction: /tmp/tmpdlde4mn1/state/transactions/20261205-192615-a6111fc5
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, settings
+ok
+test_versioned_hover_error_is_reported_not_just_missing_ready (test_panel_wave.PanelWaveTransactionTests.test_versioned_hover_error_is_reported_not_just_missing_ready) ... ok
+test_cache_quiet_window_uses_both_timestamps (test_performance.PerformanceTests.test_cache_quiet_window_uses_both_timestamps) ... ok
+test_file_version_tracks_replacement_and_rejects_links (test_performance.PerformanceTests.test_file_version_tracks_replacement_and_rejects_links) ... ok
+test_repeat_import_does_not_rehash_unchanged_library (test_performance.PerformanceTests.test_repeat_import_does_not_rehash_unchanged_library) ... ok
+test_same_tick_same_size_edit_is_not_a_duplicate (test_performance.PerformanceTests.test_same_tick_same_size_edit_is_not_a_duplicate) ... ok
+test_same_tick_source_edit_during_copy_is_not_published (test_performance.PerformanceTests.test_same_tick_source_edit_during_copy_is_not_published) ... ok
+test_source_changed_mid_copy_is_not_published (test_performance.PerformanceTests.test_source_changed_mid_copy_is_not_published) ... ok
+test_weight_and_entry_limits_lru (test_performance.PerformanceTests.test_weight_and_entry_limits_lru) ... ok
+test_collection_missing_and_available (test_sounds.SoundTests.test_collection_missing_and_available) ... ok
+test_duplicate_import_preserves_existing (test_sounds.SoundTests.test_duplicate_import_preserves_existing) ... ok
+test_escape_link_rejected (test_sounds.SoundTests.test_escape_link_rejected) ... ok
+test_import_traversal_rejected (test_sounds.SoundTests.test_import_traversal_rejected) ... ok
+test_invalid_mix_source (test_sounds.SoundTests.test_invalid_mix_source) ... ok
+test_kde_write_and_rollback_on_failure (test_sounds.SoundTests.test_kde_write_and_rollback_on_failure) ... ok
+test_mix_no_change_to_base (test_sounds.SoundTests.test_mix_no_change_to_base) ... ok
+test_real_bundled_archives (test_sounds.SoundTests.test_real_bundled_archives) ... ok
+test_tar_symlink_materialized (test_sounds.SoundTests.test_tar_symlink_materialized) ... ok
+test_accent_accepts_auto_or_hex (test_themes.ThemeDiscoveryTests.test_accent_accepts_auto_or_hex) ... ok
+test_all_animation_colors_can_use_custom_accent (test_themes.ThemeDiscoveryTests.test_all_animation_colors_can_use_custom_accent) ... ok
+test_apply_refuses_uninstalled_theme_without_writing (test_themes.ThemeDiscoveryTests.test_apply_refuses_uninstalled_theme_without_writing) ... ok
+test_desktop_icon_is_registered_in_hicolor (test_themes.ThemeDiscoveryTests.test_desktop_icon_is_registered_in_hicolor) ... ok
+test_ini_update_preserves_unrelated_settings (test_themes.ThemeDiscoveryTests.test_ini_update_preserves_unrelated_settings) ... ok
+test_invalid_accent_is_refused (test_themes.ThemeDiscoveryTests.test_invalid_accent_is_refused) ... ok
+test_restore_appearance_backup (test_themes.ThemeDiscoveryTests.test_restore_appearance_backup) ... ok
+test_restore_replaces_graphite_created_symlink (test_themes.ThemeDiscoveryTests.test_restore_replaces_graphite_created_symlink) ... ok
+test_scans_color_schemes (test_themes.ThemeDiscoveryTests.test_scans_color_schemes) ... ok
+test_scans_user_themes (test_themes.ThemeDiscoveryTests.test_scans_user_themes) ... ok
+test_store_links_keep_user_selected_ids (test_themes.ThemeDiscoveryTests.test_store_links_keep_user_selected_ids) ... ok
+test_task_icons_remain_from_selected_theme_except_active_custom_art (test_themes.ThemeDiscoveryTests.test_task_icons_remain_from_selected_theme_except_active_custom_art) ... ok
+test_theme_manager_has_no_privileged_commands (test_themes.ThemeDiscoveryTests.test_theme_manager_has_no_privileged_commands) ... ok
+test_interruption_is_not_success (test_ui_model.RunnerTests.test_interruption_is_not_success) ... 
+Cancelled. Check the saved transaction if needed.
+ok
+test_success_and_error_exit_codes (test_ui_model.RunnerTests.test_success_and_error_exit_codes) ... ok
+test_combined_palette_and_gear (test_ui_model.SelectionTests.test_combined_palette_and_gear) ... ok
+test_control_style_is_staged_and_independent (test_ui_model.SelectionTests.test_control_style_is_staged_and_independent) ... ok
+test_every_feature_has_a_description_and_category (test_ui_model.SelectionTests.test_every_feature_has_a_description_and_category) ... ok
+test_first_launch_is_selection_not_installation (test_ui_model.SelectionTests.test_first_launch_is_selection_not_installation) ... ok
+test_gear_only_is_a_pending_preference (test_ui_model.SelectionTests.test_gear_only_is_a_pending_preference) ... ok
+test_launcher_style_is_a_staged_preference (test_ui_model.SelectionTests.test_launcher_style_is_a_staged_preference) ... ok
+test_legacy_is_not_managed (test_ui_model.SelectionTests.test_legacy_is_not_managed) ... ok
+test_managed_empty_stays_empty (test_ui_model.SelectionTests.test_managed_empty_stays_empty) ... ok
+test_managed_subset_preserved (test_ui_model.SelectionTests.test_managed_subset_preserved) ... ok
+test_missing_component_not_selected (test_ui_model.SelectionTests.test_missing_component_not_selected) ... ok
+test_states_for_managed_and_pending_changes (test_ui_model.SelectionTests.test_states_for_managed_and_pending_changes) ... ok
+test_terminal_style_staged_independent_of_control (test_ui_model.SelectionTests.test_terminal_style_staged_independent_of_control) ... ok
+test_wave_style_is_a_staged_preference (test_ui_model.SelectionTests.test_wave_style_is_a_staged_preference) ... ok
+test_explicit_install_reprobes (test_verification.VerificationTests.test_explicit_install_reprobes) ... ok
+test_failed_install_does_not_continue (test_verification.VerificationTests.test_failed_install_does_not_continue) ... ok
+test_isolation_restores_environment (test_verification.VerificationTests.test_isolation_restores_environment) ... ok
+test_missing_qt_blocks_without_install_or_discovery (test_verification.VerificationTests.test_missing_qt_blocks_without_install_or_discovery) ... ok
+test_missing_test_discovery_fails_closed (test_verification.VerificationTests.test_missing_test_discovery_fails_closed) ... ok
+test_native_both_ready_is_full_compile (test_verification.VerificationTests.test_native_both_ready_is_full_compile) ... ok
+test_native_identical_plasma_runtime_import_is_deferred (test_verification.VerificationTests.test_native_identical_plasma_runtime_import_is_deferred) ... ok
+test_native_loading_or_patched_only_error_never_deferred (test_verification.VerificationTests.test_native_loading_or_patched_only_error_never_deferred) ... ok
+test_native_other_diagnostics_never_deferred (test_verification.VerificationTests.test_native_other_diagnostics_never_deferred) ... ok
+test_panel_probe_compiles_both_native_root_and_controller (test_verification.VerificationTests.test_panel_probe_compiles_both_native_root_and_controller) ... ok
+test_panel_qml_compile_error_blocks_install_path_and_suite (test_verification.VerificationTests.test_panel_qml_compile_error_blocks_install_path_and_suite) ... ok
+test_panel_qml_missing_bindings_installs_and_reprobes (test_verification.VerificationTests.test_panel_qml_missing_bindings_installs_and_reprobes) ... ok
+test_panel_qml_probe_timeout_is_failure (test_verification.VerificationTests.test_panel_qml_probe_timeout_is_failure) ... ok
+test_panel_qml_success_continues_to_full_suite (test_verification.VerificationTests.test_panel_qml_success_continues_to_full_suite) ... ok
+test_probe_timeout_and_abort_block (test_verification.VerificationTests.test_probe_timeout_and_abort_block) ... ok
+test_stage_real_native_panel_without_editing_original (test_verification.VerificationTests.test_stage_real_native_panel_without_editing_original) ... ok
+test_stage_refuses_unmanaged_panel_patch (test_verification.VerificationTests.test_stage_refuses_unmanaged_panel_patch) ... ok
+test_successful_probe_does_not_install (test_verification.VerificationTests.test_successful_probe_does_not_install) ... ok
+test_busctl_json_string_transport (test_wallpapers.WallpaperTests.test_busctl_json_string_transport) ... ok
+test_duplicate_title_does_not_overwrite (test_wallpapers.WallpaperTests.test_duplicate_title_does_not_overwrite) ... ok
+test_external_slideshow_is_not_misrepresented (test_wallpapers.WallpaperTests.test_external_slideshow_is_not_misrepresented) ... ok
+test_js_escaping_and_scope (test_wallpapers.WallpaperTests.test_js_escaping_and_scope) ... ok
+test_known_original_content_has_own_name (test_wallpapers.WallpaperTests.test_known_original_content_has_own_name) ... ok
+test_native_slideshow_selected_subset_links_and_persistence (test_wallpapers.WallpaperTests.test_native_slideshow_selected_subset_links_and_persistence) ... ok
+test_nested_import_cleans_names_and_deduplicates (test_wallpapers.WallpaperTests.test_nested_import_cleans_names_and_deduplicates) ... ok
+test_preconditions_fail_without_writes (test_wallpapers.WallpaperTests.test_preconditions_fail_without_writes) ... ok
+test_preset_seconds (test_wallpapers.WallpaperTests.test_preset_seconds) ... ok
+test_scan_only_reads_and_never_calls_plasma (test_wallpapers.WallpaperTests.test_scan_only_reads_and_never_calls_plasma) ... ok
+test_single_current_activity_one_monitor_and_readback (test_wallpapers.WallpaperTests.test_single_current_activity_one_monitor_and_readback) ... ok
+test_switch_to_single_stops_native_slideshow (test_wallpapers.WallpaperTests.test_switch_to_single_stops_native_slideshow) ... ok
+test_symlinked_library_rejected (test_wallpapers.WallpaperTests.test_symlinked_library_rejected) ... ok
+test_unconfirmed_or_missing_screen_no_success (test_wallpapers.WallpaperTests.test_unconfirmed_or_missing_screen_no_success) ... ok
+test_anticipation_starts_only_for_accepted_launcher_and_expires (test_wave.WaveTests.test_anticipation_starts_only_for_accepted_launcher_and_expires) ... ok
+test_audio_badge_and_fixed_marker_implementation (test_wave.WaveTests.test_audio_badge_and_fixed_marker_implementation) ... ok
+test_click_holds_existing_window_and_missing_row_geometry (test_wave.WaveTests.test_click_holds_existing_window_and_missing_row_geometry) ... ok
+test_click_through_overflow_window_and_native_fallback (test_wave.WaveTests.test_click_through_overflow_window_and_native_fallback) ... ok
+test_cosine_falloff_and_continuity (test_wave.WaveTests.test_cosine_falloff_and_continuity) ... ok
+test_fixed_shadow_connects_exact_marker_and_icon_edges (test_wave.WaveTests.test_fixed_shadow_connects_exact_marker_and_icon_edges) ... ok
+test_fixed_shadow_does_not_require_a_running_window (test_wave.WaveTests.test_fixed_shadow_does_not_require_a_running_window) ... ok
+test_geometry_invalid_cells (test_wave.WaveTests.test_geometry_invalid_cells) ... ok
+test_geometry_no_overlap_or_vertical_clipping (test_wave.WaveTests.test_geometry_no_overlap_or_vertical_clipping) ... ok
+test_incompatible_native_startup_or_click_hook_refused (test_wave.WaveTests.test_incompatible_native_startup_or_click_hook_refused) ... ok
+test_independent_replicas_survive_model_replacement (test_wave.WaveTests.test_independent_replicas_survive_model_replacement) ... ok
+test_native_passive_observer_and_uniform_visual_transform (test_wave.WaveTests.test_native_passive_observer_and_uniform_visual_transform) ... ok
+test_no_idle_scale_even_on_dense_panel (test_wave.WaveTests.test_no_idle_scale_even_on_dense_panel) ... ok
+test_no_native_reveal_until_independent_copy_presented (test_wave.WaveTests.test_no_native_reveal_until_independent_copy_presented) ... ok
+test_peak_and_readability (test_wave.WaveTests.test_peak_and_readability) ... ok
+test_press_and_release_keep_existing_magnification (test_wave.WaveTests.test_press_and_release_keep_existing_magnification) ... ok
+test_real_activation_precedes_native_launch_and_startup_indicator_follows_art (test_wave.WaveTests.test_real_activation_precedes_native_launch_and_startup_indicator_follows_art) ... ok
+test_running_marker_and_shadow_are_shared_artwork (test_wave.WaveTests.test_running_marker_and_shadow_are_shared_artwork) ... ok
+test_same_feature_id_and_translations (test_wave.WaveTests.test_same_feature_id_and_translations) ... ok
+test_enable_disable_preserves_other_effects_preferences_and_layout (test_wave.WaveTransactionTests.test_enable_disable_preserves_other_effects_preferences_and_layout) ... Backup / transaction: /tmp/tmp7e6x73ev/state/transactions/20261205-192617-b173be47
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, folder, settings, wifi
+Backup / transaction: /tmp/tmp7e6x73ev/state/transactions/20261205-192617-32602620
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, folder, hover, settings, wifi
+Backup / transaction: /tmp/tmp7e6x73ev/state/transactions/20261205-192618-d43fe5ef
+User preferences saved. No administrator authentication or Plasma restart needed.
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clock, folder, settings, wifi
+ok
+test_enable_updates_older_managed_artwork_and_preserves_other_files (test_wave.WaveTransactionTests.test_enable_updates_older_managed_artwork_and_preserves_other_files) ... Backup / transaction: /tmp/tmpqm_xq9xg/state/transactions/20261205-192618-0dc0b712
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, hover
+Backup / transaction: /tmp/tmpqm_xq9xg/state/transactions/20261205-192618-5577457a
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, hover
+ok
+test_gui_icon_refresh_upgrades_native_click_hook_with_rollback (test_wave.WaveTransactionTests.test_gui_icon_refresh_upgrades_native_click_hook_with_rollback) ... Backup / transaction: /tmp/tmpxbo84pa_/state/transactions/20261205-192618-33b969a3
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: clipboard, folder, hover, settings
+Backup / transaction: /tmp/tmpxbo84pa_/state/transactions/20261205-192618-57d3aedc
+ok
+test_off_fresh_is_noop_and_external_drift_is_refused (test_wave.WaveTransactionTests.test_off_fresh_is_noop_and_external_drift_is_refused) ... Backup / transaction: /tmp/tmp28u9ptq_/state/transactions/20261205-192618-1cbf7dee
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder
+ok
+test_wave_style_rejects_symlink_and_drift (test_wave.WaveTransactionTests.test_wave_style_rejects_symlink_and_drift) ... Backup / transaction: /tmp/tmpxd69_uzn/state/transactions/20261205-192618-d004d05a
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: hover
+ok
+test_wave_style_user_only_and_undo (test_wave.WaveTransactionTests.test_wave_style_user_only_and_undo) ... Backup / transaction: /tmp/tmpqd1depey/state/transactions/20261205-192618-3bfc0735
+Prepared components: bluetooth, clipboard, clock, folder, hover, launcher, settings, sound, terminal, wifi
+Enabled animations: folder, hover, wifi
+Backup / transaction: /tmp/tmpqd1depey/state/transactions/20261205-192618-889e5754
+User preferences saved. No administrator authentication or Plasma restart needed.
+ok
+test_cli (test_wind.WindTests.test_cli) ... ok
+test_config_symlink_refused (test_wind.WindTests.test_config_symlink_refused) ... ok
+test_default_and_three_styles (test_wind.WindTests.test_default_and_three_styles) ... ok
+test_invalid_inputs_never_write (test_wind.WindTests.test_invalid_inputs_never_write) ... ok
+test_invalid_position_size_and_legacy_fallback (test_wind.WindTests.test_invalid_position_size_and_legacy_fallback) ... ok
+test_legacy_preferences_and_every_position (test_wind.WindTests.test_legacy_preferences_and_every_position) ... ok
+test_partial_cli_and_failed_atomic_write (test_wind.WindTests.test_partial_cli_and_failed_atomic_write) ... ok
+test_python_geometry_and_cpp_production_geometry (test_wind.WindTests.test_python_geometry_and_cpp_production_geometry) ... ok
+test_build_failure_no_mutation (test_wind_native.WindNativeTests.test_build_failure_no_mutation) ... ok
+test_drift_and_interrupt_recovery (test_wind_native.WindNativeTests.test_drift_and_interrupt_recovery) ... 8064 wind area samples; 36650880 wind stroke samples (both directions) passed
+Wind Shift installed on disk; log out and back in before enabling. Startup preference unchanged.
+Original Wind Shift backup: /tmp/tmpd6mpdsfv/config/pars-motion-wind-native/d21175de12e9653f0b95d29805c9f3f934231e8d9d468253a51c17f35e8a9af8.so.bak
+Original library is already intact; interrupted record cleared.
+ok
+test_fresh_install_no_autostart_and_pending (test_wind_native.WindNativeTests.test_fresh_install_no_autostart_and_pending) ... Wind Shift installed on disk; log out and back in before enabling. Startup preference unchanged.
+ok
+test_old_upgrade_backup_login_gate_and_runtime_revision (test_wind_native.WindNativeTests.test_old_upgrade_backup_login_gate_and_runtime_revision) ... Wind Shift installed on disk; log out and back in before enabling. Startup preference unchanged.
+Original Wind Shift backup: /tmp/tmpokr3l209/config/pars-motion-wind-native/d21175de12e9653f0b95d29805c9f3f934231e8d9d468253a51c17f35e8a9af8.so.bak
+Wind Shift position-capable library already installed.
+Previous Wind Shift library restored. Log out and back in; startup preference unchanged.
+ok
+test_replacement_failure_restores_runtime_and_record (test_wind_native.WindNativeTests.test_replacement_failure_restores_runtime_and_record) ... ok
+test_runtime_revision_mismatch_not_success (test_wind_native.WindNativeTests.test_runtime_revision_mismatch_not_success) ... Wind Shift installed on disk; log out and back in before enabling. Startup preference unchanged.
+Original Wind Shift backup: /tmp/tmpcdl303bl/config/pars-motion-wind-native/d21175de12e9653f0b95d29805c9f3f934231e8d9d468253a51c17f35e8a9af8.so.bak
+ok
+test_symlinked_library_refused (test_wind_native.WindNativeTests.test_symlinked_library_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 299 tests in 16.851s
+
+OK
+Summary: 299/299 executed, 0 failures, 0 errors, 0 skipped, 0 expected failures, 0 unexpected successes.
+CORE ONLY PASSED; full verification remains incomplete.
+
+=== Supplemental JS checks ===
+=== tests/check_bridge.js ===
+2400/2400 shared QML bridge coordinate checks passed (geometry, not GPU rendering).
+=== tests/check_control_geometry.js ===
+Control geometry: 14014 HTML/QML samples and 14014 QML/Python samples matched.
+=== tests/check_panel_wave.js ===
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock count=5
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=5
+PARS_MOTION_PANEL_WAVE_PRESENTED 5
+PARS_MOTION_PANEL_WAVE_FALLBACK test rollback
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock count=5
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=5
+PARS_MOTION_PANEL_WAVE_PRESENTED 5
+PARS_MOTION_PANEL_WAVE_CAPTURE_SKIPPED widget: native widget cannot be captured
+PARS_MOTION_PANEL_WAVE_TRAY_FOCUS systemtray[0]
+PARS_MOTION_PANEL_WAVE_TRAY_LIVE systemtray[0] scale=1.22 mode=transform
+PARS_MOTION_PANEL_WAVE_TRAY_FOCUS systemtray[1]
+PARS_MOTION_PANEL_WAVE_TRAY_LIVE systemtray[0] scale=1.16 mode=transform
+PARS_MOTION_PANEL_WAVE_TRAY_FOCUS systemtray[0]
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_PERFORMANCE adaptive 30 FPS; reduced capture size
+PARS_MOTION_PANEL_WAVE_FALLBACK sustained frame delay; native panel restored
+PARS_MOTION_PANEL_WAVE_LAUNCHER_WAVE_LIVE native source and live morph join Dock Wave
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],widget,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+PARS_MOTION_PANEL_WAVE_FALLBACK repeated overlay rebuild; native panel restored
+PARS_MOTION_PANEL_WAVE_HIT org.kde.plasma.kickoff,task[0],task[1],KdeControlStation,org.kde.plasma.digitalclock,systemtray[0] count=6
+PARS_MOTION_PANEL_WAVE_PREPARED live-first copies=6
+PARS_MOTION_PANEL_WAVE_CONTROL_WAVE_LIVE vector replica; no image readback
+PARS_MOTION_PANEL_WAVE_PRESENTED 6
+277/277 mixed-panel QML JavaScript checks passed (mock renderer, not Qt/Wayland).
+=== tests/check_wave_click.js ===
+26/26 simulated QML JavaScript transition checks passed (not live Qt/Wayland).
+=== tests/check_wave_geometry.js ===
+30000/30000 exact geometry comparisons passed (v0.1.44 vs current).
+
+=== GUI preflight blocked ===
+Python: /usr/bin/python3 (3.13.5)
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, qVersion
+ModuleNotFoundError: No module named 'PyQt6'
+BLOCKED: real Qt GUI could not be started. No full-suite pass is reported.
+Pardus/Debian: bash verify.sh --install-deps
+Or install python3-pyqt6 for /usr/bin/python3 and rerun.
+
+=== QML preflight blocked ===
+Python: /usr/bin/python3 (3.13.5)
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, qVersion
+ModuleNotFoundError: No module named 'PyQt6'
+BLOCKED: real Qt GUI could not be started. No full-suite pass is reported.
+Pardus/Debian: bash verify.sh --install-deps
+Or install python3-pyqt6 for /usr/bin/python3 and rerun.
+
+=== Native CMake blocked ===
+-- The CXX compiler identification is GNU 14.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+CMake Error at CMakeLists.txt:10 (find_package):
+  Could not find a package configuration file provided by "ECM" with any of
+  the following names:
+
+    ECMConfig.cmake
+    ecm-config.cmake
+
+  Add the installation prefix of "ECM" to CMAKE_PREFIX_PATH or set "ECM_DIR"
+  to a directory containing one of the above files.  If "ECM" provides a
+  separate development package or SDK, be sure it has been installed.
+
+
+-- Configuring incomplete, errors occurred!
+
+=== PyQt6 package attempt ===
+WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+ERROR: Could not find a version that satisfies the requirement PyQt6 (from versions: none)
+ERROR: No matching distribution found for PyQt6

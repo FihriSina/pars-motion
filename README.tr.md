@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.50 — Wind Shift 3×3 konum ve toplu efektler (doğrulama adayı)
+
+- Efektler → Masaüstü Efektleri → Pars Wind Shift → Ayarlar: 1–9 konum, varsayılan alt orta (8), küçük/orta boyut, renk, stil, yoğunluk ve iki yönlü ön izleme. Eski INI tercihleri korunur. `pars-motion wind configure --position 8 --size medium`.
+- Tümünü Etkinleştir, Wind Shift dahil uyumlu panel, imleç ve masaüstü efektlerini işler. Hızlı Kurulum menüsü panel-only, desktop-only ve ayrı önerilen ayarlar seçeneklerini sunar. Kişisel renkler, temalar ve yerleşim korunur. Eksik/uyumsuz bileşenler sonuçta bildirilir.
+- Native Wind Shift güncellemesi: `pars-motion install-wind --yes`. Mevcut kullanıcı .so dosyasının doğrulanmış yedeğini alır, eski efekti kapatır (başlangıç tercihini değiştirmez), atomik değiştirir. Yeni oturumdan sonra `pars-motion wind status`, ardından `pars-motion wind on`. Yedeğe dönüş: `pars-motion rollback-wind --yes` (yeniden oturum gerekir). Panel ve native işlemler bağımsızdır; `undo` yalnız son panel/tercih işlemini geri alır.
+- DEB paketi kaynak galerisini `/usr/share/pars-motion/wallpapers` altında taşır; normal kullanıcı olarak uygulamadan içe aktarabilirsin. Aktif duvar kâğıdı değiştirilmez.
+- Bu paket kaynak/otomatik test doğrulama adayıdır. Gerçek Pardus/Plasma 6.3.6 Wayland, Qt/QML ve native ABI doğrulaması için hedefte `bash verify.sh --panel-qml` ve native kurulum kontrolleri zorunludur. `upgrade.sh` hedef preflight'ını atlamaz.
+
 ## v0.1.49 — Scroll sirasinda buyuk imleci koruma
 
 Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli imlec seklini korur. Son kaydirmadan sonra ayarlanmis bekleme suresi (en az 550 ms) dolunca normal boyuta doner. Normal boyutlu imlecte Capsule Scroll degismez.
@@ -7,7 +15,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.48 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.50 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

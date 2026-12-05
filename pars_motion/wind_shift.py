@@ -1,13 +1,44 @@
-"""Opt-in native desktop gesture effect. No Plasma configuration patches."""
-from .scroll_cursor import CapsuleController, ScrollCursorError
-from .engine import atomic
+"""Native desktop gesture settings and conservative user-local binary updates."""
+from dataclasses import dataclass, asdict
 from pathlib import Path
 import configparser
+import fcntl
+import hashlib
+import json
+import os
 import re
+import shlex
+import tempfile
+from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
+from .engine import atomic
 
 STYLES={'aero':'Aero Drift','gale':'Gale Ribbon','veil':'Air Veil'}
 COLORS={'Ice White':'#E6F5FF','Pars Turquoise':'#00BFAE','Nord Blue':'#81A1C1','Sage Green':'#A3BE8C','Ocean Blue':'#38A9DB','Graphite':'#9CA3AF','Pars Gold':'#D0AD72','Soft Violet':'#A78BFA'}
-DEFAULTS={'style':'aero','color':'#E6F5FF','intensity':65}
+SIZES={'small':(210.,100.),'medium':(300.,145.)}
+DEFAULTS={'style':'aero','color':'#E6F5FF','intensity':65,'position':8,'size':'medium'}
+MARKER=b'PARS_WIND_POSITION_V1'
+
+
+def wind_area(x,y,w,h,position=8,size='medium'):
+    """Same logical-pixel geometry as wind_geometry.h; preview scales the result."""
+    if type(position) is not int or not 1<=position<=9:position=8
+    mw,mh=SIZES.get(size,SIZES['medium'])
+    w,h=max(0.,w),max(0.,h)
+    cw,ch=min(mw,w/3*.84),min(mh,h/3*.84)
+    col,row=(position-1)%3,(position-1)//3
+    return x+(col+.5)*w/3-cw/2,y+(row+.5)*h/3-ch/2,cw,ch
+
+
+def binary_current(data):return data.startswith(b'\x7fELF') and MARKER in data
+
+def digest(data):return hashlib.sha256(data).hexdigest()
+
+@dataclass(frozen=True)
+class WindState(CapsuleState):
+    update_required: bool=False
+    pending_login: bool=False
+    disk_current: bool=False
+    runtime_current: bool=False
 
 class WindController(CapsuleController):
     effect='parswindshift'
@@ -15,24 +46,214 @@ class WindController(CapsuleController):
     env_name='pars-wind-shift.sh'
     @property
     def settings_path(self):return self.config/'pars-motion-wind.ini'
+    @property
+    def native_state(self):return self.config/'pars-motion-wind-native'
+    @property
+    def receipt_path(self):return self.native_state/'update.json'
     @staticmethod
     def validate(values):
-        style=values['style']; color=values['color']; strength=values['intensity']
-        if style not in STYLES or not isinstance(color,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',color) or not isinstance(strength,int) or not 15<=strength<=100:
+        values={**DEFAULTS,**values}
+        style=values['style']; color=values['color']; strength=values['intensity'];position=values['position'];size=values['size']
+        if not isinstance(style,str) or style not in STYLES or not isinstance(color,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',color) or type(strength) is not int or not 15<=strength<=100 or type(position) is not int or not 1<=position<=9 or not isinstance(size,str) or size not in SIZES:
             raise ValueError('Invalid Wind Shift settings.')
-        return {'style':style,'color':color.upper(),'intensity':strength}
+        return {'style':style,'color':color.upper(),'intensity':strength,'position':position,'size':size}
     def settings(self):
         p=self.settings_path
         if p.is_symlink():raise ScrollCursorError('Symlinked Wind Shift settings are unsupported.')
         if not p.exists():return dict(DEFAULTS)
         cfg=configparser.ConfigParser(interpolation=None)
         try:
-            cfg.read_string(p.read_text());s=cfg['General'];return self.validate({'style':s['style'],'color':s['color'],'intensity':int(s['intensity'])})
+            cfg.read_string(p.read_text());s=cfg['General']
+            # Legacy files have neither position nor size. Invalid new keys fall back safely.
+            try:position=int(s.get('position','8'))
+            except ValueError:position=8
+            size=s.get('size','medium')
+            return self.validate({'style':s['style'],'color':s['color'],'intensity':int(s['intensity']), 'position':position if 1<=position<=9 else 8,'size':size if size in SIZES else 'medium'})
         except (OSError,ValueError,KeyError,configparser.Error) as e:raise ScrollCursorError('Invalid Wind Shift configuration: '+str(e)) from e
     def save_settings(self,values):
-        values=self.validate(values)
+        values=self.validate({**self.settings(),**values})
         p=self.settings_path
         if p.is_symlink():raise ScrollCursorError('Symlinked Wind Shift settings are unsupported.')
-        atomic(p,('[General]\nstyle='+values['style']+'\ncolor='+values['color']+'\nintensity='+str(values['intensity'])+'\n').encode())
+        atomic(p,('[General]\n'+''.join(f'{k}={v}\n' for k,v in values.items())).encode())
         if self.settings()!=values:raise ScrollCursorError('Wind Shift settings could not be verified.')
         return values
+    def session_identity(self):
+        # PID + kernel start time + boot id prevents PID reuse from clearing a pending update.
+        pid=self.command('qdbus6','org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus.GetConnectionUnixProcessID','org.kde.KWin')
+        if not pid.isdecimal() or int(pid)<=0:raise ScrollCursorError('Could not identify the current KWin session.')
+        start=Path('/proc',pid,'stat').read_text().rsplit(')',1)[1].split()[19]
+        boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        return f'{boot}:{pid}:{start}'
+    def safe_path(self,path):
+        if path.is_symlink() or path.resolve()!=path.absolute() or (path.exists() and (not path.is_file() or path.stat().st_uid!=os.geteuid())):
+            raise ScrollCursorError('Unsafe native path: '+str(path))
+        return path
+    def receipt(self):
+        p=self.safe_path(self.receipt_path)
+        if not p.exists():return None
+        try:
+            r=json.loads(p.read_text())
+            if not isinstance(r,dict) or not re.fullmatch(r'[0-9a-f]{64}',r['new_sha']) or not isinstance(r['session'],str) or (r['old_sha'] is not None and (not re.fullmatch(r'[0-9a-f]{64}',r['old_sha']) or type(r['old_mode']) is not int or not 0<=r['old_mode']<=0o777)):
+                raise ValueError('Invalid receipt')
+            return r
+        except (ValueError,KeyError,TypeError) as e:raise ScrollCursorError('Invalid Wind Shift update record.') from e
+    def status(self):
+        st=super().status(); data=asdict(st)
+        if st.error or not st.compatible:return WindState(**data)
+        try:
+            path=self.safe_path(self.plugin_path())
+            r=self.receipt()
+            if not path.exists():
+                if r:raise ScrollCursorError('Interrupted Wind Shift native update: missing recorded library.')
+                return WindState(**data,update_required=st.installed)
+            raw=path.read_bytes();current=binary_current(raw)
+            if r and digest(raw)!=r['new_sha']:raise ScrollCursorError('Wind Shift library differs from the recorded update; inspect or roll back before proceeding.')
+            pending=bool(r and self.session_identity()==r['session'])
+            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:\s*1\s*$',self.dbus('supportInformation',self.effect),re.M))
+            if current and st.loaded and not runtime:pending=True
+            return WindState(**data,update_required=not current,pending_login=pending,disk_current=current,runtime_current=runtime)
+        except (OSError,ValueError,ScrollCursorError,IndexError) as e:
+            data['error']=str(e);return WindState(**data)
+    def set_loaded(self,enabled):
+        if enabled:
+            st=self.status()
+            if st.error or st.update_required or st.pending_login:
+                raise ScrollCursorError(st.error or ('Wind Shift updated on disk; log out and back in.' if st.pending_login else 'Wind Shift native update required.'))
+            if st.available and self.dbus('isEffectSupported',self.effect).lower()!='true':raise ScrollCursorError('Current KWin cannot support Wind Shift.')
+            result=super().set_loaded(True)
+            if not result.runtime_current or result.pending_login or result.error:
+                # A stale cached library or failed capability readback must not be reported as success.
+                if not st.loaded and self.loaded():self.dbus('unloadEffect',self.effect)
+                raise ScrollCursorError(result.error or 'Loaded Wind Shift revision could not be verified; log out and back in.')
+            return result
+        # Disabling must remain possible even if the disk receipt is damaged.
+        st=super().status();self.write_startup(False)
+        if st.error:raise ScrollCursorError('Startup disabled; runtime could not be verified: '+st.error)
+        if st.loaded:
+            self.dbus('unloadEffect',self.effect)
+            if self.loaded():raise ScrollCursorError('KWin still reports Wind Shift as loaded.')
+        return self.status()
+    def set_startup(self,enabled):
+        if enabled:
+            st=self.status()
+            if st.error or st.update_required or st.pending_login or not st.runtime_current:raise ScrollCursorError(st.error or 'Update Wind Shift and verify it after a new login first.')
+        return super().set_startup(enabled)
+    def _build(self,build):
+        source=Path(__file__).resolve().parent/self.native_dir
+        print(self.command('cmake','-S',source,'-B',build,'-DCMAKE_BUILD_TYPE=Release','-DQT_NO_CREATE_VERSIONLESS_TARGETS=ON',timeout=120),flush=True)
+        print(self.command('cmake','--build',build,'--parallel','2',timeout=600),flush=True)
+        files=list(build.rglob(self.effect+'.so'))
+        if len(files)!=1 or not binary_current(files[0].read_bytes()):raise ScrollCursorError('Expected one Wind Shift library with position capability.')
+        if 'not found' in self.command('ldd',files[0]):raise ScrollCursorError('Wind Shift has unresolved dependencies.')
+        return files[0].read_bytes()
+    def _lock(self):
+        path=self.native_state/'update.lock'
+        self.safe_path(path);self.native_state.mkdir(parents=True,exist_ok=True,mode=0o700)
+        return path.open('a')
+    def install(self):
+        """Fresh install or upgrade. Never reload a replaced binary in the same KWin process."""
+        if os.geteuid()==0:raise ScrollCursorError('Run as the normal desktop user, not root.')
+        with self._lock() as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            st=self.status()
+            if st.error or not st.compatible:raise ScrollCursorError(st.error or 'KWin 6.3.6 Wayland required.')
+            path=self.safe_path(self.plugin_path());old=path.read_bytes() if path.exists() else None
+            if old is not None and binary_current(old):
+                print('Wind Shift position-capable library already installed.',flush=True);return
+            if old is None and (st.installed or st.available or st.startup):raise ScrollCursorError('Existing non-local effect or startup preference; no library replaced.')
+            if old is not None and not old.startswith(b'\x7fELF'):raise ScrollCursorError('Existing library is not ELF.')
+            if self.command('dpkg-query','-W','-f=${Version}','kwin-wayland')!=self.command('dpkg-query','-W','-f=${Version}','kwin-dev'):
+                raise ScrollCursorError('kwin-dev and kwin-wayland package versions must match.')
+            # Query existing compositor before building; never change its renderer.
+            if not re.search(r'Compositing Type:\s*OpenGL',self.command('qdbus6','org.kde.KWin','/KWin','org.kde.KWin.supportInformation'),re.I):
+                raise ScrollCursorError('Wind Shift requires OpenGL compositing.')
+            session=self.session_identity();envfile=self.safe_path(self.config/'plasma-workspace/env'/self.env_name)
+            envtext='export QT_PLUGIN_PATH='+shlex.quote(str(self.plugin_root()))+'${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}\n'
+            if envfile.exists() and envfile.read_text().strip()!=envtext.strip():raise ScrollCursorError('Existing Wind Shift environment file differs.')
+            with tempfile.TemporaryDirectory(prefix='pars-wind-build-') as tmp:data=self._build(Path(tmp)/'build')
+            if not binary_current(data):raise ScrollCursorError('Build capability verification failed.')
+            def unchanged():
+                self.safe_path(path)
+                return (path.read_bytes() if path.exists() else None)==old and self.session_identity()==session
+            if not unchanged():raise ScrollCursorError('Wind Shift or KWin changed during build; no update applied.')
+            previous_receipt=self.receipt_path.read_bytes() if self.receipt_path.exists() else None
+            backup=None
+            if old is not None:
+                backup=self.safe_path(self.native_state/(digest(old)+'.so.bak'))
+                if backup.exists() and backup.read_bytes()!=old:raise ScrollCursorError('Existing backup differs.')
+                if not backup.exists():atomic(backup,old)
+                if backup.read_bytes()!=old:raise ScrollCursorError('Backup verification failed.')
+            r={'session':session,'old_sha':digest(old) if old is not None else None,'new_sha':digest(data),'old_mode':path.stat().st_mode&0o777 if old is not None else None}
+            from .cursor_scroll_upgrade import stage_bytes
+            path.parent.mkdir(parents=True,exist_ok=True);envfile.parent.mkdir(parents=True,exist_ok=True)
+            staged=stage_bytes(path,data,0o755);created_env=False;replaced=False;unloaded=False
+            try:
+                if not unchanged() or staged.read_bytes()!=data:raise ScrollCursorError('Library changed during staging.')
+                self.safe_path(envfile)
+                if envfile.exists() and envfile.read_text().strip()!=envtext.strip():raise ScrollCursorError('Wind Shift environment file changed during build.')
+                # Do not call set_loaded(False): it would overwrite startup preference.
+                if st.loaded:
+                    self.dbus('unloadEffect',self.effect);unloaded=True
+                    if self.loaded():raise ScrollCursorError('KWin refused to unload the old Wind Shift.')
+                if not unchanged():raise ScrollCursorError('Library changed before replacement.')
+                if not envfile.exists():
+                    with envfile.open('x') as f:f.write(envtext)
+                    created_env=True
+                atomic(self.receipt_path,json.dumps(r).encode())
+                if old is None:os.link(staged,path)
+                else:os.replace(staged,path)
+                replaced=True
+                if path.read_bytes()!=data:raise ScrollCursorError('Installed Wind Shift verification failed.')
+            except BaseException:
+                if replaced:
+                    if path.read_bytes()!=data:raise ScrollCursorError('Concurrent library change; inspect backup '+str(backup))
+                    if old is None:path.unlink()
+                    else:
+                        restore=stage_bytes(path,old,r['old_mode']);os.replace(restore,path)
+                if previous_receipt is None:self.receipt_path.unlink(missing_ok=True)
+                else:atomic(self.receipt_path,previous_receipt)
+                if created_env and envfile.read_text()==envtext:envfile.unlink()
+                if unloaded and not self.loaded():
+                    if self.dbus('loadEffect',self.effect).lower()!='true' or not self.loaded():raise ScrollCursorError('Original library restored; could not reload original runtime.')
+                raise
+            finally:staged.unlink(missing_ok=True)
+            print('Wind Shift installed on disk; log out and back in before enabling. Startup preference unchanged.',flush=True)
+            if backup:print('Original Wind Shift backup:',backup,flush=True)
+    def rollback_native(self):
+        """Explicit rollback of the last replacement only; never overwrite a drifted library."""
+        if os.geteuid()==0:raise ScrollCursorError('Run as the normal desktop user, not root.')
+        with self._lock() as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            r=self.receipt()
+            if not r:raise ScrollCursorError('No Wind Shift update record.')
+            path=self.safe_path(self.plugin_path())
+            if not r['old_sha']:
+                if not path.exists():
+                    self.receipt_path.unlink();print('Interrupted fresh install record cleared; retry installation.',flush=True);return
+                raise ScrollCursorError('No previous Wind Shift library to restore.')
+            backup=self.safe_path(self.native_state/(r['old_sha']+'.so.bak'))
+            old=backup.read_bytes()
+            if digest(old)!=r['old_sha'] or not old.startswith(b'\x7fELF'):raise ScrollCursorError('Backup drift; rollback refused.')
+            actual=digest(path.read_bytes())
+            if actual==r['old_sha']:
+                self.receipt_path.unlink();print('Original library is already intact; interrupted record cleared.',flush=True);return
+            if actual!=r['new_sha']:raise ScrollCursorError('Installed library drift; rollback refused.')
+            if not self.compatible():raise ScrollCursorError('KWin 6.3.6 Wayland required.')
+            state=super().status()
+            if state.error:raise ScrollCursorError(state.error)
+            from .cursor_scroll_upgrade import stage_bytes
+            staged=stage_bytes(path,old,r['old_mode']);new=path.read_bytes()
+            try:
+                if state.loaded:
+                    self.dbus('unloadEffect',self.effect)
+                    if self.loaded():raise ScrollCursorError('Could not unload Wind Shift.')
+                if digest(path.read_bytes())!=r['new_sha']:raise ScrollCursorError('Concurrent library change.')
+                os.replace(staged,path)
+                if path.read_bytes()!=old:raise ScrollCursorError('Rollback readback failed.')
+                self.receipt_path.unlink()
+            except BaseException:
+                if path.read_bytes()==old:
+                    restore=stage_bytes(path,new,0o755);os.replace(restore,path)
+                raise
+            finally:staged.unlink(missing_ok=True)
+            print('Previous Wind Shift library restored. Log out and back in; startup preference unchanged.',flush=True)
