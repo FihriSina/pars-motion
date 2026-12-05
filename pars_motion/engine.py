@@ -363,6 +363,8 @@ class Engine:
         managed=set(data['files']) & set(control_glass.KEYS)
         try:
             available=all(self.target(key).is_file() for key in control_glass.KEYS)
+            ui=self.target(control_glass.KEYS[0]).parent
+            available=available and all((ui/name).is_file() and not (ui/name).is_symlink() and not (ui/name).parent.is_symlink() for name in control_glass.LAYOUT_FILES)
             package=self.target(control_glass.KEYS[0]).parent.parent.parent
             metadata=package/'metadata.json'
             widget_version=None
@@ -375,12 +377,13 @@ class Engine:
             available=False;widget_version=None  # An optional unmanaged widget cannot block other effects.
         current={key:self.read_target(key) for key in managed}
         drift=[key for key in sorted(managed) if sha(current[key])!=data['files'][key]['installed_sha']]
-        state='drift' if drift else 'on' if len(managed)==len(control_glass.KEYS) else 'partial' if managed else 'off'
-        outdated=state=='on' and any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed)
+        state='drift' if drift else 'on' if managed in (set(control_glass.KEYS),set(control_glass.LEGACY_KEYS)) else 'partial' if managed else 'off'
+        outdated=state=='on' and (managed!=set(control_glass.KEYS) or any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed))
         return {'state':state,'available':available,'managed':len(managed),'drift':drift,'widget_version':widget_version,
-                'revision':('legacy' if outdated else 'V2') if state=='on' else None,
+                'revision':('legacy' if outdated else control_glass.REVISION) if state=='on' else None,
                 'update_available':outdated,
-                'blur':'native Plasma/KWin; V2 reveals the popup backdrop on a recognized Plasma 6.3.6 frame. Actual blur depends on theme and compositor. No global settings changed.'}
+                'layouts':list(control_glass.LAYOUT_NAMES),
+                'blur':'native Plasma/KWin; V5 retains V4 popup ownership and the full transparency range, adds refined cards and a motion-aware entrance, and logs match/readback or a specific failure reason. Actual blur depends on theme and compositor. No global settings changed.'}
 
 
     def set_control_glass(self, enabled):
@@ -405,6 +408,10 @@ class Engine:
                     if native_main.is_symlink() or not native_main.is_file():raise MotionError('Control Station main.qml is missing or linked.')
                     root_source=native_main.read_text(encoding='utf-8')
                     control_glass.check_root(root_source)
+                    full_key=control_glass.KEYS[0]
+                    full_source=bases[full_key] if full_key in bases else self.read_target(full_key)
+                    if full_source is None:raise MotionError('Missing Control Station full representation.')
+                    control_glass.check_layouts(ui,full_source.decode('utf-8'))
                     for key,name in zip(control_glass.KEYS,control_glass.FILES):
                         if key not in before:
                             current=self.read_target(key)

@@ -3,7 +3,9 @@
 The widget's models, layout, actions and page navigation remain upstream code.
 Only known visual anchors are changed; unknown source shapes fail before writes.
 Plasma's existing popup frame supplies compositor blur when the theme enables it.
-V2 adjusts only that popup frame opacity, leaving its blur mask and input intact.
+V5 retains the proven V4 popup ownership, native frame and opacity bindings.
+It refines common card artwork, adds a passive inner rim and a one-shot
+content entrance transition without changing native window shape or lifecycle.
 """
 from __future__ import annotations
 import os
@@ -17,10 +19,14 @@ import tempfile
 from .patches import CONTROL, PatchError
 
 FILES = ('FullRepresentation.qml', 'lib/Card.qml', 'lib/CardButton.qml',
-         'lib/Icon.qml', 'lib/Slider.qml')
+         'lib/Icon.qml', 'lib/Slider.qml', 'components/CommandRun.qml')
 KEYS = tuple('user/' + CONTROL + name for name in FILES)
-MARKER = 'PARS_MOTION_CONTROL_GLASS_V2'
+LEGACY_KEYS = KEYS[:-1]
+LAYOUT_NAMES = ('Default', 'ControlCenter', 'Flat', 'Tahoe', 'Custom')
+LAYOUT_FILES = tuple('layouts/' + name + '.qml' for name in LAYOUT_NAMES)
+MARKER = 'PARS_MOTION_CONTROL_GLASS_V5'
 MARKER_PREFIX = 'PARS_MOTION_CONTROL_GLASS_V'
+REVISION = 'V5'
 
 
 def _once(text, pattern, replacement, name):
@@ -52,29 +58,74 @@ def _binding(text, prop, next_prop, value, name):
     return _once(text, p, lambda m: m[1] + prop + ': ' + value + '\n', name)
 
 
-# Pure selector: the Plasma 6.3.6 AppletPopup is a PlasmaWindow, whose
-# DialogBackground is a direct sibling of mainItem. Its mask is independent
-# of its QQuickItem opacity. Never search other windows or arbitrary rectangles.
+# Plasma 6.3.6 CompactApplet.qml declares a QML-derived AppletPopup named
+# popupWindow, and sets appletInterface to the owning PlasmoidItem. A generated
+# QML subclass name is not necessarily "AppletPopup(". Verify ownership AND
+# ancestry before looking only at the native content item's direct siblings.
+# libplasma's DialogBackground wraps exactly one native FrameSvgItem; its path
+# can be standard or solid. Never inspect other windows or alter content items.
 FRAME_SELECTOR = r'''
-    function parsGlassFindNativeFrame(win, item) {
-        if (!win || !/(^|::)AppletPopup\(/.test(String(win)) || !win.contentItem || !win.mainItem || !win.contentItem.children)
-            return null;
+    function parsGlassType(obj) {
+        if (!obj) return "none";
+        return String(obj).split("(")[0].slice(0, 96);
+    }
+    function parsGlassIsType(obj, name) {
+        var type = parsGlassType(obj).split("::").pop();
+        return type === name || type.indexOf(name + "_QML_") === 0 ||
+               type.indexOf(name + "_QMLTYPE_") === 0;
+    }
+    function parsGlassThemeSvg(item) {
+        if (!item) return false;
+        var path = item.imagePath;
+        return (path === "dialogs/background" || path === "solid/dialogs/background") &&
+               item.fixedMargins !== undefined && item.fixedMargins !== null &&
+               item.enabledBorders !== undefined;
+    }
+    function parsGlassProbeFrame(win, item, owner) {
+        var result = {frame: null, reason: "no-window", mode: "none", windowType: parsGlassType(win),
+                      children: "none"};
+        if (!win) return result;
+        if (!owner || win.appletInterface !== owner) {
+            result.reason = "owner-mismatch"; return result;
+        }
+        if (win.objectName !== "popupWindow" && !parsGlassIsType(win, "AppletPopup")) {
+            result.reason = "not-applet-popup"; return result;
+        }
+        if (!win.contentItem || !win.mainItem || !win.contentItem.children) {
+            result.reason = "missing-content-or-main"; return result;
+        }
         var ancestor = item;
-        // Allow a native wrapper around the full representation, but not the panel.
         for (var depth = 0; ancestor && ancestor !== win.mainItem && depth < 16; ++depth)
             ancestor = ancestor.parent;
-        if (ancestor !== win.mainItem)
-            return null;
+        if (ancestor !== win.mainItem || win.mainItem.parent !== win.contentItem) {
+            result.reason = "main-ancestry-mismatch"; return result;
+        }
         var kids = win.contentItem.children;
-        var found = null;
+        var found = null, mode = "none", types = [];
+        // Only the unique direct native background, never the main subtree.
+        if (kids.length > 32) { result.reason = "unexpected-child-count"; return result; }
         for (var i = 0; i < kids.length; ++i) {
             var child = kids[i];
-            if (child !== win.mainItem && /(^|::)DialogBackground\(/.test(String(child))) {
-                if (found !== null) return null;
-                found = child;
+            types.push(parsGlassType(child));
+            if (!child || child === win.mainItem || child.parent !== win.contentItem) continue;
+            var childMode = "none";
+            if (parsGlassIsType(child, "DialogBackground")) {
+                childMode = "native-wrapper";
+            } else if (parsGlassThemeSvg(child)) {
+                childMode = "theme-svg";
+            } else if (child.children && child.children.length === 1 &&
+                       child.children[0] && child.children[0].parent === child && parsGlassThemeSvg(child.children[0])) {
+                // A native DialogBackground may be exposed as its QQuickItem base.
+                childMode = "wrapped-theme-svg";
             }
+            if (childMode === "none") continue;
+            if (found !== null) { result.reason = "ambiguous-background"; result.children = types.join(","); return result; }
+            found = child; mode = childMode;
         }
-        return found;
+        result.children = types.join(",");
+        if (found === null) { result.reason = "no-native-background"; return result; }
+        result.frame = found; result.mode = mode; result.reason = "matched";
+        return result;
     }
 '''
 
@@ -83,28 +134,121 @@ def _full(text):
     # The native mask, margins, focus, placement and shadows remain intact.
     # The frame's class is private in libplasma; fail closed if it differs.
     # No visibility toggles, window opacity changes, capture or global theme edits.
+    root_id = re.search(r'^([ \t]*)id:\s*fullRep[ \t]*$', text, re.M)
+    if not root_id:
+        raise PatchError('Control Station glass: missing full representation id.')
+    if re.search(r'^' + re.escape(root_id[1]) + r'(?:scale|opacity|transformOrigin)\s*:', text, re.M):
+        raise PatchError('Control Station glass: existing root visual transform.')
+    if 'ParsGlassKirigami' in text:
+        raise PatchError('Control Station glass: conflicting import alias.')
+    text = 'import org.kde.kirigami as ParsGlassKirigami\n' + text
     if not re.search(r'^import QtQuick\.Window(?:[ \t]|$)', text, re.M):
         text = 'import QtQuick.Window 2.15\n' + text
     if not re.search(r'^import QtQml(?:[ \t]|$)', text, re.M):
         text = 'import QtQml 2.15\n' + text
     return _once(text, r'^([ \t]*)id:\s*fullRep[ \t]*$', lambda m: m[0] + '''
 
-    // PARS_MOTION_CONTROL_GLASS_V2: reveal the native compositor-blurred backdrop.
-    // Only the matched popup background item becomes translucent; controls stay opaque.
+    // PARS_MOTION_CONTROL_GLASS_V5: reveal the native compositor-blurred backdrop.
+    // Only the matched popup background responds to transparency; content is opaque at rest.
 ''' + FRAME_SELECTOR + '''
-    readonly property Item parsGlassNativeFrame: parsGlassFindNativeFrame(fullRep.Window.window, fullRep)
+    readonly property var parsGlassPopup: fullRep.Window.window
+    readonly property bool parsGlassOpen: !!parsGlassPopup && parsGlassPopup.visible && fullRep.expanded
+    property int parsGlassProbeRevision: 0
+    readonly property var parsGlassProbe: {
+        // Depend on the owner, main item, ancestry, child list and visibility.
+        // A coalesced event-loop retry covers initial native popup attachment.
+        var revision = parsGlassProbeRevision;
+        if (!parsGlassOpen) return {frame: null, reason: "closed", mode: "none", windowType: "none", children: "none"};
+        return parsGlassProbeFrame(parsGlassPopup, fullRep, root);
+    }
+    readonly property Item parsGlassNativeFrame: parsGlassProbe ? parsGlassProbe.frame : null
+    readonly property real parsGlassOpacity: Math.max(0, Math.min(1, root.transparencyLevel / 100))
+    readonly property real parsGlassLayerOpacity: 1 - Math.sqrt(1 - parsGlassOpacity)
     Binding {
         target: fullRep.parsGlassNativeFrame
         property: "opacity"
-        value: root.enableTransparency ? Math.max(0.30, Math.min(0.74, root.transparencyLevel / 100)) : 0.42
-        when: fullRep.parsGlassNativeFrame !== null && fullRep.expanded
+        value: fullRep.parsGlassLayerOpacity
+        when: fullRep.parsGlassNativeFrame !== null && root.enableTransparency
         restoreMode: Binding.RestoreBindingOrValue
     }
-    onParsGlassNativeFrameChanged: {
-        if (parsGlassNativeFrame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V2")
+    // StandardBackground is 0 on PlasmaWindow in Plasma 6.3.6. When a
+    // containment requests the solid variant, prefer the theme's normal
+    // translucent SVG for this popup alone, not the panel or other applets.
+    // The original native binding is restored when disabled or closed.
+    readonly property var parsGlassHintWindow: parsGlassNativeFrame !== null && parsGlassPopup &&
+        typeof parsGlassPopup.backgroundHints === "number" ? parsGlassPopup : null
+    Binding {
+        target: fullRep.parsGlassHintWindow
+        property: "backgroundHints"
+        value: 0
+        when: fullRep.parsGlassHintWindow !== null && root.enableTransparency && fullRep.parsGlassOpacity < 1
+        restoreMode: Binding.RestoreBindingOrValue
     }
-    // No redundant inner frame: the native rounded outline remains.
+    function parsGlassRetry() {
+        if (!parsGlassOpen) return;
+        parsGlassProbeRevision += 1;
+        var probe = parsGlassProbe;
+        if (probe.frame !== null)
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V5", "mode", probe.mode,
+                         "opacity", probe.frame.opacity, "target", parsGlassLayerOpacity,
+                         "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency,
+                         "backgroundHints", parsGlassPopup.backgroundHints);
+        else
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V5", "reason", probe.reason,
+                         "window", probe.windowType, "children", probe.children);
+    }
+    // Native popup owns its close, focus, placement and blur mask. Animate only
+    // our content on entry; never delay closing or capture the window.
+    readonly property bool parsGlassMotionAllowed: root.animations && ParsGlassKirigami.Units.veryShortDuration > 0
+    property real parsGlassReveal: 1
+    transformOrigin: Item.Center
+    scale: 0.978 + 0.022 * parsGlassReveal
+    opacity: 0.84 + 0.16 * parsGlassReveal
+    NumberAnimation {
+        id: parsGlassEntrance
+        target: fullRep
+        property: "parsGlassReveal"
+        from: 0; to: 1
+        duration: Math.min(220, 2 * ParsGlassKirigami.Units.veryShortDuration)
+        easing.type: Easing.OutCubic
+    }
+    function parsGlassResetMotion() {
+        parsGlassEntrance.stop(); parsGlassReveal = 1;
+    }
+    onParsGlassMotionAllowedChanged: if (!parsGlassMotionAllowed) parsGlassResetMotion()
+    onParsGlassOpenChanged: {
+        parsGlassResetMotion();
+        if (parsGlassOpen) {
+            if (parsGlassMotionAllowed) {
+                parsGlassReveal = 0;
+                parsGlassEntrance.start();
+            }
+            Qt.callLater(parsGlassRetry);
+        }
+    }
+    // Passive rounded contour only at high transparency, where the original
+    // theme frame is nearly invisible. This does not change the KWin mask.
+    Rectangle {
+        id: parsGlassRim
+        anchors.fill: parent
+        anchors.margins: 1
+        z: -1
+        color: "transparent"
+        radius: Math.max(0, Math.min(28 * root.scale, width / 2, height / 2))
+        visible: root.enableTransparency && root.showBorders && fullRep.parsGlassNativeFrame !== null && fullRep.parsGlassOpacity < 0.40
+        border.width: 1
+        border.color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.18 * Math.max(0, 1 - fullRep.parsGlassOpacity / 0.40)) : Qt.rgba(0, 0, 0, 0.14 * Math.max(0, 1 - fullRep.parsGlassOpacity / 0.40))
+    }
+    readonly property string parsGlassFrameState: parsGlassProbe ? parsGlassProbe.reason + ":" + parsGlassProbe.mode : "initial"
+    onParsGlassFrameStateChanged: {
+        if (parsGlassNativeFrame !== null)
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V5", "mode", parsGlassProbe.mode,
+                         "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency)
+        else if (parsGlassOpen && parsGlassProbe)
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V5", "reason", parsGlassProbe.reason,
+                         "window", parsGlassProbe.windowType, "children", parsGlassProbe.children);
+    }
+    // Native frame geometry and blur mask remain untouched.
 ''', 'full representation')
 
 
@@ -113,24 +257,28 @@ def _card(text):
     # shadowWidget geometry, overflow mouse area and editable layout.
     if not re.search(r'property\s+bool\s+filled\s*:', text):
         raise PatchError('Control Station glass: incompatible source filled property.')
+    # Keep the original public color alias. A command's success/error color
+    # remains readable at 100% transparency; its reset restores the live binding.
+    text = _once(text, r'^([ \t]*)property alias customBgColor:\s*cardBg\.color[ \t]*$', lambda m: m[0] + '\n' + m[1] + 'readonly property real parsGlassBaseAlpha: root.enableTransparency ? 1 - Math.sqrt(1 - Math.max(0, Math.min(1, root.transparencyLevel / 100))) : 1\n' + m[1] + 'readonly property real parsGlassAlpha: parsGlassBaseAlpha + 0.60 * parsGlassBaseAlpha * (1 - parsGlassBaseAlpha)\n' + m[1] + 'readonly property color parsGlassNormalColor: !filled ? "transparent" : Qt.rgba(root.themeBgColor.r, root.themeBgColor.g, root.themeBgColor.b, parsGlassAlpha)', 'card transparency API')
     def bg(block):
         block = _binding(block, 'color', 'border.color',
-            '!filled ? "transparent" : Qt.rgba(root.themeBgColor.r, root.themeBgColor.g, root.themeBgColor.b, root.enableTransparency ? Math.max(0.08, Math.min(0.30, root.transparencyLevel / 200)) : 0.16)', 'card fill')
+            'rectangle.parsGlassNormalColor', 'card fill')
         block = _line(block, 'border.color',
-            'root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(0, 0, 0, 0.11)', 'card rim')
+            'root.isDarkTheme ? Qt.rgba(1, 1, 1, rectangle.hovered ? 0.22 : 0.14) : Qt.rgba(0, 0, 0, rectangle.hovered ? 0.17 : 0.10)', 'card rim')
         block = _line(block, 'radius',
             'Math.max(0, Math.min(width, height) * 0.50)', 'card radius')
         # A single inexpensive rounded gradient: no layer, shader, capture or blur.
         end = block.rfind('\n') + 1
-        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V2: subtle glass reflection.
+        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V5: subtle glass reflection.
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            visible: filled
+            visible: rectangle.filled && rectangle.parsGlassAlpha > 0
+            opacity: rectangle.parsGlassAlpha
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.075 : 0.13) }
-                GradientStop { position: 0.46; color: Qt.rgba(1, 1, 1, 0.025) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.0) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.24 : 0.28) }
+                GradientStop { position: 0.32; color: Qt.rgba(1, 1, 1, 0.055) }
+                GradientStop { position: 1; color: root.isDarkTheme ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.0) }
             }
         }
 ''' + block[end:]
@@ -139,7 +287,7 @@ def _card(text):
         # Keep the geometry reference; remove expensive per-card FBO and shadow
         # rendering. Plasma still draws the single native window shadow.
         block = _once(block, r'^([ \t]*)visible:\s*shadow\s*$',
-                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V2', 'shadow visibility')
+                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V5', 'shadow visibility')
         return _once(block, r'^([ \t]*)layer\.enabled:\s*true\s*$',
                      lambda m: m[1] + 'layer.enabled: false', 'shadow layer')
     text = _object(text, 'Item', 'shadowContainer', shadow)
@@ -149,15 +297,25 @@ def _card(text):
     return text
 
 
+def _contrast_label(block):
+    # PlasmaComponents.Label is a Text-based control. Preserve its theme color,
+    # metrics, title bindings and layout; apply a one-pixel contrasting edge
+    # only for highly transparent surfaces. No extra shadow texture.
+    if re.search(r'^\s*(?:style|styleColor)\s*:', block, re.M):
+        raise PatchError('Control Station glass: existing label style.')
+    return _once(block, r'^([ \t]*)id:\s*\w+[ \t]*$', lambda m: m[0] + '\n' + m[1] +
+        'style: root.enableTransparency && root.transparencyLevel <= 25 ? Text.Outline : Text.Normal\n' + m[1] +
+        'styleColor: root.isDarkTheme ? Qt.rgba(0, 0, 0, 0.55) : Qt.rgba(1, 1, 1, 0.66)', 'label contrast')
+
+
 def _button(text):
-    # Use a slightly lighter type hierarchy without changing text, wrap, titles,
-    # margins, icon sizing or layout. The source may use an inline conditional.
+    # Keep original sizing, wrapping, icon and click behavior.
     text = _object(text, 'PlasmaComponents.Label', 'heading', lambda b:
-        _once(b, r'^([ \t]*)font\.weight:\s*Font\.Bold\s*$',
-              lambda m: m[1] + 'font.weight: Font.DemiBold // PARS_MOTION_CONTROL_GLASS_V2', 'heading weight'))
+        _contrast_label(_once(b, r'^([ \t]*)font\.weight:\s*Font\.Bold\s*$',
+              lambda m: m[1] + 'font.weight: Font.DemiBold // PARS_MOTION_CONTROL_GLASS_V5', 'heading weight')))
     return _object(text, 'PlasmaComponents.Label', 'title', lambda b:
-        _once(b, r'^([ \t]*)font\.weight:\s*([^\n]*Font\.Bold[^\n]*)$',
-              lambda m: m[1] + 'font.weight: ' + m[2].replace('Font.Bold','Font.DemiBold'), 'title weight'))
+        _contrast_label(_once(b, r'^([ \t]*)font\.weight:\s*([^\n]*Font\.Bold[^\n]*)$',
+              lambda m: m[1] + 'font.weight: ' + m[2].replace('Font.Bold','Font.DemiBold'), 'title weight')))
 
 
 def _icon(text):
@@ -171,9 +329,9 @@ def _icon(text):
         if re.search(r'^'+re.escape(indent)+r'(?:border\.|Behavior on color)', block, re.M):
             raise PatchError('Control Station glass: unknown toggle surface styling.')
         return _once(block, r'^' + re.escape(indent) + r'anchors\.fill:\s*parent[ \t]*$', lambda m: m[0] + '''
-        // PARS_MOTION_CONTROL_GLASS_V2: preserve selected/custom color.
-        border.width: 1
-        border.color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(0, 0, 0, 0.09)
+        // PARS_MOTION_CONTROL_GLASS_V5: preserve selected/custom color.
+        border.width: root.showBorders ? 1 : 0
+        border.color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.10)
         Behavior on color {
             enabled: root.animations && Kirigami.Units.veryShortDuration > 0
             ColorAnimation { duration: Math.min(160, Kirigami.Units.veryShortDuration); easing.type: Easing.InOutQuad }
@@ -184,33 +342,63 @@ def _icon(text):
 def _slider(text):
     # Modify only the custom slider visuals. If the user selected Plasma sliders,
     # their existing sourceComponent selection is untouched. No input changes.
-    size = 'thinSlider ? 5 : mediumSizeSlider ? 7 : 10' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 5 : 9'
+    size = 'thinSlider ? 4 : mediumSizeSlider ? 6 : 8' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 8'
     text = _once(text, r'(^[ \t]*)implicitHeight:[ \t]*[^\n]*thinSlider[^\n]*\n(?=\1width:\s*slider\.availableWidth)',
-                 lambda m: m[1] + 'implicitHeight: Math.max(16, Math.round(20 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V2\n', 'slider track implicit height')
+                 lambda m: m[1] + 'implicitHeight: Math.max(16, Math.round(20 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V5\n', 'slider track implicit height')
     # Match track width/height and border together so the handle or level cannot be accidentally changed.
     text = _once(text, r'(^[ \t]*)width:\s*slider\.availableWidth\s*\n\1height:\s*parent\.height\s*\n\1radius:\s*height\s*/\s*2\s*$',
-                 lambda m: m[1] + 'width: slider.availableWidth\n' + m[1] + 'height: Math.max(1, Math.min(slider.availableHeight, Math.max(4, Math.round((' + size + ') * root.scale))))\n' + m[1] + 'radius: height / 2', 'slider track')
+                 lambda m: m[1] + 'width: slider.availableWidth\n' + m[1] + 'height: Math.max(1, Math.min(slider.availableHeight, Math.max(3, Math.round((' + size + ') * root.scale))))\n' + m[1] + 'radius: height / 2', 'slider track')
     def fill(block):
-        block = _line(block, 'width', 'Math.max(0, Math.min(parent.width, slider.position * parent.width))', 'slider fill width')
+        block = _line(block, 'width', 'Math.max(0, Math.min(parent.width, slider.position * Math.max(0, parent.width - handle.width) + handle.width / 2))', 'slider fill width')
         block = _line(block, 'height', 'parent.height', 'slider fill height')
         return _once(block, r'^([ \t]*)anchors\.verticalCenter:\s*parent\.verticalCenter\s*$', lambda m:m[0] + '\n' + m[1] + 'anchors.left: slider.mirrored ? undefined : parent.left\n' + m[1] + 'anchors.right: slider.mirrored ? parent.right : undefined', 'slider RTL')
     text = _object(text, 'Rectangle', 'levelIndicator', fill)
     # handle: Rectangle differs from standalone Rectangle, use a strict prefix.
     def handle(block):
-        block = _binding(block, 'implicitWidth', 'implicitHeight', 'Math.max(14, Math.round(18 * root.scale))', 'slider handle width')
+        block = _binding(block, 'implicitWidth', 'implicitHeight', 'Math.max(14, Math.round(17 * root.scale))', 'slider handle width')
         block = _binding(block, 'implicitHeight', 'radius', 'implicitWidth', 'slider handle height')
         block = _line(block, 'radius', 'height / 2', 'slider handle radius')
-        block = _line(block, 'color', 'slider.pressed ? "#e8eef2" : "#f8fafc"', 'slider handle color')
+        block = _line(block, 'color', 'slider.pressed ? "#dfe8ef" : "#f8fafc"', 'slider handle color')
         return _line(block, 'border.color', 'Qt.rgba(0, 0, 0, 0.18)', 'slider handle rim')
-    return _object(text, 'handle: Rectangle', 'handle', handle)
+    text = _object(text, 'handle: Rectangle', 'handle', handle)
+    # The title/percentage labels are present in the supported current widget.
+    # Earlier source variants without either label keep their own typography.
+    for label in ('title', 'secondaryTitle'):
+        if re.search(r'^\s*id:\s*' + label + r'[ \t]*$', text, re.M):
+            text = _object(text, 'PlasmaComponents.Label', label, _contrast_label)
+    return text
 
 
-TRANSFORMS = dict(zip(FILES, (_full, _card, _button, _icon, _slider)))
+def _command(text):
+    # The upstream timer used to assign a snapshot of the old alpha and break
+    # the live binding after a command ran. Keep its actual command, timer,
+    # success/error feedback and model untouched; restore a binding instead.
+    return _once(text, r'^([ \t]*)cmdRunButton\.customBgColor\s*=\s*normalBgColor\s*;?[ \t]*$',
+                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V5', 'command status reset')
+
+
+TRANSFORMS = dict(zip(FILES, (_full, _card, _button, _icon, _slider, _command)))
+
+
+def check_layouts(ui, source):
+    # Every layout loads from the same full representation and shared library.
+    # Validate the actual installed dispatch table, without changing the user's
+    # layout, geometry, widget order, or Custom model.
+    match = re.search(r'\bproperty\s+var\s+layouts\s*:\s*\[([^\]]+)\]', source, re.S)
+    if not match or tuple(re.findall(r'"([^"\n]+)"', match[1])) != LAYOUT_FILES:
+        raise PatchError('Control Station glass: expected all five native layout paths.')
+    if not re.search(r'\bsource\s*:\s*(?:fullRep\.)?layouts\s*\[\s*plasmoid\.configuration\.layout\s*\]', source):
+        raise PatchError('Control Station glass: incompatible layout dispatch.')
+    for name in LAYOUT_FILES:
+        path = Path(ui) / name
+        if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+            raise PatchError('Control Station glass: missing or linked layout: ' + name)
+
 
 
 def check_root(source):
     # All added bindings must refer to declared upstream root properties.
-    required = ('scale','isDarkTheme','themeBgColor','enableTransparency','transparencyLevel','animations')
+    required = ('scale','isDarkTheme','themeBgColor','enableTransparency','transparencyLevel','animations','showBorders')
     if not re.search(r'^\s*id:\s*root\s*$',source,re.M) or any(not re.search(r'\bproperty\s+\w+\s+'+name+r'\s*:',source) for name in required):
         raise PatchError('Control Station glass: incompatible source root properties.')
 
@@ -290,7 +478,7 @@ def preflight(ui, desired):
         # Keep the offscreen Qt engine away from user configuration and caches.
         env.update(XDG_CONFIG_HOME=str(Path(directory)/'config'), XDG_CACHE_HOME=str(Path(directory)/'cache'))
         try:
-            result = subprocess.run([sys.executable, '-c', PROBE, str(ui), str(target_ui), *FILES],
+            result = subprocess.run([sys.executable, '-c', PROBE, str(ui), str(target_ui), *FILES, *LAYOUT_FILES],
                                     env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     timeout=120, check=False)
         except (OSError, subprocess.TimeoutExpired) as e:

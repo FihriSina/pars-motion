@@ -1,5 +1,17 @@
 # Pars Motion
 
+## v0.1.65 — Liquid Glass refinements (validation candidate)
+
+Glass V5 retains the working V4 native frame recognition and full transparency range. The common filled card has a slightly stronger intermediate tint and a soft vertical reflection; at 100% transparency its fill is still zero. An optional rounded inner rim follows the widget border setting at high transparency; actual external window shape, shadow and blur mask stay native. Shared labels gain a contrast outline only at high transparency, and custom slider fills align with the circular handle. A one-shot entrance uses a subtle scale/fade, up to 220 ms, respecting the widget animation setting and KDE motion duration. Native closing remains unchanged. All five layouts and user preferences remain intact. Recommended transparency: 80–90% for visible glass cards; 100% for no fill. Run `pars-motion control-glass on --yes` to upgrade, and check `pars-motion control-glass status` for V5. Target Qt/KWin rendering is not verified in the build environment.
+
+## v0.1.64 — Owned popup recognition (validation candidate)
+
+Glass V4 accepts the native QML-derived popup through its verified `appletInterface` owner and `popupWindow` name, then identifies the unique native background sibling or the standard/solid theme SVG wrapper. It preserves all five layouts, the full transparency range, and the native blur mask. A reversible per-popup standard-background preference is applied only while transparency is enabled. `PARS_MOTION_CONTROL_GLASS_FRAME` logs now include the failure reason or matched mode and opacity readback. No global settings are changed; actual compositor blur still depends on the theme and KWin.
+
+## v0.1.63 — Live transparency across all layouts (validation candidate)
+
+Glass V3 respects the original Appearance transparency checkbox and the full 0–100% **displayed transparency** slider. The original widget stores opacity (`100 - displayed transparency`); no saved values are changed. At 100% transparency, the shared card tint and recognized popup frame become fully clear; at 0%, filled surfaces are opaque. Disabled transparency restores the original native frame and solid card color. Selected icons, labels, command status colors and the optional border remain independent. Default, Control Center, Flat, Tahoe and Custom all use the common skin; their actual layout files and personal Custom model are unchanged. The installation stages and checks every layout and refuses incompatible/missing files. `pars-motion control-glass status` reports V3 after a successful disk update. Open the popup and use `journalctl --user -b -u plasma-plasmashell.service | grep PARS_MOTION_CONTROL_GLASS_FRAME` to see MATCH/UNMATCHED. Native blur still depends on KWin and the Plasma theme; no global settings are changed. `pars-motion control-glass off --yes` restores the original widget source.
+
 ## v0.1.62 — Frosted Control Station backdrop (validation candidate)
 
 Glass V2 lowers only the identified native popup background opacity (42% by default), not the content opacity. It keeps the native Plasma blur mask and shadow, removes the extra inner rim and makes cards more translucent. Existing widget transparency settings remain available. The Plasma 6.3.6 internal popup/frame identification is conservative: other layouts/window classes retain their native background. Actual blur still requires the active theme to request blur and KWin Blur to be enabled. Global settings are not changed. From v0.1.61 run `pars-motion control-glass on --yes` (or the Update Glass popup action); `control-glass status` should report `revision: V2` after a successful disk update. Open the popup and check `journalctl --user -b -u plasma-plasmashell.service | grep PARS_MOTION_CONTROL_GLASS_FRAME_MATCH` for the runtime frame-match diagnostic. A match is not proof of visible compositor blur. `pars-motion control-glass off --yes` restores the original files.
@@ -62,7 +74,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.62 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.65 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

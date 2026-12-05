@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.65 — Control Station Liquid Glass refinements (validation candidate)
+
+- Preserve the V4 native frame selector, ownership checks, opacity formula and reversible background hint exactly. Five native layouts, Custom arrangement, actions, themes and configuration stay unchanged.
+- Refine the card tint curve while preserving zero and full opacity endpoints, subtle vertical reflection and hover rim. Add a passive rounded inner contour only when native backdrop is recognized and transparency is high; the physical popup shape and blur mask remain Plasma theme dependent.
+- Add a single content entrance transition (2.2% scale, 16% fade, up to 220 ms, KDE/user motion setting aware), reset on close. Native dismissal is unchanged; no delayed close, background timer, capture, extra blur, or per-card shadow layer.
+- Add contrast outlines to shared card and slider labels at high transparency; keep the theme text color. Refine custom slider track and handle, and align fill with handle center in both directions. Native slider setting, clicks, wheel, and value models remain untouched.
+- Upgrade the six managed files from V4 through the existing staged Qt preflight and rollback mechanism. Live Qt/KWin visual validation remains necessary.
+
+## 0.1.64 — Control Station owned popup recognition (validation candidate)
+
+- Address the reported V3 `FRAME_UNMATCHED` on Control Station 2.11.0: validate the native popup's owning applet and main-content ancestry rather than relying on an exact Qt class string. Recognize QML-derived classes and the native theme SVG structure. Reject foreign, ambiguous or unknown windows; log the reason and readback.
+- Prefer the native standard background for this popup alone while transparency is enabled and restore the prior binding on close/disable. Preserve native blur mask, all five layout files, slider mapping and all existing effects. Actual target rendering remains unverified.
+
+## 0.1.63 — Control Station Live Transparency (validation candidate)
+
+- Glass V3 uses the complete native widget transparency range in both the recognized popup frame and common filled card surfaces. Respect the existing reversed UI slider (100 - stored opacity), restore the native frame when transparency is disabled, and keep icon/text opacity and border preferences independent. Reevaluate recognition on popup visibility, and log match/unmatched states.
+- Validate all five actual layout files and the upstream dispatcher: Default, ControlCenter, Flat, Tahoe and Custom. Stage and compile each layout during target preflight, without overwriting layout files or the Custom model. Flat cards remain flat. Preserve native slider choice, component visibility, status colors and command actions.
+- Restore a live card color binding after a custom command status flash; six managed files, automatic detection of the previous five-file V1/V2 manifest, original backups and undo. No added timers, capture, blur shaders or global theme edits. Real target rendering still required.
+
 ## 0.1.62 — Control Station Frosted Backdrop (validation candidate)
 
 - Glass V2: reveal the compositor backdrop by binding only the recognized Plasma 6.3.6 AppletPopup DialogBackground item opacity, preserving its native blur mask, margins, focus and shadow. The private class is matched conservatively; unfamiliar window/frame types fall back to card-only glass. No whole-window opacity, capture, global theme or KWin settings change.
