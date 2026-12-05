@@ -216,6 +216,10 @@ class GuiTests(unittest.TestCase):
                     button=dialog.findChild(QRadioButton,'windPosition'+str(pos));self.assertTrue(button.accessibleName());button.click()
                     preview=dialog.findChild(MotionPreview,'windLivePreview');self.assertEqual(preview.wind_settings['position'],pos)
                     monitor,area=preview.wind_preview_area();self.assertTrue(monitor.contains(area))
+                styles=dialog.findChild(QComboBox,'windStyle');self.assertEqual(styles.count(),6)
+                for key in ('anime-wind','anime-waves','wave'):
+                    styles.setCurrentIndex(styles.findData(key));preview=dialog.findChild(MotionPreview,'windLivePreview')
+                    self.assertEqual(preview.wind_settings['style'],key);self.assertFalse(preview.wind_sprite().isNull())
                 dialog.findChild(QComboBox,'windSize').setCurrentIndex(0)
                 preview=dialog.findChild(MotionPreview,'windLivePreview');preview.play_wind(-1);preview.animation.setCurrentTime(280);self.assertFalse(preview.grab().isNull());self.assertEqual(preview.wind_direction,-1)
                 preview.play_wind(1);self.assertEqual(preview.wind_direction,1)
@@ -256,7 +260,7 @@ class GuiTests(unittest.TestCase):
         self.w.tabs.setCurrentIndex(0);self.app.processEvents()
         self.assertTrue(self.w.capsuleToggle.isEnabled());self.assertFalse(self.w.capsuleToggle.isChecked())
         self.w.capsuleToggle.click();self.assertTrue(self.w.capsuleToggle.isChecked());self.assertTrue(self.w.capsuleStartup.isEnabled())
-        self.w.capsuleStartup.click();self.assertTrue(self.w.capsuleStartup.isChecked())
+        self.assertTrue(self.w.capsuleStartup.isChecked());self.w.capsuleStartup.click();self.assertFalse(self.w.capsuleStartup.isChecked());self.w.capsuleStartup.click();self.assertTrue(self.w.capsuleStartup.isChecked())
         self.w.capsuleToggle.click();self.assertFalse(self.w.capsuleStartup.isChecked());self.assertFalse(self.w.capsuleToggle.isChecked())
         self.assertFalse(self.w.draft()['dirty'])
     def test_shake_and_bulk_controls(self):

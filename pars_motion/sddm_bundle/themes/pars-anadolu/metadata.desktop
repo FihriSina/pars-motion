@@ -2,7 +2,7 @@
 Name=Anadolu Ufku
 Description=Pars Motion SDDM — Anadolu Ufku
 Author=Pars Motion
-Version=1.0
+Version=1.0.6
 MainScript=Main.qml
 ConfigFile=theme.conf
 Screenshot=preview.jpg

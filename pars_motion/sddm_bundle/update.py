@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Reversible update of only the known Pars SDDM Main.qml files."""
+"""Reversible update of known Pars SDDM theme files."""
 import argparse, hashlib, json, os, tempfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 THEME_ROOT=Path('usr/share/sddm/themes')
-SLUGS=('pars-glass', 'pars-neon', 'pars-anadolu', 'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure')
-SUFFIX='.pars-sddm-1.0.3.bak'
+SLUGS=('pars-glass', 'pars-neon', 'pars-anadolu', 'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure', 'pars-flow-pure-slim')
+SUFFIX='.pars-sddm-1.0.6.bak'
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 def manifest():
     m=json.loads((HERE/'manifest.json').read_text())
-    if m.get('version')!='1.0.5' or set(m['themes'])!=set(SLUGS): raise RuntimeError('Manifest gecersiz.')
+    if m.get('version')!='1.0.6' or set(m['themes'])!=set(SLUGS): raise RuntimeError('Manifest gecersiz.')
     return m['themes']
 def check_path(p,kind):
     if p.is_symlink() or (kind=='dir' and not p.is_dir()) or (kind=='file' and not p.is_file()):
@@ -24,52 +24,50 @@ def atomic(path,data,mode=0o644):
         os.chmod(name,mode); os.replace(name,path)
     finally: Path(name).unlink(missing_ok=True)
 def plan(root,restore=False):
+    from manage import verify_payload, effective_theme
+    verify_payload(HERE)
+    if not restore:
+        from install_manager import check_collection
+        return check_collection(root)[1]
+    if effective_theme(root)[1]!='/usr/share/sddm/themes':raise RuntimeError('Custom ThemeDir; no files changed.')
     base=root/THEME_ROOT
-    # Refuse symlinks in the target tree, not only the final file.
-    for parent in [base,*[p for p in base.parents if p!=root and root in p.parents]]: check_path(parent,'dir')
+    for parent in (base,*base.parents):check_path(parent,'dir')
     result=[]
     for slug,meta in manifest().items():
         directory=base/slug
-        if not meta['accepted_sha256']:
-            # New-only themes have no pre-1.0.4 QML backup.
-            continue
+        if not directory.exists() and not directory.is_symlink():continue
         check_path(directory,'dir')
-        dest=directory/'Main.qml'; check_path(dest,'file')
-        original=dest.read_bytes(); h=sha(original); new=meta['new_sha256']; accepted=meta['accepted_sha256']
-        backup=dest.with_name(dest.name+SUFFIX)
-        if backup.is_symlink() or (backup.exists() and (not backup.is_file() or sha(backup.read_bytes()) not in accepted)):
-            raise RuntimeError(f'{slug}: Yedek guvenli degil.')
-        if restore:
-            if h in accepted: continue
-            if h!=new: raise RuntimeError(f'{slug}: Geri donus icin beklenen dosyalar yok.')
-            if not backup.is_file():
-                print(f'{slug}: Onceki QML yedegi yok; tema korunuyor.')
-                continue
+        for rel,prior in meta.get('previous_files',{}).items():
+            dest=directory/rel; check_path(dest,'file')
+            backup=dest.with_name(dest.name+SUFFIX)
+            if backup.is_symlink():raise RuntimeError('Unsafe backup: '+str(backup))
+            if not backup.exists():continue  # Fresh install; leave it in place.
+            check_path(backup,'file')
+            allowed={prior}
+            if rel=='Main.qml':allowed.update(meta['accepted_sha256'])
             payload=backup.read_bytes()
-        else:
-            if h==new:
-                if not backup.is_file(): raise RuntimeError(f'{slug}: Geri donus yedegi eksik.')
-                continue
-            if h not in accepted: raise RuntimeError(f'{slug}: Main.qml farkli veya elle degistirilmis. Hicbir dosya degistirilmedi.')
-            if backup.exists() and sha(backup.read_bytes())!=h: raise RuntimeError(f'{slug}: Yedek ile mevcut dosya farkli.')
-            source=HERE/'themes'/slug/'Main.qml'; check_path(source,'file'); payload=source.read_bytes()
-            if sha(payload)!=new: raise RuntimeError(f'{slug}: Paket hash uyusmuyor.')
-            for asset in ('background.jpg','person.png','pardus.png','lock.png','eye.png','eye-off.png','monitor.png','keyboard.png','power.png','reboot.png','sleep.png'):
-                check_path(directory/'assets','dir'); check_path(directory/'assets'/asset,'file')
-        result.append((slug,dest,backup,original,payload,dest.stat().st_mode&0o777))
+            if sha(payload) not in allowed:raise RuntimeError('Unknown backup: '+str(backup))
+            original=dest.read_bytes(); current=sha(original)
+            if original==payload:continue
+            if current!=sha((HERE/'themes'/slug/rel).read_bytes()):
+                raise RuntimeError('External change; rollback refused: '+str(dest))
+            result.append((slug,dest,backup,original,payload,dest.stat().st_mode&0o777))
     return result
 
 def change(root=Path('/'),restore=False):
-    todo=plan(root,restore); done=[]
+    if not restore:
+        from install_manager import install
+        return install(root)
+    todo=plan(root,True); done=[]
     try:
         for slug,dest,backup,original,payload,mode in todo:
-            if not restore and not backup.exists(): atomic(backup,original,mode)
             atomic(dest,payload,mode); done.append((dest,original,mode))
-            print(('Geri alindi: ' if restore else 'Guncellendi: ')+slug)
+            if dest.read_bytes()!=payload:raise RuntimeError('Rollback readback failed: '+str(dest))
+            print('Restored: '+slug+'/'+dest.name)
     except BaseException:
         for dest,original,mode in reversed(done): atomic(dest,original,mode)
         raise
-    print(f'{len(done)} tema islemi tamamlandi. SDDM yapilandirmasi, PAM, servis ve aktif tema degistirilmedi.')
+    print(f'{len(done)} files restored. Active selection, new themes and SDDM settings unchanged.')
     return len(done)
 
 def main():

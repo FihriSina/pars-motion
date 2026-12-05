@@ -1,3 +1,7 @@
+# Pars SDDM 1.0.6 — Dokuz tema
+
+Pardus Flow Pure Slim 1.0.6 ayrı tema; özgün Pure 1.0.5 değişmedi. Diğer yedi tema yerinde modernleştirildi. `pars-motion sddm-themes install --yes` önce 18 yerel greeter testi çalıştırır; onay olmadan sistem dosyaları değiştirilmez. Etkin tema, InputMethod, PAM ve oturum ayarları korunur. Güncellenen bilinen dosyaların yedeği `.pars-sddm-1.0.6.bak`; `pars-motion sddm-themes rollback --yes` bu dosyaları geri yükler, yeni temaları silmez ve seçili temayı değiştirmez. `restore --yes` önceki Pars dışı temayı seçer. Statik ön izlemeler tasarım görselleridir; gerçek greeter görüntüsü değildir.
+
 # Pars SDDM 1.0.5 — Sekiz tema
 
 Pardus Flow Signature ve Pardus Flow Pure eklendi. Mevcut alti tema aynen korunur. `pars-motion sddm-themes install --yes` oncesinde 16 yerel greeter testi. Alt+K klavye, Alt+S oturum, Alt+U diger kullanici. Aktif tema ve SDDM servisi degistirilmez. Canli on izleme ve onceki temaya donme secenegi korunur.

@@ -2,7 +2,7 @@
 Name=Pars Glass
 Description=Pars Motion SDDM — Pars Glass
 Author=Pars Motion
-Version=1.0
+Version=1.0.6
 MainScript=Main.qml
 ConfigFile=theme.conf
 Screenshot=preview.jpg

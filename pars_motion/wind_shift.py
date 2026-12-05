@@ -12,12 +12,13 @@ import tempfile
 from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
 from .engine import atomic
 
-STYLES={'aero':'Aero Drift','gale':'Gale Ribbon','veil':'Air Veil'}
+STYLES={'aero':'Aero Drift','gale':'Gale Ribbon','veil':'Air Veil','anime-wind':'Anime Wind','anime-waves':'Anime Waves','wave':'Wave Flow'}
 COLORS={'Ice White':'#E6F5FF','Pars Turquoise':'#00BFAE','Nord Blue':'#81A1C1','Sage Green':'#A3BE8C','Ocean Blue':'#38A9DB','Graphite':'#9CA3AF','Pars Gold':'#D0AD72','Soft Violet':'#A78BFA'}
 SIZES={'small':(210.,100.),'medium':(300.,145.)}
 DEFAULTS={'style':'aero','color':'#E6F5FF','intensity':65,'position':8,'size':'medium'}
 POSITION_MARKER=b'PARS_WIND_POSITION_V1'
 MARKER=b'PARS_WIND_TIMING_V1'
+ARTWORK_MARKER=b'PARS_WIND_ARTWORK_V1'
 WIND_DURATION_MS=1350
 
 
@@ -37,17 +38,35 @@ def wind_strokes(phase,strength,direction,style):
     def smoothstep(t):
         t=clamp(t);return t*t*(3.-2.*t)
     phase,strength=clamp(phase),clamp(strength)
+    width_scale={'gale':1.12,'anime-wind':1.15,'anime-waves':1.18,'wave':1.25}.get(style,1.)
+    h={'veil':.11,'gale':.16,'anime-wind':.14,'anime-waves':.19,'wave':.17}.get(style,.10)
     for i,(y,w) in enumerate(zip((.21,.39,.56,.72,.84),(.33,.53,.41,.28,.19))):
         q=clamp((phase-i*.075)/.70)
-        w*=1.12 if style=='gale' else 1.
-        h=.11 if style=='veil' else .16 if style=='gale' else .10
+        w*=width_scale
         x=.08+(.84-w)*q
         if direction<0:x=1-x-w
         opacity=strength*smoothstep(q/.22)*smoothstep((1.-q)/.32)*(.48 if i==4 else .9)
         yield x,y-h/2,w,h,opacity
 
 
-def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data
+def wind_art(style):
+    """Read the same declarative vector commands compiled by the native effect."""
+    style_id={'anime-wind':3,'anime-waves':4,'wave':5}.get(style)
+    if style_id is None:return ()
+    active=False;result=[]
+    for line in (Path(__file__).parent/'wind_native'/'wind_art.inc').read_text().splitlines():
+        match=re.fullmatch(r'PARS_([A-Z]+)\(([^()]*)\)',line.strip())
+        if not match:continue
+        op,raw=match.groups();args=tuple(float(x) for x in raw.split(',')) if raw else ()
+        if op=='STYLE':active=args==(style_id,);continue
+        if op=='END' and active:break
+        if active:
+            if op not in {'MOVE','CUBIC','CLOSE','FILL','STROKE'}:raise ValueError('Invalid Wind Shift artwork')
+            result.append((op,args))
+    return tuple(result)
+
+
+def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data and ARTWORK_MARKER in data
 
 def digest(data):return hashlib.sha256(data).hexdigest()
 
@@ -128,7 +147,7 @@ class WindController(CapsuleController):
             if r and digest(raw)!=r['new_sha']:raise ScrollCursorError('Wind Shift library differs from the recorded update; inspect or roll back before proceeding.')
             pending=bool(current and r and self.session_identity()==r['session'])
             support=self.dbus('supportInformation',self.effect) if st.loaded and current else ''
-            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M))
+            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windArtworkRevision:[ \t]*1[ \t]*$',support,re.M))
             if current and st.loaded and not runtime:pending=True
             return WindState(**data,update_required=not current,pending_login=pending,disk_current=current,runtime_current=runtime)
         except (OSError,ValueError,ScrollCursorError,IndexError) as e:

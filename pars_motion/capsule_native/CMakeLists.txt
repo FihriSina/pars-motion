@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ParsCapsuleScroll VERSION 0.1.1 LANGUAGES CXX)
+project(ParsCapsuleScroll VERSION 0.1.2 LANGUAGES CXX)
 set(QT_DEFAULT_MAJOR_VERSION 6)
 set(QT_NO_CREATE_VERSIONLESS_TARGETS ON)
 set(CMAKE_CXX_STANDARD 23)

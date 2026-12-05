@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.53 — Magnified Capsule Scroll & six Wind styles (validation candidate)
+
+- Fast Shake retains its exact live magnification on vertical scroll and, when Capsule Scroll is loaded, renders the same enlarged capsule with directional motion. One cursor-hide owner; regular-sized Capsule Scroll and other live cursor shapes remain unchanged. A single finite active clock and two cached scene images drive the enlarged capsule.
+- Add Anime Wind, Anime Waves and Wave Flow to the three existing Wind Shift styles; share vector commands between GUI and native art. Preserve 1350 ms timing, nine positions, two sizes, tint, intensity and independent activation.
+- Explicit coordinated cursor library upgrade and live capability readback (`cursor-scroll-status`), plus Wind Shift artwork revision and safe upgrade. No automatic startup preference changes during native replacement.
+- Source/core and geometry checks are separate from required real target Qt/QML, KWin build and live visual/performance tests.
+
+## 0.1.52 — Slim SDDM & persistent activation
+
+- Add independent Pardus Flow Pure Slim 1.0.6; keep Flow Pure 1.0.5 exactly. Modernize seven original themes in place, with versioned verified file backups.
+- Preserve native login, session, keyboard, user and power model bindings. No SDDM configuration, PAM, session restart or automatic theme selection.
+- GUI/CLI/bulk native enable persists verified KWin startup; disable clears startup. Fresh/updated undiscovered plugin remains pending until verified.
+- Preserve Wind Shift timing and all unrelated effects/assets. SDDM real greeter preflight required before install.
+
 ## 0.1.51 — Wind Shift sustained motion (validation candidate)
 
 - Replace gesture-progress-driven wind with a finite, independent 1350 ms burst at normal KDE animation speed. Quick successful swipes retain the running animation; cancellation fades out within 220 ms at normal speed. No change to the desktop slide duration.

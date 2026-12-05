@@ -2,7 +2,7 @@
 Name=Pardus Flow Signature
 Description=Pardus — Pardus Flow Signature
 Author=Pars Motion
-Version=1.0.5
+Version=1.0.6
 MainScript=Main.qml
 ConfigFile=theme.conf
 Screenshot=preview.jpg

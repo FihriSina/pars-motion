@@ -13,6 +13,7 @@
 #include "wind_geometry.h"
 #include <epoxy/gl.h>
 #include <QColor>
+#include <QDebug>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
@@ -31,10 +32,13 @@ class WindShiftEffect final : public Effect {
     Q_OBJECT
     Q_PROPERTY(int positionGeometryRevision READ positionGeometryRevision CONSTANT)
     Q_PROPERTY(int windTimingRevision READ windTimingRevision CONSTANT)
+    Q_PROPERTY(int windArtworkRevision READ windArtworkRevision CONSTANT)
 public:
     int positionGeometryRevision() const {return 1;}
     int windTimingRevision() const {return 1;}
+    int windArtworkRevision() const {return 1;}
     WindShiftEffect() {
+        qInfo("PARS_WIND_ARTWORK_V1");
         connect(effects,&EffectsHandler::desktopChanging,this,[this](VirtualDesktop *desktop,QPointF offset,EffectWindow *window){if(window){clear();return;}gesture(desktop,offset);});
         connect(effects,&EffectsHandler::desktopChanged,this,[this](VirtualDesktop*,VirtualDesktop*,EffectWindow *window){if(window)clear();else finish(false);});
         connect(effects,&EffectsHandler::desktopChangingCancelled,this,[this]{finish(true);});
@@ -104,7 +108,7 @@ private:
     }
     bool settings(){
         QSettings cfg(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)+QStringLiteral("/pars-motion-wind.ini"),QSettings::IniFormat);
-        QString style=cfg.value(QStringLiteral("style"),QStringLiteral("aero")).toString();int next=style==QStringLiteral("gale")?1:style==QStringLiteral("veil")?2:0;
+        QString style=cfg.value(QStringLiteral("style"),QStringLiteral("aero")).toString();int next=style==QStringLiteral("gale")?1:style==QStringLiteral("veil")?2:style==QStringLiteral("anime-wind")?3:style==QStringLiteral("anime-waves")?4:style==QStringLiteral("wave")?5:0;
         QColor color(cfg.value(QStringLiteral("color"),QStringLiteral("#E6F5FF")).toString());if(!color.isValid())color=QColor("#E6F5FF");
         const double strength=std::clamp(cfg.value(QStringLiteral("intensity"),65).toInt(),15,100)/100.;
         bool ok=false;int position=cfg.value(QStringLiteral("position"),8).toInt(&ok);
@@ -158,7 +162,28 @@ private:
         QLinearGradient fade(0,0,192,0);QColor transparent=m_color;transparent.setAlpha(0);QColor bright=m_color;bright.setAlpha(230);
         fade.setColorAt(0,transparent);fade.setColorAt(.28,bright);fade.setColorAt(.76,bright);fade.setColorAt(1,transparent);
         QPainterPath path;path.moveTo(5,38);path.cubicTo(52,11,99,40,150,25);path.cubicTo(174,18,181,9,188,13);
-        if(m_style==1){QPen pen(QBrush(fade),13,Qt::SolidLine,Qt::RoundCap);p.setPen(pen);p.drawPath(path);p.setPen(QPen(QBrush(fade),3,Qt::SolidLine,Qt::RoundCap));path.translate(0,13);p.drawPath(path);}
+        if(m_style>=3 && m_style<ParsWind::StyleCount){
+            QPainterPath art;
+            // The exact same vector commands are read by the Python preview.
+            switch(m_style){
+#define PARS_STYLE(n) case n: {
+#define PARS_MOVE(x,y) art=QPainterPath(QPointF(x,y));
+#define PARS_CUBIC(a,b,c,d,e,f) art.cubicTo(a,b,c,d,e,f);
+#define PARS_CLOSE() art.closeSubpath();
+#define PARS_FILL(a) p.fillPath(art,QBrush(fade));
+#define PARS_STROKE(w) p.setPen(QPen(QBrush(fade),w,Qt::SolidLine,Qt::RoundCap));p.setBrush(Qt::NoBrush);p.drawPath(art);
+#define PARS_END() break; }
+#include "wind_art.inc"
+#undef PARS_STYLE
+#undef PARS_MOVE
+#undef PARS_CUBIC
+#undef PARS_CLOSE
+#undef PARS_FILL
+#undef PARS_STROKE
+#undef PARS_END
+            }
+        }
+        else if(m_style==1){QPen pen(QBrush(fade),13,Qt::SolidLine,Qt::RoundCap);p.setPen(pen);p.drawPath(path);p.setPen(QPen(QBrush(fade),3,Qt::SolidLine,Qt::RoundCap));path.translate(0,13);p.drawPath(path);}
         else if(m_style==2){QPainterPath veil=path;veil.cubicTo(135,54,65,50,5,38);QColor soft=m_color;soft.setAlpha(85);p.fillPath(veil,soft);p.setPen(QPen(QBrush(fade),2.5,Qt::SolidLine,Qt::RoundCap));p.drawPath(path);}
         else {p.setPen(QPen(QBrush(fade),3.8,Qt::SolidLine,Qt::RoundCap));p.drawPath(path);QPainterPath shortLine;shortLine.moveTo(47,49);shortLine.cubicTo(72,40,93,50,120,44);p.setPen(QPen(QBrush(fade),2,Qt::SolidLine,Qt::RoundCap));p.drawPath(shortLine);}
         return image;

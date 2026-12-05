@@ -2,7 +2,7 @@
 Name=Pardus Fluent
 Description=Pardus — Pardus Fluent
 Author=Pars Motion
-Version=1.0.4
+Version=1.0.6
 MainScript=Main.qml
 ConfigFile=theme.conf
 Screenshot=preview.jpg

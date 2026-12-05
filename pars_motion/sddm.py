@@ -4,7 +4,7 @@ from pathlib import Path
 from .engine import run, MotionError
 
 BUNDLE=Path(__file__).resolve().parent/'sddm_bundle'
-THEMES={'pars-glass':'Pars Glass','pars-neon':'Pars Neon','pars-anadolu':'Anadolu Ufku','pars-minimal':'Pars Minimal','pars-fluent':'Pardus Fluent','pars-flow':'Pardus Flow','pars-flow-signature':'Pardus Flow Signature','pars-flow-pure':'Pardus Flow Pure'}
+THEMES={'pars-glass':'Pars Glass','pars-neon':'Pars Neon','pars-anadolu':'Anadolu Ufku','pars-minimal':'Pars Minimal','pars-fluent':'Pardus Fluent','pars-flow':'Pardus Flow','pars-flow-signature':'Pardus Flow Signature','pars-flow-pure':'Pardus Flow Pure','pars-flow-pure-slim':'Pardus Flow Pure Slim'}
 
 class SddmManager:
     def __init__(self,root=Path('/')): self.root=Path(root)
@@ -29,8 +29,14 @@ class SddmManager:
         if slug not in THEMES or self.current()[1]!='/usr/share/sddm/themes':return False
         base=self.root/'usr/share/sddm/themes'/slug
         try:
-            expected=json.loads((BUNDLE/'manifest.json').read_text())['themes'][slug]['new_sha256']
-            return not base.is_symlink() and (base/'metadata.desktop').is_file() and hashlib.sha256((base/'Main.qml').read_bytes()).hexdigest()==expected
+            payload=json.loads((BUNDLE/'payload.json').read_text());prefix='themes/'+slug+'/'
+            if base.is_symlink() or not base.is_dir():return False
+            for key,expected in payload.items():
+                if not key.startswith(prefix):continue
+                path=base/key[len(prefix):]
+                if path.is_symlink() or not path.is_file() or path.parent.is_symlink():return False
+                if hashlib.sha256(path.read_bytes()).hexdigest()!=expected:return False
+            return True
         except (OSError,ValueError,KeyError):return False
     def preview_path(self,slug):
         if slug not in THEMES: raise ValueError('Unknown theme')

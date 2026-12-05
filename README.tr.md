@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.53 — Büyük scroll kapsülü ve yeni rüzgâr stilleri (doğrulama adayı)
+
+Fast Shake ve Capsule Scroll birlikte etkinken dikey kaydırma, imleci mevcut büyütme ölçeğinde hareketli kapsüle dönüştürür; kaydırma bitince canlı imleç aynı ölçekte geri gelir. Normal boyutlu scroll korunur. Anime Wind, Anime Waves ve Wave Flow mevcut üç stile eklenir. 1350 ms zamanlama ve kişisel tercihler korunur. Uygulamayı `bash upgrade.sh` ile güncelle; normal kullanıcı olarak `pars-motion upgrade-cursor-scroll --yes` ve `pars-motion install-wind --yes` çalıştır. Bir kez oturumu kapat/aç; gerekirse eksik efektleri etkinleştir. `pars-motion cursor-scroll-status` ve `pars-motion wind status` ile diskteki ve çalışan sürümü kontrol et. Native güncelleme başlangıç tercihini korur ve doğrulanmış yedek alır. Gerçek KWin derleme/ABI, görsel ve performans doğrulaması hedef cihazda gereklidir.
+
+## v0.1.52 — İnce giriş ekranları ve kalıcı etkinleştirme (doğrulama adayı)
+
+SDDM 1.0.6 koleksiyonuna Pardus Flow Pure Slim eklendi; özgün Pure 1.0.5 birebir korundu. Diğer yedi tema daha hafif kontroller ve yeni tasarım ön izlemeleriyle güncellendi. Koleksiyonu yerel greeter ön kontrolünden sonra ayrıca kur; seçili tema değiştirilmez. GUI, CLI ve toplu açma/kapatma artık doğrulanan native efektlerin KWin başlangıç ayarını kaydeder. Yeni kurulan veya yükseltilen native eklenti önce yeni oturumda doğrulanmalı; gerekirse Tümünü Etkinleştir bir kez daha kullanılmalı. GUI otomatik başlatılmaz, yeni arka plan servisi yoktur. Tema geri alma bilinen önceki dosyaları geri yükler; yeni temaları silmez.
+
 ## v0.1.51 — Wind Shift uzun ve akıcı rüzgâr (doğrulama adayı)
 
 - Normal KDE animasyon hızında 1350 ms bağımsız rüzgâr animasyonu. Hızlı başarılı jestler animasyonu kesmez veya ileri sıçratmaz; iptal normal hızda en fazla 220 ms içinde söner. KDE masaüstü geçiş hızı değişmez.
@@ -21,7 +29,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.51 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.53 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

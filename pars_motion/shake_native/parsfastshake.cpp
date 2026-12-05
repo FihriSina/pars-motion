@@ -24,6 +24,11 @@
 #include <KConfigGroup>
 #include <QDebug>
 #include "shake_detector.h"
+#include "../capsule_native/capsule_geometry.h"
+#include <QElapsedTimer>
+#include <QPainter>
+#include <QColor>
+#include <QVariant>
 #include <QDir>
 #include <QPointer>
 #include <QSignalBlocker>
@@ -49,7 +54,8 @@ public:
     {
         // Keep the original live scene cursor alive for the entire animation.
         // It follows client surfaces even when a high-resolution copy is unavailable.
-        m_live = std::make_unique<CursorItem>(this);
+        m_liveGroup = std::make_unique<Item>(this);
+        m_live = std::make_unique<CursorItem>(m_liveGroup.get());
         refresh();
         connect(Cursors::self(), &Cursors::currentCursorChanged, this,
                 [this](Cursor *) {
@@ -62,6 +68,41 @@ public:
                         });
                     }
                 });
+    }
+    // Draw the same flat capsule at the parent's *current* magnification.
+    // Body and indicator are high-resolution cached images; scrolling changes
+    // only opacity and indicator position, never rasterizes/uploads each frame.
+    void setScroll(double alpha, double direction, double phase, int configuredSize)
+    {
+        alpha=std::clamp(alpha,0.,1.);
+        if(alpha<=0.) {
+            if(m_scrollGroup) m_scrollGroup->setVisible(false);
+            m_liveGroup->setOpacity(1.);m_liveGroup->setVisible(true);
+            return;
+        }
+        if(!m_scrollGroup) {
+            m_scrollGroup=std::make_unique<Item>(this);
+            m_scrollBody=scene()->renderer()->createImageItem(m_scrollGroup.get());
+            m_scrollBar=scene()->renderer()->createImageItem(m_scrollGroup.get());
+            // 8 samples per logical artwork unit, independent of theme size.
+            QImage body(512,512,QImage::Format_ARGB32_Premultiplied);body.fill(Qt::transparent);
+            { QPainter p(&body);p.setRenderHint(QPainter::Antialiasing);p.scale(8.,8.);
+              p.setPen(QPen(QColor("#1B1B1D"),3.4));p.setBrush(QColor("#858688"));
+              p.drawRoundedRect(QRectF(ParsCapsule::BodyX,ParsCapsule::BodyY,ParsCapsule::BodyW,ParsCapsule::BodyH),14.,14.); }
+            QImage bar(144,52,QImage::Format_ARGB32_Premultiplied);bar.fill(Qt::transparent);
+            { QPainter p(&bar);p.setRenderHint(QPainter::Antialiasing);p.setPen(Qt::NoPen);p.setBrush(QColor("#00E9D4"));
+              p.drawRoundedRect(QRectF(0,0,144,52),26.,26.); }
+            m_scrollBody->setImage(body);m_scrollBar->setImage(bar);
+        }
+        const double f=ParsCapsule::logicalScale(configuredSize);
+        if(f!=m_scrollLogicalScale){
+            m_scrollLogicalScale=f;
+            m_scrollBody->setPosition(QPointF(-32.*f,-32.*f));m_scrollBody->setSize(QSizeF(64.*f,64.*f));
+            m_scrollBar->setSize(QSizeF(ParsCapsule::BarW*f,ParsCapsule::BarH*f));
+        }
+        m_scrollBar->setPosition(QPointF((ParsCapsule::BarX-32.)*f,(ParsCapsule::barY(direction,phase)-ParsCapsule::BarH/2.-32.)*f));
+        m_scrollGroup->setVisible(true);m_scrollGroup->setOpacity(alpha);
+        m_liveGroup->setOpacity(1.-alpha);m_liveGroup->setVisible(alpha<1.);
     }
 private:
     static QList<CursorSprite> sprites(const CursorTheme &theme, const QByteArray &name)
@@ -77,6 +118,7 @@ private:
     static bool samePixels(const QImage &a, const QImage &b)
     {
         if (a.size() != b.size()) return false;
+        if (a.cacheKey() == b.cacheKey()) return true;
         auto aa = a.convertToFormat(QImage::Format_ARGB32_Premultiplied);
         auto bb = b.convertToFormat(QImage::Format_ARGB32_Premultiplied);
         aa.setDevicePixelRatio(1.0);
@@ -316,7 +358,7 @@ private:
         if (image.isNull()) image = original;
         image = smoothImage(image, imageSize, wantedDpr);
         m_live->setVisible(false);
-        if (!m_image) m_image = scene()->renderer()->createImageItem(this);
+        if (!m_image) m_image = scene()->renderer()->createImageItem(m_liveGroup.get());
         m_image->setImage(image);
         m_image->setPosition(-imageHot);
         m_image->setSize(imageSize);
@@ -331,8 +373,12 @@ private:
     CursorTheme &m_highTheme;
     CursorTheme m_vectorTheme;
     bool m_pendingRefresh = false;
+    std::unique_ptr<Item> m_liveGroup;
     std::unique_ptr<CursorItem> m_live;
     std::unique_ptr<ImageItem> m_image;
+    std::unique_ptr<Item> m_scrollGroup;
+    std::unique_ptr<ImageItem> m_scrollBody, m_scrollBar;
+    double m_scrollLogicalScale=0.;
     QImage m_lastImage;
     QByteArray m_lastShape;
     QString m_lastTheme;
@@ -344,14 +390,30 @@ private:
 class ParsFastShake final : public Effect, public InputEventSpy
 {
     Q_OBJECT
+    Q_PROPERTY(int magnifiedScrollRevision READ magnifiedScrollRevision CONSTANT)
 public:
+    int magnifiedScrollRevision() const { return 1; }
     ParsFastShake() : m_mouse(Cursors::self()->mouse())
     {
         qInfo("PARS_FAST_SHAKE_TRIGGER_V1");
         qInfo("PARS_FAST_SHAKE_SCROLL_HOLD_V1");
+        qInfo("PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V1");
         reconfigure(ReconfigureAll);
         m_hold.setSingleShot(true);
-        connect(&m_hold, &QTimer::timeout, this, [this] { animateTo(1.0); });
+        connect(&m_hold, &QTimer::timeout, this, [this] {
+            if(m_scroll.running){m_hold.start(100);return;}
+            animateTo(1.0);
+        });
+        m_scrollAnim.setStartValue(0.);m_scrollAnim.setEndValue(1.);
+        m_scrollAnim.setDuration(ParsCapsule::PulseMs);m_scrollAnim.setLoopCount(-1);
+        connect(&m_scrollAnim,&QVariantAnimation::valueChanged,this,[this](const QVariant &){
+            if(!m_item || !m_scroll.running)return;
+            if(!validCursor() || effects->isScreenLocked() || input()->pointer()->isConstrained()){stop();return;}
+            if(!capsuleEnabled())m_scroll.leave();
+            m_scroll.advance(double(m_scrollClock.restart()));
+            m_item->setScroll(m_scroll.opacity(),m_scroll.direction,m_scroll.pulse,m_mouse->themeSize());
+            if(!m_scroll.running)m_scrollAnim.stop();
+        });
         connect(&m_anim, &QVariantAnimation::valueChanged, this,
                 [this](const QVariant &v) { applyScale(v.toReal()); });
         connect(effects, &EffectsHandler::screenAboutToLock, this, [this] { stop(); });
@@ -415,7 +477,7 @@ public:
         if (effects->isScreenLocked() || input()->pointer()->isConstrained()) {
             stop(); return;
         }
-        if (e->warp || e->buttons != Qt::NoButton || e->timestamp < m_ignoreUntil) {
+        if (m_scroll.running || e->warp || e->buttons != Qt::NoButton || e->timestamp < m_ignoreUntil) {
             m_detector.clear(); return;
         }
         if (!m_item && (effects->isCursorHidden() || !validCursor())) {
@@ -433,15 +495,15 @@ public:
         if (effects->isScreenLocked() || input()->pointer()->isConstrained()) {
             stop(); return;
         }
-        // An enlarged live cursor has priority over Capsule Scroll, on both axes.
-        // Freeze its actual current scale, even during a pending shrink/grow.
-        // Each scroll tick renews the hold; no extra timer or frame loop is needed.
+        // Keep the current magnification and the one existing cursor-hide owner.
+        // Only vertical scrolling requests the capsule, and only if its effect is loaded.
         if (m_item && m_ownsHide && validCursor()) {
             m_detector.clear();
             m_ignoreUntil = e->timestamp + std::chrono::milliseconds(550);
             m_anim.stop();
             m_target = m_scale;
             m_hold.start(std::max(m_holdMs, 550));
+            if(e->orientation==Qt::Vertical && e->buttons==Qt::NoButton && capsuleEnabled()) beginMagnifiedScroll(e->delta>0.);
             return;
         }
         // At normal size, preserve the existing vertical Capsule Scroll behavior.
@@ -451,7 +513,23 @@ public:
             stop();
         }
     }
+    void pointerButton(PointerButtonEvent *e) override
+    {
+        if(e && e->state==PointerButtonState::Pressed && m_scroll.running)endMagnifiedScroll();
+    }
 private:
+    bool capsuleEnabled() const { return effects->property(ParsCapsule::Capability).toBool(); }
+    void beginMagnifiedScroll(bool down){
+        const bool start=!m_scroll.running;
+        // Account for time since the last frame before extending the deadline.
+        if(!start)m_scroll.advance(double(m_scrollClock.restart()));
+        m_scroll.axis(down);
+        if(start || m_scrollAnim.state()!=QAbstractAnimation::Running){m_scrollClock.start();m_scrollAnim.start();}
+    }
+    void endMagnifiedScroll(){
+        m_scrollAnim.stop();m_scroll.reset();
+        if(m_item)m_item->setScroll(0.,0.,0.,0);
+    }
     using Micros = std::chrono::microseconds;
     bool validCursor() const
     {
@@ -497,6 +575,7 @@ private:
     }
     void releaseItem()
     {
+        endMagnifiedScroll();
         m_frameSource.clear();
         m_frameTime.reset();
         m_item.reset();
@@ -517,7 +596,9 @@ private:
     CursorTheme m_highTheme;
     std::unique_ptr<SharpCursorItem> m_item;
     QTimer m_hold;
-    QVariantAnimation m_anim;
+    QVariantAnimation m_anim, m_scrollAnim;
+    QElapsedTimer m_scrollClock;
+    ParsCapsule::ScrollMotion m_scroll;
     ParsShake::Detector m_detector;
     Micros m_ignoreUntil{0};
     qreal m_initial = 3.0;

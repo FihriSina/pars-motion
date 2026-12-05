@@ -24,6 +24,27 @@ class CapsuleState:
     installed: bool = False
     error: str = ''
 
+
+def enable_persistent(controller, enabled):
+    """User-facing toggle: load/verify first, then persist in KWin's own config.
+
+    Do not schedule unverified plugins or launch the management GUI at login.
+    A failure saving startup is reported, not disguised as successful activation.
+    """
+    result = controller.set_loaded(enabled)
+    if not enabled:
+        if result.loaded or result.startup or result.error:
+            raise ScrollCursorError(result.error or 'Disable could not be verified.')
+        return result
+    if (not result.loaded or result.error or getattr(result, 'pending_login', False)
+            or getattr(result, 'update_required', False)):
+        raise ScrollCursorError(result.error or 'Load could not be verified; startup unchanged.')
+    if not result.startup:
+        result = controller.set_startup(True)
+    if not result.startup or not result.loaded or result.error:
+        raise ScrollCursorError(result.error or 'Effect loaded, but startup could not be verified.')
+    return result
+
 class CapsuleController:
     effect = EFFECT
     native_dir = "capsule_native"

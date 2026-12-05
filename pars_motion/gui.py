@@ -26,7 +26,7 @@ from . import __version__, patches, ui_model, i18n
 from .engine import Engine, MotionError, SUPPORTED
 from .preview import MotionPreview
 from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
-from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
+from .scroll_cursor import enable_persistent, CapsuleController, CapsuleState, ScrollCursorError
 from .fast_shake import FastShakeController, SETTINGS
 from .wind_shift import WindController, STYLES as WIND_STYLES, COLORS as WIND_COLORS, DEFAULTS as WIND_DEFAULTS, SIZES as WIND_SIZES
 from .sounds import SoundManager
@@ -593,7 +593,7 @@ class Window(QMainWindow):
         status=self.label('',small=True); col.addWidget(status); main.addLayout(col,1)
         toggle=QPushButton(self.t('off')); toggle.setObjectName('toggle'); toggle.setCheckable(True); toggle.setAccessibleName(title)
         toggle.clicked.connect(lambda value,k=kind:self.toggle_cursor(k,value)); main.addWidget(toggle); c.addLayout(main)
-        startup=QCheckBox(self.t('cursor_startup')); startup.setAccessibleName(title+' · '+self.t('cursor_startup')); startup.setToolTip(self.t('wind_install_note' if kind=='wind' else 'capsule_startup')); startup.clicked.connect(lambda checked,k=kind:self.toggle_cursor_startup(k,checked)); c.addWidget(startup)
+        startup=QCheckBox(self.t('cursor_startup')); startup.setAccessibleName(title+' · '+self.t('cursor_startup')); startup.setToolTip(self.t('native_startup_tip')); startup.clicked.connect(lambda checked,k=kind:self.toggle_cursor_startup(k,checked)); c.addWidget(startup)
         row=QHBoxLayout(); row.addStretch(1)
         demo=self.button('try',preview.play,icon='media-playback-start'); demo.setToolTip(self.t('demo_only')); row.addWidget(demo)
         install=self.button('cursor_install_short',lambda checked=False,k=kind:self.install_cursor(k),icon='download'); row.addWidget(install)
@@ -652,7 +652,7 @@ class Window(QMainWindow):
         self.activeCount.setText(self.t('active_count',active=active,available=available))
 
     def toggle_cursor(self,kind,checked):
-        try:setattr(self,kind+'_state',self.cursor_controller(kind).set_loaded(checked))
+        try:setattr(self,kind+'_state',enable_persistent(self.cursor_controller(kind),checked))
         except (ScrollCursorError,OSError,ValueError) as e:self.refresh_cursors(); self.error(e); return
         self.render_cursor_state(kind); self.update_active_count()
 

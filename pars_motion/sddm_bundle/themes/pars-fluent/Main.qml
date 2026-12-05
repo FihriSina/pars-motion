@@ -194,13 +194,13 @@ Rectangle {
         Rectangle {
             id: card
             enabled: !confirmOverlay.visible
-            x: 715; y: 92; width: 585; height: 724; radius: 35
+            x: 715; y: 92; width: 585; height: 724; radius: 22
             gradient: Gradient { GradientStop { position: 0; color: "#db31434c" } GradientStop { position: 0.52; color: "#de102b34" } GradientStop { position: 1; color: "#dc24434b" } }
             border.color: "#73979b"; border.width: 1
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 28; spacing: 17
                 Image { width: 80; height: 80; source: "assets/pardus.svg"; sourceSize.width: 160; sourceSize.height: 160; mipmap: true }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Pardus"; color: root.ink; font.pixelSize: 53; font.weight: Font.DemiBold }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: "Pardus"; color: root.ink; font.pixelSize: 44; font.weight: Font.Medium }
             }
             Text { anchors.horizontalCenter: parent.horizontalCenter; y: 120; text: qsTr("TÜRKİYE’NİN ÖZGÜR İŞLETİM SİSTEMİ"); color: root.muted; font.pixelSize: 12; font.letterSpacing: 2.5 }
             Row { anchors.horizontalCenter: parent.horizontalCenter; y: 151; spacing: 13
@@ -210,10 +210,10 @@ Rectangle {
             }
             Rectangle {
                 id: avatar
-                width: 132; height: width; radius: width / 2
+                width: 108; height: width; radius: width / 2
                 anchors.horizontalCenter: parent.horizontalCenter; y: 204
                 gradient: Gradient { GradientStop { position: 0; color: "#28636a" } GradientStop { position: 1; color: "#102c34" } }
-                border.color: root.accent; border.width: 2
+                border.color: root.accent; border.width: 1
                 // Static circular crop, using the CPU-backed Qt Canvas only on change.
                 Image { anchors.centerIn: parent; width: parent.width * 0.57; height: width; source: "assets/person.png"; fillMode: Image.PreserveAspectFit; mipmap: true }
                 Image {
@@ -257,7 +257,7 @@ Rectangle {
                 model: userModel; textRole: "name"; valueRole: "icon"
                 currentIndex: userModel.lastIndex >= 0 && userModel.lastIndex < count ? userModel.lastIndex : (count > 0 ? 0 : -1)
                 Accessible.name: qsTr("Kullanıcı seçimi")
-                font.pixelSize: 25; font.weight: Font.DemiBold
+                font.pixelSize: 21; font.weight: Font.Medium
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
                 background: Rectangle { radius: 9; color: users.activeFocus ? "#203b43" : "transparent"; border.width: users.activeFocus ? 1 : 0; border.color: root.accent }
                 contentItem: Text {
@@ -276,7 +276,7 @@ Rectangle {
                     x: index === 0 ? 142 : card.width - 186; y: avatar.y + avatar.height/2 - 22
                     width: 44; height: 44; visible: !root.manualUser && users.count > 1; enabled: !root.busy
                     text: index === 0 ? "‹" : "›"; Accessible.name: index === 0 ? qsTr("Önceki kullanıcı") : qsTr("Sonraki kullanıcı")
-                    background: Rectangle { radius: 12; color: userArrow.hovered || userArrow.activeFocus ? "#35535b" : "transparent" }
+                    background: Rectangle { radius: 9; color: userArrow.hovered || userArrow.activeFocus ? "#35535b" : "transparent" }
                     contentItem: Text { text: userArrow.text; color: root.ink; font.pixelSize: 36; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: users.choose((users.currentIndex + (index === 0 ? -1 : 1) + users.count) % users.count)
                 }
@@ -293,7 +293,7 @@ Rectangle {
                 visible: root.manualUser; enabled: !root.busy
                 text: userModel.lastUser || ""
                 placeholderText: qsTr("Kullanıcı adı")
-                color: root.ink; placeholderTextColor: root.muted; font.pixelSize: 20; selectByMouse: true
+                color: root.ink; placeholderTextColor: root.muted; font.pixelSize: 18; selectByMouse: true
                 leftPadding: 14; rightPadding: 14
                 background: Rectangle { radius: 10; color: "#142f39"; border.color: manual.activeFocus ? root.accent : "#48676e"; border.width: manual.activeFocus ? 2 : 1 }
                 Accessible.name: qsTr("Kullanıcı adı")
@@ -315,17 +315,17 @@ Rectangle {
             }
             C.TextField {
                 id: password
-                x: 40; width: parent.width - 80; y: users.y + 75; height: 50
+                x: 40; width: parent.width - 80; y: users.y + 75; height: 46
                 enabled: !root.busy
                 placeholderText: qsTr("Parola")
                 echoMode: root.revealed ? TextInput.Normal : TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                color: root.ink; placeholderTextColor: root.muted; font.pixelSize: 21
+                color: root.ink; placeholderTextColor: root.muted; font.pixelSize: 18
                 selectByMouse: true; leftPadding: 49; rightPadding: 53
                 focus: true
                 Accessible.name: qsTr("Parola")
                 background: Rectangle { radius: 13; color: "#142f38"; border.width: password.activeFocus ? 2 : 1; border.color: password.activeFocus ? root.accent : "#54757c" }
-                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 25; height: 25; source: "assets/lock.png" }
+                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/lock.png" }
                 C.Button {
                     id: reveal
                     anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42
@@ -348,11 +348,11 @@ Rectangle {
             // The minimalist and scenic designs put the primary action first.
             C.Button {
                 id: login
-                x: 40; width: card.width - 80; height: 49
+                x: 40; width: card.width - 80; height: 46
                 y: sessions.y + 56
                 enabled: !root.busy && sessions.count > 0
                 text: root.busy ? qsTr("Oturum açılıyor…") : (qsTr("Oturum Aç"))
-                font.pixelSize: 22; font.weight: Font.DemiBold
+                font.pixelSize: 19; font.weight: Font.Medium
                 background: Rectangle {
                     radius: 13; border.color: login.activeFocus ? "#e6fffd" : "#36e6d7"; border.width: login.activeFocus ? 2 : 1
                     opacity: login.enabled ? 1 : 0.55
@@ -367,11 +367,11 @@ Rectangle {
                 y: password.y + 65
                 enabled: !root.busy; model: sessionModel; textRole: "name"
                 currentIndex: sessionModel.lastIndex >= 0 && sessionModel.lastIndex < count ? sessionModel.lastIndex : (count > 0 ? 0 : -1)
-                font.pixelSize: 17; Accessible.name: qsTr("Oturum seçimi")
+                font.pixelSize: 15; Accessible.name: qsTr("Oturum seçimi")
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
-                background: Rectangle { radius: 12; color: "#1a343d"; border.color: sessions.activeFocus ? root.accent : "#4a656c"; border.width: sessions.activeFocus ? 2 : 1 }
+                background: Rectangle { radius: 9; color: "#1a343d"; border.color: sessions.activeFocus ? root.accent : "#4a656c"; border.width: sessions.activeFocus ? 2 : 1 }
                 contentItem: Text { text: (sessions.currentIndex >= 0 ? sessions.currentText : qsTr("Yok")); leftPadding: 42; rightPadding: 30; font: sessions.font; color: root.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; source: "assets/monitor.png" }
+                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/monitor.png" }
                 onActivated: password.forceActiveFocus()
             }
             ParsChoice {
@@ -382,11 +382,11 @@ Rectangle {
                 model: root.layoutNames
                 externallyControlled: true
                 currentIndex: root.actualLayout
-                font.pixelSize: 17; Accessible.name: qsTr("Klavye düzeni")
+                font.pixelSize: 15; Accessible.name: qsTr("Klavye düzeni")
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
-                background: Rectangle { radius: 12; color: "#1a343d"; border.color: layouts.activeFocus ? root.accent : "#4a656c"; border.width: layouts.activeFocus ? 2 : 1 }
+                background: Rectangle { radius: 9; color: "#1a343d"; border.color: layouts.activeFocus ? root.accent : "#4a656c"; border.width: layouts.activeFocus ? 2 : 1 }
                 contentItem: Text { text: (root.actualLayout >= 0 ? root.layoutNames[root.actualLayout] : qsTr("Algılanıyor")); leftPadding: 42; rightPadding: 30; font: layouts.font; color: root.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; source: "assets/keyboard.png" }
+                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/keyboard.png" }
                 onActivated: function(index) { root.chooseLayout(index) }
             }
             Rectangle { visible: !root.centeredClock; x: 40; width: card.width - 80; height: 1; y: card.height - 76; color: "#35575e" }
@@ -480,7 +480,7 @@ Rectangle {
                     enabled: choiceList.currentIndex >= 0 && choiceList.currentIndex < choiceList.count
                     focusPolicy: Qt.NoFocus
                     background: Rectangle { radius: 8; color: choiceConfirm.hovered ? "#75e5db" : root.accent; opacity: choiceConfirm.enabled ? 1 : .45 }
-                    contentItem: Text { text: choiceConfirm.text; color: "#06252a"; font.pixelSize: 18; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { text: choiceConfirm.text; color: "#06252a"; font.pixelSize: 16; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: root.acceptChoice(choiceList.currentIndex)
                 }
             }
@@ -494,23 +494,23 @@ Rectangle {
                 root.pendingPower = ""; confirmOverlay.visible = false; password.forceActiveFocus()
             }
             Rectangle {
-                anchors.centerIn: parent; width: 500; height: 220; radius: 24
+                anchors.centerIn: parent; width: 500; height: 220; radius: 17
                 color: "#102c35"; border.color: root.accent; border.width: 1
-                Text { x: 26; y: 25; text: qsTr("Güç işlemi"); color: root.ink; font.pixelSize: 25; font.weight: Font.DemiBold }
+                Text { x: 26; y: 25; text: qsTr("Güç işlemi"); color: root.ink; font.pixelSize: 21; font.weight: Font.Medium }
                 Text { x: 26; y: 77; width: parent.width-52; text: root.pendingPower === "shutdown" ? qsTr("Bilgisayar kapatılsın mı?") : (root.pendingPower === "restart" ? qsTr("Bilgisayar yeniden başlatılsın mı?") : qsTr("Bilgisayar askıya alınsın mı?")); color: root.ink; wrapMode: Text.WordWrap; font.pixelSize: 19 }
                 C.Button {
                     id: cancelPower
                     x: 26; y: 153; width: 210; height: 45; text: qsTr("Vazgeç")
                     contentItem: Text { text: cancelPower.text; color: root.ink; font.pixelSize: 18; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: "#294a53"; radius: 10; border.color: cancelPower.activeFocus ? root.accent : "#4b6870" }
+                    background: Rectangle { color: "#294a53"; radius: 8; border.color: cancelPower.activeFocus ? root.accent : "#4b6870" }
                     KeyNavigation.tab: confirmPower; KeyNavigation.backtab: confirmPower
                     onClicked: { root.pendingPower = ""; confirmOverlay.visible = false; password.forceActiveFocus() }
                 }
                 C.Button {
                     id: confirmPower
                     x: 250; y: 153; width: 224; height: 45; text: qsTr("Onayla")
-                    contentItem: Text { text: confirmPower.text; color: "#06252a"; font.pixelSize: 18; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: root.accent; radius: 10; border.color: confirmPower.activeFocus ? "#ffffff" : root.accent }
+                    contentItem: Text { text: confirmPower.text; color: "#06252a"; font.pixelSize: 16; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { color: root.accent; radius: 8; border.color: confirmPower.activeFocus ? "#ffffff" : root.accent }
                     KeyNavigation.tab: cancelPower; KeyNavigation.backtab: cancelPower
                     onClicked: root.doPower()
                 }
@@ -546,7 +546,7 @@ Rectangle {
         Text {
             anchors.right: parent.right; anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u2304"; font.pixelSize: 23; color: root.muted
+            text: "\u2304"; font.pixelSize: 19; color: root.muted
             visible: control.count > 1
         }
     }
@@ -556,7 +556,7 @@ Rectangle {
         property string asset: "power"
         width: root.centeredClock ? 172 : 133; height: 66
         enabled: !root.busy; Accessible.name: label
-        background: Rectangle { radius: 12; color: powerButton.hovered || powerButton.activeFocus ? "#35535b" : "transparent"; border.color: powerButton.activeFocus ? root.accent : "transparent" }
+        background: Rectangle { radius: 9; color: powerButton.hovered || powerButton.activeFocus ? "#35535b" : "transparent"; border.color: powerButton.activeFocus ? root.accent : "transparent" }
         contentItem: Column {
             spacing: 5
             Image { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; source: "assets/" + powerButton.asset + ".png"; fillMode: Image.PreserveAspectFit }

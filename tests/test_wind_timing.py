@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from pars_motion.wind_shift import WIND_DURATION_MS, wind_strokes
+from pars_motion.wind_shift import WIND_DURATION_MS, wind_strokes, STYLES
 
 class WindTimingTests(unittest.TestCase):
     def test_native_timeline_and_preview_parity(self):
@@ -19,7 +19,7 @@ class WindTimingTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
         lines=result.stdout.splitlines();self.assertEqual(int(lines[0]),WIND_DURATION_MS)
         actual=iter(lines[1:]);count=0
-        for style in ('aero','gale','veil'):
+        for style in STYLES:
             for direction in (-1,1):
                 for strength in (.15,.65,1.):
                     for step in range(101):

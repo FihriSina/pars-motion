@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap, QImage
 from PyQt6.QtWidgets import QWidget
 from . import patches, wave_math, control_math
-from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes
+from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes, wind_art
 
 
 class MotionPreview(QWidget):
@@ -330,7 +330,15 @@ class MotionPreview(QWidget):
         brush=QBrush(fade);path=QPainterPath(QPointF(5,38));path.cubicTo(52,11,99,40,150,25);path.cubicTo(174,18,181,9,188,13)
         def stroke(path,width):
             pen=QPen(brush,width);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
-        if style=='gale':
+        if style in ('anime-wind','anime-waves','wave'):
+            art=QPainterPath()
+            for op,args in wind_art(style):
+                if op=='MOVE':art=QPainterPath(QPointF(*args))
+                elif op=='CUBIC':art.cubicTo(*args)
+                elif op=='CLOSE':art.closeSubpath()
+                elif op=='FILL':p.fillPath(art,brush)
+                elif op=='STROKE':stroke(art,*args)
+        elif style=='gale':
             stroke(path,13);path.translate(0,13);stroke(path,3)
         elif style=='veil':
             veil=QPainterPath(path);veil.cubicTo(135,54,65,50,5,38);soft=QColor(base);soft.setAlpha(85);p.fillPath(veil,soft);stroke(path,2.5)

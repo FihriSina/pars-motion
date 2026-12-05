@@ -5,7 +5,7 @@ import os
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
-from .scroll_cursor import CapsuleController, ScrollCursorError
+from .scroll_cursor import enable_persistent, CapsuleController, ScrollCursorError
 from .fast_shake import FastShakeController
 from .wind_shift import WindController, DEFAULTS as WIND_DEFAULTS
 
@@ -49,7 +49,7 @@ def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=
     """Apply compatible effects; never claim atomic rollback across native and panel.
 
     Missing optional panel widgets are skipped. New native libraries are never
-    auto-started before testing. A replacement can require a new login.
+    auto-started before runtime verification. A replacement can require a new login.
     """
     if isinstance(engine,Engine) and os.geteuid()==0:raise MotionError('Run as the normal desktop user, not root.')
     if scope not in ('all','panel','desktop'):raise ValueError('Unknown effect scope.')
@@ -120,15 +120,17 @@ def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=
                     raise ScrollCursorError('Installed on disk; log out and back in, then use the bulk action again.' if state.installed else 'Not installed.')
                 if getattr(state,'update_required',False):raise ScrollCursorError('Native update required.')
                 if isinstance(controller,(CapsuleController,FastShakeController)) and controller.effect in ('capsulescroll','parsfastshake'):
-                    from .cursor_scroll_upgrade import compatible_binary
+                    from .cursor_scroll_upgrade import compatible_binary, runtime_current
                     path=controller.plugin_path()
                     if not path.is_file() or not compatible_binary(path.read_bytes(),controller.effect):
-                        raise ScrollCursorError('Scroll-priority capability not verified on disk. Run upgrade-cursor-scroll (for existing user-local libraries) before enabling; a new login may be required.')
-                result=controller.set_loaded(True)
+                        raise ScrollCursorError('Magnified scroll capability not verified on disk. Run upgrade-cursor-scroll (for existing user-local libraries) before enabling; a new login may be required.')
+                    if state.loaded and not runtime_current(controller):
+                        raise ScrollCursorError('A previous cursor effect revision is still loaded. Log out and back in; activation preferences unchanged.')
+                result=enable_persistent(controller,True)
                 if not result.loaded or result.error or getattr(result,'pending_login',False) or getattr(result,'update_required',False):raise ScrollCursorError(result.error or 'Load could not be verified.')
-                print(controller.effect+(': already active.' if state.loaded else ': active.'),flush=True)
+                print(controller.effect+(': already active and persistent.' if state.loaded and state.startup else ': active; starts at login.'),flush=True)
             elif state.loaded or state.startup or state.error:
-                result=controller.set_loaded(False)
+                result=enable_persistent(controller,False)
                 if result.loaded or result.startup or result.error:raise ScrollCursorError(result.error or 'Disable could not be verified.')
                 print(controller.effect+': off.',flush=True)
             else:print(controller.effect+': already off.',flush=True)

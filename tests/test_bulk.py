@@ -20,6 +20,8 @@ class Effect:
         self.calls.append(enabled)
         if self.reject:raise ScrollCursorError('Refused')
         self.st=CapsuleState(True,self.st.available,enabled,self.st.startup if enabled else False,True);return self.st
+    def set_startup(self,enabled):
+        self.st=CapsuleState(True,self.st.available,self.st.loaded,enabled,self.st.installed);return self.st
 
 class BulkTests(unittest.TestCase):
     def setUp(self):
@@ -64,13 +66,13 @@ class BulkTests(unittest.TestCase):
             self.assertEqual(default_controllers(self.engine,'panel'),[])
             self.assertEqual(default_controllers(self.engine,'desktop'),[wind])
         self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake,wind]),[])
-        self.assertTrue(wind.st.loaded)
+        self.assertTrue(wind.st.loaded);self.assertTrue(wind.st.startup)
         self.assertEqual(all_effects(self.engine,False,controllers=[self.cap,self.shake,wind]),[])
         self.assertFalse(wind.st.loaded)
     def test_scopes_are_isolated(self):
         wind=Effect('parswindshift')
         self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake,wind],scope='desktop'),[])
-        self.assertEqual(self.engine.calls,[]);self.assertEqual(self.cap.calls,[]);self.assertEqual(self.shake.calls,[]);self.assertTrue(wind.st.loaded)
+        self.assertEqual(self.engine.calls,[]);self.assertEqual(self.cap.calls,[]);self.assertEqual(self.shake.calls,[]);self.assertTrue(wind.st.loaded);self.assertTrue(wind.st.startup)
         self.assertEqual(all_effects(self.engine,True,controllers=[self.cap,self.shake,wind],scope='panel'),[])
         self.assertEqual(wind.calls,[True]);self.assertEqual(len(self.engine.calls),1)
     def test_wind_upgrade_and_pending_login(self):

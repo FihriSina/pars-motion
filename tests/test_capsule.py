@@ -68,3 +68,25 @@ class CapsuleTests(unittest.TestCase):
             self.assertIn(marker,source)
         self.assertIn('QT_NO_CREATE_VERSIONLESS_TARGETS ON',cmake)
         self.assertIn('Core Gui Widgets DBus Quick',cmake)
+
+class PersistentEnableTests(unittest.TestCase):
+    def test_enable_and_disable_use_verified_native_startup(self):
+        from pars_motion.scroll_cursor import enable_persistent, CapsuleState
+        from unittest.mock import Mock
+        c=Mock()
+        c.set_loaded.return_value=CapsuleState(True,True,True,False,True)
+        c.set_startup.return_value=CapsuleState(True,True,True,True,True)
+        self.assertTrue(enable_persistent(c,True).startup)
+        c.set_startup.assert_called_once_with(True)
+        c.set_loaded.return_value=CapsuleState(True,True,False,False,True)
+        self.assertFalse(enable_persistent(c,False).startup)
+        c.set_loaded.assert_called_with(False)
+    def test_no_startup_when_native_is_unverified_or_persistence_fails(self):
+        from pars_motion.scroll_cursor import enable_persistent, CapsuleState, ScrollCursorError
+        from unittest.mock import Mock
+        c=Mock();c.set_loaded.return_value=CapsuleState(True,True,False,False,True)
+        with self.assertRaises(ScrollCursorError):enable_persistent(c,True)
+        c.set_startup.assert_not_called()
+        c.set_loaded.return_value=CapsuleState(True,True,True,False,True)
+        c.set_startup.return_value=c.set_loaded.return_value
+        with self.assertRaises(ScrollCursorError):enable_persistent(c,True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit, narrowly scoped install/select/restore for the 1.0.5 collection.
+"""Explicit, narrowly scoped install/select/restore for the 1.0.6 collection.
 No daemon, login, PAM, keyboard, session or auto-login configuration is changed.
 """
 from pathlib import Path
@@ -39,13 +39,19 @@ def check_collection(root, allow_missing=True, slugs=SLUGS):
                 if not target.is_dir(): raise RuntimeError('Missing theme directory: '+str(target))
                 continue
             if not target.is_file(): raise RuntimeError('Missing theme file: '+str(target))
-            if relative.as_posix()=='Main.qml':
-                current=hashlib.sha256(target.read_bytes()).hexdigest()
-                accepted=approved[slug]['accepted_sha256']
-                if current!=approved[slug]['new_sha256']:
-                    if not allow_missing or current not in accepted: raise RuntimeError('Unknown or old Main.qml: '+slug)
-                    plan.append((src,dest,'update'))
-            elif file.read_bytes()!=target.read_bytes(): raise RuntimeError('Externally modified theme asset: '+str(target))
+            current=hashlib.sha256(target.read_bytes()).hexdigest()
+            expected=hashlib.sha256(file.read_bytes()).hexdigest()
+            if current!=expected:
+                rel=relative.as_posix()
+                accepted=approved[slug].get('previous_files',{}).get(rel)
+                allowed={accepted} if accepted else set()
+                if rel=='Main.qml':allowed.update(approved[slug]['accepted_sha256'])
+                if not allow_missing or current not in allowed:
+                    raise RuntimeError(('Unknown or old Main.qml: ' if rel=='Main.qml' else 'Externally modified or unknown theme file: ')+str(target))
+                backup=target.with_name(target.name+SUFFIX)
+                if backup.is_symlink() or (backup.exists() and (not backup.is_file() or backup.read_bytes()!=target.read_bytes())):
+                    raise RuntimeError('Conflicting theme backup: '+str(backup))
+                plan.append((file,target,'update'))
         # Unknown QML imports could override an installed theme's behaviour.
         for item in dest.rglob('*'):
             if item.is_symlink(): raise RuntimeError('Symlinked theme asset: '+str(item))
@@ -63,8 +69,8 @@ def install(root=Path('/')):
         raise RuntimeError('Unsafe recovery helper; no files changed.')
     if helper.exists() and helper.read_bytes()!=helper_data:
         old=helper.read_bytes()
-        # Accept only the byte-identical recovery helper shipped in 1.0.3 or 1.0.4.
-        if hashlib.sha256(old).hexdigest() not in ('7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac', '0dd341b8cf7cf7e8a9fad64361d14800ad249bb2729684cf67df2ffdfd922050'):
+        # Accept only byte-identical recovery helpers shipped in 1.0.3 through 1.0.5.
+        if hashlib.sha256(old).hexdigest() not in ('7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac', '0dd341b8cf7cf7e8a9fad64361d14800ad249bb2729684cf67df2ffdfd922050', '00d1ab49df7c12403a818e1b9cbeae7fff5f4beceffa1ad4f932b8d10dc0862b'):
             raise RuntimeError('Existing recovery helper differs; no files changed.')
         helper_previous=(old,stat.S_IMODE(helper.stat().st_mode))
     # No configuration writes, including no change of current theme.
@@ -78,12 +84,12 @@ def install(root=Path('/')):
                 if dest.exists() or dest.is_symlink(): raise RuntimeError('Theme appeared during installation.')
                 staged.rename(dest); created.append(dest)
             else:
-                target=dest/'Main.qml'; old=target.read_bytes(); mode=stat.S_IMODE(target.stat().st_mode)
-                backup=dest/('Main.qml'+SUFFIX)
+                target=dest; old=target.read_bytes(); mode=stat.S_IMODE(target.stat().st_mode)
+                backup=target.with_name(target.name+SUFFIX)
                 if backup.is_symlink() or (backup.exists() and (not backup.is_file() or backup.read_bytes()!=old)):
                     raise RuntimeError('Conflicting theme backup: '+str(backup))
                 if not backup.exists(): atomic_write(backup,old,mode)
-                atomic_write(target,(src/'Main.qml').read_bytes(),mode); modified.append((target,old,mode))
+                atomic_write(target,src.read_bytes(),mode); modified.append((target,old,mode))
         if not helper.exists():
             atomic_write(helper,helper_data,0o644);helper_created=True
         elif helper_previous is not None:
@@ -96,7 +102,7 @@ def install(root=Path('/')):
         elif helper_previous is not None:atomic_write(helper,*helper_previous)
         raise
     finally: shutil.rmtree(stage)
-    print('Eight Pars SDDM 1.0.5 themes installed or already current. Active theme unchanged.')
+    print('Nine Pars SDDM themes (1.0.6 collection; original Pure 1.0.5) installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):

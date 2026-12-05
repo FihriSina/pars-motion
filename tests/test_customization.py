@@ -160,3 +160,30 @@ class SddmIntegrationTests(unittest.TestCase):
             with self.assertRaises(OSError):sdm.install(self.root)
         self.assertEqual(self.conf.read_bytes(),before)
         self.assertFalse(any((self.breeze.parent/s).exists() for s in THEMES))
+
+    def test_versioned_file_upgrade_and_rollback(self):
+        import copy
+        import update
+        sdm.install(self.root)
+        slug='pars-glass'; directory=self.breeze.parent/slug
+        accepted=copy.deepcopy(sdm.manifest())
+        old={rel:('fixture old '+rel).encode() for rel in ('Main.qml','metadata.desktop','preview.jpg')}
+        for rel,data in old.items():
+            (directory/rel).write_bytes(data)
+            accepted[slug]['previous_files'][rel]=hashlib.sha256(data).hexdigest()
+        before=self.conf.read_bytes();pure=(self.breeze.parent/'pars-flow-pure/Main.qml').read_bytes()
+        with patch.object(sdm,'manifest',return_value=accepted),patch.object(update,'manifest',return_value=accepted):
+            sdm.install(self.root);self.assertTrue(self.manager.installed(slug))
+            for rel,data in old.items():self.assertEqual((directory/(rel+update.SUFFIX)).read_bytes(),data)
+            self.assertEqual(update.change(self.root,True),3)
+            for rel,data in old.items():self.assertEqual((directory/rel).read_bytes(),data)
+            sdm.install(self.root);self.assertTrue(self.manager.installed(slug))
+        self.assertEqual(self.conf.read_bytes(),before)
+        self.assertEqual((self.breeze.parent/'pars-flow-pure/Main.qml').read_bytes(),pure)
+        self.assertTrue(self.manager.installed('pars-flow-pure-slim'))
+
+    def test_all_managed_files_required_for_ready(self):
+        sdm.install(self.root);p=self.breeze.parent/'pars-flow/preview.jpg';p.write_bytes(b'external')
+        self.assertFalse(self.manager.installed('pars-flow'))
+        with self.assertRaises(RuntimeError):sdm.install(self.root)
+        self.assertEqual(p.read_bytes(),b'external')

@@ -27,11 +27,13 @@
 #include <QRectF>
 #include <QTimer>
 #include <QVariantAnimation>
+#include <QVariant>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
+#include "capsule_geometry.h"
 
 namespace KWin
 {
@@ -39,8 +41,10 @@ namespace KWin
 class CapsuleScrollEffect final : public Effect, public InputEventSpy
 {
     Q_OBJECT
+    Q_PROPERTY(int magnifiedScrollRevision READ magnifiedScrollRevision CONSTANT)
 
 public:
+    int magnifiedScrollRevision() const { return 1; }
     CapsuleScrollEffect();
     ~CapsuleScrollEffect() override;
 
@@ -175,12 +179,18 @@ CapsuleScrollEffect::CapsuleScrollEffect()
 
     input()->installInputEventSpy(this);
     m_ready = true;
+    effects->setProperty(ParsCapsule::Capability, true);
+    connect(effects, &EffectsHandler::screenAboutToLock, this, [this] { if (m_active) finishLeave(); });
+    connect(effects, &EffectsHandler::screenLockingChanged, this, [this](bool locked) { if (locked && m_active) finishLeave(); });
     qInfo("Pars Capsule Scroll: KWin 6.3.6 effect initialized");
     qInfo("PARS_CAPSULE_SCROLL_GUARD_V1");
+    qInfo("PARS_CAPSULE_MAGNIFIED_V1");
 }
 
 CapsuleScrollEffect::~CapsuleScrollEffect()
 {
+    if (m_ready && effects) effects->setProperty(ParsCapsule::Capability, false);
+    if (m_active && effects) effects->addRepaint(cursorGeometry());
     m_directionAnimation.stop();
     m_idleTimer.stop();
     m_transitionAnimation.stop();
@@ -213,8 +223,7 @@ QImage CapsuleScrollEffect::makeCapsuleFrame(qreal direction, qreal phase) const
 
     // Match the selected flat Capsule Scroll reference at the user's cursor size.
     const int configuredSize = m_cursor ? m_cursor->themeSize() : 24;
-    const qreal logicalSize = std::clamp(configuredSize > 0 ? configuredSize : 24, 18, 56);
-    const qreal scale = logicalSize / 59.4;
+    const qreal scale = ParsCapsule::logicalScale(configuredSize);
     painter.translate(32, 32);
     painter.scale(scale, scale);
     painter.translate(-32, -32);
@@ -224,11 +233,7 @@ QImage CapsuleScrollEffect::makeCapsuleFrame(qreal direction, qreal phase) const
     painter.drawRoundedRect(QRectF(18, 4, 28, 56), 14, 14);
 
     // One horizontal bar. No inner track, arrow, gradient, or glow.
-    constexpr qreal TwoPi = 6.28318530717958647692;
-    const qreal pulse = 0.5 - 0.5 * std::cos(phase * TwoPi);
-    const qreal top = 16.0 + 4.0 * pulse;
-    const qreal bottom = 48.0 - 4.0 * pulse;
-    const qreal y = top + (bottom - top) * std::clamp(direction, 0.0, 1.0);
+    const qreal y = ParsCapsule::barY(direction, phase);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor("#00E9D4"));
     painter.drawRoundedRect(QRectF(23, y - 3.2, 18, 6.4), 3.2, 3.2);
@@ -487,6 +492,7 @@ void CapsuleScrollEffect::finishLeave()
 
 void CapsuleScrollEffect::cancelWithoutCursor()
 {
+    if (m_active && effects) effects->addRepaint(cursorGeometry());
     m_directionAnimation.stop();
     m_idleTimer.stop();
     m_transitionAnimation.stop();
@@ -502,7 +508,7 @@ void CapsuleScrollEffect::cancelWithoutCursor()
 
 void CapsuleScrollEffect::pointerAxis(PointerAxisEvent *event)
 {
-    if (!event || event->orientation != Qt::Vertical || qFuzzyIsNull(event->delta)) {
+    if (!event || event->orientation != Qt::Vertical || qFuzzyIsNull(event->delta) || effects->isScreenLocked()) {
         return;
     }
 

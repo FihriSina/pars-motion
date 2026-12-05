@@ -11,9 +11,14 @@
                 checkNative(users.count === userModel.count, "user model")
                 checkNative(layouts.visible === (root.variant !== 6 && root.keyboardAvailable), "layout availability")
                 if (root.keyboardAvailable) checkNative(layouts.count === keyboard.layouts.length, "layout model")
-                if (root.themeTitle === "Pardus Flow Signature" || root.themeTitle === "Pardus Flow Pure") {
+                if (root.themeTitle === "Pardus Flow Signature" || root.themeTitle === "Pardus Flow Pure" || root.themeTitle === "Pardus Flow Pure Slim") {
                     checkNative(!sessions.visible && !layouts.visible, "minimal controls hidden")
                     checkNative(cornerPower.visible && login.visible && password.visible, "minimal native controls")
+                }
+                if (root.themeTitle === "Pardus Flow Pure Slim") {
+                    checkNative(avatar.width === 88 && password.height === 44 && login.width === 32, "slim geometry")
+                    checkNative(switchUser.y >= statusLine.y + statusLine.height, "slim control spacing")
+                    checkNative(slimChoices.visible, "slim selectors")
                 }
                 if (sessions.count > 1) {
                     root.openChoices(sessions)

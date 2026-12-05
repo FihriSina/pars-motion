@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from pars_motion.scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
-from pars_motion.wind_shift import WindController, MARKER, POSITION_MARKER, DEFAULTS, digest, binary_current
+from pars_motion.wind_shift import WindController, MARKER, POSITION_MARKER, ARTWORK_MARKER, DEFAULTS, digest, binary_current
 
-OLD=b'\x7fELF-old-center-only';POSITION_ONLY=b'\x7fELF-old-'+POSITION_MARKER;NEW=b'\x7fELF-new-'+POSITION_MARKER+b'-'+MARKER
+OLD=b'\x7fELF-old-center-only';POSITION_ONLY=b'\x7fELF-old-'+POSITION_MARKER;TIMING_ONLY=b'\x7fELF-old-'+POSITION_MARKER+b'-'+MARKER;NEW=TIMING_ONLY+b'-'+ARTWORK_MARKER
 
 class FakeWind(WindController):
     def __init__(self,root):
-        super().__init__(home=root,config_dir=root/'config');self.root=root;self.session='session-A';self.live=False;self.start=False;self.available=True;self.revision=0;self.timing_revision=0;self.built=0
+        super().__init__(home=root,config_dir=root/'config');self.root=root;self.session='session-A';self.live=False;self.start=False;self.available=True;self.revision=0;self.timing_revision=0;self.art_revision=1;self.built=0
     def plugin_root(self):return self.root/'plugins'
     def session_identity(self):return self.session
     def compatible(self):return True
@@ -26,7 +26,7 @@ class FakeWind(WindController):
         if method=='listOfEffects':return self.effect if self.available else ''
         if method=='isEffectLoaded':return str(self.live).lower()
         if method=='isEffectSupported':return 'true'
-        if method=='supportInformation':return 'positionGeometryRevision: '+str(self.revision)+'\nwindTimingRevision: '+str(self.timing_revision)
+        if method=='supportInformation':return 'positionGeometryRevision: '+str(self.revision)+'\nwindTimingRevision: '+str(self.timing_revision)+'\nwindArtworkRevision: '+str(self.art_revision)
         if method=='unloadEffect':self.live=False;return ''
         if method=='loadEffect':self.live=True;return 'true'
         raise AssertionError(method)
@@ -105,3 +105,13 @@ class WindNativeTests(unittest.TestCase):
         self.c.install();self.c.session='session-B';self.c.revision=1;self.c.timing_revision=0
         with self.assertRaisesRegex(ScrollCursorError,'revision'):self.c.set_loaded(True)
         self.assertFalse(self.c.live)
+
+    def test_previous_timing_library_and_runtime_artwork_revision(self):
+        self.path.write_bytes(TIMING_ONLY);self.c.revision=1;self.c.timing_revision=1
+        self.assertFalse(binary_current(TIMING_ONLY));self.assertTrue(self.c.status().update_required)
+        self.c.save_settings({'style':'anime-waves','position':7,'color':'#123456'});before=self.c.settings_path.read_bytes()
+        self.c.install();self.assertEqual(self.c.settings_path.read_bytes(),before)
+        self.c.session='session-B';self.c.art_revision=0
+        with self.assertRaisesRegex(ScrollCursorError,'revision'):self.c.set_loaded(True)
+        self.c.art_revision=1;self.assertTrue(self.c.set_loaded(True).runtime_current)
+        self.c.rollback_native();self.assertEqual(self.path.read_bytes(),TIMING_ONLY)

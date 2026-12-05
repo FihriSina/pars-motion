@@ -77,11 +77,15 @@
                     if (userAvatarImage.status!==Image.Ready) { if (++testRetries>12) throw new Error("second avatar timeout"); return }
                     checkRound()
                     checkMock(realNames.currentValue==="İkinci Kullanıcı", "real name update")
-                    root.openChoices(layouts); checkMenu(); choiceList.currentIndex=0; choiceConfirm.clicked()
+                    if (root.themeTitle === "Pardus Flow Pure Slim") slimLayoutButton.clicked()
+                    else root.openChoices(layouts)
+                    checkMenu(); choiceList.currentIndex=0; choiceConfirm.clicked()
                     checkMock(fixtureKeyboard.currentLayout===0 && root.actualLayout===0, "keyboard selection")
                     fixtureKeyboard.currentLayout=2
                     checkMock(root.actualLayout===2 && root.layoutNames[2]==="Türkçe (F)", "external keyboard change")
-                    root.openChoices(sessions); checkMenu(); root.acceptChoice(1)
+                    if (root.themeTitle === "Pardus Flow Pure Slim") slimSessionButton.clicked()
+                    else root.openChoices(sessions)
+                    checkMenu(); root.acceptChoice(1)
                     checkMock(sessions.currentIndex===1, "session selection")
                     root.openChoices(users); checkMenu(); root.closeChoices(true)
                     checkMock(root.choiceControl===null && users.currentIndex===1, "cancel menu")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run all eight QML themes in isolated, noninteractive SDDM greeter test mode."""
+"""Run all nine QML themes in isolated, noninteractive SDDM greeter test mode."""
 import os, re, shutil, struct, subprocess, tempfile, time, uuid, zlib
 from pathlib import Path
 from update import SLUGS, HERE, manifest, sha

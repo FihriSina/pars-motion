@@ -39,7 +39,7 @@ class SddmHotfixTests(unittest.TestCase):
             original=(themes/'pars-anadolu/Main.qml').read_bytes()
             user_conf=themes/'pars-anadolu/theme.conf.user';user_conf.write_text('[General]\ncustom=1\n')
             helper=root/'usr/share/pars-sddm/restore.py'
-            old=helper.read_bytes().replace(b"'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure')",b"'pars-minimal')")
+            old=helper.read_bytes().replace(b", 'pars-flow-pure-slim'",b'').replace(b"'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure')",b"'pars-minimal')")
             self.assertEqual(hashlib.sha256(old).hexdigest(),'7d0897b45fb796a2efa46027280ec27e3b2d1b988818d4aedd06a20d6c8efdac')
             helper.write_bytes(old)
             for slug in ('pars-fluent','pars-flow'):shutil.rmtree(themes/slug)
@@ -82,22 +82,22 @@ class SddmHotfixTests(unittest.TestCase):
     def test_collection_assets_and_manifest(self):
         from manage import verify_payload, SLUGS
         self.assertEqual(tuple(THEMES),SLUGS)
-        self.assertEqual(len(SLUGS),8)
+        self.assertEqual(len(SLUGS),9)
         self.assertGreater(verify_payload(BUNDLE),100)
         approved=sdm.manifest()
         self.assertEqual(set(approved),set(THEMES))
         for slug in THEMES:
             self.assertEqual(hashlib.sha256((BUNDLE/'themes'/slug/'Main.qml').read_bytes()).hexdigest(),approved[slug]['new_sha256'])
 
-    def test_six_to_eight_preserves_installed_theme_assets_and_recovery_state(self):
-        new_slugs=('pars-flow-signature','pars-flow-pure')
+    def test_six_to_nine_preserves_installed_theme_assets_and_recovery_state(self):
+        new_slugs=('pars-flow-signature','pars-flow-pure','pars-flow-pure-slim')
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);conf=root/'etc/sddm.conf';conf.parent.mkdir();conf.write_text('[Theme]\nCurrent=breeze\n[General]\nInputMethod=\n')
             before=conf.read_bytes();sdm.install(root);themes=root/'usr/share/sddm/themes'
             (themes/'breeze').mkdir();(themes/'breeze/metadata.desktop').write_text('[SddmGreeterTheme]\nName=Breeze\n')
             sdm.activate('pars-flow',root)
             helper=root/'usr/share/pars-sddm/restore.py'
-            old=helper.read_bytes().replace(b", 'pars-flow-signature', 'pars-flow-pure'",b'')
+            old=helper.read_bytes().replace(b", 'pars-flow-signature', 'pars-flow-pure', 'pars-flow-pure-slim'",b'')
             self.assertEqual(hashlib.sha256(old).hexdigest(),'0dd341b8cf7cf7e8a9fad64361d14800ad249bb2729684cf67df2ffdfd922050')
             helper.write_bytes(old)
             for slug in new_slugs:shutil.rmtree(themes/slug)

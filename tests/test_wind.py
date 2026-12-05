@@ -8,7 +8,7 @@ import subprocess
 import shutil
 import unittest
 from pathlib import Path
-from pars_motion.wind_shift import WindController,DEFAULTS,STYLES,wind_area
+from pars_motion.wind_shift import WindController,DEFAULTS,STYLES,wind_area,wind_art
 from pars_motion.scroll_cursor import ScrollCursorError
 from pars_motion.__main__ import parser, main
 
@@ -16,7 +16,7 @@ class WindTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.controller=WindController(home=self.tmp.name,config_dir=Path(self.tmp.name)/'config')
-    def test_default_and_three_styles(self):
+    def test_default_and_all_six_styles(self):
         self.assertEqual(self.controller.settings(),DEFAULTS)
         self.assertEqual(self.controller.effect,'parswindshift')
         for key in STYLES:
@@ -79,3 +79,21 @@ class WindTests(unittest.TestCase):
         result=subprocess.run([compiler,'-std=c++17','-O2','-Wall','-Wextra','-Werror',str(source),'-o',str(out)],capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stderr)
         result=subprocess.run([str(out)],capture_output=True,text=True,timeout=30);self.assertEqual(result.returncode,0,result.stderr);print(result.stdout.strip())
+
+    def test_new_vector_artworks_and_cli(self):
+        expected={'anime-wind':'Anime Wind','anime-waves':'Anime Waves','wave':'Wave Flow'}
+        self.assertEqual(len(STYLES),6)
+        drawings=[]
+        for style,name in expected.items():
+            self.assertEqual(STYLES[style],name)
+            self.assertEqual(parser().parse_args(['wind','configure','--style',style]).style,style)
+            art=wind_art(style);self.assertGreater(len(art),8);drawings.append(art)
+            for op,args in art:
+                if op in ('MOVE','CUBIC'):
+                    self.assertEqual(len(args),2 if op=='MOVE' else 6)
+                    self.assertTrue(all(0<=x<=192 for x in args[::2]));self.assertTrue(all(0<=y<=64 for y in args[1::2]))
+                elif op=='STROKE':self.assertTrue(0<args[0]<=5)
+                elif op=='FILL':self.assertEqual(args,(1.,))
+                elif op=='CLOSE':self.assertEqual(args,())
+        self.assertEqual(len(set(drawings)),3)
+        self.assertEqual(wind_art('aero'),())

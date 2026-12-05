@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.53 — Magnified scroll and new wind styles (validation candidate)
+
+Fast Shake and Capsule Scroll cooperate at the current magnification: vertical scrolling shows a large animated capsule and restores the live cursor at the same scale. Both effects must be enabled. Normal-size scroll remains unchanged. Anime Wind, Anime Waves and Wave Flow join the existing three styles. Settings and 1350 ms timing remain intact. Update the application with `bash upgrade.sh`, then run `pars-motion upgrade-cursor-scroll --yes` and `pars-motion install-wind --yes` as the normal desktop user. Log out/in once, enable missing effects if necessary, and check `pars-motion cursor-scroll-status` and `pars-motion wind status`. Native replacements retain startup settings and verified backups. Real KWin rendering/ABI and performance require the target system.
+
+## v0.1.52 — Slim login collection and persistent activation (validation candidate)
+
+SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0.5 byte-identical. Seven existing themes receive lighter controls and updated design previews. Install the collection explicitly after the local greeter preflight; the selected theme is not changed. Native on/off in GUI, CLI and bulk now saves verified KWin startup state. Fresh or upgraded native plugins must first be discovered and verified after login; use Enable All once then. No GUI autostart or additional daemon. Theme rollback restores verified previous files; new themes remain installed.
+
 ## v0.1.51 — Wind Shift sustained motion (validation candidate)
 
 - A 1350 ms independent wind burst at normal KDE animation speed. Fast successful gestures do not end or jump the burst; cancelled gestures fade within 220 ms. KDE desktop transition speed is unchanged.
@@ -18,7 +26,7 @@
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.51 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.53 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

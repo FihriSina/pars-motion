@@ -1,6 +1,8 @@
 """Coordinated, explicit upgrade of the two existing user-local KWin cursor effects."""
 from __future__ import annotations
 
+from dataclasses import asdict
+import re
 import fcntl
 import os
 from pathlib import Path
@@ -11,13 +13,36 @@ from .fast_shake import FastShakeController, TRIGGER_MARKER
 from .scroll_cursor import CapsuleController, ScrollCursorError
 
 MARKERS = {
-    'parsfastshake': (TRIGGER_MARKER, b'PARS_FAST_SHAKE_SCROLL_HOLD_V1'),
-    'capsulescroll': (b'PARS_CAPSULE_SCROLL_GUARD_V1',),
+    'parsfastshake': (TRIGGER_MARKER, b'PARS_FAST_SHAKE_SCROLL_HOLD_V1', b'PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V1'),
+    'capsulescroll': (b'PARS_CAPSULE_SCROLL_GUARD_V1', b'PARS_CAPSULE_MAGNIFIED_V1'),
 }
 
 
 def compatible_binary(data, effect):
     return data.startswith(b'\x7fELF') and all(marker in data for marker in MARKERS[effect])
+
+
+def runtime_current(controller):
+    """Read the live plugin's exported capability, not just its file on disk."""
+    support=controller.dbus('supportInformation',controller.effect)
+    return bool(re.search(r'^magnifiedScrollRevision:[ \t]*1[ \t]*$',support,re.M))
+
+
+def scroll_pair_status(shake,capsule):
+    """Read-only diagnostics distinguish installed, loaded and revision-ready."""
+    effects={}
+    for controller in (shake,capsule):
+        state=controller.status();entry=asdict(state)
+        entry.update(disk_current=False,runtime_current=False)
+        if state.compatible and not state.error:
+            try:
+                path=controller.plugin_path()
+                if path.is_file() and not path.is_symlink() and path.resolve()==path.absolute():
+                    entry['disk_current']=compatible_binary(path.read_bytes(),controller.effect)
+                if state.loaded:entry['runtime_current']=runtime_current(controller)
+            except (OSError,ScrollCursorError,ValueError) as exc:entry['error']=str(exc)
+        effects[controller.effect]=entry
+    return {'ready':all(e['disk_current'] and e['runtime_current'] and e['loaded'] and not e['error'] for e in effects.values()),'effects':effects}
 
 
 def local_library(controller, *, required=False):
@@ -46,7 +71,7 @@ def compile_effect(controller, build):
         raise ScrollCursorError(f'Expected one compiled {controller.effect} library.')
     candidate = candidates[0]
     if not compatible_binary(candidate.read_bytes(), controller.effect):
-        raise ScrollCursorError(f'Compiled {controller.effect} is missing scroll-priority support.')
+        raise ScrollCursorError(f'Compiled {controller.effect} is missing magnified-scroll support.')
     if 'not found' in controller.command('ldd', candidate):
         raise ScrollCursorError(f'Unresolved dependencies: {controller.effect}')
     return candidate
@@ -88,7 +113,7 @@ def upgrade_cursor_scroll(shake, capsule):
             if not compatible_binary(original, controller.effect):
                 pending.append((controller, path, original, path.stat().st_mode & 0o777))
         if not pending:
-            print('Cursor scroll fix already installed on disk. Log out and back in if not done since upgrading.', flush=True)
+            print('Magnified cursor scroll fix already installed on disk. Log out and back in if not done since upgrading.', flush=True)
             return None
         if shake.command('dpkg-query', '-W', '-f=${Version}', 'kwin-wayland') != shake.command('dpkg-query', '-W', '-f=${Version}', 'kwin-dev'):
             raise ScrollCursorError('kwin-dev and kwin-wayland package versions must match.')

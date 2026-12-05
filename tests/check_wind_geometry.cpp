@@ -18,7 +18,7 @@ int main(){
             assert(std::abs(a.x+a.w/2-(lx+rx)/2)<1e-8&&std::abs(a.y+a.h/2-(ty+by)/2)<1e-8);
             assert(a.w<=(small?210.:300.)&&a.h<=(small?100.:145.));
             assert(a.w<=w/3.*.84+1e-8&&a.h<=h/3.*.84+1e-8);
-            for(int style=0;style<3;style++)for(int step=0;step<=100;step++)for(double strength:{.15,.65,1.}){
+            for(int style=0;style<ParsWind::StyleCount;style++)for(int step=0;step<=100;step++)for(double strength:{.15,.65,1.}){
                 double p=step/100.;auto right=ParsWind::strokes(p,strength,1,style),left=ParsWind::strokes(p,strength,-1,style);
                 for(int k=0;k<5;k++){
                     auto r=right[k],l=left[k];assert(r.x>=0&&r.x+r.w<=1.00001);assert(l.x>=0&&l.x+l.w<=1.00001);assert(r.y>=0&&r.y+r.h<=1.00001);assert(r.opacity>=0&&r.opacity<=strength);assert(std::abs(l.x+r.x+r.w-1)<1e-8);assert(std::abs(l.opacity-r.opacity)<1e-8);

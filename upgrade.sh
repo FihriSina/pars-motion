@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.51 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.53 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
@@ -42,4 +42,4 @@ fi
 printf '\nKonsole: Efektler > Uygulama simgeleri. Konsole acik olmalidir.\nWind Shift: Efektler > Masaustu Efektleri > Pars Wind Shift > Kur / Native guncelleme gerekli.\n'
 
 printf "
-Cursor Scroll fix (native libraries): if needed, run bash upgrade-cursor-scroll.sh separately, then log out and back in.\n"
+Magnified Capsule Scroll (native libraries): run pars-motion upgrade-cursor-scroll --yes for existing user-local effects. New wind styles: pars-motion install-wind --yes. Then log out and back in once. Check pars-motion cursor-scroll-status and pars-motion wind status.\n"

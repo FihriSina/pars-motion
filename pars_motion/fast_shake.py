@@ -155,7 +155,7 @@ class FastShakeController(CapsuleController):
 
     def _compile_upgrade(self, build):
         source = Path(__file__).resolve().parent/self.native_dir
-        print('Building Fast Shake Vector 0.1.4 (KWin 6.3.6)...', flush=True)
+        print('Building Fast Shake Vector 0.1.5 (KWin 6.3.6)...', flush=True)
         print(self.command('cmake','-S',source,'-B',build,'-DCMAKE_BUILD_TYPE=Release','-DQT_NO_CREATE_VERSIONLESS_TARGETS=ON',timeout=120),flush=True)
         print(self.command('cmake','--build',build,'--parallel','2',timeout=600),flush=True)
         candidates = list(build.rglob(self.effect+'.so'))

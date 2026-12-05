@@ -43,7 +43,7 @@ int main(){
     t.begin(1.);t.tick(.5,.65);t.clear();assert(!t.active&&!t.tracking&&strongest(t)==0.);
     t.begin(1.);assert(!t.begin(0.)&&!t.active&&!t.tracking);
     std::cout<<BurstMs<<"\n"<<std::setprecision(17);
-    for(int style=0;style<3;++style)for(int dir:{-1,1})for(double strength:{.15,.65,1.})for(int i=0;i<=100;++i){
+    for(int style=0;style<ParsWind::StyleCount;++style)for(int dir:{-1,1})for(double strength:{.15,.65,1.})for(int i=0;i<=100;++i){
         for(auto s:strokes(i/100.,strength,dir,style))std::cout<<s.x<<' '<<s.y<<' '<<s.w<<' '<<s.h<<' '<<s.opacity<<'\n';
     }
 }
