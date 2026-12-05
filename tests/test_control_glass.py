@@ -137,6 +137,8 @@ Rectangle {
                 width: slider.availableWidth
                 height: parent.height
                 radius: height / 2
+                color: root.disabledBgColor
+                border.color: root.isDarkTheme ? root.disabledBgColor : Qt.rgba(0, 0, 0, 0.27)
                 Rectangle {
                     id: levelIndicator
                     width: (value - from) / (to - from) * slider.width
@@ -203,24 +205,24 @@ class GlassTransforms(unittest.TestCase):
         self.assertIn('onClicked: quickActionTriggered()',out['lib/Icon.qml'])
         self.assertIn('root.usePlasmaSliders ? plasmaSlider : customSlider',out['lib/Slider.qml'])
         self.assertIn('onWheel: wheel => slider.increase()',out['lib/Slider.qml'])
-        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 6 : 8',out['lib/Slider.qml'])
+        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 8 : 12',out['lib/Slider.qml'])
         self.assertIn('slider.position * Math.max(0, parent.width - handle.width)',out['lib/Slider.qml'])
         self.assertIn('slider.mirrored ? parent.right',out['lib/Slider.qml'])
         self.assertIn('Kirigami.Units.veryShortDuration',out['lib/Icon.qml'])
-    def test_v5_retains_native_popup_background_opacity(self):
+    def test_v6_retains_native_popup_background_opacity(self):
         out=glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'])
         self.assertIn('fullRep.Window.window',out)
         self.assertIn('target: fullRep.parsGlassNativeFrame',out)
         self.assertIn('property: "opacity"',out)
         self.assertIn('fullRep.expanded',out)
         self.assertIn('Binding.RestoreBindingOrValue',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V5',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V5',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V6',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V6',out)
         self.assertIn('when: fullRep.parsGlassNativeFrame !== null && root.enableTransparency',out)
         self.assertIn('parsGlassPopup.visible && fullRep.expanded',out)
         self.assertIn('parsGlassProbeFrame(parsGlassPopup, fullRep, root)',out)
         self.assertIn('Qt.callLater(parsGlassRetry)',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V5',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V6',out)
         self.assertIn('property: "backgroundHints"',out)
         self.assertIn('fullRep.parsGlassOpacity < 1',out)
         self.assertNotIn('parsGlassSurface',out)
@@ -230,7 +232,7 @@ class GlassTransforms(unittest.TestCase):
         self.assertIn('Math.min(width, height) * 0.50',card)
         self.assertIn('root.transparencyLevel / 100',card)
         self.assertIn('!filled ? "transparent"',card)
-        self.assertIn('opacity: rectangle.parsGlassAlpha',card)
+        self.assertIn('opacity: Math.sqrt(rectangle.parsGlassAlpha)',card)
         self.assertIn('border.width: root.showBorders ? 1 : 0',glass.transform('lib/Icon.qml',SOURCES['lib/Icon.qml']))
         with self.assertRaises(patches.PatchError):
             glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml']+'\n// PARS_MOTION_CONTROL_GLASS_V1')
@@ -267,7 +269,7 @@ root.transparencyLevel=-20;assert((EXPR)===0);root.transparencyLevel=150;assert(
 '''.replace('EXPR',expr).replace('LAYER',layer).replace('BASE',base_expr).replace('CARD',card_expr)
             subprocess.run(['node','-e',script],check=True,timeout=10)
 
-    def test_v5_motion_is_single_event_driven_and_respects_user_preferences(self):
+    def test_v6_motion_is_single_event_driven_and_respects_user_preferences(self):
         full=glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'])
         self.assertIn('root.animations && ParsGlassKirigami.Units.veryShortDuration > 0',full)
         self.assertIn('duration: Math.min(220, 2 * ParsGlassKirigami.Units.veryShortDuration)',full)
@@ -282,17 +284,18 @@ root.transparencyLevel=-20;assert((EXPR)===0);root.transparencyLevel=150;assert(
         self.assertNotIn('window.opacity',full)
         self.assertNotIn('win.hide(',full)
         self.assertNotIn('window.mask',full)
-        self.assertIn('root.showBorders && fullRep.parsGlassNativeFrame !== null',full)
-        self.assertIn('color: "transparent"',full)
+        self.assertNotIn('parsGlassRim',full)
+        self.assertNotIn('Rectangle {',full)
         with self.assertRaisesRegex(patches.PatchError,'existing root visual transform'):
             glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'].replace('id: fullRep','id: fullRep\n    scale: 0.9'))
 
-    def test_v5_readability_and_slider_visuals_preserve_models(self):
+    def test_v6_readability_and_slider_visuals_preserve_models(self):
         button=glass.transform('lib/CardButton.qml',SOURCES['lib/CardButton.qml'])
         slider=glass.transform('lib/Slider.qml',SOURCES['lib/Slider.qml'])
         for out in (button,slider):
-            self.assertEqual(out.count('style: root.enableTransparency && root.transparencyLevel <= 25 ? Text.Outline : Text.Normal'),2)
-            self.assertEqual(out.count('styleColor:'),2)
+            self.assertEqual(out.count('style: Text.Normal'),2)
+            self.assertNotIn('Text.Outline',out)
+            self.assertNotIn('styleColor:',out)
         self.assertIn('property alias title: title.text',button)
         self.assertIn('visible: text && showTitle',button)
         self.assertIn('root.usePlasmaSliders ? plasmaSlider : customSlider',slider)
@@ -310,6 +313,25 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
 }
 '''.replace('EXPR',expr)
             subprocess.run(['node','-e',js],check=True,timeout=10)
+
+    def test_v6_glass_material_keeps_status_colors_and_flat_behavior(self):
+        card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
+        icon=glass.transform('lib/Icon.qml',SOURCES['lib/Icon.qml'])
+        slider=glass.transform('lib/Slider.qml',SOURCES['lib/Slider.qml'])
+        self.assertIn('rectangle.filled && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)',card)
+        self.assertIn('!filled ? "transparent"',card)
+        self.assertIn('anchors.margins: parent.border.width',card)
+        self.assertIn('radius: Math.max(0, parent.radius - parent.border.width)',card)
+        self.assertIn('border.width: root.showBorders && bordr ? 1 : 0',card)
+        self.assertIn('color: icon.selected ? highlightColor : root.disabledBgColor',icon)
+        self.assertIn('visible: rect.color.a > 0',icon)
+        self.assertIn('opacity: rect.color.a',icon)
+        self.assertIn('Qt.lighter(highlightColor, 1.25)',slider)
+        self.assertIn('color: highlightColor',slider)
+        self.assertNotIn('layer.enabled: true',card)
+        for output in (card,icon,slider):
+            self.assertNotIn('ShaderEffect',output)
+            self.assertNotIn('Timer {',output)
 
     def test_all_layouts_validated_and_command_color_reset(self):
         cmd=glass.transform('components/CommandRun.qml',SOURCES['components/CommandRun.qml'])
@@ -392,7 +414,7 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
         with self.assertRaises(patches.PatchError):glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml']+'\n    id: fullRep\n')
     def test_old_two_way_slider(self):
         src=SOURCES['lib/Slider.qml'].replace('    property bool mediumSizeSlider: false\n','').replace('thinSlider ? 7 : mediumSizeSlider ? 11 : 22','thinSlider ? 7 : 22')
-        self.assertIn('thinSlider ? 4 : 8',glass.transform('lib/Slider.qml',src))
+        self.assertIn('thinSlider ? 4 : 12',glass.transform('lib/Slider.qml',src))
     def test_cli_and_allowlist(self):
         self.assertEqual(parser().parse_args(['control-glass','on','--yes']).action,'on')
         self.assertTrue(set(glass.KEYS)<=patches.allowed_keys())
@@ -502,6 +524,21 @@ class GlassTransactions(unittest.TestCase):
         self.e.undo();self.assertEqual(self.snapshot(),legacy)
         self.e.set_control_glass(True);self.e.set_control_glass(False);self.assertEqual(self.snapshot(),original)
         self.assertEqual(layout.read_bytes(),custom)
+
+    def test_v5_update_preserves_full_layout_and_native_prefs(self):
+        original=self.snapshot()
+        transform=glass.transform
+        layout=self.ui/glass.LAYOUT_FILES[-1]
+        layout.write_bytes(layout.read_bytes()+b'// custom retained\n')
+        saved=layout.read_bytes()
+        with patch('pars_motion.control_glass.transform',side_effect=lambda name,src:transform(name,src).replace(glass.MARKER,'PARS_MOTION_CONTROL_GLASS_V5')):
+            self.e.set_control_glass(True)
+        old=self.snapshot();self.assertTrue(self.e.control_glass_status()['update_available'])
+        self.e.set_control_glass(True);self.assertFalse(self.e.control_glass_status()['update_available'])
+        self.assertEqual(layout.read_bytes(),saved)
+        self.e.undo();self.assertEqual(self.snapshot(),old)
+        self.e.set_control_glass(True);self.e.set_control_glass(False)
+        self.assertEqual(self.snapshot(),original);self.assertEqual(layout.read_bytes(),saved)
 
     def test_missing_layout_blocks_without_mutation(self):
         base=self.snapshot(); (self.ui/glass.LAYOUT_FILES[-1]).unlink()

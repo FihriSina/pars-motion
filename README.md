@@ -1,8 +1,8 @@
 # Pars Motion
 
-## v0.1.65 — Liquid Glass refinements (validation candidate)
+## v0.1.66 — Radiant Glass (validation candidate)
 
-Glass V5 retains the working V4 native frame recognition and full transparency range. The common filled card has a slightly stronger intermediate tint and a soft vertical reflection; at 100% transparency its fill is still zero. An optional rounded inner rim follows the widget border setting at high transparency; actual external window shape, shadow and blur mask stay native. Shared labels gain a contrast outline only at high transparency, and custom slider fills align with the circular handle. A one-shot entrance uses a subtle scale/fade, up to 220 ms, respecting the widget animation setting and KDE motion duration. Native closing remains unchanged. All five layouts and user preferences remain intact. Recommended transparency: 80–90% for visible glass cards; 100% for no fill. Run `pars-motion control-glass on --yes` to upgrade, and check `pars-motion control-glass status` for V5. Target Qt/KWin rendering is not verified in the build environment.
+Glass V6 preserves the verified native V4/V5 popup recognition, blur and reversible opacity bindings. The duplicate inner rim is removed. Shared cards have a stronger intermediate tint, soft curved highlights, and a brighter single rim; at displayed 100% transparency the normal fill and reflection are still zero. Hard text outlines are removed. Icon state/custom colors and slider color choices remain; custom sliders have a glossy fill and round handle. Native slider mode, all five layouts and all user preferences are retained. Recommended transparency: 75–85% for visible glass surfaces; 100% for transparent fill. Run `pars-motion control-glass on --yes` to upgrade and check V6 status. The physical outer window corners and blur mask still depend on the Plasma theme; actual KWin rendering is not verified here.
 
 ## v0.1.64 — Owned popup recognition (validation candidate)
 
@@ -74,7 +74,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.65 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.66 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

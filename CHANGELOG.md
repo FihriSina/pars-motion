@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.66 — Control Station Radiant Glass (validation candidate)
+
+- Keep the verified V4/V5 native popup selector, reversible frame opacity and background hints, native blur mask, opening motion and dismissal unchanged. Remove the duplicate inner rim, retain native outer frame and physical silhouette.
+- All five layouts retain their own sizing, ordering, user configuration and actions. Shared pill-shaped cards use a stronger intermediate tint and rounded edge-light reflections; both ends of the transparency range remain exact. Flat cards stay unfilled, border preferences and command result colors are preserved.
+- Remove hard text outlines. Keep existing icon source, selected state, user accent and custom colors; add a subtle rounded highlight only on existing colored icon surfaces. Custom slider has a glossy accent-colored fill, a neutral track and round handle; thin/medium/normal options, native slider mode, value/wheel/click logic and RTL alignment are preserved.
+- No global theme edit, new blur pass, texture capture, per-card FBO or recurring timer. Existing staged native Qt/QML preflight, drift checks and reversible transactions remain mandatory. Live rendering needs target validation; actual outer window shape remains theme-dependent.
+
 ## 0.1.65 — Control Station Liquid Glass refinements (validation candidate)
 
 - Preserve the V4 native frame selector, ownership checks, opacity formula and reversible background hint exactly. Five native layouts, Custom arrangement, actions, themes and configuration stay unchanged.

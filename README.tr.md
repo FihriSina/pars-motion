@@ -1,8 +1,8 @@
 # Pars Motion
 
-## v0.1.65 — Liquid Glass görsel iyileştirmeleri (doğrulama adayı)
+## v0.1.66 — Radiant Glass (doğrulama adayı)
 
-Cam V5, çalışan V4 native pencere tanıma ve tam saydamlık aralığını korur. Ortak kartların ara saydamlık seviyelerinde daha belirgin dolgu ve yumuşak ışık yansıması vardır; %100 saydamlıkta dolgu yine sıfırdır. Yüksek saydamlıkta kenarlık tercihi açıkken yuvarlak iç kontur görünür; dış pencerenin fiziksel şekli, gölgesi ve bulanıklık maskesi Plasma temasına bağlı kalır. Ortak kart ve sürgü yazılarına yüksek saydamlıkta kontrast konturu, özel sürgülere daha ince iz ve düğme merkeziyle hizalı dolgu eklenir. Açılışta KDE animasyon süreleri ve widget ayarına bağlı, en fazla 220 ms süren hafif ölçek/saydamlık hareketi kullanılır. Kapanış native kalır; geciktirilmez. Beş yerleşim, kişisel düzen ve işlevler korunur. Cam kartlar için önerilen saydamlık %80–90; dolgusuz görünüm için %100. `pars-motion control-glass on --yes` ile güncelle; `pars-motion control-glass status` V5 göstermelidir. Gerçek Qt/KWin görünümü bu ortamda doğrulanmamıştır.
+Cam V6, çalışan V4/V5 native pencere tanıma, bulanıklık ve geri alınabilir opaklık bağlarını korur. İkinci iç çerçeve kaldırıldı; ortak kartlarda ara saydamlıkta daha belirgin dolgu, yumuşak kavisli ışık yansıması ve tek ince kenarlık kullanılır. %100 saydamlıkta normal dolgu ve yansıma sıfırdır. Sert yazı konturları kaldırıldı. Simge durumları, kişisel renkler ve sürgü renk tercihleri korunur; özel sürgülerde parlak dolgu ve yuvarlak tutamaç vardır. Native sürgü seçeneği ve beş yerleşim korunur. Cam yüzeyler için önerilen saydamlık %75–85; dolgusuz görünüm için %100. `pars-motion control-glass on --yes` ile güncelle, V6 durumunu kontrol et. Dış pencerenin fiziksel köşeleri ve bulanıklık maskesi Plasma temasına bağlı; gerçek KWin görünümü burada doğrulanmamıştır.
 
 ## v0.1.64 — Açılır pencere tanıma düzeltmesi (doğrulama adayı)
 
@@ -77,7 +77,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.65 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.66 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

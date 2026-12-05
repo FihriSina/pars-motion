@@ -3,9 +3,9 @@
 The widget's models, layout, actions and page navigation remain upstream code.
 Only known visual anchors are changed; unknown source shapes fail before writes.
 Plasma's existing popup frame supplies compositor blur when the theme enables it.
-V5 retains the proven V4 popup ownership, native frame and opacity bindings.
-It refines common card artwork, adds a passive inner rim and a one-shot
-content entrance transition without changing native window shape or lifecycle.
+V6 retains the proven V4 popup ownership, native frame and opacity bindings.
+It replaces the extra inner rim with softly lit shared glass surfaces, keeps
+full transparency at the endpoint and preserves the native popup lifecycle.
 """
 from __future__ import annotations
 import os
@@ -24,9 +24,9 @@ KEYS = tuple('user/' + CONTROL + name for name in FILES)
 LEGACY_KEYS = KEYS[:-1]
 LAYOUT_NAMES = ('Default', 'ControlCenter', 'Flat', 'Tahoe', 'Custom')
 LAYOUT_FILES = tuple('layouts/' + name + '.qml' for name in LAYOUT_NAMES)
-MARKER = 'PARS_MOTION_CONTROL_GLASS_V5'
+MARKER = 'PARS_MOTION_CONTROL_GLASS_V6'
 MARKER_PREFIX = 'PARS_MOTION_CONTROL_GLASS_V'
-REVISION = 'V5'
+REVISION = 'V6'
 
 
 def _once(text, pattern, replacement, name):
@@ -148,7 +148,7 @@ def _full(text):
         text = 'import QtQml 2.15\n' + text
     return _once(text, r'^([ \t]*)id:\s*fullRep[ \t]*$', lambda m: m[0] + '''
 
-    // PARS_MOTION_CONTROL_GLASS_V5: reveal the native compositor-blurred backdrop.
+    // PARS_MOTION_CONTROL_GLASS_V6: reveal the native compositor-blurred backdrop.
     // Only the matched popup background responds to transparency; content is opaque at rest.
 ''' + FRAME_SELECTOR + '''
     readonly property var parsGlassPopup: fullRep.Window.window
@@ -189,12 +189,12 @@ def _full(text):
         parsGlassProbeRevision += 1;
         var probe = parsGlassProbe;
         if (probe.frame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V5", "mode", probe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V6", "mode", probe.mode,
                          "opacity", probe.frame.opacity, "target", parsGlassLayerOpacity,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency,
                          "backgroundHints", parsGlassPopup.backgroundHints);
         else
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V5", "reason", probe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V6", "reason", probe.reason,
                          "window", probe.windowType, "children", probe.children);
     }
     // Native popup owns its close, focus, placement and blur mask. Animate only
@@ -226,26 +226,15 @@ def _full(text):
             Qt.callLater(parsGlassRetry);
         }
     }
-    // Passive rounded contour only at high transparency, where the original
-    // theme frame is nearly invisible. This does not change the KWin mask.
-    Rectangle {
-        id: parsGlassRim
-        anchors.fill: parent
-        anchors.margins: 1
-        z: -1
-        color: "transparent"
-        radius: Math.max(0, Math.min(28 * root.scale, width / 2, height / 2))
-        visible: root.enableTransparency && root.showBorders && fullRep.parsGlassNativeFrame !== null && fullRep.parsGlassOpacity < 0.40
-        border.width: 1
-        border.color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.18 * Math.max(0, 1 - fullRep.parsGlassOpacity / 0.40)) : Qt.rgba(0, 0, 0, 0.14 * Math.max(0, 1 - fullRep.parsGlassOpacity / 0.40))
-    }
+    // One native outer frame only: no second visible rim. The native blur
+    // region and physical popup silhouette remain the Plasma theme's responsibility.
     readonly property string parsGlassFrameState: parsGlassProbe ? parsGlassProbe.reason + ":" + parsGlassProbe.mode : "initial"
     onParsGlassFrameStateChanged: {
         if (parsGlassNativeFrame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V5", "mode", parsGlassProbe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V6", "mode", parsGlassProbe.mode,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency)
         else if (parsGlassOpen && parsGlassProbe)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V5", "reason", parsGlassProbe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V6", "reason", parsGlassProbe.reason,
                          "window", parsGlassProbe.windowType, "children", parsGlassProbe.children);
     }
     // Native frame geometry and blur mask remain untouched.
@@ -259,26 +248,32 @@ def _card(text):
         raise PatchError('Control Station glass: incompatible source filled property.')
     # Keep the original public color alias. A command's success/error color
     # remains readable at 100% transparency; its reset restores the live binding.
-    text = _once(text, r'^([ \t]*)property alias customBgColor:\s*cardBg\.color[ \t]*$', lambda m: m[0] + '\n' + m[1] + 'readonly property real parsGlassBaseAlpha: root.enableTransparency ? 1 - Math.sqrt(1 - Math.max(0, Math.min(1, root.transparencyLevel / 100))) : 1\n' + m[1] + 'readonly property real parsGlassAlpha: parsGlassBaseAlpha + 0.60 * parsGlassBaseAlpha * (1 - parsGlassBaseAlpha)\n' + m[1] + 'readonly property color parsGlassNormalColor: !filled ? "transparent" : Qt.rgba(root.themeBgColor.r, root.themeBgColor.g, root.themeBgColor.b, parsGlassAlpha)', 'card transparency API')
+    text = _once(text, r'^([ \t]*)property alias customBgColor:\s*cardBg\.color[ \t]*$', lambda m: m[0] + '\n' + m[1] + 'readonly property real parsGlassBaseAlpha: root.enableTransparency ? 1 - Math.sqrt(1 - Math.max(0, Math.min(1, root.transparencyLevel / 100))) : 1\n' + m[1] + 'readonly property real parsGlassAlpha: parsGlassBaseAlpha + 1.65 * parsGlassBaseAlpha * (1 - parsGlassBaseAlpha) * (1 - parsGlassBaseAlpha)\n' + m[1] + 'readonly property color parsGlassNormalColor: !filled ? "transparent" : Qt.rgba(root.themeBgColor.r, root.themeBgColor.g, root.themeBgColor.b, parsGlassAlpha)', 'card transparency API')
     def bg(block):
         block = _binding(block, 'color', 'border.color',
             'rectangle.parsGlassNormalColor', 'card fill')
         block = _line(block, 'border.color',
-            'root.isDarkTheme ? Qt.rgba(1, 1, 1, rectangle.hovered ? 0.22 : 0.14) : Qt.rgba(0, 0, 0, rectangle.hovered ? 0.17 : 0.10)', 'card rim')
+            'root.isDarkTheme ? Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.29 : 0.19) + 0.26 * Math.sqrt(rectangle.parsGlassAlpha)) : Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.36 : 0.23) + 0.24 * Math.sqrt(rectangle.parsGlassAlpha))', 'card rim')
         block = _line(block, 'radius',
             'Math.max(0, Math.min(width, height) * 0.50)', 'card radius')
         # A single inexpensive rounded gradient: no layer, shader, capture or blur.
         end = block.rfind('\n') + 1
-        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V5: subtle glass reflection.
+        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V6: lit curved glass without extra blur.
+        // Leave the status-color override of CommandRun unobscured. The
+        // highlight fades to zero with the same transparency preference.
         Rectangle {
             anchors.fill: parent
-            radius: parent.radius
-            visible: rectangle.filled && rectangle.parsGlassAlpha > 0
-            opacity: rectangle.parsGlassAlpha
+            anchors.margins: parent.border.width
+            radius: Math.max(0, parent.radius - parent.border.width)
+            visible: rectangle.filled && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)
+            opacity: Math.sqrt(rectangle.parsGlassAlpha)
+            antialiasing: true
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.24 : 0.28) }
-                GradientStop { position: 0.32; color: Qt.rgba(1, 1, 1, 0.055) }
-                GradientStop { position: 1; color: root.isDarkTheme ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.0) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.43 : 0.50) }
+                GradientStop { position: 0.18; color: Qt.rgba(1, 1, 1, 0.21) }
+                GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.035) }
+                GradientStop { position: 0.85; color: Qt.rgba(1, 1, 1, 0.10) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.28) }
             }
         }
 ''' + block[end:]
@@ -287,7 +282,7 @@ def _card(text):
         # Keep the geometry reference; remove expensive per-card FBO and shadow
         # rendering. Plasma still draws the single native window shadow.
         block = _once(block, r'^([ \t]*)visible:\s*shadow\s*$',
-                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V5', 'shadow visibility')
+                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V6', 'shadow visibility')
         return _once(block, r'^([ \t]*)layer\.enabled:\s*true\s*$',
                      lambda m: m[1] + 'layer.enabled: false', 'shadow layer')
     text = _object(text, 'Item', 'shadowContainer', shadow)
@@ -298,21 +293,19 @@ def _card(text):
 
 
 def _contrast_label(block):
-    # PlasmaComponents.Label is a Text-based control. Preserve its theme color,
-    # metrics, title bindings and layout; apply a one-pixel contrasting edge
-    # only for highly transparent surfaces. No extra shadow texture.
+    # Keep the original theme text color and metrics. Remove V5's hard
+    # black outline; the stronger intermediate card tint supplies contrast.
     if re.search(r'^\s*(?:style|styleColor)\s*:', block, re.M):
         raise PatchError('Control Station glass: existing label style.')
     return _once(block, r'^([ \t]*)id:\s*\w+[ \t]*$', lambda m: m[0] + '\n' + m[1] +
-        'style: root.enableTransparency && root.transparencyLevel <= 25 ? Text.Outline : Text.Normal\n' + m[1] +
-        'styleColor: root.isDarkTheme ? Qt.rgba(0, 0, 0, 0.55) : Qt.rgba(1, 1, 1, 0.66)', 'label contrast')
+        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V6', 'label style')
 
 
 def _button(text):
     # Keep original sizing, wrapping, icon and click behavior.
     text = _object(text, 'PlasmaComponents.Label', 'heading', lambda b:
         _contrast_label(_once(b, r'^([ \t]*)font\.weight:\s*Font\.Bold\s*$',
-              lambda m: m[1] + 'font.weight: Font.DemiBold // PARS_MOTION_CONTROL_GLASS_V5', 'heading weight')))
+              lambda m: m[1] + 'font.weight: Font.DemiBold // PARS_MOTION_CONTROL_GLASS_V6', 'heading weight')))
     return _object(text, 'PlasmaComponents.Label', 'title', lambda b:
         _contrast_label(_once(b, r'^([ \t]*)font\.weight:\s*([^\n]*Font\.Bold[^\n]*)$',
               lambda m: m[1] + 'font.weight: ' + m[2].replace('Font.Bold','Font.DemiBold'), 'title weight')))
@@ -329,9 +322,22 @@ def _icon(text):
         if re.search(r'^'+re.escape(indent)+r'(?:border\.|Behavior on color)', block, re.M):
             raise PatchError('Control Station glass: unknown toggle surface styling.')
         return _once(block, r'^' + re.escape(indent) + r'anchors\.fill:\s*parent[ \t]*$', lambda m: m[0] + '''
-        // PARS_MOTION_CONTROL_GLASS_V5: preserve selected/custom color.
+        // PARS_MOTION_CONTROL_GLASS_V6: preserve selected/custom color.
         border.width: root.showBorders ? 1 : 0
-        border.color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.10)
+        border.color: Qt.rgba(1, 1, 1, (icon.selected ? 0.36 : 0.20) * rect.color.a)
+        // Do not recolor custom icons or change selected/inactive state.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: rect.border.width
+            radius: Math.max(0, rect.radius - rect.border.width)
+            visible: rect.color.a > 0
+            opacity: rect.color.a
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, icon.selected ? 0.25 : 0.16) }
+                GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.02) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+            }
+        }
         Behavior on color {
             enabled: root.animations && Kirigami.Units.veryShortDuration > 0
             ColorAnimation { duration: Math.min(160, Kirigami.Units.veryShortDuration); easing.type: Easing.InOutQuad }
@@ -342,24 +348,30 @@ def _icon(text):
 def _slider(text):
     # Modify only the custom slider visuals. If the user selected Plasma sliders,
     # their existing sourceComponent selection is untouched. No input changes.
-    size = 'thinSlider ? 4 : mediumSizeSlider ? 6 : 8' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 8'
+    size = 'thinSlider ? 4 : mediumSizeSlider ? 8 : 12' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 12'
     text = _once(text, r'(^[ \t]*)implicitHeight:[ \t]*[^\n]*thinSlider[^\n]*\n(?=\1width:\s*slider\.availableWidth)',
-                 lambda m: m[1] + 'implicitHeight: Math.max(16, Math.round(20 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V5\n', 'slider track implicit height')
+                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V6\n', 'slider track implicit height')
     # Match track width/height and border together so the handle or level cannot be accidentally changed.
     text = _once(text, r'(^[ \t]*)width:\s*slider\.availableWidth\s*\n\1height:\s*parent\.height\s*\n\1radius:\s*height\s*/\s*2\s*$',
                  lambda m: m[1] + 'width: slider.availableWidth\n' + m[1] + 'height: Math.max(1, Math.min(slider.availableHeight, Math.max(3, Math.round((' + size + ') * root.scale))))\n' + m[1] + 'radius: height / 2', 'slider track')
+    # Use a soft translucent neutral track, adapted to the theme's light/dark
+    # state. The fill still uses the user-selected highlight color.
+    text = _once(text, r'(^[ \t]*)radius:\s*height\s*/\s*2\s*\n\1color:\s*root\.disabledBgColor\s*\n\1border\.color:[^\n]*',
+                 lambda m: m[1] + 'radius: height / 2\n' + m[1] + 'color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.15)\n' + m[1] + 'border.color: Qt.rgba(1, 1, 1, 0.14)', 'slider track material')
     def fill(block):
         block = _line(block, 'width', 'Math.max(0, Math.min(parent.width, slider.position * Math.max(0, parent.width - handle.width) + handle.width / 2))', 'slider fill width')
         block = _line(block, 'height', 'parent.height', 'slider fill height')
+        block = _once(block, r'^([ \t]*)color:\s*highlightColor\s*$', lambda m: m[0] + '\n' + m[1] + 'gradient: Gradient {\n' + m[1] + '    GradientStop { position: 0; color: Qt.lighter(highlightColor, 1.25) }\n' + m[1] + '    GradientStop { position: 1; color: highlightColor }\n' + m[1] + '}', 'slider fill sheen')
         return _once(block, r'^([ \t]*)anchors\.verticalCenter:\s*parent\.verticalCenter\s*$', lambda m:m[0] + '\n' + m[1] + 'anchors.left: slider.mirrored ? undefined : parent.left\n' + m[1] + 'anchors.right: slider.mirrored ? parent.right : undefined', 'slider RTL')
     text = _object(text, 'Rectangle', 'levelIndicator', fill)
     # handle: Rectangle differs from standalone Rectangle, use a strict prefix.
     def handle(block):
-        block = _binding(block, 'implicitWidth', 'implicitHeight', 'Math.max(14, Math.round(17 * root.scale))', 'slider handle width')
+        block = _binding(block, 'implicitWidth', 'implicitHeight', 'Math.max(16, Math.round(19 * root.scale))', 'slider handle width')
         block = _binding(block, 'implicitHeight', 'radius', 'implicitWidth', 'slider handle height')
         block = _line(block, 'radius', 'height / 2', 'slider handle radius')
         block = _line(block, 'color', 'slider.pressed ? "#dfe8ef" : "#f8fafc"', 'slider handle color')
-        return _line(block, 'border.color', 'Qt.rgba(0, 0, 0, 0.18)', 'slider handle rim')
+        block = _line(block, 'border.color', 'Qt.rgba(0, 0, 0, 0.12)', 'slider handle rim')
+        return block
     text = _object(text, 'handle: Rectangle', 'handle', handle)
     # The title/percentage labels are present in the supported current widget.
     # Earlier source variants without either label keep their own typography.
@@ -374,7 +386,7 @@ def _command(text):
     # the live binding after a command ran. Keep its actual command, timer,
     # success/error feedback and model untouched; restore a binding instead.
     return _once(text, r'^([ \t]*)cmdRunButton\.customBgColor\s*=\s*normalBgColor\s*;?[ \t]*$',
-                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V5', 'command status reset')
+                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V6', 'command status reset')
 
 
 TRANSFORMS = dict(zip(FILES, (_full, _card, _button, _icon, _slider, _command)))
