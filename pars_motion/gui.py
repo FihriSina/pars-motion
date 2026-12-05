@@ -291,6 +291,9 @@ class Window(QMainWindow):
             self.controlColorBox.activated.connect(lambda index:self.colorPage.choose("control",index,self.controlColorBox)); c.addWidget(self.controlColorBox)
             color_actions=QHBoxLayout(); self.controlColorApply=self.button("control_color_apply",lambda:self.colorPage.apply_one("control")); color_actions.addWidget(self.controlColorApply)
             self.controlColorReset=self.button("colors_reset_one",lambda:self.colorPage.reset_one("control")); color_actions.addWidget(self.controlColorReset); color_actions.addStretch(1); c.addLayout(color_actions)
+            self.controlGlassButton=self.button("control_glass_on",self.change_control_glass)
+            self.controlGlassButton.setToolTip(self.t("control_glass_hint")); c.addWidget(self.controlGlassButton)
+
         if key=='terminal':
             c.addWidget(self.label(self.t('terminal_style'),small=True))
             self.terminalStyleBox=QComboBox(); self.terminalStyleBox.setAccessibleName(self.t('terminal_style')); self.terminalStyleBox.setToolTip(self.t('terminal_style_tip'))
@@ -834,6 +837,14 @@ class Window(QMainWindow):
         if changed and not self._refreshing and _:preview.play()
         self.selection_changed()
 
+    def change_control_glass(self):
+        state=self.info.get('control_glass',{})
+        update=bool(state.get('update_available'))
+        enable=state.get('state')!='on' or update
+        title='control_glass_update' if update else 'control_glass_on' if enable else 'control_glass_off'
+        if self.ask(self.t(title),self.t('control_glass_confirm')):
+            self.launch(['control-glass','on' if enable else 'off','--yes'],preserve_draft=True)
+
     def control_changed(self,*_):
         if 'control' not in self.rows or not hasattr(self,'controlStyleBox'):return
         key=self.controlStyleBox.currentData() or patches.CONTROL_DEFAULT
@@ -917,7 +928,7 @@ class Window(QMainWindow):
         self.pin.setEnabled(not busy and 'settings' in chosen); self.arrangeTray.setEnabled(not busy)
         self.google.setEnabled(not busy and 'clock' in chosen and bool(info.get('google_available'))); self.fontStatus.setText(self.t('font_present' if info.get('google_available') else 'font_missing'))
         self.migrate.setEnabled(not busy and bool(info.get('legacy'))); self.normalSize.setEnabled(safe); self.paletteBox.setEnabled(not busy)
-        self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features'))) and not any(info.get(k) for k in ('drift','pending','error')))
+        self.restoreButton.setEnabled(not busy and bool(info.get('prepared',info.get('features')) or info.get('control_glass',{}).get('managed')) and not any(info.get(k) for k in ('drift','pending','error')))
         self.undoButton.setEnabled(not busy and bool(info.get('undo_available')) and not any(info.get(k) for k in ('drift','pending','error'))); self.recoverButton.setEnabled(not busy and bool(info.get('pending')))
         self.openBackup.setEnabled(self.engine.state.is_dir()); self.backupPath.setText(str(self.engine.state)); self.refreshButton.setEnabled(not busy); self.languageBox.setEnabled(not busy); self.selectAll.setEnabled(safe and info.get('session')=='wayland'); self.clearAll.setEnabled(safe and info.get('session')=='wayland'); self.quickMenu.setEnabled(safe and info.get('session')=='wayland'); self.quickRefresh.setEnabled(not busy); self.progress.setVisible(busy)
         for attr in ('themeInstallButton','themeRefreshButton','themeRestoreButton','themeRecommended'):
@@ -929,6 +940,10 @@ class Window(QMainWindow):
         self.waveStyleBox.setEnabled(not busy)
         self.launcherStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('launcher')))
         self.controlStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('control')))
+        glass=info.get('control_glass',{})
+        self.controlGlassButton.setText(self.t('control_glass_update' if glass.get('update_available') else 'control_glass_off' if glass.get('state')=='on' else 'control_glass_on'))
+        self.controlGlassButton.setEnabled(safe and bool(glass.get('available')) and glass.get('state') not in ('drift','partial'))
+
         self.terminalStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('terminal')))
         self.controlColorBox.setEnabled(not busy and self.colorPage.read_ok)
         self.terminalColorBox.setEnabled(not busy and self.colorPage.read_ok)

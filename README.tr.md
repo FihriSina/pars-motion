@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.62 — Buzlu cam kontrol merkezi (doğrulama adayı)
+
+Cam V2 yalnızca tanınan Plasma 6.3.6 açılır pencere zeminini varsayılan %42 opaklığa indirir; metin ve simgelerin opaklığına dokunmaz. Native bulanıklık maskesi ve gölge korunur, içteki ikinci kenarlık kaldırılır ve kartlar daha saydam olur. Mevcut widget saydamlık ayarı korunur. Farklı pencere veya çerçeve sınıflarında yerel zemin değiştirilmez. Gerçek bulanıklık için KWin Bulanıklaştırma açık olmalı ve seçili Plasma teması bulanıklık istemelidir. Genel KDE ayarları değiştirilmez. 0.1.61 üzerinde `pars-motion control-glass on --yes` veya **Cam görünümünü güncelle** düğmesi kullanılır. `pars-motion control-glass status` başarılı disk güncellemesinden sonra `revision: V2` göstermelidir. Açılır pencereyi açtıktan sonra `journalctl --user -b -u plasma-plasmashell.service | grep PARS_MOTION_CONTROL_GLASS_FRAME_MATCH` komutu ile native çerçevenin tanınıp tanınmadığını kontrol edebilirsin; eşleşme, gerçek bulanıklığın kanıtı değildir. `pars-motion control-glass off --yes` orijinal dosyalara döndürür.
+
+## v0.1.61 — Cam kontrol merkezi (doğrulama adayı)
+
+Control Station kartındaki **Cam kontrol merkezini etkinleştir** düğmesini veya `pars-motion control-glass on --yes` komutunu kullan. `pars-motion control-glass off --yes` yalnızca beş özgün açılır pencere dosyasını geri yükler. Mevcut widget kurulu olmalı ve yerel QML yapısı uyumlu olmalıdır. Kapsül biçimli saydam kartlar, yumuşak yansıma, yuvarlak simgeler ve ince özel sürgüler eklenir; özgün yerleşim, Wi-Fi/Bluetooth, pil, ses, parlaklık, medya, KDE Connect, kullanıcı profili ve diğer mevcut işlevler korunur. AirDrop veya yeni servis eklenmez. Native Plasma popup penceresinin gerçek arka plan bulanıklığı seçili Plasma temasına ve KWin Bulanıklaştırma efektine bağlıdır; genel tema ve KWin ayarları değiştirilmez. Onay sonrası Plasma paneli kısa süre yeniden yüklenir. `pars-motion control-glass status` disk durumunu gösterir, canlı görünümü değil. Uyumsuz kaynaklarda işlem yazmadan durur. 0.1.61 öncesine uygulama geri alması yapmadan önce cam görünümünü kapat.
+
 ## v0.1.60 — Özel simgeler (doğrulama adayı)
 
 Dokuz yönetilen simge alanının her birinde kendi görselini efekt kartından veya Simge Renkleri → Özel simgeler bölümünden seçebilirsin. Her alan ayrı kaydedilir ve sıfırlanır. Başlatıcı seçilen görsele dönüşür; görev ve tepsi simgelerinde özgün hareket/durum küçük bir rozet olarak kalır. Özel simge yoksa önceki tasarım aynen çalışır. PNG/JPEG/WebP/BMP/ICO/GIF/SVG dosyaları kurulu Qt çözücüleri desteklediğinde en fazla 512 px statik PNG olarak kopyalanır; SVG yalnız bağımsız, statik çizim olabilir. Aynı görsel tek kopya olarak `~/.config/pars-motion-artwork` (veya `XDG_CONFIG_HOME`) altında saklanır. Var olan renk okuması kullanılır; yeni polling yoktur. Saat, imleç, SDDM ve yönetilmeyen uygulama simgelerine müdahale edilmez. Güncellemede yönetilen panel kodlarını yenile; native kütüphaneler değişmedi. Gerçek Qt/KDE kabul testi gereklidir.
@@ -57,7 +65,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.60 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.62 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

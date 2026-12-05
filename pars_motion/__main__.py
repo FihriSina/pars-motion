@@ -49,6 +49,7 @@ def parser():
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
     refresh=sub.add_parser('refresh-icons',help='Update the managed icon artworks without changing preferences');refresh.add_argument('--yes',action='store_true')
+    glass=sub.add_parser('control-glass',help='Apply or restore the Control Station popup glass skin');glass.add_argument('action',choices=['on','off','status']);glass.add_argument('--yes',action='store_true')
     wave=sub.add_parser('dock-wave',help='Enable or disable persistent Dock Wave without changing other effects');wave.add_argument('action',choices=['on','off','status']);wave.add_argument('--yes',action='store_true')
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
     pal=sub.add_parser('palette',help='Read or change the folder palette');pal.add_argument('value',nargs='?',choices=list(patches.PALETTES));pal.add_argument('--transaction',action='store_true',help='Save as a reversible user-only transaction')
@@ -208,6 +209,10 @@ def main(argv=None):
         elif args.command=='refresh-icons':
             if not confirm(args,'Update installed Dolphin, Settings, Konsole, Dock Wave, Launcher Motion, Control Station and clipboard artwork and restart the Plasma panel?'):return 0
             print('Completed:',engine.refresh_icons())
+        elif args.command=='control-glass':
+            if args.action=='status':print(json.dumps(engine.control_glass_status(),indent=2))
+            elif confirm(args,'Change only the user-local Control Station popup skin? The Plasma panel briefly restarts; existing layout and settings are preserved.'):
+                print('Completed:',engine.set_control_glass(args.action=='on'))
         elif args.command=='dock-wave':
             if args.action=='status':
                 info=engine.status()

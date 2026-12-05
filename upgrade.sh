@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.60 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.62 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
@@ -43,6 +43,19 @@ if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.
     esac
 fi
 
+# The popup is an independent appearance choice, never an implicit animation toggle.
+if "$BIN" control-glass status | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("available") and (s.get("state")=="off" or s.get("update_available")) else 1)'; then
+    printf '\nKDE Control Station cam gorunumu uygulansin/guncellensin mi? Mevcut duzen korunur; Plasma kisa sure yeniden yuklenir. [e/H] '
+    read -r answer || answer=n
+    case "$answer" in y|Y|yes|YES|e|E|evet|EVET)
+        if ! "$BIN" control-glass on --yes; then
+            echo 'Control Station skin not applied. Original files retained or recovery required; inspect control-glass status. No further changes will be attempted.' >&2
+            exit 1
+        fi;;
+        *) echo 'Control Station appearance unchanged. Enable later from its Pars Motion card.';;
+    esac
+fi
+
 # One explicit consent, all existing native libraries, independent failures visible.
 printf '\nMevcut native imlec ve ruzgar eklentileri de guvenli guncellensin mi? [e/H] '
 read -r answer || answer=n
@@ -56,3 +69,4 @@ case "$answer" in y|Y|yes|YES|e|E|evet|EVET)
 esac
 "$BIN" native-report
 printf '\nClose and reopen Pars Motion from the verified wrapper. Log out and back in if native libraries changed.\n'
+

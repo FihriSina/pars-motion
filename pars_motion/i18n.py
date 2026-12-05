@@ -15,6 +15,11 @@ MODES = ('auto', *LANGUAGES)
 
 # English | Turkish | German | French | Spanish
 MESSAGES = {
+    'control_glass_on': ('Enable Glass popup', 'Cam kontrol merkezini etkinleştir', 'Glas-Kontrollzentrum aktivieren', 'Activer le centre en verre', 'Activar centro de cristal'),
+    'control_glass_update': ('Update Glass popup', 'Cam görünümünü güncelle', 'Glas-Ansicht aktualisieren', 'Mettre à jour le verre', 'Actualizar vista de cristal'),
+    'control_glass_off': ('Restore original popup', 'Özgün kontrol merkezine dön', 'Originalansicht wiederherstellen', 'Restaurer le centre original', 'Restaurar centro original'),
+    'control_glass_hint': ('Rounded translucent cards; native Plasma blur depends on your theme and KWin Blur setting.', 'Yuvarlak, saydam kartlar; gerçek bulanıklık Plasma temasına ve KWin Bulanıklaştırma ayarına bağlıdır.', 'Runde transparente Karten; Unschärfe hängt vom Plasma-Design und KWin ab.', 'Cartes arrondies translucides ; le flou dépend du thème Plasma et de KWin.', 'Tarjetas translúcidas redondeadas; el desenfoque depende del tema Plasma y KWin.'),
+    'control_glass_confirm': ('Change only the Control Station popup appearance? Your controls, layout and preferences remain intact. Plasma briefly restarts.', 'Yalnızca Control Station açılır penceresinin görünümü değişsin mi? Kontroller, yerleşim ve tercihler korunur. Plasma kısa süre yeniden yüklenir.', 'Nur die Ansicht ändern? Bedienelemente, Layout und Einstellungen bleiben erhalten. Plasma wird kurz neu gestartet.', 'Modifier uniquement l’apparence ? Les commandes, la disposition et les préférences sont conservées. Plasma redémarre brièvement.', '¿Cambiar solo la apariencia? Se conservan controles, diseño y preferencias. Plasma se reinicia brevemente.'),
     'theme_short_refresh': ('Refresh','Yenile','Aktualisieren','Actualiser','Actualizar'),
     'theme_short_restore': ('Restore appearance','Görünümü geri al','Design wiederherstellen','Restaurer l’apparence','Restaurar apariencia'),
     'theme_short_install': ('Install themes','Temaları kur','Designs installieren','Installer les thèmes','Instalar temas'),

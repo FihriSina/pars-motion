@@ -8,7 +8,7 @@ The patch anchors target the KDE Plasma 6.3.6 sources below. Generated adaptatio
 - [KDE plasma-workspace, v6.3.6](https://invent.kde.org/plasma/plasma-workspace/-/tree/v6.3.6): clipboard and clock (GPL-2.0-or-later).
 - [KDE plasma-pa, v6.3.6](https://invent.kde.org/plasma/plasma-pa/-/tree/v6.3.6): volume (GPL-2.0-only OR GPL-3.0-only OR KDE-accepted GPL).
 - [KDE plasma-nm, v6.3.6](https://invent.kde.org/plasma/plasma-nm/-/tree/v6.3.6) and [BlueDevil, v6.3.6](https://invent.kde.org/plasma/bluedevil/-/tree/v6.3.6): network and Bluetooth (LGPL-2.1-only OR LGPL-3.0-only OR KDE-accepted LGPL).
-- [KDE Control Station](https://github.com/EliverLara/kde-control-station/tree/plasma6), by EliverLara and contributors: optional integration with an already-installed package; not bundled or required.
+- [KDE Control Station](https://github.com/EliverLara/kde-control-station/tree/plasma6), by EliverLara and contributors: optional integration with an already-installed package; not bundled or required. Glass skin modifies only local, compatible visual QML anchors; original license and attribution remain in the installed widget.
 - [KDE Plasma widget documentation](https://develop.kde.org/docs/plasma/widget/) and [Plasma scripting documentation](https://develop.kde.org/docs/plasma/scripting/).
 
 Google Sans is an optional user-installed font. Its availability is detected with Fontconfig; no font files are included. Pars Motion is an independent project, not an official KDE, Pardus, Google or Apple product. Names are used to identify compatibility and integrations.

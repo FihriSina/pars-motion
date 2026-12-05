@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.62 — Frosted Control Station backdrop (validation candidate)
+
+Glass V2 lowers only the identified native popup background opacity (42% by default), not the content opacity. It keeps the native Plasma blur mask and shadow, removes the extra inner rim and makes cards more translucent. Existing widget transparency settings remain available. The Plasma 6.3.6 internal popup/frame identification is conservative: other layouts/window classes retain their native background. Actual blur still requires the active theme to request blur and KWin Blur to be enabled. Global settings are not changed. From v0.1.61 run `pars-motion control-glass on --yes` (or the Update Glass popup action); `control-glass status` should report `revision: V2` after a successful disk update. Open the popup and check `journalctl --user -b -u plasma-plasmashell.service | grep PARS_MOTION_CONTROL_GLASS_FRAME_MATCH` for the runtime frame-match diagnostic. A match is not proof of visible compositor blur. `pars-motion control-glass off --yes` restores the original files.
+
+## v0.1.61 — Control Station Glass (validation candidate)
+
+Enable from the Control Station card, or run `pars-motion control-glass on --yes`. Restore exactly the original five popup files with `pars-motion control-glass off --yes`. The original widget must be installed; only compatible local QML anchors are accepted. The native popup frame supplies blur if the current Plasma theme and KWin Blur effect allow it. No global theme or blur settings are changed, no AirDrop or invented services are added. Existing layout, controls, media and custom icons are unchanged. The custom slider skin preserves native Plasma slider selection and thin-slider choices. The panel briefly reloads after explicit confirmation. Inspect `pars-motion control-glass status` (disk state, not live visual proof). If the widget structure differs, no patch is applied. Before downgrading the Pars Motion application below 0.1.61, restore the Glass popup first.
+
 ## v0.1.60 — Custom Icons (validation candidate)
 
 All nine managed icon effects support a user-local image from the effect card or Icon Colors → Custom icons. Save or reset one slot independently. The launcher morphs into the chosen image; task and tray artwork keeps the original animation/status as a corner badge. Original icons, colors, styles and input handlers remain unchanged when no custom image is selected. Imported PNG/JPEG/WebP/BMP/ICO/GIF/SVG artwork is normalized to static PNG up to 512 px (subject to the installed Qt image decoders). Self-contained static SVG only. Files are content-addressed in `~/.config/pars-motion-artwork` (or `XDG_CONFIG_HOME`), and the preference uses the existing Colors read; no additional polling. The clock, cursor, SDDM and generic unmanaged app icons are not changed. Refresh managed panel artwork once during upgrade; native libraries are unchanged. Qt/KDE acceptance still required.
@@ -54,7 +62,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.60 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.62 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

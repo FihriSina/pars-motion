@@ -105,6 +105,30 @@ class GuiTests(unittest.TestCase):
         self.w.navButtons[0].click();self.w.navButtons[4].click()
         self.assertIn('#2244AA',page.buttons['wifi'].currentText())
         self.assertFalse(page.dirty())
+    def test_control_glass_separate_toggle_and_pending_draft(self):
+        self.w.info['control_glass']={'state':'off','available':True,'managed':0}
+        self.w.update_controls()
+        self.assertTrue(self.w.controlGlassButton.isEnabled())
+        self.assertEqual(self.w.controlGlassButton.text(),self.w.t('control_glass_on'))
+        before=self.w.capture_draft()
+        with patch.object(self.w,'ask',return_value=False),patch.object(self.w,'launch') as launch:
+            self.w.controlGlassButton.click();launch.assert_not_called()
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--yes'],preserve_draft=True)
+        self.assertEqual(self.w.capture_draft(),before)
+        self.w.info['control_glass']={'state':'on','available':True,'managed':5}
+        self.w.update_controls()
+        self.assertEqual(self.w.controlGlassButton.text(),self.w.t('control_glass_off'))
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','off','--yes'],preserve_draft=True)
+        self.w.info['control_glass']={'state':'on','available':True,'managed':5,'update_available':True}
+        self.w.update_controls()
+        self.assertEqual(self.w.controlGlassButton.text(),self.w.t('control_glass_update'))
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--yes'],preserve_draft=True)
+        self.w.info['control_glass']={'state':'drift','available':True,'managed':5}
+        self.w.update_controls();self.assertFalse(self.w.controlGlassButton.isEnabled())
+
     def test_independent_color_page_apply_and_reset(self):
         self.w.navButtons[4].click();page=self.w.colorPage
         self.assertEqual(self.w.tabs.tabText(4),'Simge Renkleri')

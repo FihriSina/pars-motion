@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.62 — Control Station Frosted Backdrop (validation candidate)
+
+- Glass V2: reveal the compositor backdrop by binding only the recognized Plasma 6.3.6 AppletPopup DialogBackground item opacity, preserving its native blur mask, margins, focus and shadow. The private class is matched conservatively; unfamiliar window/frame types fall back to card-only glass. No whole-window opacity, capture, global theme or KWin settings change.
+- Reduce card tint and rim opacity, use pill radii, remove redundant inner frame. Existing widget layout, controls, compact icon, custom colors and unrelated animation sources remain intact.
+- Detect managed Glass V1 and offer an explicit update in upgrade.sh and the Control Station card. Original five files remain the rollback baseline. Real target Qt/KWin appearance verification is still required.
+
+## 0.1.61 — Control Station Glass (validation candidate)
+
+- Separate, reversible user-local popup skin for compatible KDE Control Station packages: nearly pill-shaped translucent cards, a subtle gradient rim, rounded icon surfaces, gentle state transitions and thinner custom sliders. Native layout, controls, models, settings and compact icon are preserved.
+- Retain the standard Plasma popup and its compositor-provided blur/shadow; no per-tile blur, screen capture, new service or polling. Disable the original per-card shadow render layer in Glass mode. Outer popup radius, transparency and actual blur remain theme/KWin-dependent.
+- `control-glass on/off/status`, independent Control Station card action and optional consent during upgrade. Five allowlisted source files; exact original backups, drift checks, real target Qt/QML staging, existing transaction/rollback; unknown widget structures are rejected before writes.
+- Existing 0.1.60 native and panel animation sources and bundled assets unchanged.
+
 ## 0.1.60 — Custom Icons
 
 - Per-effect custom artwork picker and central management for all nine managed panel icon slots, with save/cancel/reset and independent persistent preferences.

@@ -14,7 +14,7 @@ import tempfile
 import time
 import uuid
 from . import __version__
-from . import patches
+from . import patches, control_glass
 from .panel import pin_settings, arrange_system_tray, normal_tray_size
 
 SERVICE='plasma-plasmashell.service'
@@ -161,7 +161,7 @@ class Engine:
         if selected & {'hover','launcher'} and (self.system/patches.PANEL/'main.qml').is_file():plugins.add('org.kde.panel')
         for plugin in sorted(plugins):
             if (self.local/plugin).exists():raise MotionError('A local override would shadow the system patch: '+plugin)
-    def plan(self,selected:set[str],*,google:bool=True,migrate:bool=False)->Plan:
+    def plan(self,selected:set[str],*,google:bool=True,migrate:bool=False,preserve_glass:bool=True)->Plan:
         if not selected <= set(patches.FEATURES):raise MotionError('Unknown animation selection.')
         if self.pending.exists():raise MotionError('An interrupted transaction exists. Run pars-motion recover first.')
         data=self.load();records=data['files'];notes=[];bases={};before={}
@@ -205,7 +205,9 @@ class Engine:
                     raise MotionError('New component filename already exists: '+key)
         # Restore disabled managed modules. Legacy modules not selected remain untouched.
         for key in records:
-            if key not in desired:desired[key]=bases[key]
+            if key not in desired:
+                # The popup skin is an independent appearance choice, not an icon animation.
+                desired[key]=before[key] if preserve_glass and key in control_glass.KEYS else bases[key]
         if migrate:
             unused=[k for k in self.legacy_sources() if k not in desired]
             if unused:notes.append('Unselected legacy components remain as before: '+', '.join(unused))
@@ -355,6 +357,73 @@ class Engine:
                       active=set(data['active']) if 'active' in data else None,
                       live_google=data.get('live_google',False),preserve_runtime=True)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
+    def control_glass_status(self, data=None):
+        """Disk/manifest state, not a claim that the popup has been rendered."""
+        data=self.load() if data is None else data
+        managed=set(data['files']) & set(control_glass.KEYS)
+        try:
+            available=all(self.target(key).is_file() for key in control_glass.KEYS)
+            package=self.target(control_glass.KEYS[0]).parent.parent.parent
+            metadata=package/'metadata.json'
+            widget_version=None
+            if not metadata.is_symlink() and metadata.is_file():
+                plugin=json.loads(metadata.read_text(encoding='utf-8')).get('KPlugin',{})
+                widget_version=plugin.get('Version')
+                available=available and plugin.get('Id')=='KdeControlStation'
+            else:available=False
+        except (MotionError,OSError,ValueError,AttributeError):
+            available=False;widget_version=None  # An optional unmanaged widget cannot block other effects.
+        current={key:self.read_target(key) for key in managed}
+        drift=[key for key in sorted(managed) if sha(current[key])!=data['files'][key]['installed_sha']]
+        state='drift' if drift else 'on' if len(managed)==len(control_glass.KEYS) else 'partial' if managed else 'off'
+        outdated=state=='on' and any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed)
+        return {'state':state,'available':available,'managed':len(managed),'drift':drift,'widget_version':widget_version,
+                'revision':('legacy' if outdated else 'V2') if state=='on' else None,
+                'update_available':outdated,
+                'blur':'native Plasma/KWin; V2 reveals the popup backdrop on a recognized Plasma 6.3.6 frame. Actual blur depends on theme and compositor. No global settings changed.'}
+
+
+    def set_control_glass(self, enabled):
+        """Install or restore just the Control Station popup, never its compact icon."""
+        self.check_session()
+        with self.lock():
+            if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')
+            data=self.load(); before={}; bases={}
+            for key,rec in data['files'].items():
+                current=self.read_target(key)
+                if sha(current)!=rec['installed_sha']:raise MotionError('A managed file changed outside Pars Motion: '+key)
+                before[key]=current; bases[key]=self.base_bytes(key,rec)
+            desired=before.copy()
+            if enabled:
+                ui=self.target(control_glass.KEYS[0]).parent
+                metadata=ui.parent.parent/'metadata.json'
+                if metadata.is_symlink() or not metadata.is_file():raise MotionError('Control Station metadata is missing or linked. Install the original widget first.')
+                try:
+                    if json.loads(metadata.read_text(encoding='utf-8')).get('KPlugin',{}).get('Id')!='KdeControlStation':
+                        raise MotionError('Unexpected Control Station package identity.')
+                    native_main=ui/'main.qml'
+                    if native_main.is_symlink() or not native_main.is_file():raise MotionError('Control Station main.qml is missing or linked.')
+                    root_source=native_main.read_text(encoding='utf-8')
+                    control_glass.check_root(root_source)
+                    for key,name in zip(control_glass.KEYS,control_glass.FILES):
+                        if key not in before:
+                            current=self.read_target(key)
+                            if current is None:raise MotionError('Missing Control Station source: '+name)
+                            before[key]=bases[key]=current
+                        if bases[key] is None:raise MotionError('Missing Control Station original: '+name)
+                        desired[key]=control_glass.transform(name,bases[key].decode('utf-8')).encode('utf-8')
+                    if any(desired[k]!=before[k] for k in control_glass.KEYS):
+                        control_glass.preflight(ui,{name:desired[key] for key,name in zip(control_glass.KEYS,control_glass.FILES)})
+                except (patches.PatchError,UnicodeError,ValueError,AttributeError) as e:raise MotionError(str(e)) from e
+            else:
+                for key in control_glass.KEYS:
+                    if key in before:desired[key]=bases[key]
+            plan=Plan(set(data['features']),desired,before,bases,data.get('google',False),
+                      active=set(data['active']) if 'active' in data else None,
+                      live_google=data.get('live_google',False),preserve_runtime=True)
+            plan.notes.append('Control Station glass skin '+('saved' if enabled else 'restored')+'. Existing layout, preferences and icon animations unchanged. Open the popup to verify the actual appearance.')
+            return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
+
     def status(self):
         try:
             data=self.load();drift=[]
@@ -367,7 +436,7 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(any(k.rsplit('/',1)[-1] in {'ParsMotionTask.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'} and k.rsplit('/',1)[0]+'/ParsMotionCustomIcon.qml' not in data['files'] for k in data['files']) or ('system/'+patches.TASK+'Task.qml' in data['files'] and 'system/'+patches.TASK+'ParsMotionTerminal.qml' not in data['files']) or any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or (bool(set(data['features']) & {'hover','launcher'}) and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'launcher_style':self.launcher_style(),'control_style':self.control_style(),'terminal_style':self.terminal_style()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(any(k.rsplit('/',1)[-1] in {'ParsMotionTask.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'} and k.rsplit('/',1)[0]+'/ParsMotionCustomIcon.qml' not in data['files'] for k in data['files']) or ('system/'+patches.TASK+'Task.qml' in data['files'] and 'system/'+patches.TASK+'ParsMotionTerminal.qml' not in data['files']) or any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or (bool(set(data['features']) & {'hover','launcher'}) and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'launcher_style':self.launcher_style(),'control_style':self.control_style(),'terminal_style':self.terminal_style(),'control_glass':self.control_glass_status(data)}
         except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'launcher_style':self.launcher_style(),'control_style':self.control_style(),'terminal_style':self.terminal_style(),'pending':self.pending.exists()}
     def gear_style(self):
         # This dedicated KConfig file contains just one user preference.
@@ -539,7 +608,7 @@ class Engine:
         # Restore on unsupported Plasma only if hashes still match; never overwrite upgraded files.
         if os.geteuid()==0:raise MotionError('Run as the desktop user.')
         with self.lock():
-            plan=self.plan(set(),google=False)
+            plan=self.plan(set(),google=False,preserve_glass=False)
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
     def commit(self,plan:Plan,*,pin:bool,arrange_tray:bool,migrate:bool,normal_size:bool=False,palette=None,gear_style=None,wave_style=None,launcher_style=None,control_style=None,terminal_style=None):
         if palette is not None and palette not in patches.PALETTES:raise MotionError('Unknown palette.')
@@ -675,6 +744,7 @@ class Engine:
                 log=run(['journalctl','--user','-u',SERVICE,'-b','_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
                 wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml','ParsMotionCustomIcon.qml'))]
+                wave_paths.extend(str(self.target(k)) for k in changes if k in control_glass.KEYS)
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))
