@@ -15,6 +15,12 @@
                     checkNative(!sessions.visible && !layouts.visible, "minimal controls hidden")
                     checkNative(cornerPower.visible && login.visible && password.visible, "minimal native controls")
                 }
+                if (root.themeTitle === "Pardus Flow Pure") {
+                    checkNative(avatar.width === 125 && password.width === 260 && password.height === 40 && login.width === 30 && login.height === 30, "compact Pure geometry")
+                    checkNative(Math.abs(password.x + password.width/2 - card.width/2) < 1, "password centered")
+                    checkNative(login.x >= password.x && login.x + login.width <= password.x + password.width && login.y >= password.y && login.y+login.height <= password.y+password.height, "login bounds")
+                    checkNative(switchUser.y >= statusLine.y + statusLine.height, "Pure control spacing")
+                }
                 if (root.themeTitle === "Pardus Flow Pure Slim") {
                     checkNative(avatar.width === 88 && password.height === 44 && login.width === 32, "slim geometry")
                     checkNative(switchUser.y >= statusLine.y + statusLine.height, "slim control spacing")

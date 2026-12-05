@@ -271,7 +271,7 @@ Rectangle {
             }
             C.Button {
                 id: switchUser
-                anchors.horizontalCenter: parent.horizontalCenter; y: password.y + 102
+                anchors.horizontalCenter: parent.horizontalCenter; y: password.y + password.height + 46
                 width: 190; height: 26; visible: userModel.count > 1 || (root.manualUser && userModel.count > 0); enabled: !root.busy
                 text: root.manualUser ? qsTr("Kullanıcı listesi") : qsTr("Diğer kullanıcı")
                 font.pixelSize: 14
@@ -285,20 +285,20 @@ Rectangle {
             }
             C.TextField {
                 id: password
-                x: 40; width: parent.width - 80; y: users.y + 60; height: 58
+                anchors.horizontalCenter: parent.horizontalCenter; width: 260; y: users.y + 60; height: 40
                 enabled: !root.busy
                 placeholderText: qsTr("Parola")
                 echoMode: root.revealed ? TextInput.Normal : TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                color: root.ink; placeholderTextColor: root.muted; font.pixelSize: 21
-                selectByMouse: true; leftPadding: 49; rightPadding: 53
+                color: root.ink; placeholderTextColor: root.muted; font.pixelSize: 16
+                selectByMouse: true; leftPadding: 34; rightPadding: 40
                 focus: true
                 Accessible.name: qsTr("Parola")
-                background: Rectangle { radius: 29; color: "#604e7798"; border.width: password.activeFocus ? 2 : 1; border.color: password.activeFocus ? root.accent : "#54757c" }
-                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 25; height: 25; source: "assets/lock.png" }
+                background: Rectangle { radius: 20; color: "#604e7798"; border.width: 1; border.color: password.activeFocus ? root.accent : "#54757c" }
+                Image { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; source: "assets/lock.png" }
                 C.Button {
                     id: reveal
-                    anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42
+                    anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30
                     visible: false; enabled: false; Accessible.name: root.revealed ? qsTr("Parolayı gizle") : qsTr("Parolayı göster")
                     background: Rectangle { radius: 9; color: reveal.hovered || reveal.activeFocus ? "#2e4950" : "transparent" }
                     contentItem: Image { source: root.revealed ? "assets/eye-off.png" : "assets/eye.png"; fillMode: Image.PreserveAspectFit }
@@ -310,7 +310,7 @@ Rectangle {
             }
             Text {
                 id: statusLine
-                x: 42; y: password.y + 60; width: card.width - 84; height: 40
+                x: 42; y: password.y + password.height + 4; width: card.width - 84; height: 40
                 text: root.statusMessage !== "" ? root.statusMessage : (keyboard.capsLock ? qsTr("Caps Lock açık") : "")
                 color: root.failure ? "#ffb4a7" : root.muted; font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
                 Accessible.name: text
@@ -318,11 +318,11 @@ Rectangle {
             // The minimalist and scenic designs put the primary action first.
             C.Button {
                 id: login
-                x: password.x + password.width - 51; y: password.y + 8; width: 42; height: 42
+                x: password.x + password.width - width - 5; y: password.y + (password.height - height)/2; width: 30; height: 30
                 enabled: !root.busy && sessions.count > 0
                 Accessible.name: qsTr("Oturum Aç")
-                background: Rectangle { radius: 21; color: login.hovered || login.activeFocus ? "#bdcfe1" : "#7fa3c5"; opacity: login.enabled ? 1 : .45 }
-                contentItem: Text { text: "→"; color: "white"; font.pixelSize: 30; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                background: Rectangle { radius: 15; color: login.hovered || login.activeFocus ? "#bdcfe1" : "#7fa3c5"; opacity: login.enabled ? 1 : .45 }
+                contentItem: Text { text: "→"; color: "white"; font.pixelSize: 21; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 C.ToolTip.visible: login.hovered
                 C.ToolTip.text: qsTr("Alt+S: Oturum / Alt+K: Klavye / Alt+U: Diğer kullanıcı")
                 onClicked: root.submitLogin()

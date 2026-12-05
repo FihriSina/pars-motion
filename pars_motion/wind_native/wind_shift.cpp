@@ -12,6 +12,7 @@
 #include "opengl/gltexture.h"
 #include "wind_geometry.h"
 #include "wind_organic.h"
+#include "wind_edges.h"
 #include <epoxy/gl.h>
 #include <QColor>
 #include <QDebug>
@@ -45,7 +46,7 @@ class WindShiftEffect final : public Effect {
 public:
     int positionGeometryRevision() const {return 1;}
     int windTimingRevision() const {return 1;}
-    int windArtworkRevision() const {return 3;}
+    int windArtworkRevision() const {return 4;}
     int windStyleCount() const {return ParsWind::StyleCount;}
     int activeWindStyle() const {return m_style;}
     int windOrganicRevision() const {return 1;}
@@ -64,7 +65,7 @@ public:
         return QStringLiteral("started");
     }
     WindShiftEffect() {
-        qInfo("PARS_WIND_ARTWORK_V1");qInfo("PARS_WIND_ARTWORK_V2");qInfo("PARS_WIND_ARTWORK_V3");qInfo("PARS_WIND_ORGANIC_V1");
+        qInfo("PARS_WIND_ARTWORK_V1");qInfo("PARS_WIND_ARTWORK_V2");qInfo("PARS_WIND_ARTWORK_V3");qInfo("PARS_WIND_ARTWORK_V4");qInfo("PARS_WIND_ORGANIC_V1");
         connect(effects,&EffectsHandler::desktopChanging,this,[this](VirtualDesktop *desktop,QPointF offset,EffectWindow *window){if(window){clear();return;}gesture(desktop,offset);});
         connect(effects,&EffectsHandler::desktopChanged,this,[this](VirtualDesktop*,VirtualDesktop*,EffectWindow *window){if(window)clear();else finish(false);});
         connect(effects,&EffectsHandler::desktopChangingCancelled,this,[this]{finish(true);});
@@ -195,6 +196,21 @@ private:
         else if(!m_timing.active){m_animation.stop();updateStrokes();}
         // A successful desktop change leaves the independently timed burst running.
     }
+    static const QImage &waveEdgeMask() {
+        // One CPU mask, no per-frame pixel loop and no extra GPU texture.
+        static const QImage mask=[] {
+            QImage result(384,128,QImage::Format_ARGB32_Premultiplied);
+            for(int y=0;y<result.height();++y){
+                auto *row=reinterpret_cast<QRgb *>(result.scanLine(y));
+                for(int x=0;x<result.width();++x){
+                    const int a=int(ParsWind::waveEdgeAlpha((x+.5)/2.,(y+.5)/2.)*255.+.5);
+                    row[x]=qRgba(a,a,a,a);
+                }
+            }
+            return result;
+        }();
+        return mask;
+    }
     QImage sprite(int frame) const {
         const int resolution=m_style>=ParsWind::WaveFirst?2:1;
         QImage image(192*resolution,64*resolution,QImage::Format_ARGB32_Premultiplied);image.fill(Qt::transparent);QPainter p(&image);p.setRenderHint(QPainter::Antialiasing);p.scale(resolution,resolution);
@@ -235,7 +251,11 @@ private:
         else if(m_style==1){QPen pen(QBrush(fade),13,Qt::SolidLine,Qt::RoundCap);p.setPen(pen);p.drawPath(deform(path));p.setPen(QPen(QBrush(fade),3,Qt::SolidLine,Qt::RoundCap));path.translate(0,13);p.drawPath(deform(path));}
         else if(m_style==2){QPainterPath veil=path;veil.cubicTo(135,54,65,50,5,38);QColor soft=m_color;soft.setAlpha(85);p.fillPath(deform(veil),soft);p.setPen(QPen(QBrush(fade),2.5,Qt::SolidLine,Qt::RoundCap));p.drawPath(deform(path));}
         else {p.setPen(QPen(QBrush(fade),3.8,Qt::SolidLine,Qt::RoundCap));p.drawPath(deform(path));QPainterPath shortLine;shortLine.moveTo(47,49);shortLine.cubicTo(72,40,93,50,120,44);p.setPen(QPen(QBrush(fade),2,Qt::SolidLine,Qt::RoundCap));p.drawPath(deform(shortLine));}
-        return image;
+        if(m_style>=ParsWind::WaveFirst){
+            p.resetTransform();p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            p.drawImage(0,0,waveEdgeMask());
+        }
+        p.end();return image;
     }
     std::unique_ptr<GLTexture> m_texture;std::array<std::unique_ptr<GLTexture>,ParsWind::OrganicSteps+1> m_organicTextures;QVariantAnimation m_animation;QTimer m_guard;QElapsedTimer m_clock;
     ParsWind::Timeline m_timing;std::array<ParsWind::Stroke,5> m_strokes{};

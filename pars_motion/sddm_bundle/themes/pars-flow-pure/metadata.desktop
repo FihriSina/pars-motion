@@ -2,7 +2,7 @@
 Name=Pardus Flow Pure
 Description=Pardus — Pardus Flow Pure
 Author=Pars Motion
-Version=1.0.5
+Version=1.0.7
 MainScript=Main.qml
 ConfigFile=theme.conf
 Screenshot=preview.jpg

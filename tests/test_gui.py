@@ -232,6 +232,12 @@ class GuiTests(unittest.TestCase):
                     self.assertEqual(preview.wind_settings['style'],key);self.assertFalse(preview.wind_sprite().isNull())
                     if key in ('blue-breaker','foam-twins','kanagawa-crest'):
                         sprite=preview.wind_sprite();self.assertEqual((sprite.width(),sprite.height()),(384,128));self.assertEqual(sprite.pixelColor(0,0).alpha(),0)
+                        for x in range(0,sprite.width(),8):
+                            self.assertEqual(sprite.pixelColor(x,0).alpha(),0)
+                            self.assertEqual(sprite.pixelColor(x,sprite.height()-1).alpha(),0)
+                        for y in range(0,sprite.height(),8):
+                            self.assertEqual(sprite.pixelColor(0,y).alpha(),0)
+                            self.assertEqual(sprite.pixelColor(sprite.width()-1,y).alpha(),0)
                         self.assertIs(sprite,preview.wind_sprite())
                 organic=dialog.findChild(QCheckBox,'windOrganic');self.assertFalse(organic.isChecked())
                 organic.setChecked(True);self.assertTrue(preview.wind_settings['organic'])

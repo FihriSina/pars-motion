@@ -1,5 +1,5 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "themes": {
     "pars-glass": {
       "accepted_sha256": [
@@ -91,9 +91,15 @@
       }
     },
     "pars-flow-pure": {
-      "accepted_sha256": [],
-      "new_sha256": "a2dd3a529277a462c0579e55e5fde280e57f96fd46ee08ffe98b4b3343aeccf6",
-      "previous_files": {}
+      "accepted_sha256": [
+        "a2dd3a529277a462c0579e55e5fde280e57f96fd46ee08ffe98b4b3343aeccf6"
+      ],
+      "new_sha256": "dc913a574f98922864c10135ccb9c45eda2376854e57b31c439e7060ec11123e",
+      "previous_files": {
+        "Main.qml": "a2dd3a529277a462c0579e55e5fde280e57f96fd46ee08ffe98b4b3343aeccf6",
+        "metadata.desktop": "c463406b6d9459089c42fff9edeb111671bb2e93ef1592bf19eac784aedce27c",
+        "preview.jpg": "f10cf2ac3ea2c1d5ca1a1d8875cda70533482b74e83e7188796ceeab9b2a24d2"
+      }
     },
     "pars-flow-pure-slim": {
       "accepted_sha256": [],

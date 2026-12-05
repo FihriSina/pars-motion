@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from pars_motion.scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
-from pars_motion.wind_shift import WindController, MARKER, POSITION_MARKER, ARTWORK_MARKER, SHOWCASE_MARKER, WAVE_MARKER, ORGANIC_MARKER, STYLES, DEFAULTS, digest, binary_current
+from pars_motion.wind_shift import WindController, MARKER, POSITION_MARKER, ARTWORK_MARKER, SHOWCASE_MARKER, WAVE_MARKER, ORGANIC_MARKER, EDGE_MARKER, STYLES, DEFAULTS, digest, binary_current
 
-OLD=b'\x7fELF-old-center-only';POSITION_ONLY=b'\x7fELF-old-'+POSITION_MARKER;TIMING_ONLY=b'\x7fELF-old-'+POSITION_MARKER+b'-'+MARKER;OLD_ART=TIMING_ONLY+b'-'+ARTWORK_MARKER;OLD_SHOWCASE=OLD_ART+b'-'+SHOWCASE_MARKER;OLD_WAVE=OLD_SHOWCASE+b'-'+WAVE_MARKER;NEW=OLD_WAVE+b'-'+ORGANIC_MARKER
+OLD=b'\x7fELF-old-center-only';POSITION_ONLY=b'\x7fELF-old-'+POSITION_MARKER;TIMING_ONLY=b'\x7fELF-old-'+POSITION_MARKER+b'-'+MARKER;OLD_ART=TIMING_ONLY+b'-'+ARTWORK_MARKER;OLD_SHOWCASE=OLD_ART+b'-'+SHOWCASE_MARKER;OLD_WAVE=OLD_SHOWCASE+b'-'+WAVE_MARKER;OLD_ORGANIC=OLD_WAVE+b'-'+ORGANIC_MARKER;NEW=OLD_ORGANIC+b'-'+EDGE_MARKER
 
 class FakeWind(WindController):
     def __init__(self,root):
-        super().__init__(home=root,config_dir=root/'config');self.root=root;self.session='session-A';self.live=False;self.start=False;self.available=True;self.revision=0;self.timing_revision=0;self.art_revision=3;self.organic_revision=1;self.style_count=len(STYLES);self.built=0
+        super().__init__(home=root,config_dir=root/'config');self.root=root;self.session='session-A';self.live=False;self.start=False;self.available=True;self.revision=0;self.timing_revision=0;self.art_revision=4;self.organic_revision=1;self.style_count=len(STYLES);self.built=0
     def plugin_root(self):return self.root/'plugins'
     def session_identity(self):return self.session
     def compatible(self):return True
@@ -113,7 +113,7 @@ class WindNativeTests(unittest.TestCase):
         self.c.install();self.assertEqual(self.c.settings_path.read_bytes(),before)
         self.c.session='session-B';self.c.art_revision=0
         with self.assertRaisesRegex(ScrollCursorError,'revision'):self.c.set_loaded(True)
-        self.c.art_revision=3;self.assertTrue(self.c.set_loaded(True).runtime_current)
+        self.c.art_revision=4;self.assertTrue(self.c.set_loaded(True).runtime_current)
         self.c.rollback_native();self.assertEqual(self.path.read_bytes(),OLD_ART)
 
     def test_showcase_library_migrates_and_checks_live_style_count(self):
@@ -121,7 +121,7 @@ class WindNativeTests(unittest.TestCase):
         self.assertFalse(binary_current(OLD_SHOWCASE));self.assertTrue(self.c.status().update_required)
         self.c.save_settings({'style':'silk-current','position':2,'size':'small','intensity':55,'color':'#A3BE8C'});before=self.c.settings_path.read_bytes()
         self.c.install();self.assertTrue(self.c.start);self.assertEqual(self.c.settings_path.read_bytes(),before)
-        self.c.session='session-B';self.c.art_revision=3
+        self.c.session='session-B';self.c.art_revision=4
         with self.assertRaisesRegex(ScrollCursorError,'revision'):self.c.set_loaded(True)
         self.c.style_count=12;self.assertTrue(self.c.set_loaded(True).runtime_current)
         self.c.rollback_native();self.assertEqual(self.path.read_bytes(),OLD_SHOWCASE);self.assertEqual(self.c.settings_path.read_bytes(),before)
@@ -135,3 +135,14 @@ class WindNativeTests(unittest.TestCase):
         with self.assertRaisesRegex(ScrollCursorError,'revision'):self.c.set_loaded(True)
         self.c.organic_revision=1;self.assertTrue(self.c.set_loaded(True).runtime_current)
         self.c.rollback_native();self.assertEqual(self.path.read_bytes(),OLD_WAVE);self.assertEqual(self.c.settings_path.read_bytes(),before)
+
+    def test_soft_edge_revision_rejects_old_organic_library_and_live_revision(self):
+        self.path.write_bytes(OLD_ORGANIC)
+        self.assertFalse(binary_current(OLD_ORGANIC))
+        self.assertTrue(self.c.status().update_required)
+        self.c.install();self.assertEqual(self.path.read_bytes(),NEW)
+        self.c.session='session-B';self.c.revision=1;self.c.timing_revision=1;self.c.art_revision=3;self.c.live=True
+        self.assertFalse(self.c.status().runtime_current)
+        self.assertTrue(self.c.status().pending_login)
+        self.c.art_revision=4
+        self.assertTrue(self.c.status().runtime_current)

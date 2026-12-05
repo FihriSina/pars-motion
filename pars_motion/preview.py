@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap, QImage
 from PyQt6.QtWidgets import QWidget
 from . import patches, wave_math, control_math
-from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes, wind_art, wave_palette, WAVE_STYLES, organic_frame, organic_point
+from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes, wind_art, wave_palette, WAVE_STYLES, organic_frame, organic_point, wave_edge_rgba
 
 
 class MotionPreview(QWidget):
@@ -306,7 +306,8 @@ class MotionPreview(QWidget):
             ratio=300/145 if self.wind_settings['size']=='medium' else 210/100
             dw=min(self.width()-16,(self.height()-16)*ratio);dh=dw/ratio
             area=QRectF((self.width()-dw)/2,(self.height()-dh)/2,dw,dh)
-            p.setPen(QPen(QColor('#52626e'),1));p.setBrush(QColor('#17232d'));p.drawRoundedRect(area,4,4)
+            # No visible artwork rectangle in the detail preview.
+            p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#17232d'));p.drawRoundedRect(QRectF(0,0,self.width(),self.height()),4,4)
         else:
             p.setPen(QPen(QColor('#52626e'),1));p.setBrush(QColor('#17232d'));p.drawRoundedRect(monitor,3,3)
             cell=QRectF(x+(pos%3)*w/3,y+(pos//3)*h/3,w/3,h/3).adjusted(1,1,-1,-1)
@@ -317,11 +318,13 @@ class MotionPreview(QWidget):
         p.save();p.setClipRect(area);p.translate(area.x(),area.y());p.scale(area.width(),area.height())
         style=self.wind_settings['style'];strength=self.wind_settings['intensity']/100
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        sprite=None
         for xx,yy,ww,hh,alpha in wind_strokes(self.phase,strength,self.wind_direction,style):
             if alpha<.004:continue
             p.save();p.translate(xx,yy);p.scale(ww/192,hh/64)
             if self.wind_direction<0:p.translate(192,0);p.scale(-1,1)
-            p.setOpacity(alpha);p.drawImage(QRectF(0,0,192,64),self.wind_sprite());p.restore()
+            if sprite is None:sprite=self.wind_sprite()
+            p.setOpacity(alpha);p.drawImage(QRectF(0,0,192,64),sprite);p.restore()
         p.restore()
 
     def wind_sprite(self):
@@ -365,6 +368,11 @@ class MotionPreview(QWidget):
             veil=QPainterPath(path);veil.cubicTo(135,54,65,50,5,38);soft=QColor(base);soft.setAlpha(85);p.fillPath(deform(veil),soft);stroke(path,2.5)
         else:
             stroke(path,3.8);short=QPainterPath(QPointF(47,49));short.cubicTo(72,40,93,50,120,44);stroke(short,2)
+        if style in WAVE_STYLES:
+            # The cached bytes outlive this QImage view. Apply once per cached sprite.
+            mask=QImage(wave_edge_rgba(),384,128,384*4,QImage.Format.Format_RGBA8888_Premultiplied)
+            p.resetTransform();p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+            p.drawImage(0,0,mask)
         p.end();self._wind_sprites[frame]=image
         return image
 

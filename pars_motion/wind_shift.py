@@ -25,6 +25,7 @@ ARTWORK_MARKER=b'PARS_WIND_ARTWORK_V1'
 SHOWCASE_MARKER=b'PARS_WIND_ARTWORK_V2'
 WAVE_MARKER=b'PARS_WIND_ARTWORK_V3'
 ORGANIC_MARKER=b'PARS_WIND_ORGANIC_V1'
+EDGE_MARKER=b'PARS_WIND_ARTWORK_V4'
 ORGANIC_STEPS=80
 ORGANIC_PROFILES=((10,10,1.65,1.30,.22),(15,12,1.30,.95,.28),(9,10,1.,.75,.20),
                   (18,11,1.85,1.50,.35),(19,12,1.35,1.05,.40),(12,13,1.55,1.25,.18),
@@ -49,6 +50,23 @@ def organic_point(style,frame,x,y):
 
 WAVE_STYLES=('blue-breaker','foam-twins','kanagawa-crest')
 WIND_DURATION_MS=1350
+
+
+def wave_edge_alpha(x,y):
+    """Match wind_edges.h: a feathered shoreline, never a hard rectangle."""
+    def smooth(t):
+        t=max(0.,min(1.,t));return t*t*(3.-2.*t)
+    u=max(0.,min(1.,x/192.))
+    shore=51.+10.*math.sin(math.pi*u)+2.*math.sin(4.*math.pi*u+.45)
+    return smooth((x-2.)/22.)*smooth((190.-x)/24.)*smooth((y-1.)/4.)*smooth((shore-y)/12.)
+
+
+@lru_cache(maxsize=1)
+def wave_edge_rgba():
+    """Static premultiplied RGBA mask, reused across all 81 organic phases."""
+    w,h=384,128
+    return bytes(v for y in range(h) for x in range(w)
+                 for v in (int(wave_edge_alpha((x+.5)/2,(y+.5)/2)*255+.5),)*4)
 
 
 def wind_area(x,y,w,h,position=8,size='medium'):
@@ -150,7 +168,7 @@ def wind_art(style):
     return tuple(result)
 
 
-def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data and ARTWORK_MARKER in data and SHOWCASE_MARKER in data and WAVE_MARKER in data and ORGANIC_MARKER in data
+def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data and ARTWORK_MARKER in data and SHOWCASE_MARKER in data and WAVE_MARKER in data and ORGANIC_MARKER in data and EDGE_MARKER in data
 
 def digest(data):return hashlib.sha256(data).hexdigest()
 
@@ -232,7 +250,7 @@ class WindController(CapsuleController):
             if r and digest(raw)!=r['new_sha']:raise ScrollCursorError('Wind Shift library differs from the recorded update; inspect or roll back before proceeding.')
             pending=bool(current and r and self.session_identity()==r['session'])
             support=self.dbus('supportInformation',self.effect) if st.loaded and current else ''
-            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windArtworkRevision:[ \t]*3[ \t]*$',support,re.M) and re.search(r'^windOrganicRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windStyleCount:[ \t]*'+str(len(STYLES))+r'[ \t]*$',support,re.M))
+            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windArtworkRevision:[ \t]*4[ \t]*$',support,re.M) and re.search(r'^windOrganicRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windStyleCount:[ \t]*'+str(len(STYLES))+r'[ \t]*$',support,re.M))
             if current and st.loaded and not runtime:pending=True
             return WindState(**data,update_required=not current,pending_login=pending,disk_current=current,runtime_current=runtime)
         except (OSError,ValueError,ScrollCursorError,IndexError) as e:

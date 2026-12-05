@@ -7,10 +7,13 @@ THEME_ROOT=Path('usr/share/sddm/themes')
 SLUGS=('pars-glass', 'pars-neon', 'pars-anadolu', 'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure', 'pars-flow-pure-slim')
 SUFFIX='.pars-sddm-1.0.6.bak'
 
+def backup_suffix(slug):
+    return '.pars-sddm-1.0.7.bak' if slug=='pars-flow-pure' else SUFFIX
+
 def sha(data): return hashlib.sha256(data).hexdigest()
 def manifest():
     m=json.loads((HERE/'manifest.json').read_text())
-    if m.get('version')!='1.0.6' or set(m['themes'])!=set(SLUGS): raise RuntimeError('Manifest gecersiz.')
+    if m.get('version')!='1.0.7' or set(m['themes'])!=set(SLUGS): raise RuntimeError('Manifest gecersiz.')
     return m['themes']
 def check_path(p,kind):
     if p.is_symlink() or (kind=='dir' and not p.is_dir()) or (kind=='file' and not p.is_file()):
@@ -39,7 +42,7 @@ def plan(root,restore=False):
         check_path(directory,'dir')
         for rel,prior in meta.get('previous_files',{}).items():
             dest=directory/rel; check_path(dest,'file')
-            backup=dest.with_name(dest.name+SUFFIX)
+            backup=dest.with_name(dest.name+backup_suffix(slug))
             if backup.is_symlink():raise RuntimeError('Unsafe backup: '+str(backup))
             if not backup.exists():continue  # Fresh install; leave it in place.
             check_path(backup,'file')

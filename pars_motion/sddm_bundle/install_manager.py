@@ -6,7 +6,7 @@ from pathlib import Path
 import argparse, hashlib, json, os, shutil, stat, tempfile, fcntl
 from manage import (SLUGS, HERE, effective_theme, verify_payload, safe_directory,
                     atomic_write, record_previous, set_current, restore)
-from update import manifest, change, SUFFIX
+from update import manifest, change, SUFFIX, backup_suffix
 
 
 def destination(root):
@@ -48,7 +48,7 @@ def check_collection(root, allow_missing=True, slugs=SLUGS):
                 if rel=='Main.qml':allowed.update(approved[slug]['accepted_sha256'])
                 if not allow_missing or current not in allowed:
                     raise RuntimeError(('Unknown or old Main.qml: ' if rel=='Main.qml' else 'Externally modified or unknown theme file: ')+str(target))
-                backup=target.with_name(target.name+SUFFIX)
+                backup=target.with_name(target.name+backup_suffix(target.relative_to(base).parts[0]))
                 if backup.is_symlink() or (backup.exists() and (not backup.is_file() or backup.read_bytes()!=target.read_bytes())):
                     raise RuntimeError('Conflicting theme backup: '+str(backup))
                 plan.append((file,target,'update'))
@@ -85,7 +85,7 @@ def install(root=Path('/')):
                 staged.rename(dest); created.append(dest)
             else:
                 target=dest; old=target.read_bytes(); mode=stat.S_IMODE(target.stat().st_mode)
-                backup=target.with_name(target.name+SUFFIX)
+                backup=target.with_name(target.name+backup_suffix(target.relative_to(base).parts[0]))
                 if backup.is_symlink() or (backup.exists() and (not backup.is_file() or backup.read_bytes()!=old)):
                     raise RuntimeError('Conflicting theme backup: '+str(backup))
                 if not backup.exists(): atomic_write(backup,old,mode)
@@ -102,7 +102,7 @@ def install(root=Path('/')):
         elif helper_previous is not None:atomic_write(helper,*helper_previous)
         raise
     finally: shutil.rmtree(stage)
-    print('Nine Pars SDDM themes (1.0.6 collection; original Pure 1.0.5) installed or already current. Active theme unchanged.')
+    print('Nine Pars SDDM themes (1.0.7 collection; Pure compact 1.0.7) installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):

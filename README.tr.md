@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.58 — Doğal dalga kenarları ve kompakt Pure (doğrulama adayı)
+
+Blue Breaker, Foam Twins ve Kanagawa Crest çizimlerine kıvrımlı, yumuşak saydam kıyı ve uç geçişleri eklendi; her iki animasyon modunda geçerli. 12 stil, 1.350 ms süre, organik biçim değişimi ve mevcut ayarlar korunur. Native Wind Shift artwork revision 4 gerekir. `bash upgrade.sh` ile güncelle, native güncellemeyi onayla ve gerekiyorsa yeniden oturum aç. Pardus Flow Pure 1.0.7: yalnızca parola alanı 260×40 ve giriş düğmesi 30×30 mantıksal piksele küçültüldü; profil ve diğer sekiz tema korunur. `pars-motion sddm-themes install --yes` ile yerel greeter ön kontrolünden sonra mevcut temayı güncelle. Aktif tema ve SDDM ayarları değişmez. Pure 1.0.5 yedeği `.pars-sddm-1.0.7.bak`; eski yedekler korunur. Gerçek Qt/KWin/SDDM ve performans doğrulaması hedefte gereklidir.
+
 ## v0.1.57 — Organik rüzgâr animasyonu (doğrulama adayı)
 
 12 Wind Shift stilinin tamamına hareketli vektör biçim değişimi eklendi. Ayarlarda Tam organik animasyon kutucuğunu aç veya `pars-motion wind configure --organic` çalıştır. Kapalıyken (`--no-organic`) eski hafif animasyon aynen kullanılır. 1350 ms zamanlama, konum, boyut, renk ve diğer tercihler korunur. Native organik revision 1 gerekir; native kütüphaneyi güncelle ve yeni oturum aç. Gerçek Qt/KWin doğrulaması hedefte gereklidir.
@@ -45,7 +49,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.57 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.58 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

@@ -126,3 +126,28 @@ class SddmHotfixTests(unittest.TestCase):
             self.assertIn('parent: stage; x: 1125; y: 20; width: 234; height: 40\n                visible: false',q)
             self.assertIn('id: cornerPower',q);self.assertIn('confirmOverlay.visible = true',q)
             self.assertIn('password.clear()',q)
+
+    def test_pure_compact_field_and_versioned_rollback(self):
+        q=(BUNDLE/'themes/pars-flow-pure/Main.qml').read_text()
+        self.assertIn('width: 125; height: width',q)
+        self.assertIn('anchors.horizontalCenter: parent.horizontalCenter; width: 260; y: users.y + 60; height: 40',q)
+        self.assertIn('y: password.y + (password.height - height)/2; width: 30; height: 30',q)
+        self.assertIn('onAccepted: root.submitLogin()',q)
+        self.assertIn('sddm.login(username, secret, sessions.currentIndex)',q)
+        import update
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);conf=root/'etc/sddm.conf';conf.parent.mkdir();conf.write_text('[Theme]\nCurrent=pars-flow-pure\n[General]\nInputMethod=\n');before=conf.read_bytes()
+            sdm.install(root);base=root/'usr/share/sddm/themes';pure=base/'pars-flow-pure';slug='pars-flow-pure'
+            approved=sdm.manifest();old={rel:('fixture prior '+rel).encode() for rel in ('Main.qml','metadata.desktop','preview.jpg')}
+            for rel,data in old.items():
+                (pure/rel).write_bytes(data);approved[slug]['previous_files'][rel]=hashlib.sha256(data).hexdigest()
+            approved[slug]['accepted_sha256'].append(approved[slug]['previous_files']['Main.qml'])
+            (pure/'theme.conf.user').write_text('[General]\ncustom=1\n')
+            with patch.object(sdm,'manifest',return_value=approved):sdm.install(root);sdm.install(root)
+            for rel,data in old.items():self.assertEqual((pure/(rel+update.backup_suffix(slug))).read_bytes(),data)
+            self.assertEqual(conf.read_bytes(),before);self.assertEqual((pure/'theme.conf.user').read_text(),'[General]\ncustom=1\n')
+            with patch.object(update,'manifest',return_value=approved):self.assertEqual(update.change(root,restore=True),3)
+            for rel,data in old.items():self.assertEqual((pure/rel).read_bytes(),data)
+            self.assertEqual(conf.read_bytes(),before)
+            for other in set(THEMES)-{slug}:
+                self.assertEqual((base/other/'Main.qml').read_bytes(),(BUNDLE/'themes'/other/'Main.qml').read_bytes())

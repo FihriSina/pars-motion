@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.58 — Soft wave edges and compact Pure (validation candidate)
+
+Blue Breaker, Foam Twins and Kanagawa Crest now use a cached curved, feathered alpha mask in both motion modes. All 12 styles, organic deformation, 1350 ms timing and settings remain. Native Wind Shift artwork revision 4 is required; accept the native update in `bash upgrade.sh` and log in again if required. Pardus Flow Pure 1.0.7 reduces the password field to 260×40 and login button to 30×30 logical design pixels, preserving the avatar and other eight themes. Explicitly run `pars-motion sddm-themes install --yes` after application update; local greeter preflight and known-file backups remain mandatory. Active theme and SDDM settings are unchanged. The Pure update has its own `.pars-sddm-1.0.7.bak` backups; earlier theme backups remain usable. Actual Qt/KWin/SDDM and performance verification is required on the target.
+
 ## v0.1.57 — Organic Wind Motion (validation candidate)
 
 All 12 Wind Shift styles now support opt-in full shape deformation. Enable Full organic animation in Wind Shift settings or `pars-motion wind configure --organic`. Disable with `--no-organic` to preserve the original lightweight sprites. The 1350 ms timeline, all settings and styles remain unchanged. Native organic revision 1 is required; update the installed native library and start a new session. Target Qt/KWin verification is still required.
@@ -42,7 +46,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.57 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.58 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

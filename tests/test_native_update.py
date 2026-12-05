@@ -17,7 +17,7 @@ class NativeMaintenanceTests(unittest.TestCase):
         for effect in ('parsfastshake','capsulescroll','parswindshift'):
             c=Mock();c.effect=effect;c.plugin_path.return_value=Path(self.tmp.name)/(effect+'.so')
             c.status.return_value=CapsuleState(True,True,True,True,True) if effect!='parswindshift' else WindState(True,True,True,True,True,disk_current=True,runtime_current=True)
-            c.dbus.return_value='magnifiedScrollRevision: 2\nmagnifiedAxisEvents: 7\nmagnifiedCapsuleFrames: 32\nwindArtworkRevision: 3\nwindOrganicRevision: 1\norganicWindActive: true\norganicWindUploads: 24\nwindStyleCount: 12\nwindPaintFrames: 18'
+            c.dbus.return_value='magnifiedScrollRevision: 2\nmagnifiedAxisEvents: 7\nmagnifiedCapsuleFrames: 32\nwindArtworkRevision: 4\nwindOrganicRevision: 1\norganicWindActive: true\norganicWindUploads: 24\nwindStyleCount: 12\nwindPaintFrames: 18'
             if effect in MARKERS:c.plugin_path().write_bytes(b'\x7fELF'+b':'.join(MARKERS[effect]))
             self.controllers.append(c)
         self.shake,self.capsule,self.wind=self.controllers

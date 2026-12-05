@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.58 — Soft Wave Edges & Compact Pure (validation candidate)
+- Feathered, curved alpha edges on the three layered Japanese wave sprites in both modes; no rectangular outline in close-up preview. The other nine vector styles, organic deformation and existing timing remain unchanged.
+- One reusable 384×128 CPU alpha mask; no additional GL texture or idle work, one preview sprite lookup per visible frame. Wind Shift native artwork revision 4 gates previous libraries.
+- Update original Pardus Flow Pure to 1.0.7 in place: 260×40 password input, 30×30 login action, preserved avatar and native authentication; versioned known-file backup and updated preview. Other eight theme directories unchanged.
+- Add mask parity, zero border, feathering, migration, and target Qt greeter geometry tests.
+
 ## 0.1.57 — Organic Wind Motion (validation candidate)
 
 - Optional global shape animation for all 12 Wind Shift styles: non-affine Bezier control-point deformation with style-specific traveling waves and crest curl. Lightweight mode remains the exact existing path; legacy INI defaults to off.
