@@ -121,12 +121,21 @@ class GuiTests(unittest.TestCase):
         with patch.object(page.manager,'current',return_value=('breeze','/usr/share/sddm/themes')),patch.object(page.manager,'installed',return_value=True):
             self.w.navButtons[5].click();self.app.processEvents()
             self.assertEqual(self.w.tabs.tabText(5),'Oturum Açma Ekranı')
+            # Test every slug independently, including both Pure variants. Never
+            # rely on the insertion order or last item of the theme catalog.
+            self.assertIn('pars-flow-pure', THEMES)
+            self.assertIn('pars-flow-pure-slim', THEMES)
             for slug in THEMES:
-                page.combo.setCurrentIndex(page.combo.findData(slug));self.assertTrue(page.dirty());self.assertTrue(self.w.applyButton.isEnabled())
-                self.assertFalse(self.w.grab().isNull())
-            with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
-                self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate','pars-flow-pure','--yes'])
-            self.w.discardButton.click();self.assertFalse(page.dirty())
+                with self.subTest(theme=slug):
+                    index=page.combo.findData(slug);self.assertGreaterEqual(index,0)
+                    page.combo.setCurrentIndex(index)
+                    self.assertEqual(page.selected(),slug)
+                    self.assertTrue(page.dirty());self.assertTrue(self.w.applyButton.isEnabled())
+                    self.assertFalse(self.w.grab().isNull())
+                    with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+                        self.w.applyButton.click();launch.assert_called_once_with(['sddm-themes','activate',slug,'--yes'])
+                    self.w.discardButton.click();self.assertFalse(page.dirty())
+                    self.assertFalse(self.w.applyButton.isEnabled())
     def test_launcher_style_picker_is_staged_and_discardable(self):
         self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
         self.w.launcherStyleBox.setCurrentIndex(self.w.launcherStyleBox.findData('anadolu-ufku'))
@@ -200,7 +209,7 @@ class GuiTests(unittest.TestCase):
         preview.animation.setCurrentTime(preview.animation.duration());self.assertEqual(preview.phase,1.)
 
     def test_wind_position_dialog_cancel_save_reset_and_scopes(self):
-        from PyQt6.QtWidgets import QRadioButton,QComboBox
+        from PyQt6.QtWidgets import QRadioButton,QComboBox,QCheckBox
         from PyQt6.QtCore import Qt
         from pars_motion.wind_shift import DEFAULTS
         from pars_motion.preview import MotionPreview
@@ -216,10 +225,22 @@ class GuiTests(unittest.TestCase):
                     button=dialog.findChild(QRadioButton,'windPosition'+str(pos));self.assertTrue(button.accessibleName());button.click()
                     preview=dialog.findChild(MotionPreview,'windLivePreview');self.assertEqual(preview.wind_settings['position'],pos)
                     monitor,area=preview.wind_preview_area();self.assertTrue(monitor.contains(area))
-                styles=dialog.findChild(QComboBox,'windStyle');self.assertEqual(styles.count(),6)
-                for key in ('anime-wind','anime-waves','wave'):
+                styles=dialog.findChild(QComboBox,'windStyle');self.assertEqual(styles.count(),12)
+                detail=dialog.findChild(QCheckBox,'windDetailPreview');detail.setChecked(True);self.assertTrue(dialog.findChild(MotionPreview,'windLivePreview').wind_detail);detail.setChecked(False)
+                for key in ('anime-wind','anime-waves','wave','anime-gust','tidal-crest','silk-current','blue-breaker','foam-twins','kanagawa-crest'):
                     styles.setCurrentIndex(styles.findData(key));preview=dialog.findChild(MotionPreview,'windLivePreview')
                     self.assertEqual(preview.wind_settings['style'],key);self.assertFalse(preview.wind_sprite().isNull())
+                    if key in ('blue-breaker','foam-twins','kanagawa-crest'):
+                        sprite=preview.wind_sprite();self.assertEqual((sprite.width(),sprite.height()),(384,128));self.assertEqual(sprite.pixelColor(0,0).alpha(),0)
+                        self.assertIs(sprite,preview.wind_sprite())
+                organic=dialog.findChild(QCheckBox,'windOrganic');self.assertFalse(organic.isChecked())
+                organic.setChecked(True);self.assertTrue(preview.wind_settings['organic'])
+                for idx in range(styles.count()):
+                    styles.setCurrentIndex(idx);preview.animation.stop();preview.phase=.2;sprite=preview.wind_sprite()
+                    self.assertIs(sprite,preview.wind_sprite());preview.phase=.45;self.assertNotEqual(sprite,preview.wind_sprite())
+                    preview.phase=.2;self.assertIs(sprite,preview.wind_sprite())
+                organic.setChecked(False);preview.animation.stop();preview.phase=.2;sprite=preview.wind_sprite();preview.phase=.45;self.assertIs(sprite,preview.wind_sprite())
+                organic.setChecked(True)
                 dialog.findChild(QComboBox,'windSize').setCurrentIndex(0)
                 preview=dialog.findChild(MotionPreview,'windLivePreview');preview.play_wind(-1);preview.animation.setCurrentTime(280);self.assertFalse(preview.grab().isNull());self.assertEqual(preview.wind_direction,-1)
                 preview.play_wind(1);self.assertEqual(preview.wind_direction,1)
@@ -230,7 +251,7 @@ class GuiTests(unittest.TestCase):
                 seen.append(exc)
                 if dialog:dialog.reject()
         QTimer.singleShot(0,lambda:interact(False));self.w.wind_settings();self.assertEqual(seen,[True]);self.assertEqual(self.w.wind.settings(),DEFAULTS)
-        self.app.processEvents();seen.clear();QTimer.singleShot(0,lambda:interact(True));self.w.wind_settings();self.assertEqual(seen,[True]);self.assertEqual(self.w.wind.settings()['position'],9);self.assertEqual(self.w.wind.settings()['size'],'small')
+        self.app.processEvents();seen.clear();QTimer.singleShot(0,lambda:interact(True));self.w.wind_settings();self.assertEqual(seen,[True]);self.assertEqual(self.w.wind.settings()['position'],9);self.assertEqual(self.w.wind.settings()['size'],'small');self.assertTrue(self.w.wind.settings()['organic'])
         self.app.processEvents()
         def reset():
             dialog=self.w.findChild(QDialog,'windSettingsDialog')
@@ -264,12 +285,22 @@ class GuiTests(unittest.TestCase):
         self.w.capsuleToggle.click();self.assertFalse(self.w.capsuleStartup.isChecked());self.assertFalse(self.w.capsuleToggle.isChecked())
         self.assertFalse(self.w.draft()['dirty'])
     def test_shake_and_bulk_controls(self):
+        self.assertFalse(self.w.shakeToggle.isChecked());self.assertFalse(self.w.shakeStartup.isChecked())
         self.w.shakeToggle.click();self.assertTrue(self.w.shakeToggle.isChecked());self.assertFalse(self.w.capsuleToggle.isChecked())
+        # Enabling persists the verified startup state (since 0.1.52).
+        self.assertTrue(self.w.shakeStartup.isEnabled());self.assertTrue(self.w.shakeStartup.isChecked())
+        self.assertTrue(self.w.shake.status().startup)
+        self.w.shakeStartup.click();self.assertFalse(self.w.shakeStartup.isChecked())
+        self.assertFalse(self.w.shake.status().startup);self.assertTrue(self.w.shakeToggle.isChecked())
         self.w.shakeStartup.click();self.assertTrue(self.w.shakeStartup.isChecked())
+        self.assertTrue(self.w.shake.status().startup);self.assertFalse(self.w.capsuleStartup.isChecked())
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.selectAll.click();launch.assert_called_once_with(['all-effects','on','--yes'])
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.clearAll.click();launch.assert_called_once_with(['all-effects','off','--yes'])
+        self.w.shakeToggle.click();self.assertFalse(self.w.shakeToggle.isChecked())
+        self.assertFalse(self.w.shakeStartup.isChecked());self.assertFalse(self.w.shake.status().startup)
+        self.assertFalse(self.w.capsuleToggle.isChecked());self.assertFalse(self.w.capsuleStartup.isChecked())
     def test_shake_trigger_slider_saves_value(self):
         seen=[]
         def interact():

@@ -1,5 +1,21 @@
 # Pars Motion
 
+## v0.1.57 — Organik rüzgâr animasyonu (doğrulama adayı)
+
+12 Wind Shift stilinin tamamına hareketli vektör biçim değişimi eklendi. Ayarlarda Tam organik animasyon kutucuğunu aç veya `pars-motion wind configure --organic` çalıştır. Kapalıyken (`--no-organic`) eski hafif animasyon aynen kullanılır. 1350 ms zamanlama, konum, boyut, renk ve diğer tercihler korunur. Native organik revision 1 gerekir; native kütüphaneyi güncelle ve yeni oturum aç. Gerçek Qt/KWin doğrulaması hedefte gereklidir.
+
+## v0.1.56 — Japon Dalgaları Koleksiyonu (validation candidate / doğrulama adayı)
+
+Blue Breaker, Foam Twins ve Kanagawa Crest: referanslardaki dalgalardan yeniden çizilen, arka plansız kobalt, turkuaz ve çivit mavisi katmanlı üç yeni stil. Önceki dokuz stil korunur. Ice White özgün tonları korur; özel renk tüm paleti renklendirir. Wind Shift native kütüphanesini güncelle (artwork revision 3), oturumu kapat/aç ve stil seç veya `pars-motion wind demo --direction right` çalıştır. Gerçek hedef GUI/KWin doğrulaması gereklidir.
+
+## v0.1.55 — GUI doğrulama düzeltmesi (doğrulama adayı)
+
+Dokuz SDDM temasının seçimini ve Fast Shake kalıcı başlangıç davranışını doğrulayan iki eski GUI test beklentisi düzeltildi. Animasyon, native kod ve tema dosyaları değiştirilmedi. Zorunlu hedef Qt/QML ön doğrulaması korunur; başarılı olduktan sonra `bash upgrade.sh` içinde önceki native değişiklikler henüz kurulmadıysa native güncellemeyi onaylayın.
+
+## v0.1.54 — Native doğrulama ve belirgin rüzgâr (doğrulama adayı)
+
+`bash upgrade.sh` ile güncelle, native güncelleme sorusunu onayla. Uygulama ve kurulu native kütüphaneler ayrı sürümlerdir; `pars-motion native-report` gerçek uygulama yolunu, dokuz stil kimliğini, disk/oturum sürümlerini ve olay/çizim sayaçlarını gösterir. `pars-motion native-update --yes` mevcut kullanıcı kütüphanelerini tercihleri değiştirmeden günceller. Eski uygulamayı kapat; native değişiklikten sonra bir kez oturumu kapat/aç. Gerçek rüzgâr denemesi için stil seç, Wind Shift'i etkinleştir ve `pars-motion wind demo --direction right` çalıştır. Büyük scroll ve jestten önce/sonra sayaçlara bak. Anime Gust Arc, Tidal Crest ve Silk Current iki/üç önbellekli katmanla daha belirgin dalgalar sunar; eski altı stil ve 1350 ms süre korunur. Yakın plan ön izleme yalnız ayar penceresini etkiler. Gerçek Qt/KWin ve performans doğrulaması hedef bilgisayarda gereklidir.
+
 ## v0.1.53 — Büyük scroll kapsülü ve yeni rüzgâr stilleri (doğrulama adayı)
 
 Fast Shake ve Capsule Scroll birlikte etkinken dikey kaydırma, imleci mevcut büyütme ölçeğinde hareketli kapsüle dönüştürür; kaydırma bitince canlı imleç aynı ölçekte geri gelir. Normal boyutlu scroll korunur. Anime Wind, Anime Waves ve Wave Flow mevcut üç stile eklenir. 1350 ms zamanlama ve kişisel tercihler korunur. Uygulamayı `bash upgrade.sh` ile güncelle; normal kullanıcı olarak `pars-motion upgrade-cursor-scroll --yes` ve `pars-motion install-wind --yes` çalıştır. Bir kez oturumu kapat/aç; gerekirse eksik efektleri etkinleştir. `pars-motion cursor-scroll-status` ve `pars-motion wind status` ile diskteki ve çalışan sürümü kontrol et. Native güncelleme başlangıç tercihini korur ve doğrulanmış yedek alır. Gerçek KWin derleme/ABI, görsel ve performans doğrulaması hedef cihazda gereklidir.
@@ -29,7 +45,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.53 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.57 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

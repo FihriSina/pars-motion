@@ -60,7 +60,7 @@ class Window(QMainWindow):
         self.language=i18n.resolve(self.language_mode)
         self.process=None; self.result_dir=None; self.last_log=''; self.info={}
         self.result_kind=None; self._refreshing=True; self._columns=0
-        self.setWindowTitle('Pars Motion'); self.resize(1120,780); self.setMinimumSize(760,540)
+        self.setWindowTitle('Pars Motion v'+__version__); self.resize(1120,780); self.setMinimumSize(760,540)
         icon=Path(__file__).parent.parent/'assets/pars-motion.svg'
         self.setWindowIcon(QIcon(str(icon)) if icon.is_file() else QIcon.fromTheme('preferences-desktop-effects'))
         self.timer=QTimer(self); self.timer.setInterval(350); self.timer.timeout.connect(self.poll_process)
@@ -625,7 +625,7 @@ class Window(QMainWindow):
             if getattr(st,'update_required',False):text=self.t('wind_upgrade')
             elif getattr(st,'pending_login',False):text=self.t('cursor_relogin')
             try:
-                values=self.wind.settings();widgets['preview'].set_wind_settings(values);text+=' · '+self.t('wind_pos_'+str(values['position']))
+                values=self.wind.settings();widgets['preview'].set_wind_settings(values);text+=' · '+self.t('wind_pos_'+str(values['position']))+' · '+WIND_STYLES[values['style']]+(' · '+self.t('wind_organic_short') if values['organic'] else '')
             except (ScrollCursorError,OSError,ValueError):pass
         widgets['status'].setText(text); widgets['status'].setToolTip(st.error or self.t('capsule_'+('unknown' if st.error else 'incompatible' if not st.compatible else 'active' if st.loaded else 'inactive' if st.available else 'relogin' if st.installed else 'missing')))
         toggle=widgets['toggle']; toggle.setChecked(st.loaded); toggle.setText(self.t('on' if st.loaded else 'off'))
@@ -633,7 +633,8 @@ class Window(QMainWindow):
         startup=widgets['startup']; startup.setChecked(st.startup); startup.setEnabled(not busy and (st.startup or (not st.error and st.compatible and st.loaded and not getattr(st,'update_required',False) and not getattr(st,'pending_login',False))))
         install=widgets['install'];upgrade=kind=='wind' and getattr(st,'update_required',False)
         if kind=='wind':install.setText(self.t('wind_upgrade' if upgrade else 'cursor_install_short'))
-        install.setVisible(st.compatible and not st.error and (upgrade or (not st.available and not st.installed))); install.setEnabled(not busy)
+        else:install.setText(self.t('cursor_native_update' if st.installed else 'cursor_install_short'))
+        install.setVisible(st.compatible and not st.error and (upgrade or (kind!='wind' and st.installed) or (not st.available and not st.installed))); install.setEnabled(not busy)
         if widgets['settings']:widgets['settings'].setEnabled(not busy and (kind=='wind' or (st.compatible and st.installed and not st.error)))
 
     def render_capsule_state(self):self.render_cursor_state('capsule'); self.render_cursor_state('shake'); self.render_cursor_state('wind')
@@ -663,6 +664,10 @@ class Window(QMainWindow):
 
     def install_cursor(self,kind):
         if self.process is not None:return
+        if kind in ('capsule','shake') and getattr(self,kind+'_state').installed:
+            if self.ask(self.t('cursor_native_update'),self.t('cursor_native_update_note')):
+                self.launch(['upgrade-cursor-scroll','--yes'],preserve_draft=True)
+            return
         if self.ask(self.t('wind_upgrade' if kind=='wind' and getattr(self.wind_state,'update_required',False) else 'cursor_install_short'),self.t({'capsule':'capsule_install_note','shake':'shake_install_note','wind':'wind_install_note'}[kind])):
             self.launch([{'capsule':'install-capsule','shake':'install-shake','wind':'install-wind'}[kind],'--yes'],preserve_draft=True)
 
@@ -670,7 +675,7 @@ class Window(QMainWindow):
         if self.process is not None:return
         try:values=self.wind.settings()
         except (ScrollCursorError,OSError,ValueError) as e:self.error(e);return
-        dialog=QDialog(self);dialog.setObjectName('windSettingsDialog');dialog.setWindowTitle('Pars Wind Shift');dialog.setMinimumWidth(390)
+        dialog=QDialog(self);dialog.setObjectName('windSettingsDialog');dialog.setWindowTitle('Pars Wind Shift · v'+__version__+' · '+str(len(WIND_STYLES)));dialog.setMinimumWidth(390)
         layout=QVBoxLayout(dialog);description=self.label(self.t('wind_description'),small=True);description.setWordWrap(True);layout.addWidget(description)
         layout.addWidget(self.label(self.t('wind_position'),12,True));grid=QGridLayout();group=QButtonGroup(dialog);group.setExclusive(True)
         for position in range(1,10):
@@ -678,6 +683,8 @@ class Window(QMainWindow):
         group.button(values['position']).setChecked(True);layout.addLayout(grid)
         form=QFormLayout();style=QComboBox();style.setObjectName('windStyle');color=QComboBox();color.setObjectName('windColor');strength=QSpinBox();strength.setObjectName('windIntensity');strength.setRange(15,100);strength.setSuffix(' %');strength.setValue(values['intensity']);size=QComboBox();size.setObjectName('windSize')
         for key,name in WIND_STYLES.items():style.addItem(name,key)
+        if getattr(self.wind_state,'update_required',False) or getattr(self.wind_state,'pending_login',False):
+            warning=self.label(self.t('wind_preview_only'),small=True);warning.setWordWrap(True);layout.addWidget(warning)
         style.setCurrentIndex(style.findData(values['style']))
         for key in WIND_SIZES:size.addItem(self.t('wind_size_'+key),key)
         size.setCurrentIndex(size.findData(values['size']))
@@ -692,12 +699,17 @@ class Window(QMainWindow):
                 color.setCurrentIndex(color.findData(h))
         custom=self.button('theme_short_custom',pick);row=QWidget();rl=QHBoxLayout(row);rl.setContentsMargins(0,0,0,0);rl.addWidget(color,1);rl.addWidget(custom)
         form.addRow(self.t('wind_style'),style);form.addRow(self.t('theme_choose_color'),row);form.addRow(self.t('wind_intensity'),strength);form.addRow(self.t('wind_size'),size);layout.addLayout(form)
+        organic=QCheckBox(self.t('wind_organic'));organic.setObjectName('windOrganic');organic.setToolTip(self.t('wind_organic_help'));organic.setChecked(values['organic']);layout.addWidget(organic)
         preview=MotionPreview('wind');preview.setObjectName('windLivePreview');preview.setFixedSize(294,174);layout.addWidget(preview,0,Qt.AlignmentFlag.AlignCenter)
-        def selection():return {'style':style.currentData(),'color':color.currentData(),'intensity':strength.value(),'position':group.checkedId(),'size':size.currentData()}
+        detail=QCheckBox(self.t('wind_detail_preview'));detail.setObjectName('windDetailPreview');layout.addWidget(detail)
+        def zoom(checked):
+            preview.wind_detail=checked;preview.play_wind(preview.wind_direction)
+        detail.toggled.connect(zoom)
+        def selection():return {'style':style.currentData(),'color':color.currentData(),'intensity':strength.value(),'position':group.checkedId(),'size':size.currentData(),'organic':organic.isChecked()}
         def sample(*_):preview.set_wind_settings(selection());preview.play_wind(preview.wind_direction)
         def reset():
-            group.button(WIND_DEFAULTS['position']).setChecked(True);style.setCurrentIndex(style.findData(WIND_DEFAULTS['style']));color.setCurrentIndex(color.findData(WIND_DEFAULTS['color']));strength.setValue(WIND_DEFAULTS['intensity']);size.setCurrentIndex(size.findData(WIND_DEFAULTS['size']));sample()
-        group.idClicked.connect(sample);style.currentIndexChanged.connect(sample);color.currentIndexChanged.connect(sample);strength.valueChanged.connect(sample);size.currentIndexChanged.connect(sample);preview.set_wind_settings(selection())
+            group.button(WIND_DEFAULTS['position']).setChecked(True);style.setCurrentIndex(style.findData(WIND_DEFAULTS['style']));color.setCurrentIndex(color.findData(WIND_DEFAULTS['color']));strength.setValue(WIND_DEFAULTS['intensity']);size.setCurrentIndex(size.findData(WIND_DEFAULTS['size']));organic.setChecked(WIND_DEFAULTS['organic']);sample()
+        group.idClicked.connect(sample);style.currentIndexChanged.connect(sample);color.currentIndexChanged.connect(sample);strength.valueChanged.connect(sample);size.currentIndexChanged.connect(sample);organic.toggled.connect(sample);preview.set_wind_settings(selection())
         row=QHBoxLayout();row.addWidget(self.button('wind_try_left',lambda:preview.play_wind(-1)));row.addWidget(self.button('wind_try_right',lambda:preview.play_wind(1)));row.addStretch();row.addWidget(self.button('wind_reset',reset));layout.addLayout(row)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel);buttons.button(QDialogButtonBox.StandardButton.Save).setText(self.t('save'));buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.t('cancel'))
         buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)

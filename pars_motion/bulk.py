@@ -101,6 +101,23 @@ def all_effects(engine, enabled, *, migrate=False, controllers=None, gear_style=
         controllers=default_controllers(engine,scope)
     elif scope=='panel':controllers=[]
     elif scope=='desktop':controllers=[c for c in controllers if c.effect=='parswindshift']
+    if enabled and scope=='all':
+        # The bulk action already has explicit native upgrade consent. Only update
+        # existing user-local cursor libraries; never guess about third-party ones.
+        shake=next((c for c in controllers if isinstance(c,FastShakeController)),None)
+        capsule=next((c for c in controllers if type(c) is CapsuleController),None)
+        if shake is not None and capsule is not None:
+            from .cursor_scroll_upgrade import compatible_binary,upgrade_cursor_scroll
+            try:
+                outdated=False
+                for c in (shake,capsule):
+                    state=c.status()
+                    if not state.error and state.compatible and (state.installed or state.available):
+                        path=c.plugin_path()
+                        if path.is_file() and not compatible_binary(path.read_bytes(),c.effect):outdated=True
+                if outdated:upgrade_cursor_scroll(shake,capsule,require_shake=False)
+            except (ScrollCursorError,OSError,ValueError,RuntimeError) as exc:
+                problems.append('Cursor upgrade: '+str(exc))
     for controller in controllers:
         entry=audit['native'][controller.effect]={}
         try:

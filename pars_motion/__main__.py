@@ -67,8 +67,10 @@ def parser():
     shake_upgrade=sub.add_parser('upgrade-shake',help='Build the trigger-duration update and back up the existing user-local library'); shake_upgrade.add_argument('--yes',action='store_true')
     scroll_upgrade=sub.add_parser('upgrade-cursor-scroll',help='Build and back up the compatible user-local cursor effects together');scroll_upgrade.add_argument('--yes',action='store_true')
     sub.add_parser('cursor-scroll-status',help='Read both on-disk and live magnified-scroll capability revisions')
+    sub.add_parser('native-report',help='Report app path, all wind styles, disk/live native revisions and event counters')
+    native_update=sub.add_parser('native-update',help='Upgrade existing user-local native plugins, preserving activation preferences');native_update.add_argument('--yes',action='store_true')
     vectors=sub.add_parser('install-shake-vectors',help='Generate private 256 px Material Cursors assets'); vectors.add_argument('--yes',action='store_true')
-    wind=sub.add_parser('wind',help='Control the optional desktop swipe wind effect');wind.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings','configure']);wind.add_argument('--style',choices=tuple(WIND_STYLES));wind.add_argument('--color');wind.add_argument('--intensity',type=int);wind.add_argument('--position',type=int,choices=range(1,10));wind.add_argument('--size',choices=tuple(WIND_SIZES))
+    wind=sub.add_parser('wind',help='Control the optional desktop swipe wind effect');wind.add_argument('action',choices=['status','on','off','startup-on','startup-off','settings','configure','demo']);wind.add_argument('--style',choices=tuple(WIND_STYLES));wind.add_argument('--color');wind.add_argument('--intensity',type=int);wind.add_argument('--position',type=int,choices=range(1,10));wind.add_argument('--size',choices=tuple(WIND_SIZES));wind.add_argument('--organic',action=argparse.BooleanOptionalAction,default=None);wind.add_argument('--direction',choices=('left','right'),default='right')
     wind_install=sub.add_parser('install-wind',help='Compile and install Wind Shift without activating it');wind_install.add_argument('--yes',action='store_true')
     wind_rollback=sub.add_parser('rollback-wind',help='Restore the last verified Wind Shift native backup');wind_rollback.add_argument('--yes',action='store_true')
     recommended=sub.add_parser('recommended-effects',help='Apply named design defaults without changing colors or activation');recommended.add_argument('--yes',action='store_true')
@@ -118,12 +120,22 @@ def main(argv=None):
             elif args.command=='rollback-wind':
                 if confirm(args,'Restore the last verified Wind Shift library backup? A new login is required.'):controller.rollback_native()
             elif args.action=='settings':print(json.dumps(controller.settings(),indent=2))
+            elif args.action=='demo':print(controller.demo(args.direction))
             elif args.action=='configure':
-                values=controller.settings();values.update({k:v for k,v in {'style':args.style,'color':args.color,'intensity':args.intensity,'position':args.position,'size':args.size}.items() if v is not None});print(json.dumps(controller.save_settings(values),indent=2))
+                values=controller.settings();values.update({k:v for k,v in {'style':args.style,'color':args.color,'intensity':args.intensity,'position':args.position,'size':args.size,'organic':args.organic}.items() if v is not None});print(json.dumps(controller.save_settings(values),indent=2))
             else:
                 action=args.action;state=controller.status() if action=='status' else enable_persistent(controller,action=='on') if action in ('on','off') else controller.set_startup(action=='startup-on')
                 print(json.dumps(asdict(state),indent=2));
                 if state.error:return 1
+        elif args.command in ('native-report','native-update'):
+            from .native_update import report, update_existing
+            controllers=(FastShakeController(home=engine.home,config_dir=engine.config_dir),CapsuleController(home=engine.home,config_dir=engine.config_dir),WindController(home=engine.home,config_dir=engine.config_dir))
+            if args.command=='native-report':print(json.dumps(report(*controllers),indent=2,ensure_ascii=False))
+            elif confirm(args,'Update existing user-local native effects? No new effects are installed or activated; log out and back in before testing.'):
+                errors=update_existing(*controllers)
+                if errors:
+                    print('Native updates incomplete:\n'+'\n'.join(errors),file=sys.stderr);return 1
+                print('Native maintenance finished. Log out and back in if libraries changed; then run pars-motion native-report.',flush=True)
         elif args.command=='cursor-scroll-status':
             from .cursor_scroll_upgrade import scroll_pair_status
             result=scroll_pair_status(FastShakeController(home=engine.home,config_dir=engine.config_dir),CapsuleController(home=engine.home,config_dir=engine.config_dir))
@@ -132,7 +144,7 @@ def main(argv=None):
         elif args.command=='upgrade-cursor-scroll':
             from .cursor_scroll_upgrade import upgrade_cursor_scroll
             if confirm(args,'Update existing Fast Shake and Capsule Scroll libraries? Both builds are checked before replacement. Log out and back in afterwards.'):
-                upgrade_cursor_scroll(FastShakeController(home=engine.home,config_dir=engine.config_dir), CapsuleController(home=engine.home,config_dir=engine.config_dir))
+                upgrade_cursor_scroll(FastShakeController(home=engine.home,config_dir=engine.config_dir), CapsuleController(home=engine.home,config_dir=engine.config_dir),require_shake=False)
         elif args.command in ('shake','install-shake','install-shake-vectors','upgrade-shake'):
             from dataclasses import asdict
             controller=FastShakeController(home=engine.home,config_dir=engine.config_dir)

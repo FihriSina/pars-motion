@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.53 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.57 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
@@ -21,6 +21,11 @@ fi
 bash "$DIR/verify.sh" --panel-qml
 if [ "$OLD_VERSION" != "$NEW_VERSION" ]; then bash "$DIR/install.sh"; fi
 printf 'Installed app: '; "$BIN" --version
+if [ "$("$BIN" --version)" != "$NEW_VERSION" ]; then
+    echo 'Installed app version differs from source. Native update stopped.' >&2; exit 1
+fi
+ACTIVE=$(command -v pars-motion || true)
+if [ "$ACTIVE" != "$BIN" ]; then printf 'PATH resolves pars-motion to %s; use %s gui explicitly.\n' "$ACTIVE" "$BIN"; fi
 # The optional Control Station is prepared only when the user enables it.
 # Refresh already-managed artwork with explicit consent and existing rollback.
 if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("icon_update_available") else 1)'; then
@@ -38,8 +43,16 @@ if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.
     esac
 fi
 
-# The user explicitly installs or updates the native Wind Shift plugin.
-printf '\nKonsole: Efektler > Uygulama simgeleri. Konsole acik olmalidir.\nWind Shift: Efektler > Masaustu Efektleri > Pars Wind Shift > Kur / Native guncelleme gerekli.\n'
-
-printf "
-Magnified Capsule Scroll (native libraries): run pars-motion upgrade-cursor-scroll --yes for existing user-local effects. New wind styles: pars-motion install-wind --yes. Then log out and back in once. Check pars-motion cursor-scroll-status and pars-motion wind status.\n"
+# One explicit consent, all existing native libraries, independent failures visible.
+printf '\nMevcut native imlec ve ruzgar eklentileri de guvenli guncellensin mi? [e/H] '
+read -r answer || answer=n
+case "$answer" in y|Y|yes|YES|e|E|evet|EVET)
+    if ! "$BIN" native-update --yes; then
+        echo 'Application updated; one or more native updates failed. Do not assume the effects are updated.' >&2
+        "$BIN" native-report || true
+        exit 1
+    fi;;
+    *) echo 'Native update skipped; old effects can remain. Run native-update later.';;
+esac
+"$BIN" native-report
+printf '\nClose and reopen Pars Motion from the verified wrapper. Log out and back in if native libraries changed.\n'

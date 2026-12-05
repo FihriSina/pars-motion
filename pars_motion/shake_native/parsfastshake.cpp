@@ -391,13 +391,21 @@ class ParsFastShake final : public Effect, public InputEventSpy
 {
     Q_OBJECT
     Q_PROPERTY(int magnifiedScrollRevision READ magnifiedScrollRevision CONSTANT)
+    Q_PROPERTY(qulonglong magnifiedAxisEvents READ magnifiedAxisEvents)
+    Q_PROPERTY(qulonglong magnifiedCapsuleFrames READ magnifiedCapsuleFrames)
+    Q_PROPERTY(bool magnifiedCapsuleActive READ magnifiedCapsuleActive)
+    Q_PROPERTY(bool capsuleEffectLoaded READ capsuleEnabled)
 public:
-    int magnifiedScrollRevision() const { return 1; }
+    int magnifiedScrollRevision() const { return 2; }
+    qulonglong magnifiedAxisEvents() const { return m_axisEvents; }
+    qulonglong magnifiedCapsuleFrames() const { return m_capsuleFrames; }
+    bool magnifiedCapsuleActive() const { return m_scroll.running; }
     ParsFastShake() : m_mouse(Cursors::self()->mouse())
     {
         qInfo("PARS_FAST_SHAKE_TRIGGER_V1");
         qInfo("PARS_FAST_SHAKE_SCROLL_HOLD_V1");
         qInfo("PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V1");
+        qInfo("PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V2");
         reconfigure(ReconfigureAll);
         m_hold.setSingleShot(true);
         connect(&m_hold, &QTimer::timeout, this, [this] {
@@ -412,6 +420,7 @@ public:
             if(!capsuleEnabled())m_scroll.leave();
             m_scroll.advance(double(m_scrollClock.restart()));
             m_item->setScroll(m_scroll.opacity(),m_scroll.direction,m_scroll.pulse,m_mouse->themeSize());
+            if(m_scroll.opacity()>0.)++m_capsuleFrames;
             if(!m_scroll.running)m_scrollAnim.stop();
         });
         connect(&m_anim, &QVariantAnimation::valueChanged, this,
@@ -491,7 +500,9 @@ public:
     }
     void pointerAxis(PointerAxisEvent *e) override
     {
-        if (!e || qFuzzyIsNull(e->delta)) return;
+        if (!e) return;
+        const double delta = qFuzzyIsNull(e->delta) ? double(e->deltaV120) : e->delta;
+        if (!std::isfinite(delta) || qFuzzyIsNull(delta)) return;
         if (effects->isScreenLocked() || input()->pointer()->isConstrained()) {
             stop(); return;
         }
@@ -503,7 +514,10 @@ public:
             m_anim.stop();
             m_target = m_scale;
             m_hold.start(std::max(m_holdMs, 550));
-            if(e->orientation==Qt::Vertical && e->buttons==Qt::NoButton && capsuleEnabled()) beginMagnifiedScroll(e->delta>0.);
+            if(e->orientation==Qt::Vertical && e->buttons==Qt::NoButton) {
+                ++m_axisEvents;
+                if(capsuleEnabled()) beginMagnifiedScroll(delta>0.);
+            }
             return;
         }
         // At normal size, preserve the existing vertical Capsule Scroll behavior.
@@ -518,12 +532,15 @@ public:
         if(e && e->state==PointerButtonState::Pressed && m_scroll.running)endMagnifiedScroll();
     }
 private:
-    bool capsuleEnabled() const { return effects->property(ParsCapsule::Capability).toBool(); }
+    bool capsuleEnabled() const { return effects && effects->isEffectLoaded(QStringLiteral("capsulescroll")); }
     void beginMagnifiedScroll(bool down){
         const bool start=!m_scroll.running;
         // Account for time since the last frame before extending the deadline.
         if(!start)m_scroll.advance(double(m_scrollClock.restart()));
         m_scroll.axis(down);
+        // Submit the first visible frame synchronously; even a single wheel notch is visible.
+        m_item->setScroll(m_scroll.opacity(),m_scroll.direction,m_scroll.pulse,m_mouse->themeSize());
+        ++m_capsuleFrames;
         if(start || m_scrollAnim.state()!=QAbstractAnimation::Running){m_scrollClock.start();m_scrollAnim.start();}
     }
     void endMagnifiedScroll(){
@@ -605,6 +622,7 @@ private:
     qreal m_scale = 1.0, m_target = 1.0;
     int m_grow = 110, m_shrink = 200, m_holdMs = 2000;
     bool m_ownsHide = false;
+    qulonglong m_axisEvents=0,m_capsuleFrames=0;
 };
 }
 KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED(KWin::ParsFastShake, "parsfastshake.json",

@@ -491,6 +491,9 @@ MESSAGES.update({
  'wind_pos_7': ('Bottom left','Alt sol','Unten links','Bas gauche','Abajo izquierda'),
  'wind_pos_8': ('Bottom middle','Alt orta','Unten Mitte','Bas centre','Abajo centro'),
  'wind_pos_9': ('Bottom right','Alt sağ','Unten rechts','Bas droite','Abajo derecha'),
+ 'wind_organic': ('Full organic animation','Tam organik animasyon','Volle organische Animation','Animation organique complète','Animación orgánica completa'),
+ 'wind_organic_short': ('Organic','Organik','Organisch','Organique','Orgánica'),
+ 'wind_organic_help': ('Animate the shape itself in all 12 styles. Off preserves the original lightweight animation.','12 stilin tamamında şeklin kendisi hareket eder. Kapalıyken mevcut hafif animasyon korunur.','Verformt alle 12 Stile. Aus behält die ursprüngliche leichte Animation bei.','Anime la forme des 12 styles. Désactivé conserve l’animation légère originale.','Anima la forma de los 12 estilos. Desactivado conserva la animación ligera original.'),
  'wind_size': ('Cluster size','Küme boyutu','Größe','Taille','Tamaño'),
  'wind_size_small': ('Small','Küçük','Klein','Petite','Pequeño'),
  'wind_size_medium': ('Medium','Orta','Mittel','Moyenne','Mediano'),
@@ -502,3 +505,11 @@ MESSAGES.update({
 })
 
 MESSAGES.update({'native_startup_tip': ('Enabling a verified effect saves its KWin login setting. Uncheck for this session only; disabling the effect clears startup.', 'Doğrulanan efekt açılınca KWin başlangıç ayarı kaydedilir. Yalnız bu oturum için işareti kaldır; efekti kapatmak başlangıcı da kapatır.', 'Beim Aktivieren wird der KWin-Anmeldestatus gespeichert. Häkchen für diese Sitzung entfernen; Ausschalten beendet auch den Autostart.', 'L’activation enregistre le démarrage KWin. Décochez pour cette session uniquement ; désactiver l’effet supprime le démarrage.', 'Al activar se guarda el inicio de KWin. Desmarca para esta sesión; desactivar el efecto elimina el inicio.')})
+
+MESSAGES.update({
+ 'cursor_native_update': ('Update native','Native güncelle','Native aktualisieren','Mise à jour native','Actualizar nativo'),
+ 'cursor_native_update_note': ('Update existing cursor libraries together. Preferences remain unchanged; a new login is required.','Kurulu imleç kütüphanelerini birlikte güncelle. Tercihler korunur; yeniden oturum açmak gerekir.','Vorhandene Zeiger-Bibliotheken gemeinsam aktualisieren. Einstellungen bleiben; erneute Anmeldung nötig.','Mettre à jour les bibliothèques de curseur existantes ensemble. Préférences conservées ; reconnexion nécessaire.','Actualiza juntas las bibliotecas de cursor existentes. Conserva las preferencias; requiere nueva sesión.'),
+ 'wind_preview_only': ('The new styles and organic mode are available in preview, but the live effect needs a native update or new login.','Yeni stiller ve organik mod ön izlemede hazır; gerçek efekt için native güncelleme veya yeniden oturum açma gerekiyor.','Neue Stile und organischer Modus in der Vorschau; für den Live-Effekt Update oder Neuanmeldung nötig.','Nouveaux styles et mode organique en aperçu ; mise à jour native ou reconnexion nécessaire.','Los nuevos estilos y el modo orgánico están en vista previa; el efecto real requiere actualización nativa o nueva sesión.'),
+})
+
+MESSAGES.update({'wind_detail_preview': ('Magnified artwork preview (desktop size unchanged)','Yakın plan ön izleme (masaüstü boyutu değişmez)','Vergrößerte Vorschau (Desktopgröße unverändert)','Aperçu agrandi (taille du bureau inchangée)','Vista ampliada (sin cambiar el tamaño en el escritorio)')})

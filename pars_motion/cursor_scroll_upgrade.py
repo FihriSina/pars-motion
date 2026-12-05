@@ -13,8 +13,8 @@ from .fast_shake import FastShakeController, TRIGGER_MARKER
 from .scroll_cursor import CapsuleController, ScrollCursorError
 
 MARKERS = {
-    'parsfastshake': (TRIGGER_MARKER, b'PARS_FAST_SHAKE_SCROLL_HOLD_V1', b'PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V1'),
-    'capsulescroll': (b'PARS_CAPSULE_SCROLL_GUARD_V1', b'PARS_CAPSULE_MAGNIFIED_V1'),
+    'parsfastshake': (TRIGGER_MARKER, b'PARS_FAST_SHAKE_SCROLL_HOLD_V1', b'PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V1', b'PARS_FAST_SHAKE_MAGNIFIED_SCROLL_V2'),
+    'capsulescroll': (b'PARS_CAPSULE_SCROLL_GUARD_V1', b'PARS_CAPSULE_MAGNIFIED_V1', b'PARS_CAPSULE_MAGNIFIED_V2'),
 }
 
 
@@ -25,7 +25,7 @@ def compatible_binary(data, effect):
 def runtime_current(controller):
     """Read the live plugin's exported capability, not just its file on disk."""
     support=controller.dbus('supportInformation',controller.effect)
-    return bool(re.search(r'^magnifiedScrollRevision:[ \t]*1[ \t]*$',support,re.M))
+    return bool(re.search(r'^magnifiedScrollRevision:[ \t]*2[ \t]*$',support,re.M))
 
 
 def scroll_pair_status(shake,capsule):
@@ -39,7 +39,12 @@ def scroll_pair_status(shake,capsule):
                 path=controller.plugin_path()
                 if path.is_file() and not path.is_symlink() and path.resolve()==path.absolute():
                     entry['disk_current']=compatible_binary(path.read_bytes(),controller.effect)
-                if state.loaded:entry['runtime_current']=runtime_current(controller)
+                if state.loaded:
+                    support=controller.dbus('supportInformation',controller.effect)
+                    entry['runtime_current']=bool(re.search(r'^magnifiedScrollRevision:[ \t]*2[ \t]*$',support,re.M))
+                    for key in ('magnifiedAxisEvents','magnifiedCapsuleFrames','magnifiedCapsuleActive','capsuleEffectLoaded'):
+                        match=re.search(r'^'+key+r':[ \t]*(\S+)',support,re.M)
+                        if match:entry[key]=match.group(1)
             except (OSError,ScrollCursorError,ValueError) as exc:entry['error']=str(exc)
         effects[controller.effect]=entry
     return {'ready':all(e['disk_current'] and e['runtime_current'] and e['loaded'] and not e['error'] for e in effects.values()),'effects':effects}
@@ -91,7 +96,7 @@ def stage_bytes(path, data, mode):
     return staged
 
 
-def upgrade_cursor_scroll(shake, capsule):
+def upgrade_cursor_scroll(shake, capsule, *, require_shake=True):
     """Compile every required update before replacing any plugin. Do not reload KWin.
 
     Only existing user-owned libraries are touched; missing optional Capsule Scroll
@@ -106,7 +111,7 @@ def upgrade_cursor_scroll(shake, capsule):
         fcntl.flock(lock, fcntl.LOCK_EX)
         pending = []
         for controller in (shake, capsule):
-            path = local_library(controller, required=controller is shake)
+            path = local_library(controller, required=controller is shake and require_shake)
             if path is None:
                 continue
             original = path.read_bytes()

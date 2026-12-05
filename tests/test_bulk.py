@@ -82,16 +82,16 @@ class BulkTests(unittest.TestCase):
         wind.install=upgrade
         errors=all_effects(self.engine,True,controllers=[self.cap,self.shake,wind])
         self.assertEqual(wind.calls,['upgrade']);self.assertIn('log out',errors[0]);self.assertTrue(wind.st.startup)
-    def test_recommended_preserves_color(self):
+    def test_recommended_preserves_color_and_organic_mode(self):
         from pars_motion.bulk import recommended_effects
         from pars_motion.wind_shift import WindController,DEFAULTS
         from unittest.mock import Mock
         wind=WindController(home=self.tmp.name,config_dir=self.engine.config_dir)
-        wind.save_settings({**DEFAULTS,'style':'gale','position':3,'color':'#123456','size':'small','intensity':90})
+        wind.save_settings({**DEFAULTS,'style':'gale','position':3,'color':'#123456','size':'small','intensity':90,'organic':True})
         self.engine.apply_preferences=Mock(return_value='tx')
         recommended_effects(self.engine,wind)
         self.engine.apply_preferences.assert_called_once_with(control_style='magnet',terminal_style='dock')
-        self.assertEqual(wind.settings(),{**DEFAULTS,'color':'#123456'})
+        self.assertEqual(wind.settings(),{**DEFAULTS,'color':'#123456','organic':True})
 
     def test_private_audit_records_native_and_panel_without_overwriting(self):
         import json

@@ -44,7 +44,7 @@ class CapsuleScrollEffect final : public Effect, public InputEventSpy
     Q_PROPERTY(int magnifiedScrollRevision READ magnifiedScrollRevision CONSTANT)
 
 public:
-    int magnifiedScrollRevision() const { return 1; }
+    int magnifiedScrollRevision() const { return 2; }
     CapsuleScrollEffect();
     ~CapsuleScrollEffect() override;
 
@@ -185,6 +185,7 @@ CapsuleScrollEffect::CapsuleScrollEffect()
     qInfo("Pars Capsule Scroll: KWin 6.3.6 effect initialized");
     qInfo("PARS_CAPSULE_SCROLL_GUARD_V1");
     qInfo("PARS_CAPSULE_MAGNIFIED_V1");
+    qInfo("PARS_CAPSULE_MAGNIFIED_V2");
 }
 
 CapsuleScrollEffect::~CapsuleScrollEffect()
@@ -508,10 +509,12 @@ void CapsuleScrollEffect::cancelWithoutCursor()
 
 void CapsuleScrollEffect::pointerAxis(PointerAxisEvent *event)
 {
-    if (!event || event->orientation != Qt::Vertical || qFuzzyIsNull(event->delta) || effects->isScreenLocked()) {
+    if (!event || event->orientation != Qt::Vertical || effects->isScreenLocked()) {
         return;
     }
 
+    const double delta=qFuzzyIsNull(event->delta)?double(event->deltaV120):event->delta;
+    if(!std::isfinite(delta)||qFuzzyIsNull(delta))return;
     if (event->buttons != Qt::NoButton) {
         beginLeave();
         return;
@@ -519,7 +522,7 @@ void CapsuleScrollEffect::pointerAxis(PointerAxisEvent *event)
 
     // In KWin's Wayland axis event, positive vertical delta is downward.
     // Natural-scrolling devices already report their effective direction in delta.
-    beginScroll(event->position, event->delta > 0.0);
+    beginScroll(event->position, delta > 0.0);
 }
 
 void CapsuleScrollEffect::pointerMotion(PointerMotionEvent *event)

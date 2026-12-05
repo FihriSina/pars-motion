@@ -103,7 +103,7 @@ class NativeScrollBehaviorTests(unittest.TestCase):
 using Micros=std::chrono::microseconds;
 namespace Qt { enum Orientation {Vertical, Horizontal}; enum Button {NoButton, LeftButton}; }
 bool qFuzzyIsNull(double d){return std::abs(d)<1e-12;}
-struct PointerAxisEvent {double delta=1; Qt::Orientation orientation=Qt::Vertical; Micros timestamp{1000}; Qt::Button buttons=Qt::NoButton;};
+struct PointerAxisEvent {double delta=1; int deltaV120=0; Qt::Orientation orientation=Qt::Vertical; Micros timestamp{1000}; Qt::Button buttons=Qt::NoButton;};
 struct Effects {bool locked=false, hidden=false; bool isScreenLocked(){return locked;} bool isCursorHidden(){return hidden;}};
 Effects fx; Effects *effects=&fx;
 struct Pointer {bool constrained=false; bool isConstrained(){return constrained;}};
@@ -112,7 +112,7 @@ Input i; Input *input(){return &i;}
 struct Timer {int delay=0, starts=0; void start(int ms){delay=ms; ++starts;}};
 struct Anim {int stops=0; void stop(){++stops;}};
 struct Detector {int clears=0; void clear(){++clears;}};
-struct Shake {bool m_item=true, m_ownsHide=true, valid=true; int stopped=0, m_holdMs=2000; double m_scale=2.7, m_target=1; Micros m_ignoreUntil{0}; Timer m_hold; Anim m_anim; Detector m_detector;
+struct Shake {bool m_item=true, m_ownsHide=true, valid=true; int stopped=0, m_holdMs=2000; unsigned long long m_axisEvents=0; double m_scale=2.7, m_target=1; Micros m_ignoreUntil{0}; Timer m_hold; Anim m_anim; Detector m_detector;
  bool capEnabled=true; int morphs=0; bool down=false; bool capsuleEnabled(){return capEnabled;} void beginMagnifiedScroll(bool d){++morphs;down=d;}
  bool validCursor(){return valid;} void stop(){++stopped; m_item=false; m_ownsHide=false; m_scale=m_target=1; fx.hidden=false;}
 ''' + body + r'''
@@ -131,6 +131,7 @@ int main(){
  fx.locked=false; event.orientation=Qt::Vertical; s.pointerAxis(&event); assert(s.stopped==2); c.begin(); assert(c.starts==1); c.begin(); assert(c.starts==2);
  Shake disabled;fx.hidden=true;disabled.capEnabled=false;disabled.pointerAxis(&event);assert(disabled.morphs==0 && disabled.m_scale==2.7);
  Shake dragging;event.buttons=Qt::LeftButton;dragging.pointerAxis(&event);assert(dragging.morphs==0);event.buttons=Qt::NoButton;
+ Shake v120; event.delta=0;event.deltaV120=-120;v120.pointerAxis(&event);assert(v120.morphs==1&&!v120.down&&v120.m_axisEvents==1);event.delta=1;event.deltaV120=0;
  Shake other; fx.hidden=true; other.valid=false; other.pointerAxis(&event); assert(other.stopped==1);
 }
 '''
@@ -164,7 +165,7 @@ int main(){
             for effect,markers in MARKERS.items():
                 c=Controller(Path(tmp),effect);c.path.write_bytes(b'\x7fELF'+b':'.join(markers))
                 c.status=lambda:CapsuleState(True,True,True,True,True)
-                c.dbus=lambda *args:'magnifiedScrollRevision: 1'
+                c.dbus=lambda *args:'magnifiedScrollRevision: 2'
                 controllers.append(c)
             first,second=controllers
             self.assertTrue(runtime_current(first));self.assertTrue(scroll_pair_status(first,second)['ready'])

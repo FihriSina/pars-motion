@@ -5,20 +5,49 @@ import configparser
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
 import tempfile
+from functools import lru_cache
 from .scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
 from .engine import atomic
 
-STYLES={'aero':'Aero Drift','gale':'Gale Ribbon','veil':'Air Veil','anime-wind':'Anime Wind','anime-waves':'Anime Waves','wave':'Wave Flow'}
+STYLES={'aero':'Aero Drift','gale':'Gale Ribbon','veil':'Air Veil','anime-wind':'Anime Wind','anime-waves':'Anime Waves','wave':'Wave Flow','anime-gust':'Anime Gust Arc','tidal-crest':'Tidal Crest','silk-current':'Silk Current','blue-breaker':'Blue Breaker','foam-twins':'Foam Twins','kanagawa-crest':'Kanagawa Crest'}
+STYLE_IDS={key:i for i,key in enumerate(STYLES)}
 COLORS={'Ice White':'#E6F5FF','Pars Turquoise':'#00BFAE','Nord Blue':'#81A1C1','Sage Green':'#A3BE8C','Ocean Blue':'#38A9DB','Graphite':'#9CA3AF','Pars Gold':'#D0AD72','Soft Violet':'#A78BFA'}
 SIZES={'small':(210.,100.),'medium':(300.,145.)}
-DEFAULTS={'style':'aero','color':'#E6F5FF','intensity':65,'position':8,'size':'medium'}
+DEFAULTS={'style':'aero','color':'#E6F5FF','intensity':65,'position':8,'size':'medium','organic':False}
 POSITION_MARKER=b'PARS_WIND_POSITION_V1'
 MARKER=b'PARS_WIND_TIMING_V1'
 ARTWORK_MARKER=b'PARS_WIND_ARTWORK_V1'
+SHOWCASE_MARKER=b'PARS_WIND_ARTWORK_V2'
+WAVE_MARKER=b'PARS_WIND_ARTWORK_V3'
+ORGANIC_MARKER=b'PARS_WIND_ORGANIC_V1'
+ORGANIC_STEPS=80
+ORGANIC_PROFILES=((10,10,1.65,1.30,.22),(15,12,1.30,.95,.28),(9,10,1.,.75,.20),
+                  (18,11,1.85,1.50,.35),(19,12,1.35,1.05,.40),(12,13,1.55,1.25,.18),
+                  (22,11,1.20,.85,.46),(25,13,1.10,.82,.53),(14,12,1.25,1.08,.31),
+                  (28,12,1.10,.72,.58),(25,13,1.25,1.18,.52),(29,12,1.,.83,.62))
+
+def organic_frame(phase):
+    return math.floor(max(0.,min(1.,phase))*ORGANIC_STEPS+.5)
+
+def organic_point(style,frame,x,y):
+    """Identical to wind_organic.h; -1 is the exact lightweight path."""
+    if frame<0:return x,y
+    if isinstance(style,str):style=STYLE_IDS[style]
+    a,b,cycles,wavelength,twist=ORGANIC_PROFILES[max(0,min(11,style))]
+    u,v=max(0.,min(1.,x/192.)),max(0.,min(1.,y/64.))
+    t=max(0,min(ORGANIC_STEPS,frame))/ORGANIC_STEPS
+    angle=math.tau*(cycles*t-wavelength*u+twist*v);top=1.-v
+    lateral=a*(.18+.82*top*top)*4.*u*(1.-u)
+    vertical=b*4.*v*(1.-v)*(.42+.58*top)
+    return (max(0.,min(192.,x+lateral*(.78*math.sin(angle)+.22*math.sin(2.*angle+.5)))),
+            max(0.,min(64.,y+vertical*(.79*math.sin(angle+1.15)+.21*math.sin(2.*angle-.35)))))
+
+WAVE_STYLES=('blue-breaker','foam-twins','kanagawa-crest')
 WIND_DURATION_MS=1350
 
 
@@ -38,6 +67,29 @@ def wind_strokes(phase,strength,direction,style):
     def smoothstep(t):
         t=clamp(t);return t*t*(3.-2.*t)
     phase,strength=clamp(phase),clamp(strength)
+    if style in WAVE_STYLES:
+        # One bounded cached wave: swell, roll forward, then flatten and dissolve.
+        rise=smoothstep(phase/.32);fall=smoothstep((phase-.55)/.43)
+        w=.60+.20*rise+.01*fall
+        peak=(.86,.75,.88)[WAVE_STYLES.index(style)]
+        h=.32+(peak-.32)*rise-(peak-.42)*fall
+        x=.035+.14*smoothstep(phase)
+        if direction<0:x=1-x-w
+        alpha=strength*smoothstep(phase/.10)*smoothstep((1.-phase)/.22)
+        yield x,.94-h,w,h,alpha
+        for _ in range(4):yield (1. if direction<0 else 0.),0.,0.,0.,0.
+        return
+    if style in SHOWCASE_LAYOUTS:
+        for i in range(5):
+            if i>=len(SHOWCASE_LAYOUTS[style]):
+                yield (1. if direction<0 else 0.),0.,0.,0.,0.;continue
+            y,w,h,delay,weight=SHOWCASE_LAYOUTS[style][i]
+            q=clamp((phase-delay)/(.90-delay))
+            x=.035+(.93-w)*q
+            if direction<0:x=1-x-w
+            opacity=strength*smoothstep(q/.18)*smoothstep((1.-q)/.28)*weight
+            yield x,y-h/2,w,h,opacity
+        return
     width_scale={'gale':1.12,'anime-wind':1.15,'anime-waves':1.18,'wave':1.25}.get(style,1.)
     h={'veil':.11,'gale':.16,'anime-wind':.14,'anime-waves':.19,'wave':.17}.get(style,.10)
     for i,(y,w) in enumerate(zip((.21,.39,.56,.72,.84),(.33,.53,.41,.28,.19))):
@@ -49,9 +101,41 @@ def wind_strokes(phase,strength,direction,style):
         yield x,y-h/2,w,h,opacity
 
 
+# Whole-wave compositions: fewer, larger cached sprites, with independent tracks.
+SHOWCASE_LAYOUTS={
+    'anime-gust':((.40,.72,.38,0.,.88),(.73,.47,.22,.15,.72),(.16,.35,.13,.10,.65)),
+    'tidal-crest':((.46,.77,.64,0.,.96),(.78,.52,.24,.17,.70)),
+    'silk-current':((.30,.72,.35,0.,.86),(.65,.70,.35,.13,.78),(.87,.36,.16,.21,.50)),
+}
+
+@lru_cache(maxsize=1)
+def _wave_palettes():
+    data={}
+    for line in (Path(__file__).parent/'wind_native'/'wind_palette.inc').read_text().splitlines():
+        match=re.fullmatch(r'PARS_PALETTE\(([^()]*)\)',line.strip())
+        if not match:continue
+        vals=tuple(int(x) for x in match.group(1).split(','))
+        data[vals[0]]=tuple(tuple(vals[i:i+3]) for i in range(1,19,3))
+    return data
+
+
+@lru_cache(maxsize=32)
+def wave_palette(style,color):
+    """Default keeps reference colors; custom color tints all six related tones."""
+    if style not in WAVE_STYLES:return ()
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}',color):raise ValueError('Invalid wave tint')
+    chosen=tuple(int(color[i:i+2],16) for i in (1,3,5))
+    def tint(base,selected,reference):
+        den=100*reference
+        return min(255,max(0,(base*(35*reference+65*selected)+den//2)//den))
+    return tuple('#'+''.join(f'{tint(base,s,r):02X}' for base,s,r in zip(rgb,chosen,(230,245,255)))
+                 for rgb in _wave_palettes()[9+WAVE_STYLES.index(style)])
+
+
+@lru_cache(maxsize=12)
 def wind_art(style):
     """Read the same declarative vector commands compiled by the native effect."""
-    style_id={'anime-wind':3,'anime-waves':4,'wave':5}.get(style)
+    style_id={key:i for i,key in enumerate(STYLES) if i>=3}.get(style)
     if style_id is None:return ()
     active=False;result=[]
     for line in (Path(__file__).parent/'wind_native'/'wind_art.inc').read_text().splitlines():
@@ -61,12 +145,12 @@ def wind_art(style):
         if op=='STYLE':active=args==(style_id,);continue
         if op=='END' and active:break
         if active:
-            if op not in {'MOVE','CUBIC','CLOSE','FILL','STROKE'}:raise ValueError('Invalid Wind Shift artwork')
+            if op not in {'MOVE','CUBIC','CLOSE','FILL','STROKE','TONE','LINE'}:raise ValueError('Invalid Wind Shift artwork')
             result.append((op,args))
     return tuple(result)
 
 
-def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data and ARTWORK_MARKER in data
+def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data and ARTWORK_MARKER in data and SHOWCASE_MARKER in data and WAVE_MARKER in data and ORGANIC_MARKER in data
 
 def digest(data):return hashlib.sha256(data).hexdigest()
 
@@ -90,10 +174,10 @@ class WindController(CapsuleController):
     @staticmethod
     def validate(values):
         values={**DEFAULTS,**values}
-        style=values['style']; color=values['color']; strength=values['intensity'];position=values['position'];size=values['size']
-        if not isinstance(style,str) or style not in STYLES or not isinstance(color,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',color) or type(strength) is not int or not 15<=strength<=100 or type(position) is not int or not 1<=position<=9 or not isinstance(size,str) or size not in SIZES:
+        style=values['style']; color=values['color']; strength=values['intensity'];position=values['position'];size=values['size'];organic=values['organic']
+        if not isinstance(style,str) or style not in STYLES or not isinstance(color,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',color) or type(strength) is not int or not 15<=strength<=100 or type(position) is not int or not 1<=position<=9 or not isinstance(size,str) or size not in SIZES or type(organic) is not bool:
             raise ValueError('Invalid Wind Shift settings.')
-        return {'style':style,'color':color.upper(),'intensity':strength,'position':position,'size':size}
+        return {'style':style,'color':color.upper(),'intensity':strength,'position':position,'size':size,'organic':organic}
     def settings(self):
         p=self.settings_path
         if p.is_symlink():raise ScrollCursorError('Symlinked Wind Shift settings are unsupported.')
@@ -105,13 +189,14 @@ class WindController(CapsuleController):
             try:position=int(s.get('position','8'))
             except ValueError:position=8
             size=s.get('size','medium')
-            return self.validate({'style':s['style'],'color':s['color'],'intensity':int(s['intensity']), 'position':position if 1<=position<=9 else 8,'size':size if size in SIZES else 'medium'})
+            organic=s.get('organic','false').strip().lower()=='true'
+            return self.validate({'style':s['style'],'color':s['color'],'intensity':int(s['intensity']), 'position':position if 1<=position<=9 else 8,'size':size if size in SIZES else 'medium','organic':organic})
         except (OSError,ValueError,KeyError,configparser.Error) as e:raise ScrollCursorError('Invalid Wind Shift configuration: '+str(e)) from e
     def save_settings(self,values):
         values=self.validate({**self.settings(),**values})
         p=self.settings_path
         if p.is_symlink():raise ScrollCursorError('Symlinked Wind Shift settings are unsupported.')
-        atomic(p,('[General]\n'+''.join(f'{k}={v}\n' for k,v in values.items())).encode())
+        atomic(p,('[General]\n'+''.join(f'{k}={str(v).lower() if type(v) is bool else v}\n' for k,v in values.items())).encode())
         if self.settings()!=values:raise ScrollCursorError('Wind Shift settings could not be verified.')
         return values
     def session_identity(self):
@@ -147,7 +232,7 @@ class WindController(CapsuleController):
             if r and digest(raw)!=r['new_sha']:raise ScrollCursorError('Wind Shift library differs from the recorded update; inspect or roll back before proceeding.')
             pending=bool(current and r and self.session_identity()==r['session'])
             support=self.dbus('supportInformation',self.effect) if st.loaded and current else ''
-            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windArtworkRevision:[ \t]*1[ \t]*$',support,re.M))
+            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windArtworkRevision:[ \t]*3[ \t]*$',support,re.M) and re.search(r'^windOrganicRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windStyleCount:[ \t]*'+str(len(STYLES))+r'[ \t]*$',support,re.M))
             if current and st.loaded and not runtime:pending=True
             return WindState(**data,update_required=not current,pending_login=pending,disk_current=current,runtime_current=runtime)
         except (OSError,ValueError,ScrollCursorError,IndexError) as e:
@@ -171,6 +256,13 @@ class WindController(CapsuleController):
             self.dbus('unloadEffect',self.effect)
             if self.loaded():raise ScrollCursorError('KWin still reports Wind Shift as loaded.')
         return self.status()
+    def demo(self,direction):
+        if direction not in ('left','right'):raise ValueError('Unknown demo direction.')
+        st=self.status()
+        if st.error or not st.runtime_current or st.pending_login:raise ScrollCursorError(st.error or 'Enable the updated Wind Shift in a new login first.')
+        result=self.dbus('debug',self.effect,'preview-'+direction)
+        if result!='started':raise ScrollCursorError('Live Wind Shift preview blocked (lock, reduced motion or active gesture).')
+        return result
     def set_startup(self,enabled):
         if enabled:
             st=self.status()
@@ -181,7 +273,7 @@ class WindController(CapsuleController):
         print(self.command('cmake','-S',source,'-B',build,'-DCMAKE_BUILD_TYPE=Release','-DQT_NO_CREATE_VERSIONLESS_TARGETS=ON',timeout=120),flush=True)
         print(self.command('cmake','--build',build,'--parallel','2',timeout=600),flush=True)
         files=list(build.rglob(self.effect+'.so'))
-        if len(files)!=1 or not binary_current(files[0].read_bytes()):raise ScrollCursorError('Expected one Wind Shift library with position and independent timing capabilities.')
+        if len(files)!=1 or not binary_current(files[0].read_bytes()):raise ScrollCursorError('Expected one Wind Shift library with position, timing, layered wave and organic deformation capabilities.')
         if 'not found' in self.command('ldd',files[0]):raise ScrollCursorError('Wind Shift has unresolved dependencies.')
         return files[0].read_bytes()
     def _lock(self):
@@ -197,7 +289,7 @@ class WindController(CapsuleController):
             if st.error or not st.compatible:raise ScrollCursorError(st.error or 'KWin 6.3.6 Wayland required.')
             path=self.safe_path(self.plugin_path());old=path.read_bytes() if path.exists() else None
             if old is not None and binary_current(old):
-                print('Wind Shift position and timing-capable library already installed.',flush=True);return
+                print('Wind Shift position, timing, layered wave and organic library already installed.',flush=True);return
             if old is None and (st.installed or st.available or st.startup):raise ScrollCursorError('Existing non-local effect or startup preference; no library replaced.')
             if old is not None and not old.startswith(b'\x7fELF'):raise ScrollCursorError('Existing library is not ELF.')
             if self.command('dpkg-query','-W','-f=${Version}','kwin-wayland')!=self.command('dpkg-query','-W','-f=${Version}','kwin-dev'):

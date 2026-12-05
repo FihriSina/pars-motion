@@ -4,8 +4,9 @@
 #include <array>
 #include <cmath>
 #include "wind_timing.h"
+#include "wind_palette.h"
 namespace ParsWind {
-inline constexpr int StyleCount=6;
+inline constexpr int StyleCount=12;
 struct Area { double x,y,w,h; };
 struct Stroke { double x,y,w,h,opacity; };
 inline Area area(double x,double y,double w,double h,int position=8,bool small=false) {
@@ -23,6 +24,37 @@ inline int direction(double x,double y) {
 inline std::array<Stroke,5> strokes(double p,double strength,int direction,int style) {
     p=std::clamp(p,0.,1.);strength=std::clamp(strength,0.,1.);
     std::array<Stroke,5> result{};
+    if(style>=WaveFirst && style<StyleCount){
+        const double rise=smoothstep(p/.32),fall=smoothstep((p-.55)/.43);
+        const double w=.60+.20*rise+.01*fall;
+        constexpr double peaks[WaveCount]={.86,.75,.88};
+        const double peak=peaks[style-WaveFirst],h=.32+(peak-.32)*rise-(peak-.42)*fall;
+        double x=.035+.14*smoothstep(p);
+        if(direction<0)x=1-x-w;
+        result[0]={x,.94-h,w,h,strength*smoothstep(p/.10)*smoothstep((1.-p)/.22)};
+        for(int i=1;i<5;++i)result[i]={direction<0?1.:0.,0.,0.,0.,0.};
+        return result;
+    }
+    if(style>=6 && style<WaveFirst){
+        struct Track{double y,w,h,delay,weight;};
+        constexpr Track tracks[3][3]={
+            {{.40,.72,.38,0.,.88},{.73,.47,.22,.15,.72},{.16,.35,.13,.10,.65}},
+            {{.46,.77,.64,0.,.96},{.78,.52,.24,.17,.70},{0.,0.,0.,0.,0.}},
+            {{.30,.72,.35,0.,.86},{.65,.70,.35,.13,.78},{.87,.36,.16,.21,.50}}
+        };
+        for(int i=0;i<5;++i){
+            if(i>=3 || tracks[style-6][i].weight==0.){
+                // Zero-area inactive tracks preserve the direction symmetry invariant.
+                result[i]={direction<0?1.:0.,0.,0.,0.,0.};continue;
+            }
+            auto t=tracks[style-6][i];
+            const double q=std::clamp((p-t.delay)/(.90-t.delay),0.,1.);
+            double x=.035+(.93-t.w)*q;
+            if(direction<0)x=1-x-t.w;
+            result[i]={x,t.y-t.h/2.,t.w,t.h,strength*smoothstep(q/.18)*smoothstep((1.-q)/.28)*t.weight};
+        }
+        return result;
+    }
     constexpr std::array<double,5> ys{.21,.39,.56,.72,.84};
     constexpr std::array<double,5> widths{.33,.53,.41,.28,.19};
     for(int i=0;i<5;++i) {

@@ -48,3 +48,7 @@ The original upstream archives are included verbatim under `pars_motion/sound_pa
 Enchanted and Smooth are NOT bundled: their redistribution permissions were not established. Users can import their own copies, retaining documentation. The manager does not download or redistribute other themes. Personal themes are created locally from the user's selected sound files; source licenses remain applicable to those files. The app itself remains GPL-3.0-or-later.
 
 The bundled Pars SDDM themes and original generated design assets are the previously supplied Pars SDDM Collection 1.0.2. They are included for this project without changes to the theme QML or artwork.
+
+## Japanese Wave Collection (v0.1.56)
+
+Blue Breaker, Foam Twins and Kanagawa Crest are original vector redraws informed by the three user-supplied wave references. Only the wave silhouettes and foam/color vocabulary are interpreted. The reference photographs, background scenery, typography and other elements are not embedded in the distribution. The artwork is expressed as the shared vector/palette source in `pars_motion/wind_native/` under its existing license.

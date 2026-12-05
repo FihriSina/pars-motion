@@ -7,6 +7,8 @@ inline constexpr char Capability[] = "parsMotionMagnifiedCapsuleV1";
 inline constexpr double Canvas = 64., Center = 32., BodyX = 18., BodyY = 4., BodyW = 28., BodyH = 56.;
 inline constexpr double BarX = 23., BarW = 18., BarH = 6.4;
 inline constexpr int MorphMs = 220, DirectionMs = 170, PulseMs = 420, IdleMs = 250;
+// Only magnified cursor hand-off: normal capsule retains its original timing.
+inline constexpr int MagnifiedEnterMs=90, MagnifiedIdleMs=360, MagnifiedLeaveMs=180;
 inline double logicalScale(int configured) { return std::clamp(configured > 0 ? configured : 24,18,56)/59.4; }
 inline double barY(double direction, double phase) {
     const double pulse=.5-.5*std::cos(6.28318530717958647692*phase);
@@ -21,9 +23,9 @@ struct ScrollMotion {
     bool running=false;
     void axis(bool down) {
         const double next=down?1.:0.;
-        if(!running){running=true;blend=0.;direction=target=origin=next;directionTime=DirectionMs;pulse=0.;}
+        if(!running){running=true;blend=.32;direction=target=origin=next;directionTime=DirectionMs;pulse=0.;}
         else if(next!=target){origin=direction;target=next;directionTime=0.;}
-        remaining=IdleMs;
+        remaining=MagnifiedIdleMs;
     }
     void leave(){remaining=0.;}
     void reset(){*this=ScrollMotion{};}
@@ -31,8 +33,8 @@ struct ScrollMotion {
         if(!running || !std::isfinite(ms) || ms<=0.)return;
         const double entering=std::min(remaining,ms);
         remaining-=entering;
-        blend=std::clamp(blend+entering/MorphMs,0.,1.);
-        blend=std::clamp(blend-(ms-entering)/MorphMs,0.,1.);
+        blend=std::clamp(blend+entering/MagnifiedEnterMs,0.,1.);
+        blend=std::clamp(blend-(ms-entering)/MagnifiedLeaveMs,0.,1.);
         directionTime=std::min(double(DirectionMs),directionTime+ms);
         direction=origin+(target-origin)*smooth(directionTime/DirectionMs);
         pulse=std::fmod(pulse+ms/PulseMs,1.);

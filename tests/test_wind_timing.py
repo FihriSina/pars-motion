@@ -28,3 +28,18 @@ class WindTimingTests(unittest.TestCase):
                             for lhs,rhs in zip(cpp,stroke):self.assertAlmostEqual(lhs,rhs,places=12)
                             count+=1
         self.assertIsNone(next(actual,None));print(f'{count} Wind Shift C++/Python stroke samples matched; timing scenarios passed')
+
+    def test_layered_palette_cpp_preview_parity(self):
+        from pars_motion.wind_shift import WAVE_STYLES,wave_palette
+        compiler=shutil.which('c++') or shutil.which('g++');self.assertIsNotNone(compiler)
+        with tempfile.TemporaryDirectory() as tmp:
+            output=pathlib.Path(tmp)/'palette';source=pathlib.Path(__file__).with_name('check_wind_palette.cpp')
+            result=subprocess.run([compiler,'-std=c++17','-O2','-Wall','-Wextra','-Werror',str(source),'-o',str(output)],capture_output=True,text=True,timeout=30)
+            self.assertEqual(result.returncode,0,result.stderr)
+            result=subprocess.run([str(output)],capture_output=True,text=True,timeout=30);self.assertEqual(result.returncode,0,result.stderr)
+        expected=[]
+        for style in WAVE_STYLES:
+            for color in ('#E6F5FF','#00BFAE','#FF0000','#000000','#FFFFFF'):
+                for tone in wave_palette(style,color):expected.append(tuple(int(tone[i:i+2],16) for i in (1,3,5)))
+        self.assertEqual([tuple(map(int,row.split())) for row in result.stdout.splitlines()],expected)
+        print(f'{len(expected)} native/preview RGB tone matches')

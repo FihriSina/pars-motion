@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.57 — Organic Wind Motion (validation candidate)
+
+- Optional global shape animation for all 12 Wind Shift styles: non-affine Bezier control-point deformation with style-specific traveling waves and crest curl. Lightweight mode remains the exact existing path; legacy INI defaults to off.
+- One existing 1350 ms clock; lazily cached 81 deformation phases at most, no new idle timers, no full-screen rendering. Native frame cache shared across strokes and outputs, invalidated by artwork/color changes. GUI uses the identical deformation model.
+- Add persistent checkbox, CLI --organic / --no-organic, runtime organic revision/readback and upload counters. Preserve previous settings, binary upgrade backups and all unrelated features. Target Qt/KWin test required.
+
+## 0.1.56 — Japanese Wave Collection (validation candidate)
+
+- Add Blue Breaker, Foam Twins and Kanagawa Crest, three original layered vector redraws based on the supplied wave references, without backgrounds. Preserve all nine wind styles, positions, colors, size, intensity and 1350 ms timing.
+- New waves rise, advance, flatten and fade in one bounded track. Cache a 384×128 transparent artwork texture; no per-frame raster generation or extra timers. Selected color tints the six-tone palette; Ice White preserves the reference-inspired blues.
+- Share vector/palette data in GUI and native; require artwork revision 3 and all 12 style IDs in live capability readback. Preserve previous binary backup, preferences and cursor fixes; real target GUI/KWin testing required.
+
+## 0.1.55 — GUI verification hotfix (validation candidate)
+
+- Correct stale SDDM activation assertions: independently verify all nine themes, including original Pure and Pure Slim.
+- Verify Fast Shake startup is already enabled after activation, manual startup toggles, independent Capsule Scroll state and disabling.
+- Keep mandatory target preflight, native binaries/revisions, animation behavior and user settings unchanged. Target Qt suite still required.
+
+## 0.1.54 — Native verification & expressive wind (validation candidate)
+
+- Coordinated explicit native maintenance in upgrade.sh and native-update; report actual app path, style catalog, disk/live revisions and event/paint counters via native-report.
+- Fast Shake checks actual KWin Capsule Scroll loaded state, accepts normalized wheel deltas, immediately submits a visible magnified capsule, and uses faster entry/longer idle hold; retains scale and regular cursor behavior.
+- Preserve six previous Wind Shift styles and add Anime Gust Arc, Tidal Crest and Silk Current, with larger whole-wave silhouettes and fewer cached draw calls. Add optional detail preview and one-shot live wind demo.
+- Use version-specific app rollback backups; preserve startup, settings, themes and all assets. Real target native/Qt verification is still required.
+
 ## 0.1.53 — Magnified Capsule Scroll & six Wind styles (validation candidate)
 
 - Fast Shake retains its exact live magnification on vertical scroll and, when Capsule Scroll is loaded, renders the same enlarged capsule with directional motion. One cursor-hide owner; regular-sized Capsule Scroll and other live cursor shapes remain unchanged. A single finite active clock and two cached scene images drive the enlarged capsule.

@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap, QImage
 from PyQt6.QtWidgets import QWidget
 from . import patches, wave_math, control_math
-from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes, wind_art
+from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes, wind_art, wave_palette, WAVE_STYLES, organic_frame, organic_point
 
 
 class MotionPreview(QWidget):
@@ -14,7 +14,7 @@ class MotionPreview(QWidget):
         super().__init__(parent)
         self.key=key; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
         self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'; self.control_style=patches.CONTROL_DEFAULT; self.control_target=0.; self.terminal_style=patches.TERMINAL_DEFAULT; self.terminal_target=0.
-        self.wind_settings=dict(WIND_DEFAULTS);self.wind_direction=-1;self._wind_sprite_key=None;self._wind_sprite=None;self.setFixedSize(86,74)
+        self.wind_detail=False;self.wind_settings=dict(WIND_DEFAULTS);self.wind_direction=-1;self._wind_sprite_key=None;self._wind_sprites={};self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
         self.animation.setDuration(480)
@@ -301,12 +301,19 @@ class MotionPreview(QWidget):
     def paint_wind(self,p):
         monitor,area=self.wind_preview_area();x,y,w,h=monitor.x(),monitor.y(),monitor.width(),monitor.height()
         pos=self.wind_settings['position']-1
-        p.setPen(QPen(QColor('#52626e'),1));p.setBrush(QColor('#17232d'));p.drawRoundedRect(monitor,3,3)
-        cell=QRectF(x+(pos%3)*w/3,y+(pos//3)*h/3,w/3,h/3).adjusted(1,1,-1,-1)
-        p.setPen(QPen(QColor('#00BFAE'),1));p.setBrush(QColor(0,191,174,26));p.drawRect(cell)
-        p.setPen(QPen(QColor('#52626e'),.7))
-        for k in (1,2):
-            p.drawLine(QPointF(x+w*k/3,y),QPointF(x+w*k/3,y+h));p.drawLine(QPointF(x,y+h*k/3),QPointF(x+w,y+h*k/3))
+        if self.wind_detail:
+            # Same normalized artwork geometry, magnified only in the settings preview.
+            ratio=300/145 if self.wind_settings['size']=='medium' else 210/100
+            dw=min(self.width()-16,(self.height()-16)*ratio);dh=dw/ratio
+            area=QRectF((self.width()-dw)/2,(self.height()-dh)/2,dw,dh)
+            p.setPen(QPen(QColor('#52626e'),1));p.setBrush(QColor('#17232d'));p.drawRoundedRect(area,4,4)
+        else:
+            p.setPen(QPen(QColor('#52626e'),1));p.setBrush(QColor('#17232d'));p.drawRoundedRect(monitor,3,3)
+            cell=QRectF(x+(pos%3)*w/3,y+(pos//3)*h/3,w/3,h/3).adjusted(1,1,-1,-1)
+            p.setPen(QPen(QColor('#00BFAE'),1));p.setBrush(QColor(0,191,174,26));p.drawRect(cell)
+            p.setPen(QPen(QColor('#52626e'),.7))
+            for k in (1,2):
+                p.drawLine(QPointF(x+w*k/3,y),QPointF(x+w*k/3,y+h));p.drawLine(QPointF(x,y+h*k/3),QPointF(x+w,y+h*k/3))
         p.save();p.setClipRect(area);p.translate(area.x(),area.y());p.scale(area.width(),area.height())
         style=self.wind_settings['style'];strength=self.wind_settings['intensity']/100
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -320,31 +327,45 @@ class MotionPreview(QWidget):
     def wind_sprite(self):
         # Identical small artwork to the native texture. Reuse across all
         # strokes/frames; position, size and intensity do not invalidate it.
-        key=(self.wind_settings['style'],self.wind_settings['color'])
-        if key==self._wind_sprite_key:return self._wind_sprite
-        style,color=key;base=QColor(color)
-        image=QImage(192,64,QImage.Format.Format_ARGB32_Premultiplied);image.fill(Qt.GlobalColor.transparent)
-        p=QPainter(image);p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        key=(self.wind_settings['style'],self.wind_settings['color'],self.wind_settings['organic'])
+        if key!=self._wind_sprite_key:self._wind_sprites.clear();self._wind_sprite_key=key
+        style,color,organic=key;frame=organic_frame(self.phase) if organic else -1
+        if frame in self._wind_sprites:return self._wind_sprites[frame]
+        base=QColor(color)
+        resolution=2 if style in WAVE_STYLES else 1
+        image=QImage(192*resolution,64*resolution,QImage.Format.Format_ARGB32_Premultiplied);image.fill(Qt.GlobalColor.transparent)
+        p=QPainter(image);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.scale(resolution,resolution)
+        tones=tuple(QColor(value) for value in wave_palette(style,color))
         fade=QLinearGradient(0,0,192,0);transparent=QColor(base);transparent.setAlpha(0);bright=QColor(base);bright.setAlpha(230)
         for at,c in ((0,transparent),(.28,bright),(.76,bright),(1,transparent)):fade.setColorAt(at,c)
         brush=QBrush(fade);path=QPainterPath(QPointF(5,38));path.cubicTo(52,11,99,40,150,25);path.cubicTo(174,18,181,9,188,13)
+        def deform(path):
+            if frame<0:return path
+            shape=QPainterPath(path)
+            for i in range(shape.elementCount()):
+                e=shape.elementAt(i);x,y=organic_point(style,frame,e.x,e.y);shape.setElementPositionAt(i,x,y)
+            return shape
         def stroke(path,width):
-            pen=QPen(brush,width);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
-        if style in ('anime-wind','anime-waves','wave'):
+            pen=QPen(brush,width);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(deform(path))
+        artwork=wind_art(style)
+        if artwork:
             art=QPainterPath()
-            for op,args in wind_art(style):
+            for op,args in artwork:
                 if op=='MOVE':art=QPainterPath(QPointF(*args))
                 elif op=='CUBIC':art.cubicTo(*args)
                 elif op=='CLOSE':art.closeSubpath()
-                elif op=='FILL':p.fillPath(art,brush)
+                elif op=='FILL':p.fillPath(deform(art),brush)
                 elif op=='STROKE':stroke(art,*args)
+                elif op=='TONE':p.fillPath(deform(art),tones[int(args[0])])
+                elif op=='LINE':
+                    pen=QPen(tones[int(args[0])],args[1]);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(deform(art))
         elif style=='gale':
             stroke(path,13);path.translate(0,13);stroke(path,3)
         elif style=='veil':
-            veil=QPainterPath(path);veil.cubicTo(135,54,65,50,5,38);soft=QColor(base);soft.setAlpha(85);p.fillPath(veil,soft);stroke(path,2.5)
+            veil=QPainterPath(path);veil.cubicTo(135,54,65,50,5,38);soft=QColor(base);soft.setAlpha(85);p.fillPath(deform(veil),soft);stroke(path,2.5)
         else:
             stroke(path,3.8);short=QPainterPath(QPointF(47,49));short.cubicTo(72,40,93,50,120,44);stroke(short,2)
-        p.end();self._wind_sprite_key=key;self._wind_sprite=image
+        p.end();self._wind_sprites[frame]=image
         return image
 
     def paintEvent(self,event):

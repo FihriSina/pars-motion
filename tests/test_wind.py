@@ -8,7 +8,7 @@ import subprocess
 import shutil
 import unittest
 from pathlib import Path
-from pars_motion.wind_shift import WindController,DEFAULTS,STYLES,wind_area,wind_art
+from pars_motion.wind_shift import WindController,DEFAULTS,STYLES,wind_area,wind_art,wind_strokes,WAVE_STYLES,wave_palette
 from pars_motion.scroll_cursor import ScrollCursorError
 from pars_motion.__main__ import parser, main
 
@@ -16,7 +16,7 @@ class WindTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.controller=WindController(home=self.tmp.name,config_dir=Path(self.tmp.name)/'config')
-    def test_default_and_all_six_styles(self):
+    def test_default_and_all_styles(self):
         self.assertEqual(self.controller.settings(),DEFAULTS)
         self.assertEqual(self.controller.effect,'parswindshift')
         for key in STYLES:
@@ -81,8 +81,8 @@ class WindTests(unittest.TestCase):
         result=subprocess.run([str(out)],capture_output=True,text=True,timeout=30);self.assertEqual(result.returncode,0,result.stderr);print(result.stdout.strip())
 
     def test_new_vector_artworks_and_cli(self):
-        expected={'anime-wind':'Anime Wind','anime-waves':'Anime Waves','wave':'Wave Flow'}
-        self.assertEqual(len(STYLES),6)
+        expected={'anime-wind':'Anime Wind','anime-waves':'Anime Waves','wave':'Wave Flow','anime-gust':'Anime Gust Arc','tidal-crest':'Tidal Crest','silk-current':'Silk Current','blue-breaker':'Blue Breaker','foam-twins':'Foam Twins','kanagawa-crest':'Kanagawa Crest'}
+        self.assertEqual(len(STYLES),12)
         drawings=[]
         for style,name in expected.items():
             self.assertEqual(STYLES[style],name)
@@ -95,5 +95,29 @@ class WindTests(unittest.TestCase):
                 elif op=='STROKE':self.assertTrue(0<args[0]<=5)
                 elif op=='FILL':self.assertEqual(args,(1.,))
                 elif op=='CLOSE':self.assertEqual(args,())
-        self.assertEqual(len(set(drawings)),3)
+                elif op=='TONE':self.assertEqual(len(args),1);self.assertIn(args[0],range(6))
+                elif op=='LINE':self.assertEqual(len(args),2);self.assertIn(args[0],range(6));self.assertTrue(0<args[1]<=5)
+        self.assertEqual(len(set(drawings)),9)
         self.assertEqual(wind_art('aero'),())
+
+    def test_new_wave_artwork_tint_and_swell(self):
+        for style in WAVE_STYLES:
+            self.assertGreater(len(wind_art(style)),150)
+            tones={int(args[0]) for op,args in wind_art(style) if op=='TONE'}
+            self.assertEqual(tones,set(range(6)))
+            natural=wave_palette(style,DEFAULTS['color'])
+            custom=wave_palette(style,'#00BFAE')
+            self.assertEqual(len(natural),6);self.assertEqual(len(set(natural)),6)
+            self.assertNotEqual(natural,custom)
+            self.assertIs(natural,wave_palette(style,DEFAULTS['color']))
+            self.assertEqual(len({wave_palette(key,DEFAULTS['color']) for key in WAVE_STYLES}),3)
+            self.controller.save_settings({'style':style,'color':'#00BFAE'})
+            self.assertEqual(self.controller.settings()['style'],style)
+            samples=[list(wind_strokes(t,.65,1,style))[0] for t in (0,.15,.40,.75,1)]
+            self.assertEqual(samples[0][4],0);self.assertEqual(samples[-1][4],0)
+            self.assertGreater(samples[2][3],samples[1][3]);self.assertGreater(samples[2][3],samples[3][3]);self.assertGreater(samples[2][3],samples[-1][3])
+            self.assertGreater(samples[3][0],samples[2][0]);self.assertAlmostEqual(samples[2][4],.65)
+            self.assertTrue(all(s[4]==0 for s in list(wind_strokes(.4,.65,1,style))[1:]))
+            for t in (0,.1,.3,.5,.7,.95,1):
+                r=list(wind_strokes(t,.65,1,style))[0];l=list(wind_strokes(t,.65,-1,style))[0]
+                self.assertAlmostEqual(r[0]+r[2]+l[0],1);self.assertEqual(r[1:],l[1:])

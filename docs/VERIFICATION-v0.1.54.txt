@@ -1,0 +1,38 @@
+Pars Motion 0.1.54 -- validation candidate -- 2026-12-05
+Base: user-delivered 0.1.53 source archive. No access to target computer.
+
+CHANGES
+- Magnified scroll: delta and deltaV120 input, visible first capsule frame, coordinated loaded-effect check, cached artwork, runtime counters. Normal capsule timing unchanged.
+- Wind: 9 styles, 3 new designs (anime-gust, tidal-crest, silk-current), cached Python artwork and shared C++ geometry. Preserve 1350ms timeline, positions, sizes and personal settings.
+- Upgrade: explicit native maintenance consent, independent failures, app/PATH verification, correct versioned backup, no automatic installation of missing optional effects. Existing preflight retained.
+- native-report: installed/live revision and event/scene/draw counters, style list. Counters are diagnostic, not proof of visible pixels.
+- wind demo: explicit one-shot native request; current active plugin required. No desktop switching.
+
+EXECUTED
+bash verify.sh --core-only: exit 0; 315/315, 0 failures, errors or skips (21.583 s).
+C++ standalone magnified capsule: 306030 geometry samples and state scenarios.
+C++ standalone wind: 8064 area and 109952640 stroke samples across nine styles and both directions.
+C++/Python wind parity: 27270 samples, timing scenarios passed.
+Node check_bridge.js: 2400/2400.
+Node check_control_geometry.js: 14014 HTML/QML and 14014 QML/Python matched.
+Node check_panel_wave.js: 277/277 mock-renderer checks.
+Node check_wave_click.js: 26/26 simulated transitions.
+Node check_wave_geometry.js: 30000/30000 geometry comparisons.
+Chromium headless HTML preview: nine distinct rendered styles, nine direction comparisons, zero page errors. Preview is not KWin output.
+bash -n upgrade.sh: pass. Source --version: 0.1.54.
+
+NOT VERIFIED
+Real Qt GUI and panel QML preflight blocked by missing PyQt6 (exit 2 each).
+All three native CMake configurations blocked by missing ECM (exit 1 each).
+No compiled native binaries, real compositor rendering, ABI verification, touchpad/cursor test, actual login test, or CPU/GPU performance measurements in this environment.
+No claim that the reported problem is resolved on the user's PC. Native update requires matching local KWin build dependencies; close old GUI and log out/in after successful replacement. If any update fails, do not assume effect is current.
+
+PRESERVATION (before adding this report)
+362 baseline files; 328 byte-identical; 34 modified, 2 added, 0 removed.
+All 44 wallpapers, 168 SDDM bundle files, 12 panel QML files byte-identical.
+Core and mock regression results do not establish live Plasma behavior.
+
+INSTALLATION
+User-local: extract pars-motion-0.1.54.zip and run bash upgrade.sh as desktop user, not sudo. Consent to existing native update when prompted; review errors; log out/in once if libraries changed.
+Run pars-motion native-report after testing real scroll and swipe; check version 0.1.54, cursor.ready, wind.runtime_current (if enabled), 9 wind styles, diagnostic counters.
+System-wide DEB: package contains source, no compiled native libraries. Run pars-motion native-update --yes separately after installation.
