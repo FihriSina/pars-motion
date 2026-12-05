@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.58 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.60 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
@@ -29,7 +29,7 @@ if [ "$ACTIVE" != "$BIN" ]; then printf 'PATH resolves pars-motion to %s; use %s
 # The optional Control Station is prepared only when the user enables it.
 # Refresh already-managed artwork with explicit consent and existing rollback.
 if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("icon_update_available") else 1)'; then
-    printf 'Konsole ve Control Station icin yonetilen panel kodlari guncellensin mi? Plasma paneli kisa sure yeniden yuklenir. [e/H] '
+    printf 'Ozel simgeler dahil yonetilen panel kodlari guncellensin mi? Plasma paneli kisa sure yeniden yuklenir. [e/H] '
     read -r answer || answer=n
     case "$answer" in y|Y|yes|YES|e|E|evet|EVET)
         if ! "$BIN" refresh-icons --yes; then

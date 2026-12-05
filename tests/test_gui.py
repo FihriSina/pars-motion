@@ -115,6 +115,42 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(page.manager.read(),{'folder':'#00FF00'})
         self.assertEqual(self.w.rows['folder']['preview'].custom_color,'#00FF00')
         self.assertIsNone(self.w.rows['wifi']['preview'].custom_color)
+    def test_custom_artwork_dialog_save_cancel_reset_and_color_isolation(self):
+        from pars_motion.custom_icons import KEYS
+        from pars_motion.preview import MotionPreview
+        from PyQt6.QtGui import QImage, QColor
+        root=Path(self.tmp.name);file=root/'test icon.png'
+        image=QImage(96,48,QImage.Format.Format_RGBA8888);image.fill(QColor('#D01234'));self.assertTrue(image.save(str(file)))
+        page=self.w.colorPage
+        self.assertEqual(set(page.artwork_buttons),set(KEYS))
+        for key in KEYS:self.assertIsNotNone(self.w.rows[key]['artwork_button'])
+        page.values={'wifi':'#123456'};page.render()
+        def interact(save):
+            def execute(dialog):
+                button=next(b for b in dialog.findChildren(QPushButton) if b.text()==self.w.t('artwork_choose'))
+                button.click();self.assertIsNotNone(dialog.findChild(MotionPreview).custom_artwork)
+                if save:dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save).click()
+                else:dialog.reject()
+                return dialog.result()
+            return execute
+        with patch('pars_motion.customization_page.QFileDialog.getOpenFileName',return_value=(str(file),'')):
+            with patch.object(QDialog,'exec',interact(False)):page.edit_artwork('launcher')
+            self.assertEqual(self.w.artwork_manager.read(),{})
+            with patch.object(QDialog,'exec',interact(True)):page.edit_artwork('launcher')
+        self.assertIn('launcher',self.w.artwork_manager.read())
+        self.assertIsNotNone(self.w.rows['launcher']['preview'].custom_artwork)
+        self.assertEqual(page.values,{'wifi':'#123456'});self.assertEqual(self.w.color_manager.read(),{})
+        self.assertEqual(len(patches.LAUNCHER_STYLES),28)
+        def reset(dialog):
+            next(b for b in dialog.findChildren(QPushButton) if b.text()==self.w.t('artwork_reset')).click()
+            dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save).click()
+            return dialog.result()
+        with patch.object(QDialog,'exec',reset):page.edit_artwork('launcher')
+        self.assertEqual(self.w.artwork_manager.read(),{})
+        self.assertIsNone(self.w.rows['launcher']['preview'].custom_artwork)
+        self.assertEqual(page.values,{'wifi':'#123456'})
+        page.discard()
+
     def test_sddm_page_staged_choice(self):
         from pars_motion.sddm import THEMES
         page=self.w.sddmPage
@@ -137,12 +173,20 @@ class GuiTests(unittest.TestCase):
                     self.w.discardButton.click();self.assertFalse(page.dirty())
                     self.assertFalse(self.w.applyButton.isEnabled())
     def test_launcher_style_picker_is_staged_and_discardable(self):
-        self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
-        self.w.launcherStyleBox.setCurrentIndex(self.w.launcherStyleBox.findData('anadolu-ufku'))
+        box=self.w.launcherStyleBox; preview=self.w.rows['launcher']['preview']
+        self.assertEqual(box.currentData(),'pars-paw');self.assertEqual(box.count(),28)
+        for style in patches.LAUNCHER_STYLES:
+            box.setCurrentIndex(box.findData(style))
+            self.assertEqual(preview.launcher_style,style)
+            preview.animation.stop();preview.phase=1.; self.assertFalse(preview.grab().isNull())
+            pixmaps=preview._launcher_pixmaps
+            preview.phase=.5;self.assertFalse(preview.grab().isNull())
+            self.assertIs(preview._launcher_pixmaps,pixmaps)
         self.assertTrue(self.w.draft()['launcher_changed'])
-        self.assertEqual(self.w.rows['launcher']['preview'].launcher_style,'anadolu-ufku')
+        with patch.object(self.w,'launch') as launch:
+            self.w.apply();launch.assert_called_once_with(['preferences','--launcher-style','turk-bayragi'])
         self.w.discard()
-        self.assertEqual(self.w.launcherStyleBox.currentData(),'pars-paw')
+        self.assertEqual(box.currentData(),'pars-paw')
         self.assertFalse(self.w.draft()['launcher_changed'])
 
     def test_control_style_picker_preview_apply_discard(self):

@@ -20,6 +20,7 @@ LAUNCHER_STYLES = (
     "pars-lift", "pars-linkage", "pars-pulse", "pars-portal", "pars-signature",
     "bilge-feneri", "anadolu-rozeti", "ozgur-kanat", "acik-kaynak-agi",
     "bilge-sayfalari", "pardus-kalkani", "anadolu-ufku",
+    "hilal", "hilal-yildiz", "ters-hilal", "turk-bayragi",
 )
 TERMINAL_STYLES = ("dock", "trace", "fold", "relay", "roll", "focus", "reference")
 TERMINAL_DEFAULT = "dock"
@@ -230,13 +231,13 @@ def control_patch(text: str) -> str:
             Kirigami.Icon {
                 anchors.fill: parent
                 source: compactRep.useCustomButtonImage ? Plasmoid.configuration.customButtonImage : Plasmoid.configuration.icon
-                visible: compactRep.useCustomButtonImage || !parsControlArt.motionEnabled
+                visible: (compactRep.useCustomButtonImage && !parsControlArt.customArtworkReady) || !parsControlArt.motionEnabled
             }
             ParsMotionControl {
                 id: parsControlArt
                 anchors.fill: parent
                 opened: root.expanded
-                visible: !compactRep.useCustomButtonImage && motionEnabled
+                visible: (!compactRep.useCustomButtonImage || customArtworkReady) && motionEnabled
             }'''
     return replace_once(text,old,new,'Control Station compact representation')
 
@@ -253,16 +254,16 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
         p='system/'+TASK
         task,main=task_patch(read(p+'Task.qml'),read(p+'main.qml'),selected)
         put(p+'Task.qml',task);put(p+'main.qml',main)
-        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionTerminal.qml','ParsMotionBridge.qml'])
+        add(p,['ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionTerminal.qml','ParsMotionBridge.qml','ParsMotionCustomIcon.qml'])
     if panel_wave and (selected & {"hover", "launcher"}):
         p="system/"+PANEL
         put(p+"main.qml",panel_wave_patch(read(p+"main.qml")))
-        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml","ParsMotionTray.qml","ParsMotionControl.qml"])
+        add(p,["ParsMotionPanelWave.qml","ParsMotionPrefs.qml","ParsMotionBridge.qml","ParsMotionLauncher.qml","ParsMotionTray.qml","ParsMotionControl.qml","ParsMotionCustomIcon.qml"])
     for mode,plugin in TRAY.items():
         if mode not in selected: continue
         p='system/'+plugin+'/contents/ui/'
         put(p+'main.qml',tray_patch(read(p+'main.qml'),mode))
-        add(p,['ParsMotionTray.qml','ParsMotionPrefs.qml'])
+        add(p,['ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCustomIcon.qml'])
         if mode!='sound':put(p+'ParsMotionCompact.qml',compact_patch(compact()))
     if 'clock' in selected:
         p='system/'+CLOCK
@@ -271,15 +272,15 @@ def build(selected: set[str], read: Callable[[str],str], compact: Callable[[],st
     if 'control' in selected:
         p='user/'+CONTROL
         put(p+'CompactRepresentation.qml',control_patch(read(p+'CompactRepresentation.qml')))
-        add(p,['ParsMotionControl.qml','ParsMotionPrefs.qml'])
+        add(p,['ParsMotionControl.qml','ParsMotionPrefs.qml','ParsMotionCustomIcon.qml'])
     return out
 
 def allowed_keys() -> set[str]:
     """Hard allowlist, independent of manifests and caller input."""
-    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionTerminal.qml','ParsMotionBridge.qml']}
+    keys={'system/'+TASK+x for x in ['Task.qml','main.qml','ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPrefs.qml','ParsMotionFolder.qml','ParsMotionGear.qml','ParsMotionTerminal.qml','ParsMotionBridge.qml','ParsMotionCustomIcon.qml']}
     for mode,p in TRAY.items():
-        keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml'])
+        keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml','ParsMotionCustomIcon.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
-    keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml'])
-    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'))
+    keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml','ParsMotionCustomIcon.qml'])
+    keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml','ParsMotionCustomIcon.qml'))
     return keys

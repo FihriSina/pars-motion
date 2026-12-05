@@ -5,15 +5,26 @@ import tempfile
 from PyQt6.QtCore import Qt, QSize, QProcess, QProcessEnvironment
 from PyQt6.QtGui import QColor, QPixmap, QIcon, QImageReader
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
-    QPushButton, QComboBox, QColorDialog, QMessageBox, QSizePolicy)
+    QPushButton, QComboBox, QColorDialog, QMessageBox, QSizePolicy, QDialog, QDialogButtonBox, QFileDialog)
 from .icon_colors import ColorDefaults, recommended_colors
+from .custom_icons import KEYS as ARTWORK_KEYS, normalize_file
+from .preview import MotionPreview
 from .sddm import THEMES
 from . import i18n, patches
 
 class ColorPage(QWidget):
     def __init__(self, window, manager):
-        super().__init__(); self.w=window; self.manager=manager; self.saved={}; self.values={}; self.buttons={}; self.resets={}; self.defaults=None; self.read_ok=True; self._rendered_colors={}
+        super().__init__(); self.w=window; self.manager=manager; self.saved={}; self.values={}; self.buttons={}; self.resets={}; self.defaults=None; self.read_ok=True; self._rendered_colors={}; self.artwork_buttons={}; self.artwork_values={}; self.artwork_ok=True
         v=QVBoxLayout(self);v.setContentsMargins(0,0,0,0);v.setSpacing(12)
+        f,l=window.card();v.addWidget(f)
+        l.addWidget(window.label(window.t('artwork_title'),14,True))
+        l.addWidget(window.label(window.t('artwork_hint'),small=True))
+        icons=QGridLayout();icons.setColumnStretch(0,1)
+        for row,key in enumerate(ARTWORK_KEYS):
+            title,_=i18n.feature(window.language,key)
+            icons.addWidget(window.label(title,bold=True),row,0)
+            b=window.button('artwork_choose',lambda _=False,k=key:self.edit_artwork(k),icon='image-x-generic');b.setAccessibleName(title+' — '+window.t('artwork_choose'));self.artwork_buttons[key]=b;icons.addWidget(b,row,1)
+        l.addLayout(icons)
         v.addWidget(window.label(window.t('colors_intro'),small=True))
         # The same five original recommendations are available independently in every row.
         v.addWidget(window.label(window.t('colors_recommended'),14,True))
@@ -50,6 +61,69 @@ class ColorPage(QWidget):
             except (OSError,ValueError) as e:
                 self.saved={};self.values={};self.read_ok=False;self.w.error(e)
         self.refresh_defaults()
+        self.refresh_artwork()
+
+    def refresh_artwork(self):
+        try:self.artwork_values=self.w.artwork_manager.read();self.artwork_ok=True
+        except (OSError,ValueError):self.artwork_values={};self.artwork_ok=False
+        for key,b in self.artwork_buttons.items():
+            uri=self.artwork_values.get(key);path=self.w.artwork_manager.local(uri) if uri else None
+            buttons=[b,self.w.rows.get(key,{}).get('artwork_button')]
+            for button in buttons:
+                if button is None:continue
+                button.setText(self.w.t('artwork_custom' if path else 'artwork_missing' if uri else 'artwork_choose'))
+                button.setToolTip(self.w.t('artwork_hint'))
+                button.setEnabled(self.artwork_ok and self.w.process is None)
+            preview=self.w.rows.get(key,{}).get('preview')
+            if preview is not None:preview.set_custom_artwork_path(path)
+
+    def edit_artwork(self,key):
+        if key not in ARTWORK_KEYS or self.w.process is not None or self.w.wallpaperPage.busy:return
+        self.refresh_artwork()
+        if not self.artwork_ok:return
+        manager=self.w.artwork_manager; expected=dict(self.artwork_values)
+        dialog=QDialog(self.w);title,_=i18n.feature(self.w.language,key)
+        dialog.setWindowTitle(title+' — '+self.w.t('artwork_title'));dialog.setMinimumWidth(320)
+        layout=QVBoxLayout(dialog);layout.addWidget(self.w.label(self.w.t('artwork_formats'),small=True))
+        preview=MotionPreview(key);preview.setFixedSize(144,128);layout.addWidget(preview,0,Qt.AlignmentFlag.AlignHCenter)
+        card=self.w.rows[key]['preview']
+        preview.set_default_color(card.default_color);preview.set_custom_color(card.custom_color)
+        if key=='launcher':preview.set_launcher_style(card.launcher_style)
+        elif key=='terminal':preview.set_terminal_style(card.terminal_style)
+        elif key=='control':preview.set_control_style(card.control_style)
+        elif key=='settings':preview.set_gear_style(card.gear_style)
+        elif key=='folder':preview.set_palette(card.folder_palette)
+        uri=expected.get(key);path=manager.local(uri) if uri else None
+        preview.set_custom_artwork_path(path)
+        state={'changed':False,'png':None}
+        info=self.w.label(self.w.t('artwork_missing' if uri and not path else 'artwork_custom' if path else 'artwork_reset'),small=True);layout.addWidget(info)
+        def pick():
+            name,_=QFileDialog.getOpenFileName(dialog,self.w.t('artwork_choose'),'','Images (*.png *.svg *.jpg *.jpeg *.webp *.bmp *.ico *.gif);;All files (*)')
+            if not name:return
+            try:
+                png=normalize_file(name);pix=QPixmap()
+                if not pix.loadFromData(png):raise ValueError('Image preview could not be decoded.')
+                state.update(changed=True,png=png);preview.set_custom_artwork(pix);info.setText(Path(name).name);save.setEnabled(True)
+            except (OSError,ValueError,ImportError) as e:QMessageBox.warning(dialog,'Pars Motion',str(e))
+        def reset():
+            state.update(changed=True,png=None);preview.set_custom_artwork(None);info.setText(self.w.t('artwork_reset'));save.setEnabled(True)
+        layout.addWidget(self.w.button('artwork_choose',pick,icon='document-open'))
+        layout.addWidget(self.w.button('artwork_reset',reset,icon='edit-undo'))
+        layout.addWidget(self.w.button('try',preview.play,icon='media-playback-start'))
+        actions=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel);layout.addWidget(actions)
+        save=actions.button(QDialogButtonBox.StandardButton.Save);save.setText(self.w.t('artwork_save'));save.setEnabled(False)
+        actions.button(QDialogButtonBox.StandardButton.Cancel).setText(self.w.t('cancel'));actions.rejected.connect(dialog.reject)
+        def apply():
+            if not state['changed']:return
+            try:manager.save_one(key,state['png'],expected)
+            except (OSError,ValueError) as e:QMessageBox.warning(dialog,'Pars Motion',str(e));return
+            dialog.accept()
+        actions.accepted.connect(apply)
+        if dialog.exec()==QDialog.DialogCode.Accepted:
+            self.refresh_artwork()
+            self.artwork_buttons[key].setToolTip(self.w.t('artwork_saved'))
+            self.w.rows[key]['artwork_button'].setToolTip(self.w.t('artwork_saved'))
+        dialog.deleteLater()
 
     def effective(self,key):
         return self.defaults.effective(key,self.values)

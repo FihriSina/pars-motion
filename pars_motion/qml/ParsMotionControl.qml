@@ -13,6 +13,19 @@ Item {
     property string activeStyle: waveReplica && mirrorSource ? mirrorSource.activeStyle : "magnet"
     property bool initialized: false
     readonly property real unit: Math.max(0, Math.min(width, height) / 64)
+    readonly property string customIconUrl: waveReplica && mirrorSource ? mirrorSource.customIconUrl : prefs.artworkFor("control")
+    readonly property bool customArtworkReady: customArt.ready
+    ParsMotionCustomIcon {
+        id: customArt
+        anchors.centerIn: parent; width: Math.min(parent.width,parent.height)*.94; height: width
+        artworkUrl: art.motionEnabled ? art.customIconUrl : ""
+        scale: 1+.045*Math.sin(Math.PI*art.progress)
+    }
+    Rectangle {
+        anchors.right: parent.right; anchors.bottom: parent.bottom
+        width: Math.min(parent.width,parent.height)*.52; height: width; radius: width*.24
+        visible: customArt.ready; color: "#d0253039"
+    }
     readonly property bool explicitColor: waveReplica && mirrorSource ? mirrorSource.explicitColor : prefs.parsedColors["control"] !== undefined
     readonly property color ink: waveReplica && mirrorSource ? mirrorSource.ink : prefs.colorFor("control", prefs.accent)
     readonly property color neutralInk: waveReplica && mirrorSource ? mirrorSource.neutralInk : Kirigami.Theme.textColor
@@ -96,6 +109,9 @@ Item {
     Item {
         anchors.centerIn: parent
         width: art.unit*64; height: width
+        scale: customArt.ready ? .52 : 1
+        anchors.horizontalCenterOffset: customArt.ready ? art.width*.24 : 0
+        anchors.verticalCenterOffset: customArt.ready ? art.height*.24 : 0
         // Fixed two rows of native vector rectangles; no Canvas, layer, shader,
         // repeating animation timer or per-frame executable calls.
         Repeater {

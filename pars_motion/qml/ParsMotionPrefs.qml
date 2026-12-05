@@ -45,6 +45,21 @@ Item {
         }
         return colors
     }
+    // Artwork rides along with the existing Colors read; no additional
+    // process, timer, or file read per icon or animation frame.
+    readonly property var parsedArtwork: parseArtwork(colorOverrides)
+    function parseArtwork(serialized) {
+        var result=Object.create(null), entries=serialized.split(";")
+        for (var i=0;i<entries.length;++i) {
+            var token=entries[i], split=token.indexOf(":")
+            if (split<5 || token.substring(0,4)!=="art-") continue
+            var key=token.substring(4,split), uri=token.substring(split+1)
+            if (["folder","terminal","settings","launcher","wifi","sound","bluetooth","clipboard","control"].indexOf(key)<0) continue
+            if (result[key]===undefined && /^file:\/\/\/[^?#;]*\/pars-motion-artwork\/[a-f0-9]{64}\.png$/.test(uri)) result[key]=uri
+        }
+        return result
+    }
+    function artworkFor(key) { return parsedArtwork[key] || "" }
     function colorFor(key, fallback) {
         var value=parsedColors[key]
         return value===undefined ? fallback : value

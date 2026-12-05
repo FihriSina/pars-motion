@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.60 — Custom Icons (validation candidate)
+
+All nine managed icon effects support a user-local image from the effect card or Icon Colors → Custom icons. Save or reset one slot independently. The launcher morphs into the chosen image; task and tray artwork keeps the original animation/status as a corner badge. Original icons, colors, styles and input handlers remain unchanged when no custom image is selected. Imported PNG/JPEG/WebP/BMP/ICO/GIF/SVG artwork is normalized to static PNG up to 512 px (subject to the installed Qt image decoders). Self-contained static SVG only. Files are content-addressed in `~/.config/pars-motion-artwork` (or `XDG_CONFIG_HOME`), and the preference uses the existing Colors read; no additional polling. The clock, cursor, SDDM and generic unmanaged app icons are not changed. Refresh managed panel artwork once during upgrade; native libraries are unchanged. Qt/KDE acceptance still required.
+
+## v0.1.59 — Fluid Launcher & Turkish Emblems (validation candidate)
+
+Launcher Motion now offers 28 designs, with a shared reversible transition for the real launcher and Dock Wave replica. Nominal open/close durations are 520/420 ms, scaled by KDE. Static artwork is cached; complex native icons retain a live transition fallback. The new Crescent, Crescent and Star, Reverse Crescent and Turkish Flag styles use transparent vector artwork; the flag uses fixed red and white. Existing preferences and all earlier designs remain valid. Accept the managed panel artwork refresh during `upgrade.sh` (or use `pars-motion refresh-icons --yes` after verification); merely updating the Python app does not replace installed QML. Live frame-rate and KDE rendering still require target verification.
+
 ## v0.1.58 — Soft wave edges and compact Pure (validation candidate)
 
 Blue Breaker, Foam Twins and Kanagawa Crest now use a cached curved, feathered alpha mask in both motion modes. All 12 styles, organic deformation, 1350 ms timing and settings remain. Native Wind Shift artwork revision 4 is required; accept the native update in `bash upgrade.sh` and log in again if required. Pardus Flow Pure 1.0.7 reduces the password field to 260×40 and login button to 30×30 logical design pixels, preserving the avatar and other eight themes. Explicitly run `pars-motion sddm-themes install --yes` after application update; local greeter preflight and known-file backups remain mandatory. Active theme and SDDM settings are unchanged. The Pure update has its own `.pars-sddm-1.0.7.bak` backups; earlier theme backups remain usable. Actual Qt/KWin/SDDM and performance verification is required on the target.
@@ -46,7 +54,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.58 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.60 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -122,7 +130,7 @@ The Canvas now uses its full logical item viewport. The previous DPR-multiplied 
 
 Device-pixel-ratio-aware vector rendering, directional easing, fewer per-frame canvas repaints, sharper launcher/widget captures and a smoother 170 ms Dock Wave response. Native click targets and the 24 designs are preserved. Live Wayland rendering still requires target verification.
 
-Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, the native Kickoff/Kicker launcher, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. Launcher Motion offers 24 selectable icon morphs and preserves the native launcher click target. It preserves your existing dock and Panel Colorizer. No additional widgets or dock are required.
+Pars Motion animates Dolphin, Konsole, System Settings (Soft Gear), task icons, the native Kickoff/Kicker launcher, Wi-Fi, audio, Bluetooth, clipboard history, the clock and an existing optional Control Station. Launcher Motion offers 28 selectable icon morphs and preserves the native launcher click target. It preserves your existing dock and Panel Colorizer. No additional widgets or dock are required.
 
 ## v0.1.31 — Launcher Motion / Dock Wave integration fix
 

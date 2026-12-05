@@ -546,13 +546,17 @@ Item {
         if (!launcherSafe) {resetLauncher();return}
         var now=Date.now()
         // Keep the 50 ms open-state fallback; avoid repeatedly walking the
-        // panel tree and mapping geometry when the closed glyph is invisible.
+        // panel tree and mapping geometry while the launcher state is stable.
         // Native expansion signals and hover/reveal force a full refresh.
         if (!force && launcherTargetApplet && launcherCompactItem && launcherArt.sourceItem
                 && launcherTargetApplet.compactRepresentationItem===launcherCompactItem
-                && !launcherArt.opened && launcherArt.progress<=.001
-                && !pointer.hovered && !widgetHoverActive
-                && now-lastLauncherGeometry<250 && !launcherExpanded(launcherTargetApplet)) return
+                && launcherExpanded(launcherTargetApplet)===launcherArt.opened) {
+            // Expanded signals remain immediate. Poll only as a fallback; do
+            // not walk the entire applet tree at 20 Hz during the morph.
+            var interval=pointer.hovered || widgetHoverActive ? 100
+                : launcherArt.opened || launcherArt.progress>.001 ? 350 : 250
+            if (now-lastLauncherGeometry<interval) return
+        }
         lastLauncherGeometry=now
         var app=launcherApplet(), compact=app ? app.compactRepresentationItem : null
         if (!app || !compact) {resetLauncher();return}
@@ -1159,9 +1163,11 @@ Item {
         id: launcherArt
         z: 1000
         style: prefs.launcherStyle
+        customIconUrl: prefs.artworkFor("launcher")
         accent: prefs.colorFor("launcher", prefs.accent)
         customColor: prefs.colorFor("launcher", "") !== ""
-        duration: prefs.duration(440)
+        duration: prefs.duration(520)
+        closeDuration: prefs.duration(420)
     }
     Connections {
         target: wave.launcherTargetApplet ? wave.launcherTargetApplet.plasmoid : null
@@ -1172,6 +1178,24 @@ Item {
         target: wave.launcherTargetApplet
         ignoreUnknownSignals: true
         function onExpandedChanged() { wave.syncLauncher(true) }
+    }
+    Connections {
+        target: launcherArt.sourceItem
+        ignoreUnknownSignals: true
+        function onXChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onYChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onWidthChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onHeightChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onPaintedWidthChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onPaintedHeightChanged() { Qt.callLater(wave.syncLauncher, true) }
+    }
+    Connections {
+        target: wave.launcherCompactItem
+        ignoreUnknownSignals: true
+        function onXChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onYChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onWidthChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onHeightChanged() { Qt.callLater(wave.syncLauncher, true) }
     }
     Connections {
         target: wave.panelRoot
@@ -1281,6 +1305,12 @@ Item {
             property Item nativeItem: null
             property bool nativeTray: false
             property bool launcherMorph: false
+            // The same phase drives the native and overflow artwork. Until
+            // the replica glyph is painted, leave its original fully visible.
+            readonly property bool launcherGlyphReady: launcherMorph && !!launcherCopy.item && launcherCopy.item.glyphReady
+            readonly property real launcherOriginalOpacity: launcherGlyphReady ? launcherArt.pose.originalOpacity : 1
+            readonly property real launcherOriginalScale: launcherGlyphReady ? launcherArt.pose.originalScale : 1
+            readonly property real launcherOriginalRotation: launcherGlyphReady ? launcherArt.pose.originalRotation : 0
             property Item iconSource: null
             property Item customTray: null
             property Item controlSource: null
@@ -1327,7 +1357,9 @@ Item {
                 id: picture
                 anchors.fill: parent
                 visible: !copy.taskCopy && !copy.nativeTray && !copy.liveArtwork
-                opacity: copy.launcherMorph ? 1-launcherArt.progress : 1
+                opacity: copy.launcherOriginalOpacity
+                scale: copy.launcherOriginalScale
+                rotation: copy.launcherOriginalRotation
                 source: copy.imageUrl
                 asynchronous:true
                 cache:false
@@ -1343,7 +1375,7 @@ Item {
                 active: !!copy.iconSource
                 sourceComponent: Item {
                     readonly property bool valid: icon.valid
-                    opacity: copy.launcherMorph ? 1-launcherArt.progress : 1
+                    opacity: copy.launcherOriginalOpacity
                     Kirigami.Icon {
                         id: icon
                         // Ask the icon engine for a larger raster, then fit it
@@ -1351,8 +1383,8 @@ Item {
                         anchors.centerIn: parent
                         width: 2*Math.min(parent.width, copy.iconSource ? copy.iconSource.paintedWidth : parent.width)
                         height: 2*Math.min(parent.height, copy.iconSource ? copy.iconSource.paintedHeight : parent.height)
-                        scale: .5 * (copy.launcherMorph ? 1-.06*launcherArt.progress : 1)
-                        rotation: copy.launcherMorph ? -4*launcherArt.progress : 0
+                        scale: .5 * copy.launcherOriginalScale
+                        rotation: copy.launcherOriginalRotation
                         source: copy.iconSource ? copy.iconSource.source : ""
                         active: !!copy.iconSource && copy.iconSource.active === true
                         selected: !!copy.iconSource && copy.iconSource.selected === true
@@ -1392,6 +1424,7 @@ Item {
                 }
             }
             Loader {
+                id: launcherCopy
                 anchors.fill: parent
                 active: copy.launcherMorph
                 sourceComponent: ParsMotionLauncher {
@@ -1399,6 +1432,7 @@ Item {
                     externalProgress: launcherArt.progress
                     opened: launcherArt.opened
                     style: launcherArt.style; accent: launcherArt.accent
+                    customIconUrl: launcherArt.customIconUrl
                     customColor: launcherArt.customColor
                     artworkRect: copy.launcherPaint
                     transform: Translate { y: wave.above ? -copy.launcherLift : copy.launcherLift }
@@ -1425,7 +1459,7 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v12")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v14")
         report("PERFORMANCE_ENGINE","v0.1.45 cached fit and demand-driven presentation")
         report("STATE",safe?"enabled":inactiveReason)
     }

@@ -5,15 +5,15 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap, QImage
 from PyQt6.QtWidgets import QWidget
-from . import patches, wave_math, control_math
+from . import patches, wave_math, control_math, launcher_math
 from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes, wind_art, wave_palette, WAVE_STYLES, organic_frame, organic_point, wave_edge_rgba
 
 
 class MotionPreview(QWidget):
     def __init__(self, key, parent=None):
         super().__init__(parent)
-        self.key=key; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
-        self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'; self.control_style=patches.CONTROL_DEFAULT; self.control_target=0.; self.terminal_style=patches.TERMINAL_DEFAULT; self.terminal_target=0.
+        self.key=key; self.custom_artwork=None; self._artwork_path=None; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
+        self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'; self.launcher_target=0.; self._launcher_cache_key=None; self._launcher_pixmaps=None; self.control_style=patches.CONTROL_DEFAULT; self.control_target=0.; self.terminal_style=patches.TERMINAL_DEFAULT; self.terminal_target=0.
         self.wind_detail=False;self.wind_settings=dict(WIND_DEFAULTS);self.wind_direction=-1;self._wind_sprite_key=None;self._wind_sprites={};self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
@@ -185,8 +185,9 @@ class MotionPreview(QWidget):
             self.animation.setEasingCurve(QEasingCurve.Type.Linear)
             self.animation.setDuration(max(1,round(times[self.terminal_style][0 if end else 1]*abs(end-start))))
         elif self.key=='launcher':
-            start,end=self.phase,(0. if self.phase>.5 else 1.)
-            self.animation.setDuration(480)
+            start=self.phase; self.launcher_target=1.-self.launcher_target; end=self.launcher_target
+            self.animation.setEasingCurve(QEasingCurve.Type.Linear)
+            self.animation.setDuration(max(1,round((launcher_math.OPEN_MS if end else launcher_math.CLOSE_MS)*abs(end-start))))
         elif self.key=='clock':
             self.previous_minute=self.minute; self.minute=(self.minute+1)%60; self.clock_rolling=True
             start,end=0.,1.; self.animation.setDuration(330)
@@ -203,7 +204,7 @@ class MotionPreview(QWidget):
     def set_launcher_style(self,key):
         if key not in patches.LAUNCHER_STYLES:raise ValueError('Unknown launcher style')
         if key==self.launcher_style:return
-        self.animation.stop(); self.phase=0.; self.launcher_style=key; self.update()
+        self.animation.stop(); self.phase=0.; self.launcher_target=0.; self.launcher_style=key; self.update()
 
     def set_gear_style(self,key):
         key=key if key in patches.GEAR_STYLES else 'classic'
@@ -376,6 +377,26 @@ class MotionPreview(QWidget):
         p.end();self._wind_sprites[frame]=image
         return image
 
+    def set_custom_artwork_path(self,path):
+        identity=str(path) if path else None
+        if identity==self._artwork_path:return
+        self._artwork_path=identity
+        pix=QPixmap(identity) if identity else None
+        self.set_custom_artwork(pix)
+
+    def set_custom_artwork(self,pixmap):
+        self.custom_artwork=pixmap if pixmap is not None and not pixmap.isNull() else None
+        self._launcher_cache_key=None
+        self.update()
+
+    def draw_custom_artwork(self,p,center_x,center_y,side):
+        pix=self.custom_artwork
+        if pix is None:return
+        factor=side/max(pix.width(),pix.height())
+        w,h=pix.width()*factor,pix.height()*factor
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawPixmap(QRectF(center_x-w/2,center_y-h/2,w,h),pix,QRectF(pix.rect()))
+
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w=self.width();h=self.height();p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#202b33'));p.drawRoundedRect(QRectF(0,0,w,h),15,15)
@@ -389,6 +410,18 @@ class MotionPreview(QWidget):
         folder=QColor((self.custom_color if self.key=="folder" else None) or patches.PALETTES.get(self.folder_palette) or self.auto_folder(accent))
         size=max(1,min(61,w-8,h-8)); p.save();p.translate((w-size)/2,(h-size)/2);p.scale(size/64,size/64)
         key=self.key;z=self.phase
+        if self.custom_artwork is not None:
+            # The full built-in motion remains as a readable state badge.
+            p.save();p.translate(32,32)
+            zoom=1+.045*math.sin(math.pi*z) if key in ('folder','terminal','settings','control') else 1
+            p.scale(zoom,zoom)
+            if key=='settings':p.rotate(12*z)
+            self.draw_custom_artwork(p,0,0,60);p.restore()
+            ratio=.48 if key in ('folder','terminal','settings') else .52
+            offset=64*(1-ratio)
+            p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#D0253039'))
+            p.drawRoundedRect(QRectF(offset,offset,64*ratio,64*ratio),7,7)
+            p.translate(offset,offset);p.scale(ratio,ratio)
         def rect(x,y,ww,hh,r,c):
             p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(c));p.drawRoundedRect(QRectF(x,y,ww,hh),r,r)
         def line(points,color,thick):
@@ -481,12 +514,39 @@ class MotionPreview(QWidget):
         p.restore();p.end()
 
     def paint_launcher(self,p):
-        z=max(0.,min(1.,self.phase)); gold=QColor('#d5b46b'); cream=QColor('#eee3c5'); sage=QColor('#6e9a8d'); teal=QColor(self.custom_color or self.default_color or '#62b8a9')
-        p.save();p.translate(self.width()/2,self.height()/2);size=min(self.width(),self.height())*.76;p.scale(size/100,size/100)
+        # The two static sprites are supersampled once per style/color/size.
+        # Per-frame preview work is only opacity, rotation and scale, as in QML.
+        size=min(self.width(),self.height())*.76
+        pixels=max(2,math.ceil(size*max(2.,self.devicePixelRatioF())))
+        key=(self.launcher_style,self.custom_color,self.default_color,pixels,self.custom_artwork.cacheKey() if self.custom_artwork is not None else 0)
+        if self._launcher_cache_key!=key:
+            pixmaps=[]
+            for renderer in (self.paint_launcher_original,self.paint_launcher_glyph):
+                pix=QPixmap(pixels,pixels);pix.fill(Qt.GlobalColor.transparent)
+                qp=QPainter(pix);qp.setRenderHint(QPainter.RenderHint.Antialiasing)
+                qp.translate(pixels/2,pixels/2);qp.scale(pixels/100,pixels/100)
+                renderer(qp);qp.end();pixmaps.append(pix)
+            self._launcher_cache_key=key;self._launcher_pixmaps=tuple(pixmaps)
+        pose=launcher_math.launcher_pose(self.launcher_style,self.phase)
+        p.save();p.translate(self.width()/2,self.height()/2);p.scale(size/100,size/100)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        for pix,prefix in zip(self._launcher_pixmaps,('original','glyph')):
+            opacity=pose[prefix+'Opacity']
+            if opacity<=0.:continue
+            p.save();p.setOpacity(opacity);p.rotate(pose[prefix+'Rotation']);scale=pose[prefix+'Scale'];p.scale(scale,scale)
+            p.drawPixmap(QRectF(-48,-48,96,96),pix,QRectF(pix.rect()));p.restore()
+        p.restore()
+
+    def paint_launcher_original(self,p):
+        cream=QColor('#eee3c5')
         # A small neutral cat-head silhouette stands in for the live theme icon.
-        p.save();p.setOpacity(1-z);head=QPainterPath(QPointF(-29,-12));head.lineTo(-33,-39);head.lineTo(-10,-27);head.quadTo(0,-31,10,-27);head.lineTo(33,-39);head.lineTo(29,-12);head.cubicTo(40,20,18,37,0,37);head.cubicTo(-18,37,-40,20,-29,-12);head.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream);p.drawPath(head)
+        p.save();head=QPainterPath(QPointF(-29,-12));head.lineTo(-33,-39);head.lineTo(-10,-27);head.quadTo(0,-31,10,-27);head.lineTo(33,-39);head.lineTo(29,-12);head.cubicTo(40,20,18,37,0,37);head.cubicTo(-18,37,-40,20,-29,-12);head.closeSubpath();p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream);p.drawPath(head)
         p.setPen(QPen(QColor('#303943'),3,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap));p.drawLine(QPointF(-16,0),QPointF(-7,0));p.drawLine(QPointF(7,0),QPointF(16,0));p.setPen(QPen(QColor('#303943'),2.5));p.drawLine(QPointF(-3,12),QPointF(0,15));p.drawLine(QPointF(0,15),QPointF(3,12));p.restore()
-        p.save();p.setOpacity(z);p.scale(.72+.28*z,.72+.28*z);p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream)
+    def paint_launcher_glyph(self,p):
+        if self.custom_artwork is not None:
+            self.draw_custom_artwork(p,0,0,96);return
+        gold=QColor('#d5b46b'); cream=QColor('#eee3c5'); sage=QColor('#6e9a8d'); teal=QColor(self.custom_color or self.default_color or '#62b8a9')
+        p.save();p.setPen(Qt.PenStyle.NoPen);p.setBrush(cream)
         def poly(points,color,stroke=None,width=2):
             path=QPainterPath(QPointF(*points[0]))
             for point in points[1:]:path.lineTo(QPointF(*point))
@@ -550,9 +610,16 @@ class MotionPreview(QWidget):
             poly([(0,-42),(34,-28),(31,6),(0,42),(-31,6),(-34,-28)],cream.name());line([(-17,0),(-3,14),(20,-15)],teal.name(),5)
         elif key=='anadolu-ufku':
             circle(0,-16,18,gold.name());poly([(-43,21),(-19,-11),(-3,12),(15,-21),(43,21)],cream.name());poly([(-43,31),(-15,10),(3,27),(23,2),(43,31)],sage.name());line([(-42,39),(42,39)],teal.name(),3)
+        elif key in launcher_math.EMBLEMS:
+            emblem=launcher_math.emblem_geometry(key)
+            color='#FFFFFF' if emblem['flag'] else self.custom_color or '#F5F7FA'
+            if emblem['flag']:
+                x,y,w,h=emblem['flag'];p.fillRect(QRectF(x-50,y-50,w,h),QColor('#E30A17'))
+            poly([(x-50,y-50) for x,y in emblem['crescent']],color)
+            if emblem['star']:poly([(x-50,y-50) for x,y in emblem['star']],color)
         else:
             circle(0,0,30,None,cream.name(),4);circle(0,0,7,teal.name())
-        p.restore();p.restore()
+        p.restore()
 
     def set_custom_color(self,color):
         if self.custom_color!=color:self.custom_color=color; self.update()

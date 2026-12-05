@@ -321,6 +321,19 @@ class Engine:
                     task,_=patches.task_patch(bases[task_key].decode(),bases[main_key].decode(),set(data['features']))
                     desired[task_key]=task.encode()
                 except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
+            # Add only dependencies of already managed renderers.
+            renderers={'ParsMotionTask.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'}
+            for prefix in {key.rsplit('/',1)[0]+'/' for key in before if key.rsplit('/',1)[-1] in renderers}:
+                key=prefix+'ParsMotionCustomIcon.qml'
+                if key not in before:
+                    current=self.read_target(key)
+                    if current is not None:raise MotionError('Unmanaged custom icon source: '+key)
+                    before[key]=bases[key]=None
+                desired[key]=patches.qml('ParsMotionCustomIcon.qml')
+            control_key='user/'+patches.CONTROL+'CompactRepresentation.qml'
+            if control_key in before:
+                try:desired[control_key]=patches.control_patch(bases[control_key].decode()).encode()
+                except (patches.PatchError,UnicodeError,AttributeError) as e:raise MotionError(str(e)) from e
             clock_key='system/'+patches.CLOCK+'DigitalClock.qml'
             if clock_key in before:
                 try: desired[clock_key]=patches.clock_patch(bases[clock_key].decode(),data.get('google',False)).encode()
@@ -329,7 +342,7 @@ class Engine:
                 panel_key='system/'+patches.PANEL+'main.qml'
                 if self.read_target(panel_key) is not None:
                     self.check_overrides({'hover'})
-                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml','system/'+patches.PANEL+'ParsMotionBridge.qml','system/'+patches.PANEL+'ParsMotionLauncher.qml','system/'+patches.PANEL+'ParsMotionTray.qml','system/'+patches.PANEL+'ParsMotionControl.qml'):
+                    for key in (panel_key,'system/'+patches.PANEL+'ParsMotionPanelWave.qml','system/'+patches.PANEL+'ParsMotionPrefs.qml','system/'+patches.PANEL+'ParsMotionBridge.qml','system/'+patches.PANEL+'ParsMotionLauncher.qml','system/'+patches.PANEL+'ParsMotionTray.qml','system/'+patches.PANEL+'ParsMotionControl.qml','system/'+patches.PANEL+'ParsMotionCustomIcon.qml'):
                         if key not in before:
                             current=self.read_target(key)
                             if current is not None and (key != panel_key or patches.MARK.encode() in current or LEGACY.search(current.decode('utf-8',errors='replace'))):
@@ -354,7 +367,7 @@ class Engine:
                     undo_available=transaction.get('transaction')==name
                     last_panel_changed=bool(transaction.get('panel'))
                 except (OSError,ValueError):pass
-            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(('system/'+patches.TASK+'Task.qml' in data['files'] and 'system/'+patches.TASK+'ParsMotionTerminal.qml' not in data['files']) or any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or (bool(set(data['features']) & {'hover','launcher'}) and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'launcher_style':self.launcher_style(),'control_style':self.control_style(),'terminal_style':self.terminal_style()}
+            return {'version':self.version(),'session':os.environ.get('XDG_SESSION_TYPE','unknown'),'available':self.available(),'features':data.get('active',data['features']),'prepared':data['features'],'live': 'active' in data,'managed':self.manifest.is_file(),'installed_version':data.get('version'),'panel_wave_prepared':'system/'+patches.PANEL+'ParsMotionPanelWave.qml' in data['files'],'panel_wave_available':(self.system/patches.PANEL/'main.qml').is_file(),'icon_update_available':(any(k.rsplit('/',1)[-1] in {'ParsMotionTask.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'} and k.rsplit('/',1)[0]+'/ParsMotionCustomIcon.qml' not in data['files'] for k in data['files']) or ('system/'+patches.TASK+'Task.qml' in data['files'] and 'system/'+patches.TASK+'ParsMotionTerminal.qml' not in data['files']) or any(k in data['files'] and data['files'][k]['installed_sha']!=sha(patches.qml(k.rsplit('/',1)[1])) for k in self.icon_refresh_keys()) or (bool(set(data['features']) & {'hover','launcher'}) and (self.system/patches.PANEL/'main.qml').is_file() and 'system/'+patches.PANEL+'ParsMotionPanelWave.qml' not in data['files'])),'undo_available':undo_available,'last_panel_changed':last_panel_changed,'google':data.get('live_google',data.get('google',False)),'google_available':self.google_available(),'legacy':self.legacy_sources(),'drift':drift,'pending':self.pending.exists(),'state_dir':str(self.state),'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'launcher_style':self.launcher_style(),'control_style':self.control_style(),'terminal_style':self.terminal_style()}
         except (MotionError,OSError) as e:return {'error':str(e),'version':self.version(),'available':self.available(),'features':[],'palette':self.palette(),'gear_style':self.gear_style(),'wave_style':self.wave_style(),'launcher_style':self.launcher_style(),'control_style':self.control_style(),'terminal_style':self.terminal_style(),'pending':self.pending.exists()}
     def gear_style(self):
         # This dedicated KConfig file contains just one user preference.
@@ -661,7 +674,7 @@ class Engine:
             if pid.isdigit() and pid!='0':
                 log=run(['journalctl','--user','-u',SERVICE,'-b','_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
-                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml'))]
+                wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml','ParsMotionCustomIcon.qml'))]
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))

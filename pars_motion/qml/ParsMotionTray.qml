@@ -28,6 +28,18 @@ Item {
     property real copyProgress: mode === "copy" && popupOpen ? 1 : 0
     readonly property real artScale: mode === "wifi" ? 1.14 : mode === "sound" ? 1.10 : mode === "bt" ? 1.12 : mode === "copy" ? 1.24 : 1
     ParsMotionPrefs { id:prefs; polling: !art.waveReplica }
+    readonly property string customIconUrl: waveReplica && mirrorSource ? mirrorSource.customIconUrl : prefs.artworkFor(featureKey)
+    ParsMotionCustomIcon {
+        id: customArt
+        anchors.centerIn: parent; width: Math.min(parent.width,parent.height)*.94; height: width
+        artworkUrl: art.useCustom ? art.customIconUrl : ""
+        opacity: art.ready ? 1 : 0
+    }
+    Rectangle {
+        anchors.right: parent.right; anchors.bottom: parent.bottom
+        width: Math.min(parent.width,parent.height)*.52; height: width; radius: width*.24
+        visible: customArt.ready && art.useCustom && art.ready; color: "#d0253039"
+    }
     readonly property color iconInk: waveReplica && mirrorSource ? mirrorSource.iconInk : prefs.colorFor(featureKey, prefs.accent)
     Behavior on wifiLevel { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(340);easing.type:Easing.InOutCubic} }
     Behavior on soundLevel { enabled: !art.waveReplica; NumberAnimation {duration:prefs.duration(300);easing.type:Easing.OutCubic} }
@@ -68,7 +80,9 @@ Item {
     // Follow the clipboard applet popup state, not clipboard data or history events.
     Component.onCompleted:initialized=true
     Canvas {
-        id:canvas;anchors.centerIn:parent;width:Math.min(parent.width,parent.height)*(art.waveReplica?2:1);height:width;scale:art.waveReplica?.5:1; smooth:true
+        id:canvas;anchors.centerIn:parent;width:Math.min(parent.width,parent.height)*(art.waveReplica?2:1);height:width;scale:(art.waveReplica?.5:1)*(customArt.ready?.52:1); smooth:true
+        anchors.horizontalCenterOffset: customArt.ready ? parent.width*.24 : 0
+        anchors.verticalCenterOffset: customArt.ready ? parent.height*.24 : 0
         visible:art.useCustom;antialiasing:true
         onWidthChanged:requestPaint()
         onHeightChanged:requestPaint()

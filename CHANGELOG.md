@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.60 — Custom Icons
+
+- Per-effect custom artwork picker and central management for all nine managed panel icon slots, with save/cancel/reset and independent persistent preferences.
+- Launcher target retains the 28 style options and transition pose; task/tray/Control Station retain existing animation/status glyphs as a corner badge when custom art is selected.
+- Bounded, content-addressed static PNG imports; local-only static SVG validation; atomic shared color/artwork preference updates and drift checks. No extra QML polling or per-frame decoding.
+- New lazy managed QML component, task/panel readiness revisions v10/v14, staged preflight, scoped refresh and rollback tests. No changes to native KWin libraries, themes or personal wallpapers.
+
+## 0.1.59 — Fluid Launcher & Turkish Emblems (validation candidate)
+
+- Launcher Motion: a reversible shared phase (520 ms opening, 420 ms closing before KDE duration scaling), eased scale, rotation and overlapping opacity. Same pose on Dock Wave replicas and preview; native artwork and hit targets retained.
+- Cached static themed-icon capture; live capture only for complex artwork during a visible transition. Prewarmed glyphs, bounded applet geometry scans and cached GUI sprites. Real FPS is not yet measured.
+- Added Crescent, Crescent and Star, Reverse Crescent and Turkish Flag; all 24 previous IDs and choices preserved. Crescent symbols use the launcher color override; the flag retains red and white.
+- Panel readiness marker v13 and existing hash-based artwork refresh/rollback. Existing native effects, SDDM, wallpapers and user choices unchanged.
+
 ## 0.1.58 — Soft Wave Edges & Compact Pure (validation candidate)
 - Feathered, curved alpha edges on the three layered Japanese wave sprites in both modes; no rectangular outline in close-up preview. The other nine vector styles, organic deformation and existing timing remain unchanged.
 - One reusable 384×128 CPU alpha mask; no additional GL texture or idle work, one preview sprite lookup per visible frame. Wind Shift native artwork revision 4 gates previous libraries.

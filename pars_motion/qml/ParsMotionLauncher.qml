@@ -20,31 +20,118 @@ Item {
     property color gold: "#d5b46b"
     property color cream: "#eee3c5"
     property color sage: "#6e9a8d"
-    property int duration: 440
+    property int duration: 520
+    property int closeDuration: 420
     // Actual icon paint bounds inside the compact applet item. The native
     // compact item can be taller/wider than the glyph itself.
     property rect artworkRect: Qt.rect(0, 0, 0, 0)
     property real glyphInset: 0.96
     readonly property real renderDpr: Math.max(1, Math.min(3, Screen.devicePixelRatio))
-    property real progress: externalProgress >= 0 ? externalProgress : (opened ? 1 : 0)
-    visible: active && !suppressed && (externalOriginal || (!!sourceItem && progress > .001))
+    property bool initialized: false
+    property real localProgress: 0
+    readonly property real progress: externalProgress >= 0 ? externalProgress : localProgress
+    readonly property bool transitioning: externalProgress < 0 && motion.running
+    readonly property var pose: launcherPose(style, progress)
+    property bool builtinGlyphReady: false
+    readonly property bool glyphReady: userGlyph.ready || builtinGlyphReady
+    property string customIconUrl: ""
+    readonly property real originalOpacity: glyphReady ? pose.originalOpacity : 1
+    readonly property real originalScale: glyphReady ? pose.originalScale : 1
+    readonly property real originalRotation: glyphReady ? pose.originalRotation : 0
+    readonly property bool cacheableOriginal: !!sourceItem && typeof sourceItem.source !== "undefined"
+        && typeof sourceItem.paintedWidth === "number" && typeof sourceItem.paintedHeight === "number"
+    readonly property bool replacingNative: visible && !externalOriginal && !!sourceItem && progress > .001 && glyphReady
+    // Prewarm the static glyph while the native launcher is still visible.
+    // The overlay never handles input; at phase zero it does not hide the source.
+    visible: active && !suppressed && (externalOriginal || !!sourceItem)
     clip: false
 
-    Behavior on progress {
-        enabled: root.externalProgress < 0
-        NumberAnimation {
-            duration: Math.max(0, root.duration)
-            easing.type: root.opened ? Easing.OutCubic : Easing.InCubic
-        }
+    function retarget() {
+        if (!initialized) return
+        if (externalProgress >= 0) { if (motion.running) motion.stop(); return }
+        var target = active && opened ? 1 : 0
+        if (!active) { motion.stop(); localProgress=0; return }
+        if (motion.running && motion.to === target) return
+        motion.stop()
+        var remaining=Math.abs(target-localProgress)
+        var ms=target ? duration : closeDuration
+        if (ms <= 0 || remaining < .0001) { localProgress=target; return }
+        motion.from=localProgress; motion.to=target
+        motion.duration=Math.max(1,Math.round(ms*remaining)); motion.start()
     }
-    onStyleChanged: artwork.requestPaint()
-    onAccentChanged: artwork.requestPaint()
-    onCustomColorChanged: artwork.requestPaint()
-    onGoldChanged: artwork.requestPaint()
-    onCreamChanged: artwork.requestPaint()
-    onSageChanged: artwork.requestPaint()
-    onArtworkRectChanged: artwork.requestPaint()
-    onGlyphInsetChanged: artwork.requestPaint()
+    NumberAnimation {
+        id: motion
+        target: root; property: "localProgress"
+        easing.type: Easing.Linear
+    }
+    onOpenedChanged: retarget()
+    onActiveChanged: retarget()
+    onExternalProgressChanged: if (initialized) retarget()
+    onDurationChanged: if (initialized && duration <= 0 && opened) { motion.stop(); retarget() }
+    onCloseDurationChanged: if (initialized && closeDuration <= 0 && !opened) { motion.stop(); retarget() }
+
+    // BEGIN LAUNCHER GEOMETRY (also exercised by the Node parity tests).
+    function smoothPhase(t) {
+        t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t)
+    }
+    function launcherPose(style, phase) {
+        var t=Math.max(0,Math.min(1,phase)), e=smoothPhase(t)
+        var mix=smoothPhase((t-.08)/.84)
+        var pulse=Math.sin(Math.PI*e)
+        var tilt=style==="pars-iris" ? 72 : style==="pars-compass" ? -48 : style==="pars-prism" ? 14 : style==="ters-hilal" ? -14 : style==="turk-bayragi" ? 0 : 11
+        return {originalOpacity:1-mix, glyphOpacity:mix, originalScale:1-.14*e,
+                originalRotation:-9*e, glyphScale:.78+.22*e+.055*pulse*pulse,
+                glyphRotation:tilt*(1-e)}
+    }
+    function crescentPoints(cx, cy, r, inner, offset, reverse) {
+        var x=(r*r-inner*inner+offset*offset)/(2*offset)
+        var a=Math.acos(x/r), b=Math.acos((x-offset)/inner), points=[]
+        var sign=reverse ? -1 : 1
+        for (var i=0;i<=64;i++) {
+            var angle=-a-(2*Math.PI-2*a)*i/64
+            points.push([cx+sign*r*Math.cos(angle),cy+r*Math.sin(angle)])
+        }
+        for (var j=1;j<=48;j++) {
+            var angle2=b+(2*Math.PI-2*b)*j/48
+            points.push([cx+sign*(offset+inner*Math.cos(angle2)),cy+inner*Math.sin(angle2)])
+        }
+        return points
+    }
+    function starPoints(cx, cy, r) {
+        var points=[]
+        for (var i=0;i<10;i++) {
+            var a=Math.PI+i*Math.PI/5, radius=i%2 ? r*.3819660112501051 : r
+            points.push([cx+radius*Math.cos(a),cy+radius*Math.sin(a)])
+        }
+        return points
+    }
+    function emblemGeometry(style) {
+        if (style==="hilal") return {crescent:crescentPoints(50,50,37,29,15,false),star:[],flag:[]}
+        if (style==="ters-hilal") return {crescent:crescentPoints(50,50,37,29,15,true),star:[],flag:[]}
+        if (style==="hilal-yildiz") return {crescent:crescentPoints(39,50,31,25,10,false),star:starPoints(73,50,13),flag:[]}
+        if (style==="turk-bayragi") {
+            var h=88/1.5, x=6, y=50-h/2
+            return {crescent:crescentPoints(x+.5*h,50,.25*h,.2*h,h/16,false),
+                    star:starPoints(x+.9375*h,50,.125*h),flag:[x,y,88,h]}
+        }
+        return null
+    }
+    // END LAUNCHER GEOMETRY
+    function invalidateGlyph() {
+        // Hidden/suppressed Canvas items may not deliver a paint until shown.
+        // Mark that cache dirty so a changed style/color is never lost.
+        if (!visible || userGlyph.ready) builtinGlyphReady=false
+        if (!userGlyph.ready) artwork.requestPaint()
+    }
+    onStyleChanged: invalidateGlyph()
+    onAccentChanged: invalidateGlyph()
+    onCustomColorChanged: invalidateGlyph()
+    onGoldChanged: invalidateGlyph()
+    onCreamChanged: invalidateGlyph()
+    onSageChanged: invalidateGlyph()
+    onGlyphInsetChanged: invalidateGlyph()
+    // Changing only the glyph's x/y must not regenerate its Canvas texture.
+    // Actual width/height changes are handled by onCanvasSizeChanged.
 
     Item {
         id: morphLayer
@@ -53,28 +140,54 @@ Item {
         ShaderEffectSource {
             id: original
             anchors.fill: parent
-            sourceItem: root.externalOriginal || !root.visible ? null : root.sourceItem
-            hideSource: root.visible && !root.externalOriginal
-            visible: !root.externalOriginal
-            live: true
-            recursive: true
+            sourceItem: root.replacingNative ? root.sourceItem : null
+            hideSource: root.replacingNative
+            visible: root.replacingNative && root.originalOpacity > .001
+            // Static themed icons reuse one GPU snapshot per transition, with
+            // updates only for real source/size changes. Complex custom artwork
+            // retains live capture while visible; neither draws when settled.
+            live: visible && !root.cacheableOriginal
+            onSourceItemChanged: if (sourceItem) scheduleUpdate()
+            onVisibleChanged: if (visible) scheduleUpdate()
+            onTextureSizeChanged: if (sourceItem && visible) scheduleUpdate()
+            recursive: false
             smooth: true
             mipmap: true
             textureSize: Qt.size(Math.max(1, Math.ceil(root.width * root.renderDpr * 1.7)),
                                  Math.max(1, Math.ceil(root.height * root.renderDpr * 1.7)))
-            opacity: 1 - root.progress
-            scale: 1 - .06 * root.progress
-            rotation: -4 * root.progress
+            opacity: root.originalOpacity
+            scale: root.originalScale
+            rotation: root.originalRotation
         }
 
+        Connections {
+            target: root.cacheableOriginal ? root.sourceItem : null
+            ignoreUnknownSignals: true
+            function onSourceChanged() { if (original.visible) original.scheduleUpdate() }
+            function onActiveChanged() { if (original.visible) original.scheduleUpdate() }
+            function onSelectedChanged() { if (original.visible) original.scheduleUpdate() }
+            function onColorChanged() { if (original.visible) original.scheduleUpdate() }
+            function onPaintedWidthChanged() { if (original.visible) original.scheduleUpdate() }
+            function onPaintedHeightChanged() { if (original.visible) original.scheduleUpdate() }
+        }
         Item {
             id: glyphBox
             x: root.artworkRect.width > 0 ? root.artworkRect.x : 0
             y: root.artworkRect.height > 0 ? root.artworkRect.y : 0
             width: root.artworkRect.width > 0 ? root.artworkRect.width : root.width
             height: root.artworkRect.height > 0 ? root.artworkRect.height : root.height
+        ParsMotionCustomIcon {
+            id: userGlyph
+            anchors.centerIn: parent
+            width: Math.min(parent.width,parent.height)*root.glyphInset; height: width
+            artworkUrl: root.customIconUrl
+            opacity: root.pose.glyphOpacity
+            scale: root.pose.glyphScale
+            rotation: root.pose.glyphRotation
+        }
         Canvas {
             id: artwork
+            visible: !userGlyph.ready
             anchors.centerIn: parent
             // Supersample the entire physical item and its matching canvas.
             // Inverse scale preserves the logical glyph bounds without cropping.
@@ -83,19 +196,15 @@ Item {
             canvasSize: Qt.size(Math.max(1, Math.ceil(width)),
                                 Math.max(1, Math.ceil(height)))
             renderTarget: Canvas.Image
-            opacity: root.progress
-            scale: (.94 + .06 * root.progress) / root.samples
-            rotation: root.style === "pars-iris" ? 72 * (1-root.progress)
-                     : root.style === "pars-compass" ? -48 * (1-root.progress)
-                     : root.style === "pars-prism" ? 14 * (1-root.progress)
-                     : 0
+            opacity: root.pose.glyphOpacity
+            scale: root.pose.glyphScale / root.samples
+            rotation: root.pose.glyphRotation
             antialiasing: true
             smooth: true
             onAvailableChanged: if (available) requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
-            onCanvasSizeChanged: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
+            onVisibleChanged: if (visible && !root.builtinGlyphReady) requestPaint()
+            onCanvasSizeChanged: { root.builtinGlyphReady=false; requestPaint() }
+            onPainted: root.builtinGlyphReady=true
             onPaint: {
                 var ctx = getContext("2d")
                 if (!ctx) return
@@ -259,10 +368,18 @@ Item {
             path(ctx,[[8,73],[31,45],[46,62],[63,38],[92,73]],null,0,true,c)
             path(ctx,[[8,79],[33,61],[48,75],[71,53],[92,79]],null,0,true,s)
             path(ctx,[[8,83],[92,83],[92,90],[8,90]],null,0,true,a)
+        } else if (g === "hilal" || g === "hilal-yildiz" || g === "ters-hilal" || g === "turk-bayragi") {
+            var emblem=emblemGeometry(g)
+            var ink=g==="turk-bayragi" ? "#FFFFFF" : customColor ? a : "#F5F7FA"
+            if (emblem.flag.length) {
+                ctx.fillStyle="#E30A17"; ctx.fillRect(emblem.flag[0],emblem.flag[1],emblem.flag[2],emblem.flag[3])
+            }
+            path(ctx,emblem.crescent,null,0,true,ink)
+            if (emblem.star.length) path(ctx,emblem.star,null,0,true,ink)
         } else {
             circle(ctx,50,50,28,null,c,4); circle(ctx,50,50,8,a)
         }
     }
 
-    Component.onCompleted: console.info("PARS_MOTION_LAUNCHER_READY v1", style)
+    Component.onCompleted: { initialized=true; retarget(); console.info("PARS_MOTION_LAUNCHER_READY v2", style) }
 }

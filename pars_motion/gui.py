@@ -32,6 +32,7 @@ from .wind_shift import WindController, STYLES as WIND_STYLES, COLORS as WIND_CO
 from .sounds import SoundManager
 from .sound_page import SoundPage
 from .icon_colors import IconColors, ColorDefaults, folder_color
+from .custom_icons import IconArtwork, KEYS as ARTWORK_KEYS
 from .sddm import SddmManager
 from .customization_page import ColorPage, SddmPage
 from .wallpapers import WallpaperManager
@@ -43,6 +44,7 @@ class Window(QMainWindow):
         super().__init__()
         self.engine=engine or Engine()
         self.color_manager=IconColors(self.engine.config_dir)
+        self.artwork_manager=IconArtwork(self.engine.config_dir)
         self.sddm_manager=SddmManager()
         self.sound_manager=SoundManager(home=self.engine.home,config_dir=self.engine.config_dir)
         self.wallpaper_manager=WallpaperManager(home=self.engine.home)
@@ -334,7 +336,10 @@ class Window(QMainWindow):
         if key=='clock':
             self.google=QCheckBox(self.t('font_choice')); self.google.toggled.connect(self.selection_changed); c.addWidget(self.google)
             self.fontStatus=self.label('',small=True); c.addWidget(self.fontStatus)
-        self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'search':(key+' '+title+' '+description+(' gear cogwheel' if key=='settings' else ' '+' '.join(patches.CONTROL_LABELS.values()) if key=='control' else ' '+' '.join(patches.TERMINAL_LABELS.values()) if key=='terminal' else '')).casefold()}
+        artwork_button=None
+        if key in ARTWORK_KEYS:
+            artwork_button=self.button('artwork_choose',lambda _=False,k=key:self.colorPage.edit_artwork(k),icon='image-x-generic');c.addWidget(artwork_button)
+        self.checks[key]=toggle; self.rows[key]={'card':f,'status':status,'preview':preview,'demo':demo,'artwork_button':artwork_button,'search':(key+' '+title+' '+description+(' gear cogwheel' if key=='settings' else ' '+' '.join(patches.CONTROL_LABELS.values()) if key=='control' else ' '+' '.join(patches.TERMINAL_LABELS.values()) if key=='terminal' else '')).casefold()}
 
     def reflow(self,*_):
         if not hasattr(self,'animationScroll') or not hasattr(self,'emptySearch'):return
@@ -933,6 +938,8 @@ class Window(QMainWindow):
         self.terminalColorReset.setEnabled(not busy and self.colorPage.read_ok and "terminal" in self.colorPage.values)
         for tile in self.gearChoices.values():tile.setEnabled(not busy)
         self.render_capsule_state()
+        for row in self.rows.values():
+            if row.get('artwork_button') is not None:row['artwork_button'].setEnabled(not busy and self.colorPage.artwork_ok)
         for page in (self.soundPage,self.colorPage,self.sddmPage,self.wallpaperPage):page.setEnabled(not busy)
         if self.tabs.currentIndex()==3:
             sound_dirty=self.soundPage.dirty()

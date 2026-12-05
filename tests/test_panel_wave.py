@@ -91,10 +91,10 @@ class PanelWaveTests(unittest.TestCase):
         art=patches.qml('ParsMotionLauncher.qml').decode()
         for marker in ('function launcherApplet()', 'function launcherArtworkItem(item, depth)', 'function launcherGeometry(item)', 'function syncLauncher(force)', 'launcherArt.sourceItem=artwork', 'typeof app.plasmoid.expanded === \"boolean\"', 'interval: 50; repeat: true; running: wave.launcherSafe', 'style: prefs.launcherStyle', 'z: 1000'):
             self.assertIn(marker,q)
-        for marker in ('ShaderEffectSource {', 'hideSource: root.visible', 'live: true', 'property bool opened: false', 'property string style: "pars-paw"', 'function paintGlyph(ctx)', 'anadolu-ufku'):
+        for marker in ('ShaderEffectSource {', 'hideSource: root.replacingNative', 'live: visible && !root.cacheableOriginal', 'property bool opened: false', 'property string style: "pars-paw"', 'function paintGlyph(ctx)', 'anadolu-ufku'):
             self.assertIn(marker,art)
-        self.assertEqual(len(patches.LAUNCHER_STYLES),24)
-        self.assertEqual(len(set(patches.LAUNCHER_STYLES)),24)
+        self.assertEqual(len(patches.LAUNCHER_STYLES),28)
+        self.assertEqual(len(set(patches.LAUNCHER_STYLES)),28)
         for style in patches.LAUNCHER_STYLES:self.assertIn('g === \"'+style+'\"',art)
         self.assertIn('launcher',patches.FEATURES)
         self.assertIn('system/'+patches.PANEL+'ParsMotionLauncher.qml',patches.allowed_keys())
@@ -129,13 +129,13 @@ class PanelWaveTests(unittest.TestCase):
         art=patches.qml('ParsMotionLauncher.qml').decode()
         for marker in ('import QtQuick.Window', 'Screen.devicePixelRatio',
                        'canvasSize: Qt.size', 'renderTarget: Canvas.Image',
-                       'onCanvasSizeChanged: requestPaint()',
+                       'onCanvasSizeChanged: { root.builtinGlyphReady=false; requestPaint() }',
                        'textureSize: Qt.size', 'mipmap: true',
-                       'root.opened ? Easing.OutCubic : Easing.InCubic',
-                       'scale: (.94 + .06 * root.progress) / root.samples'):
+                       'easing.type: Easing.Linear', 'motion.duration=Math.max(1,Math.round(ms*remaining))',
+                       'scale: root.pose.glyphScale / root.samples', 'onPainted: root.builtinGlyphReady=true'):
             self.assertIn(marker,art)
         self.assertNotIn('onProgressChanged: artwork.requestPaint()',art)
-        self.assertIn('duration: prefs.duration(440)',patches.qml('ParsMotionPanelWave.qml').decode())
+        self.assertIn('duration: prefs.duration(520)',patches.qml('ParsMotionPanelWave.qml').decode())
 
     def test_launcher_canvas_uses_full_logical_viewport(self):
         art=patches.qml('ParsMotionLauncher.qml').decode()
@@ -188,7 +188,7 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))',q)
     def test_runtime_diagnostics_distinguish_disabled_and_capture_failure(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('inactiveReason','PARS_MOTION_PANEL_WAVE_READY v12','report("STATE"',
+        for marker in ('inactiveReason','PARS_MOTION_PANEL_WAVE_READY v14','report("STATE"',
                        'report("HIT"','report("CAPTURE_SKIPPED"','invalid screen geometry',
                        'overflow surface not presented; requested '):
             self.assertIn(marker,q)
@@ -201,7 +201,7 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('enabled: motion.waveSafe',state)
         self.assertIn('syncIndicator(slot,a)',state)
         self.assertIn('panelWaveOwner.noteTaskActivation(art)',state)
-        self.assertIn('PARS_MOTION_TASK_WAVE_READY v9',state)
+        self.assertIn('PARS_MOTION_TASK_WAVE_READY v10',state)
 
     def test_combined_model_replacement_and_bounded_capture(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
@@ -291,7 +291,7 @@ class PanelWaveTransactionTests(unittest.TestCase):
         self.assertIn('launcher',info['features'])
         self.assertEqual(info['launcher_style'],'anadolu-ufku')
         self.assertEqual(self.e.read_target('system/'+patches.PANEL+'ParsMotionLauncher.qml'),patches.qml('ParsMotionLauncher.qml'))
-        self.assertIn(b'PARS_MOTION_PANEL_WAVE_READY v12',self.e.read_target('system/'+patches.PANEL+'ParsMotionPanelWave.qml'))
+        self.assertIn(b'PARS_MOTION_PANEL_WAVE_READY v14',self.e.read_target('system/'+patches.PANEL+'ParsMotionPanelWave.qml'))
         self.assertIn('function syncLauncher(force)',self.e.read_target(ART).decode())
         self.e.undo()
         self.assertNotIn('launcher',self.e.status()['features'])
@@ -306,6 +306,18 @@ class PanelWaveTransactionTests(unittest.TestCase):
             self.assertEqual(self.e.panel.read_bytes(),before);self.assertEqual(self.e.runtime_value(),runtime)
             self.assertEqual(self.e.load()['files'],manifest['files']);self.assertEqual(self.e.load()['features'],manifest['features'])
         self.e.undo();self.assertEqual(self.e.launcher_style(),'pars-paw');self.assertFalse(self.e.launcher_config.exists())
+
+    def test_new_launcher_choices_persist_and_undo(self):
+        self.e.apply_live({'hover','launcher','folder'},google=False,launcher_style='pars-paw',wave_style='fixed')
+        before=self.e.panel.read_bytes();runtime=self.e.runtime_value();manifest=self.e.load()['files']
+        prior='pars-paw'
+        for key in patches.LAUNCHER_STYLES[-4:]:
+            self.e.apply_preferences(launcher_style=key)
+            self.assertEqual(self.e.status()['launcher_style'],key)
+            self.assertEqual(self.e.panel.read_bytes(),before)
+            self.assertEqual(self.e.runtime_value(),runtime)
+            self.assertEqual(self.e.load()['files'],manifest)
+            self.e.undo();self.assertEqual(self.e.launcher_style(),prior)
 
     def test_launcher_style_rejects_external_drift_and_symlinks(self):
         with self.assertRaisesRegex(MotionError,'Unknown launcher style'):
@@ -338,17 +350,17 @@ class PanelWaveTransactionTests(unittest.TestCase):
 
     def test_ready_marker_required_for_panel_install(self):
         def reply(cmd, **kwargs):
-            return SimpleNamespace(returncode=0, stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v12', stderr='')
+            return SimpleNamespace(returncode=0, stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v14', stderr='')
         with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=reply):
             Engine.verify_logs(self.e,{ART:b'new'})
     def test_new_version_requires_both_ready_markers(self):
         task_key='system/'+patches.TASK+'ParsMotionState.qml'
         changed={ART:patches.qml('ParsMotionPanelWave.qml'),task_key:patches.qml('ParsMotionState.qml')}
-        for log,expected in (('qml: PARS_MOTION_PANEL_WAVE_READY v11\nqml: PARS_MOTION_TASK_WAVE_READY v8','panel controller'), ('qml: PARS_MOTION_PANEL_WAVE_READY v12\nqml: PARS_MOTION_TASK_WAVE_READY v8','task controller'),('qml: PARS_MOTION_PANEL_WAVE_READY v12','task controller')):
+        for log,expected in (('qml: PARS_MOTION_PANEL_WAVE_READY v12\nqml: PARS_MOTION_TASK_WAVE_READY v10','panel controller'), ('qml: PARS_MOTION_PANEL_WAVE_READY v14\nqml: PARS_MOTION_TASK_WAVE_READY v8','task controller'),('qml: PARS_MOTION_PANEL_WAVE_READY v14','task controller')):
             def reply(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else log,stderr='')
             with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=reply):
                 with self.assertRaisesRegex(MotionError,expected):Engine.verify_logs(self.e,changed)
-        def good(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v12\nqml: PARS_MOTION_TASK_WAVE_READY v9',stderr='')
+        def good(cmd,**kwargs):return SimpleNamespace(returncode=0,stdout='1234' if cmd[0]=='systemctl' else 'qml: PARS_MOTION_PANEL_WAVE_READY v14\nqml: PARS_MOTION_TASK_WAVE_READY v10',stderr='')
         with patch('pars_motion.engine.shutil.which',return_value='/usr/bin/journalctl'),patch('pars_motion.engine.run',side_effect=good):Engine.verify_logs(self.e,changed)
 
     def test_missing_ready_marker_blocks_panel_install(self):

@@ -7,6 +7,9 @@ from pathlib import Path
 from configparser import ConfigParser, Error as ConfigError
 from colorsys import rgb_to_hsv
 import os
+import stat
+import fcntl
+from contextlib import contextmanager
 import re
 from .engine import atomic
 from .patches import PALETTES
@@ -18,6 +21,19 @@ def recommended_colors(key):
     return CONTROL_PALETTES if key in ("control", "terminal") else PALETTES
 
 HEX = re.compile(r'#[0-9a-fA-F]{6}\Z')
+
+@contextmanager
+def appearance_lock(path):
+    # Colors and artwork share a single existing preference read in QML.
+    # Serialize their read-modify-write operations across GUI instances.
+    path.parent.mkdir(parents=True,exist_ok=True)
+    lock=path.with_name(path.name+'.lock')
+    fd=os.open(lock,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode): raise ValueError('Unsafe appearance lock.')
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        yield
+    finally: os.close(fd)
 
 class IconColors:
     def __init__(self, config_dir):
@@ -38,15 +54,22 @@ class IconColors:
             if not isinstance(color,str) or not HEX.fullmatch(color): raise ValueError('Expected #RRGGBB color.')
         return ';'.join(k+':'+values[k].upper() for k in KEYS if k in values)
 
-    def read(self):
+    def serialized(self):
         if self.path.is_symlink(): raise ValueError('Refusing symlinked icon color file.')
         try: raw=self.path.read_text(encoding='utf-8')
-        except FileNotFoundError: return {}
+        except FileNotFoundError: return ''
         section=''
         for line in raw.splitlines():
             if line.startswith('['): section=line.strip()
-            elif section=='[Colors]' and line.startswith('Values='): return self.decode(line[7:])
-        return {}
+            elif section=='[Colors]' and line.startswith('Values='): return line[7:]
+        return ''
+
+    def read(self): return self.decode(self.serialized())
+
+    def write_serialized(self,value):
+        if self.path.is_symlink(): raise ValueError('Refusing symlinked icon color file.')
+        atomic(self.path, ('[Colors]\nValues='+value+'\n').encode('ascii'))
+        if self.serialized()!=value: raise ValueError('Appearance configuration verification failed.')
 
     def save_one(self, key, color, expected):
         """Save one override only, rejecting concurrent external edits."""
@@ -58,11 +81,14 @@ class IconColors:
         return self.read()
 
     def save(self, values, expected=None):
-        before=self.read()
-        if expected is not None and before!=expected: raise ValueError('Colors changed outside this window. Reload before applying.')
-        encoded=self.encode(values)
-        atomic(self.path, ('[Colors]\nValues='+encoded+'\n').encode('ascii'))
-        if self.read()!=self.decode(encoded): raise ValueError('Color configuration verification failed.')
+        with appearance_lock(self.path):
+            raw=self.serialized(); before=self.decode(raw)
+            if expected is not None and before!=expected: raise ValueError('Colors changed outside this window. Reload before applying.')
+            encoded=self.encode(values)
+            # Preserve artwork tokens and any other unrelated preferences.
+            others=[t for t in raw.split(';') if t and t.partition(':')[0] not in KEYS]
+            self.write_serialized(';'.join(([encoded] if encoded else [])+others))
+            if self.read()!=self.decode(encoded): raise ValueError('Color configuration verification failed.')
 
 # Resolve the same settings as ParsMotionPrefs.qml, without writing defaults or
 # starting a subprocess for each row. The Qt palette is a last-resort fallback.

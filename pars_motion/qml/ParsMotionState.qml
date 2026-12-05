@@ -512,6 +512,7 @@ Item {
     readonly property color settingsColor: prefs.colorFor("settings", prefs.accent)
     readonly property bool settingsCustomColor: prefs.colorFor("settings", "") !== ""
     readonly property color folderColor: prefs.folderColor
+    function artworkFor(key) { return prefs.artworkFor(key) }
     function duration(ms) { return prefs.duration(ms) }
     property string terminalStyle: "dock"
     function terminalDuration(opening) {
@@ -589,6 +590,6 @@ Item {
     onTaskModelChanged: if (scanTimer) scanTimer.restart()
     Component.onCompleted: {
         scanTimer.start()
-        console.warn("PARS_MOTION_TASK_WAVE_READY v9")
+        console.warn("PARS_MOTION_TASK_WAVE_READY v10")
     }
 }

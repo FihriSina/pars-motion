@@ -47,6 +47,8 @@ Item {
     readonly property real folderProgress: folder ? motionState.folderProgress : 0
     readonly property real terminalProgress: terminal ? motionState.terminalProgress : 0
     readonly property real settingsProgress: settings ? motionState.settingsProgress : 0
+    readonly property string customIconUrl: !motionState ? "" : folder ? motionState.artworkFor("folder") : terminal ? motionState.artworkFor("terminal") : settings ? motionState.artworkFor("settings") : ""
+    readonly property real customPhase: folder ? folderProgress : terminal ? terminalProgress : settingsProgress
 
     // Native task and native click region never change size.
     readonly property Item nativeTask: !overflowReplica && parent && parent.parent && parent.parent.tasksRoot
@@ -169,12 +171,12 @@ Item {
                 readonly property bool customGear: art.settings && settingsGear.status === Loader.Ready && !!settingsGear.item && settingsGear.item.ready
                 readonly property bool customTerminal: art.terminal && terminalLoader.status === Loader.Ready && !!terminalLoader.item && terminalLoader.item.ready
                 readonly property real square: Math.min(iconContent.width,iconContent.height)
-                readonly property real paintedW: painting.folderDrawn ? square*56/64 : customGear ? square*.89 : customTerminal ? square*50/64
+                readonly property real paintedW: customArt.ready ? customArt.paintedWidth*customArt.scale : painting.folderDrawn ? square*56/64 : customGear ? square*.89 : customTerminal ? square*50/64
                     : (originalIcon.paintedWidth>0 ? originalIcon.paintedWidth : square)*(art.terminal?1.12:1)
-                readonly property real paintedH: painting.folderDrawn ? square : customGear ? square*.89 : customTerminal ? square*42/64
+                readonly property real paintedH: customArt.ready ? customArt.paintedHeight*customArt.scale : painting.folderDrawn ? square : customGear ? square*.89 : customTerminal ? square*42/64
                     : (originalIcon.paintedHeight>0 ? originalIcon.paintedHeight : square)*(art.terminal?1.12:1)
-                readonly property real terminalOffset: art.terminal && !customTerminal ? Math.min(art.height*.035,1.5)-1.2*Math.sin(Math.PI*art.terminalProgress) : 0
-                readonly property real edgeDistance: painting.folderDrawn ? square*(art.indicatorAtTop ? .328125 : .375) : paintedH/2
+                readonly property real terminalOffset: !customArt.ready && art.terminal && !customTerminal ? Math.min(art.height*.035,1.5)-1.2*Math.sin(Math.PI*art.terminalProgress) : 0
+                readonly property real edgeDistance: customArt.ready ? paintedH/2 : painting.folderDrawn ? square*(art.indicatorAtTop ? .328125 : .375) : paintedH/2
                 // Extend a short distance under the artwork, including its
                 // transparent pixels. The icon covers the overlapping tip.
                 readonly property real underlap: Math.max(1.5,paintedH*.12)
@@ -199,6 +201,22 @@ Item {
                 transform: Translate { y: art.indicatorAtTop ? art.fixedLift : -art.fixedLift }
                 anchors.topMargin: art.indicatorEnabled && art.indicatorAtTop ? Math.max(0,4-art.indicatorGap) : 0
                 anchors.bottomMargin: art.indicatorEnabled && !art.indicatorAtTop ? Math.max(0,4-art.indicatorGap) : 0
+                ParsMotionCustomIcon {
+                    id: customArt
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width,parent.height)*.94; height: width
+                    artworkUrl: art.customIconUrl
+                    scale: 1 + .045*Math.sin(Math.PI*art.customPhase)
+                    rotation: art.settings ? 12*art.customPhase : 0
+                }
+                // Keep the complete selected animation as a small status glyph;
+                // native input, badges and marker remain outside this artwork.
+                Item {
+                    id: motionGlyph
+                    width: parent.width*(customArt.ready?.48:1)
+                    height: parent.height*(customArt.ready?.48:1)
+                    x: parent.width-width; y: parent.height-height
+                    Rectangle { anchors.fill: parent; radius: Math.min(width,height)*.22; visible: customArt.ready; color: "#d0253039" }
                 Kirigami.Icon {
                     id: originalIcon
                     anchors.fill: parent
@@ -276,6 +294,7 @@ Item {
                         accent: art.motionState ? art.motionState.settingsColor : Kirigami.Theme.highlightColor
                         customColor: art.motionState ? art.motionState.settingsCustomColor : false
                     }
+                }
                 }
                 // For ordinary applications the native startup indicator travels
                 // with the magnified icon. Custom opening art itself is feedback.

@@ -1,5 +1,13 @@
 # Pars Motion
 
+## v0.1.60 — Özel simgeler (doğrulama adayı)
+
+Dokuz yönetilen simge alanının her birinde kendi görselini efekt kartından veya Simge Renkleri → Özel simgeler bölümünden seçebilirsin. Her alan ayrı kaydedilir ve sıfırlanır. Başlatıcı seçilen görsele dönüşür; görev ve tepsi simgelerinde özgün hareket/durum küçük bir rozet olarak kalır. Özel simge yoksa önceki tasarım aynen çalışır. PNG/JPEG/WebP/BMP/ICO/GIF/SVG dosyaları kurulu Qt çözücüleri desteklediğinde en fazla 512 px statik PNG olarak kopyalanır; SVG yalnız bağımsız, statik çizim olabilir. Aynı görsel tek kopya olarak `~/.config/pars-motion-artwork` (veya `XDG_CONFIG_HOME`) altında saklanır. Var olan renk okuması kullanılır; yeni polling yoktur. Saat, imleç, SDDM ve yönetilmeyen uygulama simgelerine müdahale edilmez. Güncellemede yönetilen panel kodlarını yenile; native kütüphaneler değişmedi. Gerçek Qt/KDE kabul testi gereklidir.
+
+## v0.1.59 — Akıcı başlatıcı ve Türk simgeleri (doğrulama adayı)
+
+Launcher Motion artık 28 tasarım sunar. Açılış 520 ms, kapanış 420 ms nominal süreyle, KDE animasyon hızına uyumlu tek ve tersine dönebilen zaman çizelgesinde gerçekleşir. Dock Wave aynı hareketi paylaşır. Hilal, Hilal ve Yıldız, Ters Hilal ve Türk Bayrağı eklendi. Hilaller seçili simge rengini kullanabilir; bayrak kırmızı-beyaz kalır. Mevcut 24 seçenek ve tercihler korunur. `upgrade.sh` sırasında yönetilen panel kodları güncellemesine onay verin; yalnız uygulamayı güncellemek kurulu QML'yi değiştirmez. Gerçek FPS ve KDE görünümü hedefte doğrulanmalıdır.
+
 ## v0.1.58 — Doğal dalga kenarları ve kompakt Pure (doğrulama adayı)
 
 Blue Breaker, Foam Twins ve Kanagawa Crest çizimlerine kıvrımlı, yumuşak saydam kıyı ve uç geçişleri eklendi; her iki animasyon modunda geçerli. 12 stil, 1.350 ms süre, organik biçim değişimi ve mevcut ayarlar korunur. Native Wind Shift artwork revision 4 gerekir. `bash upgrade.sh` ile güncelle, native güncellemeyi onayla ve gerekiyorsa yeniden oturum aç. Pardus Flow Pure 1.0.7: yalnızca parola alanı 260×40 ve giriş düğmesi 30×30 mantıksal piksele küçültüldü; profil ve diğer sekiz tema korunur. `pars-motion sddm-themes install --yes` ile yerel greeter ön kontrolünden sonra mevcut temayı güncelle. Aktif tema ve SDDM ayarları değişmez. Pure 1.0.5 yedeği `.pars-sddm-1.0.7.bak`; eski yedekler korunur. Gerçek Qt/KWin/SDDM ve performans doğrulaması hedefte gereklidir.
@@ -49,7 +57,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.58 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.60 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
@@ -139,7 +147,7 @@ Launcher Motion etkin olduğunda yerel Kickoff/Kicker simgesinin kaynak katmanı
 
 ## v0.1.30 — Launcher Motion + Dock Wave V8
 
-Launcher Motion, KDE uygulama başlatıcısı menüsü açılıp kapanırken özgün simgeyi 24 tasarımdan biriyle dönüştürür. Pars Paw, Iris, Pixel, Fold, Nova, Cascade, Bloom, Eclipse, Flux, Prism, Helix, Compass, Lift, Linkage, Pulse, Portal, Signature ve Pardus/Anadolu temalı tasarımlar arasından seçim yapılabilir. Tercih kalıcıdır ve geri alınabilir. Canlı QML/Wayland görünümü hedef sistemde doğrulanmalıdır.
+Launcher Motion, KDE uygulama başlatıcısı menüsü açılıp kapanırken özgün simgeyi 28 tasarımdan biriyle dönüştürür. Pars Paw, Iris, Pixel, Fold, Nova, Cascade, Bloom, Eclipse, Flux, Prism, Helix, Compass, Lift, Linkage, Pulse, Portal, Signature ve Pardus/Anadolu temalı tasarımlar arasından seçim yapılabilir. Tercih kalıcıdır ve geri alınabilir. Canlı QML/Wayland görünümü hedef sistemde doğrulanmalıdır.
 
 Sabit çizgi modunda gölge gerçek simge çizim boyutunu kullanır ve simgenin altına kısa bir mesafe girer. Sabitlenmiş kapalı uygulamalar ve KDE uygulama menüsü için görünmez taban noktası kullanılır; sahte açık pencere göstergesi çizilmez. Hareketli çizgi modu ve V7 sistem tepsisi dönüşümleri korunmuştur. Canlı tema çizimi hedef sistemde doğrulanmalıdır.
 

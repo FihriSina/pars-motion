@@ -254,7 +254,7 @@ class PatchTests(unittest.TestCase):
         self.assertIn('parsClockPrefs.featureEnabled("clockfont") ? ("Google Sans") : ("Original")',patches.clock_patch(CLOCK,True))
         self.assertIn('font.family: "Original"',patches.clock_patch(CLOCK,False))
     def test_control_retains_click_and_custom_image(self):
-        t=patches.control_patch(CONTROL);self.assertIn('root.expanded = !root.expanded',t);self.assertIn('visible: compactRep.useCustomButtonImage',t)
+        t=patches.control_patch(CONTROL);self.assertIn('root.expanded = !root.expanded',t);self.assertIn('source: compactRep.useCustomButtonImage ? Plasmoid.configuration.customButtonImage',t);self.assertIn('(compactRep.useCustomButtonImage && !parsControlArt.customArtworkReady) || !parsControlArt.motionEnabled',t);self.assertIn('(!compactRep.useCustomButtonImage || customArtworkReady) && motionEnabled',t)
     def test_panel_pinning_and_legacy_removal(self):
         out,notes=pin_settings(PANEL,remove_legacy=True)
         self.assertIn('launchers=applications:systemsettings.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop',out)
@@ -307,7 +307,7 @@ class TransactionTests(unittest.TestCase):
     def test_dry_run_all_does_not_write(self):
         key='system/'+patches.TASK+'Task.qml';before=self.e.read_target(key)
         plan=self.e.plan(set(patches.FEATURES))
-        self.assertEqual(len(plan.changed),37);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
+        self.assertEqual(len([k for k in plan.changed if not k.endswith('/ParsMotionCustomIcon.qml')]),37);self.assertEqual(len([k for k in plan.changed if k.endswith('/ParsMotionCustomIcon.qml')]),7);self.assertEqual(self.e.read_target(key),before);self.assertFalse(self.e.state.exists())
         self.assertTrue(set(plan.desired)<=patches.allowed_keys())
     def test_terminal_styles_persist_and_undo_without_panel_restart(self):
         self.e.apply_live({'folder','terminal','control'},control_style='signal')
@@ -459,6 +459,36 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.e.runtime_value(),runtime)
         self.assertEqual(self.e.panel.read_bytes(),panel)
         self.assertEqual({k:self.e.read_target(k) for k in old_files},old_files)
+    def test_custom_artwork_dependency_upgrade_and_undo(self):
+        import json
+        from pars_motion.custom_icons import IconArtwork
+        from test_custom_icons import png
+        self.e.apply_live({'folder','launcher','control','wifi'},google=False,launcher_style='hilal-yildiz')
+        data=self.e.load()
+        helper_keys=[k for k in data['files'] if k.endswith('/ParsMotionCustomIcon.qml')]
+        self.assertEqual(len(helper_keys),7)
+        # Simulate an older verified manifest without the new dependency.
+        for key in helper_keys:
+            self.e.target(key).unlink();data['files'].pop(key)
+        atomic(self.e.manifest,json.dumps(data).encode())
+        old_files={k:self.e.read_target(k) for k in data['files']}
+        art=IconArtwork(self.e.config_dir);saved=art.save_one('launcher',png(),{})
+        layout=self.e.panel.read_bytes();runtime=self.e.runtime_value()
+        self.assertTrue(self.e.status()['icon_update_available'])
+        self.e.refresh_icons()
+        for key in helper_keys:self.assertEqual(self.e.read_target(key),patches.qml('ParsMotionCustomIcon.qml'))
+        self.assertFalse(self.e.status()['icon_update_available'])
+        self.assertEqual(self.e.panel.read_bytes(),layout);self.assertEqual(self.e.runtime_value(),runtime);self.assertEqual(art.read(),saved)
+        self.assertEqual(self.e.launcher_style(),'hilal-yildiz')
+        self.e.undo()
+        self.assertEqual({k:self.e.read_target(k) for k in old_files},old_files)
+        for key in helper_keys:self.assertIsNone(self.e.read_target(key))
+        self.assertEqual(art.read(),saved)
+        # Existing unowned dependency cannot be overwritten.
+        foreign=helper_keys[0];atomic(self.e.target(foreign),b'foreign')
+        with self.assertRaisesRegex(MotionError,'Unmanaged custom icon source'):self.e.refresh_icons()
+        self.assertEqual(self.e.read_target(foreign),b'foreign')
+
     def test_refresh_folder_only_preserves_other_modules_and_preferences(self):
         import json
         self.e.apply_live({'folder','terminal','settings','clipboard','wifi'},google=False)

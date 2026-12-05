@@ -108,7 +108,7 @@ if not syntax.isError() or not any('expected' in e.description().lower() for e i
 
 controller, integration, baseline, patched = sys.argv[1:]
 task_ui = Path(controller).parent / "pars-motion-task-preflight"
-for filename in (str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml"), str(task_ui / "ParsMotionControl.qml"), str(task_ui / "ParsMotionTerminal.qml")):
+for filename in (str(Path(controller).parent / "ParsMotionCustomIcon.qml"), str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml"), str(task_ui / "ParsMotionControl.qml"), str(task_ui / "ParsMotionTerminal.qml")):
     component = compile_file(filename)
     if not component.isReady():
         fail(filename, component)
@@ -218,11 +218,12 @@ launcher_source = b"""import QtQuick
 Item {
     width: 64; height: 64
     Rectangle { id: nativeIcon; anchors.fill: parent; radius: 8; color: "#708090" }
-    ParsMotionLauncher { id: morph; anchors.fill: parent; sourceItem: nativeIcon; active: true; duration: 20 }
+    ParsMotionLauncher { id: morph; anchors.fill: parent; sourceItem: nativeIcon; active: true; duration: 20; closeDuration: 20 }
+    ParsMotionLauncher { id: replica; anchors.fill: parent; externalOriginal: true; active: true; externalProgress: morph.progress }
     property string testResult: "pending"
     property int styleCount: 0
     Component.onCompleted: {
-        var styles = ["pars-paw","pars-iris","pars-pixel","pars-fold","pars-nova","pars-cascade","pars-bloom","pars-eclipse","pars-flux","pars-prism","pars-helix","pars-compass","pars-lift","pars-linkage","pars-pulse","pars-portal","pars-signature","bilge-feneri","anadolu-rozeti","ozgur-kanat","acik-kaynak-agi","bilge-sayfalari","pardus-kalkani","anadolu-ufku"]
+        var styles = ["pars-paw","pars-iris","pars-pixel","pars-fold","pars-nova","pars-cascade","pars-bloom","pars-eclipse","pars-flux","pars-prism","pars-helix","pars-compass","pars-lift","pars-linkage","pars-pulse","pars-portal","pars-signature","bilge-feneri","anadolu-rozeti","ozgur-kanat","acik-kaynak-agi","bilge-sayfalari","pardus-kalkani","anadolu-ufku","hilal","hilal-yildiz","ters-hilal","turk-bayragi"]
         styleCount=styles.length
         for (var i=0; i<styles.length; ++i) morph.style=styles[i]
         morph.opened=true
@@ -232,6 +233,7 @@ Item {
         id: openWait; interval: 100
         onTriggered: {
             if (Math.abs(morph.progress-1)>.1) { testResult="open transition failed"; return }
+            if (replica.progress!==morph.progress || replica.transitioning) { testResult="replica phase failed"; return }
             morph.opened=false
             closeWait.start()
         }
@@ -240,7 +242,11 @@ Item {
         id: closeWait; interval: 100
         onTriggered: {
             if (Math.abs(morph.progress)>.1) { testResult="close transition failed"; return }
-            if (styleCount!==24) { testResult="style count failed"; return }
+            if (styleCount!==28) { testResult="style count failed"; return }
+            morph.duration=0; morph.closeDuration=0; morph.opened=true
+            if (morph.progress!==1) { testResult="reduced-motion open failed"; return }
+            morph.opened=false
+            if (morph.progress!==0 || replica.progress!==0) { testResult="reduced-motion close failed"; return }
             testResult="passed"
         }
     }
@@ -259,7 +265,7 @@ while launcher_object.property('testResult')=='pending' and time.monotonic()<dea
 if launcher_object.property('testResult')!='passed':
     print('PANEL QML LAUNCHER MORPH FAILED:',launcher_object.property('testResult'),file=sys.stderr)
     sys.exit(1)
-print('QML launcher morph smoke test passed: 24 styles and reversible open/close.',flush=True)
+print('QML launcher morph smoke test passed: 28 styles and reversible open/close.',flush=True)
 launcher_object.deleteLater();app.processEvents()
 
 # Actual Control Station component in an isolated offscreen Qt scene. The
@@ -433,11 +439,11 @@ def stage_panel_qml(engine, destination):
     pristine.write_text(original, encoding='utf-8')
     integration = ui / 'ParsMotionIntegrationProbe.qml'
     integration.write_text(panel_integration_source(original), encoding='utf-8')
-    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml', 'ParsMotionTray.qml', 'ParsMotionControl.qml'):
+    for name in ('ParsMotionPanelWave.qml', 'ParsMotionPrefs.qml', 'ParsMotionBridge.qml', 'ParsMotionLauncher.qml', 'ParsMotionTray.qml', 'ParsMotionControl.qml', 'ParsMotionCustomIcon.qml'):
         (ui / name).write_bytes(patches.qml(name))
     task_ui = ui / 'pars-motion-task-preflight'
     task_ui.mkdir(exist_ok=True)
-    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml', 'ParsMotionBridge.qml', 'ParsMotionControl.qml', 'ParsMotionTerminal.qml'):
+    for name in ('ParsMotionTask.qml', 'ParsMotionState.qml', 'ParsMotionPrefs.qml', 'ParsMotionFolder.qml', 'ParsMotionGear.qml', 'ParsMotionBridge.qml', 'ParsMotionControl.qml', 'ParsMotionTerminal.qml', 'ParsMotionCustomIcon.qml'):
         (task_ui / name).write_bytes(patches.qml(name))
     return ui / 'ParsMotionPanelWave.qml', integration, pristine, ui / 'main.qml'
 
