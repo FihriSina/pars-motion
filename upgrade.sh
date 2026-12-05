@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.50 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.51 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"

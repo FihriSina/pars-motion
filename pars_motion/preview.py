@@ -3,10 +3,10 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from PyQt6.QtCore import Qt, QRectF, QPointF, QVariantAnimation, QEasingCurve
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient, QFont, QPalette, QPixmap, QImage
 from PyQt6.QtWidgets import QWidget
 from . import patches, wave_math, control_math
-from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController
+from .wind_shift import DEFAULTS as WIND_DEFAULTS, wind_area, WindController, WIND_DURATION_MS, wind_strokes
 
 
 class MotionPreview(QWidget):
@@ -14,7 +14,7 @@ class MotionPreview(QWidget):
         super().__init__(parent)
         self.key=key; self.custom_color=None; self.default_color=None; self.phase=0.; self.copy_phase=0.; self.wifi=75.; self.volume=65.; self.folder_palette='auto'
         self.gear_style='classic'; self.gear_pixmap=None; self.launcher_style='pars-paw'; self.control_style=patches.CONTROL_DEFAULT; self.control_target=0.; self.terminal_style=patches.TERMINAL_DEFAULT; self.terminal_target=0.
-        self.wind_settings=dict(WIND_DEFAULTS);self.wind_direction=-1;self.setFixedSize(86,74)
+        self.wind_settings=dict(WIND_DEFAULTS);self.wind_direction=-1;self._wind_sprite_key=None;self._wind_sprite=None;self.setFixedSize(86,74)
         self.setAccessibleName('Animation preview: '+key)
         self.animation=QVariantAnimation(self)
         self.animation.setDuration(480)
@@ -288,7 +288,7 @@ class MotionPreview(QWidget):
     def play_wind(self,direction):
         self.wind_direction=1 if direction>0 else -1
         self.animation.stop();self.phase=0.;self.update()
-        self.animation.setEasingCurve(QEasingCurve.Type.Linear);self.animation.setDuration(720)
+        self.animation.setEasingCurve(QEasingCurve.Type.Linear);self.animation.setDuration(WIND_DURATION_MS)
         self.animation.setStartValue(0.);self.animation.setEndValue(1.);self.animation.start()
 
     def wind_preview_area(self):
@@ -308,27 +308,36 @@ class MotionPreview(QWidget):
         for k in (1,2):
             p.drawLine(QPointF(x+w*k/3,y),QPointF(x+w*k/3,y+h));p.drawLine(QPointF(x,y+h*k/3),QPointF(x+w,y+h*k/3))
         p.save();p.setClipRect(area);p.translate(area.x(),area.y());p.scale(area.width(),area.height())
-        style=self.wind_settings['style'];base=QColor(self.wind_settings['color'])
-        for i,(yy,ww) in enumerate(zip((.21,.39,.56,.72,.84),(.33,.53,.41,.28,.19))):
-            q=max(0.,min(1.,(self.phase-i*.075)/.70));alpha=max(0.,math.sin(math.pi*q))*self.wind_settings['intensity']/100*(.48 if i==4 else .9)
+        style=self.wind_settings['style'];strength=self.wind_settings['intensity']/100
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        for xx,yy,ww,hh,alpha in wind_strokes(self.phase,strength,self.wind_direction,style):
             if alpha<.004:continue
-            ww*=1.12 if style=='gale' else 1.;hh=.16 if style=='gale' else .11 if style=='veil' else .10;xx=.08+(.84-ww)*q
-            if self.wind_direction<0:xx=1-xx-ww
-            p.save();p.translate(xx,yy-hh/2);p.scale(ww/192,hh/64)
+            p.save();p.translate(xx,yy);p.scale(ww/192,hh/64)
             if self.wind_direction<0:p.translate(192,0);p.scale(-1,1)
-            p.setOpacity(alpha);fade=QLinearGradient(0,0,192,0);transparent=QColor(base);transparent.setAlpha(0);bright=QColor(base);bright.setAlpha(230)
-            for at,c in ((0,transparent),(.28,bright),(.76,bright),(1,transparent)):fade.setColorAt(at,c)
-            brush=QBrush(fade);path=QPainterPath(QPointF(5,38));path.cubicTo(52,11,99,40,150,25);path.cubicTo(174,18,181,9,188,13)
-            def stroke(path,width):
-                pen=QPen(brush,width);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
-            if style=='gale':
-                stroke(path,13);path.translate(0,13);stroke(path,3)
-            elif style=='veil':
-                veil=QPainterPath(path);veil.cubicTo(135,54,65,50,5,38);soft=QColor(base);soft.setAlpha(85);p.fillPath(veil,soft);stroke(path,2.5)
-            else:
-                stroke(path,3.8);short=QPainterPath(QPointF(47,49));short.cubicTo(72,40,93,50,120,44);stroke(short,2)
-            p.restore()
+            p.setOpacity(alpha);p.drawImage(QRectF(0,0,192,64),self.wind_sprite());p.restore()
         p.restore()
+
+    def wind_sprite(self):
+        # Identical small artwork to the native texture. Reuse across all
+        # strokes/frames; position, size and intensity do not invalidate it.
+        key=(self.wind_settings['style'],self.wind_settings['color'])
+        if key==self._wind_sprite_key:return self._wind_sprite
+        style,color=key;base=QColor(color)
+        image=QImage(192,64,QImage.Format.Format_ARGB32_Premultiplied);image.fill(Qt.GlobalColor.transparent)
+        p=QPainter(image);p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fade=QLinearGradient(0,0,192,0);transparent=QColor(base);transparent.setAlpha(0);bright=QColor(base);bright.setAlpha(230)
+        for at,c in ((0,transparent),(.28,bright),(.76,bright),(1,transparent)):fade.setColorAt(at,c)
+        brush=QBrush(fade);path=QPainterPath(QPointF(5,38));path.cubicTo(52,11,99,40,150,25);path.cubicTo(174,18,181,9,188,13)
+        def stroke(path,width):
+            pen=QPen(brush,width);pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen);p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
+        if style=='gale':
+            stroke(path,13);path.translate(0,13);stroke(path,3)
+        elif style=='veil':
+            veil=QPainterPath(path);veil.cubicTo(135,54,65,50,5,38);soft=QColor(base);soft.setAlpha(85);p.fillPath(veil,soft);stroke(path,2.5)
+        else:
+            stroke(path,3.8);short=QPainterPath(QPointF(47,49));short.cubicTo(72,40,93,50,120,44);stroke(short,2)
+        p.end();self._wind_sprite_key=key;self._wind_sprite=image
+        return image
 
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)

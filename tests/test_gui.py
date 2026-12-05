@@ -191,6 +191,12 @@ class GuiTests(unittest.TestCase):
         self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('desktop'));self.app.processEvents()
         self.assertTrue(self.w.desktopContainer.isVisible());self.assertFalse(self.w.cursorContainer.isVisible())
         preview=self.w.nativeCards['wind']['preview'];preview.play();preview.animation.setCurrentTime(260);self.assertFalse(preview.grab().isNull())
+        from pars_motion.wind_shift import WIND_DURATION_MS
+        self.assertEqual(preview.animation.duration(),WIND_DURATION_MS)
+        preview.animation.setCurrentTime(1000);self.assertLess(preview.phase,1.);self.assertFalse(preview.grab().isNull())
+        sprite=preview.wind_sprite();self.assertIs(sprite,preview.wind_sprite())
+        before=dict(preview.wind_settings);preview.set_wind_settings({**before,'position':3,'intensity':45});self.assertIs(sprite,preview.wind_sprite())
+        preview.set_wind_settings({**before,'color':'#123456'});self.assertIsNot(sprite,preview.wind_sprite());preview.set_wind_settings(before)
         preview.animation.setCurrentTime(preview.animation.duration());self.assertEqual(preview.phase,1.)
 
     def test_wind_position_dialog_cancel_save_reset_and_scopes(self):

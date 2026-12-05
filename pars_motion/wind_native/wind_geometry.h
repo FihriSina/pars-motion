@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "wind_timing.h"
 namespace ParsWind {
 struct Area { double x,y,w,h; };
 struct Stroke { double x,y,w,h,opacity; };
@@ -28,7 +29,7 @@ inline std::array<Stroke,5> strokes(double p,double strength,int direction,int s
         double q=std::clamp((p-i*.075)/.70,0.,1.);
         double x=.08+(.84-w)*q;
         if(direction<0)x=1-x-w;
-        double fade=std::sin(3.141592653589793*q);
+        double fade=strokeOpacity(q);
         result[i]={x,ys[i]-h/2,w,h, strength*std::max(0.,fade)*(i==4?.48:.9)};
     }
     return result;

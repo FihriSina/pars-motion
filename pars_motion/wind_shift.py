@@ -16,7 +16,9 @@ STYLES={'aero':'Aero Drift','gale':'Gale Ribbon','veil':'Air Veil'}
 COLORS={'Ice White':'#E6F5FF','Pars Turquoise':'#00BFAE','Nord Blue':'#81A1C1','Sage Green':'#A3BE8C','Ocean Blue':'#38A9DB','Graphite':'#9CA3AF','Pars Gold':'#D0AD72','Soft Violet':'#A78BFA'}
 SIZES={'small':(210.,100.),'medium':(300.,145.)}
 DEFAULTS={'style':'aero','color':'#E6F5FF','intensity':65,'position':8,'size':'medium'}
-MARKER=b'PARS_WIND_POSITION_V1'
+POSITION_MARKER=b'PARS_WIND_POSITION_V1'
+MARKER=b'PARS_WIND_TIMING_V1'
+WIND_DURATION_MS=1350
 
 
 def wind_area(x,y,w,h,position=8,size='medium'):
@@ -29,7 +31,23 @@ def wind_area(x,y,w,h,position=8,size='medium'):
     return x+(col+.5)*w/3-cw/2,y+(row+.5)*h/3-ch/2,cw,ch
 
 
-def binary_current(data):return data.startswith(b'\x7fELF') and MARKER in data
+def wind_strokes(phase,strength,direction,style):
+    """Match wind_geometry.h and wind_timing.h; no Qt dependency."""
+    def clamp(t):return max(0.,min(1.,t))
+    def smoothstep(t):
+        t=clamp(t);return t*t*(3.-2.*t)
+    phase,strength=clamp(phase),clamp(strength)
+    for i,(y,w) in enumerate(zip((.21,.39,.56,.72,.84),(.33,.53,.41,.28,.19))):
+        q=clamp((phase-i*.075)/.70)
+        w*=1.12 if style=='gale' else 1.
+        h=.11 if style=='veil' else .16 if style=='gale' else .10
+        x=.08+(.84-w)*q
+        if direction<0:x=1-x-w
+        opacity=strength*smoothstep(q/.22)*smoothstep((1.-q)/.32)*(.48 if i==4 else .9)
+        yield x,y-h/2,w,h,opacity
+
+
+def binary_current(data):return data.startswith(b'\x7fELF') and POSITION_MARKER in data and MARKER in data
 
 def digest(data):return hashlib.sha256(data).hexdigest()
 
@@ -108,8 +126,9 @@ class WindController(CapsuleController):
                 return WindState(**data,update_required=st.installed)
             raw=path.read_bytes();current=binary_current(raw)
             if r and digest(raw)!=r['new_sha']:raise ScrollCursorError('Wind Shift library differs from the recorded update; inspect or roll back before proceeding.')
-            pending=bool(r and self.session_identity()==r['session'])
-            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:\s*1\s*$',self.dbus('supportInformation',self.effect),re.M))
+            pending=bool(current and r and self.session_identity()==r['session'])
+            support=self.dbus('supportInformation',self.effect) if st.loaded and current else ''
+            runtime=bool(st.loaded and current and re.search(r'^positionGeometryRevision:[ \t]*1[ \t]*$',support,re.M) and re.search(r'^windTimingRevision:[ \t]*1[ \t]*$',support,re.M))
             if current and st.loaded and not runtime:pending=True
             return WindState(**data,update_required=not current,pending_login=pending,disk_current=current,runtime_current=runtime)
         except (OSError,ValueError,ScrollCursorError,IndexError) as e:
@@ -143,7 +162,7 @@ class WindController(CapsuleController):
         print(self.command('cmake','-S',source,'-B',build,'-DCMAKE_BUILD_TYPE=Release','-DQT_NO_CREATE_VERSIONLESS_TARGETS=ON',timeout=120),flush=True)
         print(self.command('cmake','--build',build,'--parallel','2',timeout=600),flush=True)
         files=list(build.rglob(self.effect+'.so'))
-        if len(files)!=1 or not binary_current(files[0].read_bytes()):raise ScrollCursorError('Expected one Wind Shift library with position capability.')
+        if len(files)!=1 or not binary_current(files[0].read_bytes()):raise ScrollCursorError('Expected one Wind Shift library with position and independent timing capabilities.')
         if 'not found' in self.command('ldd',files[0]):raise ScrollCursorError('Wind Shift has unresolved dependencies.')
         return files[0].read_bytes()
     def _lock(self):
@@ -159,7 +178,7 @@ class WindController(CapsuleController):
             if st.error or not st.compatible:raise ScrollCursorError(st.error or 'KWin 6.3.6 Wayland required.')
             path=self.safe_path(self.plugin_path());old=path.read_bytes() if path.exists() else None
             if old is not None and binary_current(old):
-                print('Wind Shift position-capable library already installed.',flush=True);return
+                print('Wind Shift position and timing-capable library already installed.',flush=True);return
             if old is None and (st.installed or st.available or st.startup):raise ScrollCursorError('Existing non-local effect or startup preference; no library replaced.')
             if old is not None and not old.startswith(b'\x7fELF'):raise ScrollCursorError('Existing library is not ELF.')
             if self.command('dpkg-query','-W','-f=${Version}','kwin-wayland')!=self.command('dpkg-query','-W','-f=${Version}','kwin-dev'):

@@ -1,17 +1,18 @@
 """Mocked compositor/native update transactions; not a live ABI test."""
 import os
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 from pars_motion.scroll_cursor import CapsuleController, CapsuleState, ScrollCursorError
-from pars_motion.wind_shift import WindController, MARKER, DEFAULTS, digest
+from pars_motion.wind_shift import WindController, MARKER, POSITION_MARKER, DEFAULTS, digest, binary_current
 
-OLD=b'\x7fELF-old-center-only';NEW=b'\x7fELF-new-'+MARKER
+OLD=b'\x7fELF-old-center-only';POSITION_ONLY=b'\x7fELF-old-'+POSITION_MARKER;NEW=b'\x7fELF-new-'+POSITION_MARKER+b'-'+MARKER
 
 class FakeWind(WindController):
     def __init__(self,root):
-        super().__init__(home=root,config_dir=root/'config');self.root=root;self.session='session-A';self.live=False;self.start=False;self.available=True;self.revision=0;self.built=0
+        super().__init__(home=root,config_dir=root/'config');self.root=root;self.session='session-A';self.live=False;self.start=False;self.available=True;self.revision=0;self.timing_revision=0;self.built=0
     def plugin_root(self):return self.root/'plugins'
     def session_identity(self):return self.session
     def compatible(self):return True
@@ -25,7 +26,7 @@ class FakeWind(WindController):
         if method=='listOfEffects':return self.effect if self.available else ''
         if method=='isEffectLoaded':return str(self.live).lower()
         if method=='isEffectSupported':return 'true'
-        if method=='supportInformation':return 'positionGeometryRevision: '+str(self.revision)
+        if method=='supportInformation':return 'positionGeometryRevision: '+str(self.revision)+'\nwindTimingRevision: '+str(self.timing_revision)
         if method=='unloadEffect':self.live=False;return ''
         if method=='loadEffect':self.live=True;return 'true'
         raise AssertionError(method)
@@ -50,7 +51,7 @@ class WindNativeTests(unittest.TestCase):
         self.assertTrue(self.c.status().pending_login)
         with self.assertRaisesRegex(ScrollCursorError,'log out'):self.c.set_loaded(True)
         self.c.install();self.assertEqual(self.c.built,1)
-        self.c.session='session-B';self.c.revision=1;self.assertTrue(self.c.set_loaded(True).runtime_current)
+        self.c.session='session-B';self.c.revision=1;self.c.timing_revision=1;self.assertTrue(self.c.set_loaded(True).runtime_current)
         self.assertEqual(self.c.settings()['position'],3);self.assertEqual(self.c.settings()['color'],'#123456')
         self.c.rollback_native();self.assertEqual(self.path.read_bytes(),OLD);self.assertTrue(self.c.start);self.assertFalse(self.c.live)
     def test_build_failure_no_mutation(self):
@@ -68,7 +69,7 @@ class WindNativeTests(unittest.TestCase):
     def test_fresh_install_no_autostart_and_pending(self):
         self.path.unlink();self.c.live=False;self.c.start=False;self.c.available=False
         self.c.install();self.assertEqual(self.path.read_bytes(),NEW);self.assertTrue(self.c.status().pending_login);self.assertFalse(self.c.start);self.assertFalse(self.c.live)
-        self.c.session='session-B';self.c.available=True;self.c.revision=1
+        self.c.session='session-B';self.c.available=True;self.c.revision=1;self.c.timing_revision=1
         self.assertTrue(self.c.set_loaded(True).runtime_current);self.assertFalse(self.c.start)
     def test_runtime_revision_mismatch_not_success(self):
         self.c.install();self.c.session='session-B';self.c.revision=0
@@ -83,3 +84,24 @@ class WindNativeTests(unittest.TestCase):
         self.path.unlink();other=self.c.root/'foreign';other.write_bytes(OLD);self.path.symlink_to(other)
         with self.assertRaisesRegex(ScrollCursorError,'Unsafe'):self.c.install()
         self.assertEqual(other.read_bytes(),OLD)
+
+    def test_position_only_0150_receipt_is_upgraded_without_settings_loss(self):
+        self.path.write_bytes(POSITION_ONLY);self.c.revision=1
+        self.c.native_state.mkdir(parents=True)
+        self.c.receipt_path.write_text(json.dumps({'session':self.c.session,'old_sha':digest(OLD),'old_mode':0o755,'new_sha':digest(POSITION_ONLY)}))
+        self.c.save_settings({'style':'veil','color':'#00BFAE','position':9,'size':'small','intensity':50})
+        before=self.c.settings_path.read_bytes()
+        state=self.c.status();self.assertTrue(state.update_required);self.assertFalse(state.pending_login)
+        self.assertFalse(binary_current(POSITION_ONLY));self.assertFalse(binary_current(b'\x7fELF'+MARKER));self.assertTrue(binary_current(NEW))
+        self.c.install();self.assertEqual(self.path.read_bytes(),NEW);self.assertEqual(self.c.settings_path.read_bytes(),before)
+        self.assertEqual((self.c.native_state/(digest(POSITION_ONLY)+'.so.bak')).read_bytes(),POSITION_ONLY)
+        self.assertTrue(self.c.status().pending_login);self.assertTrue(self.c.start)
+        self.c.session='session-B';self.c.live=True
+        self.assertFalse(self.c.status().runtime_current);self.assertTrue(self.c.status().pending_login)
+        self.c.timing_revision=1;self.assertTrue(self.c.status().runtime_current)
+        self.c.rollback_native();self.assertEqual(self.path.read_bytes(),POSITION_ONLY);self.assertEqual(self.c.settings_path.read_bytes(),before);self.assertTrue(self.c.start)
+
+    def test_position_only_runtime_readback_refuses_activation(self):
+        self.c.install();self.c.session='session-B';self.c.revision=1;self.c.timing_revision=0
+        with self.assertRaisesRegex(ScrollCursorError,'revision'):self.c.set_loaded(True)
+        self.assertFalse(self.c.live)

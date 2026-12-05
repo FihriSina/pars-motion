@@ -1,5 +1,11 @@
 # Pars Motion
 
+## v0.1.51 — Wind Shift sustained motion (validation candidate)
+
+- A 1350 ms independent wind burst at normal KDE animation speed. Fast successful gestures do not end or jump the burst; cancelled gestures fade within 220 ms. KDE desktop transition speed is unchanged.
+- Native update required even from v0.1.50: `pars-motion install-wind --yes`, log out and back in, then `pars-motion wind status` and `pars-motion wind on`. All Wind settings remain unchanged.
+- One active clock, cached stroke geometry and small sprite. No new idle loop; live Qt/KWin verification remains required.
+
 ## v0.1.50 — Wind Shift 3×3 position and bulk effects (validation candidate)
 
 - Nine screen positions (default bottom middle / 8), small/medium size, localized controls and finite left/right previews. Legacy settings keep their style, color and intensity. `pars-motion wind configure --position 8 --size medium`.
@@ -12,7 +18,7 @@
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.50 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.51 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 
@@ -52,7 +58,7 @@ Two separately selectable SDDM themes based on the approved concepts. Signature 
 
 The Wallpapers page supports a single image or a selected slideshow, interval presets and custom seconds (5–86400), shuffle or name ordering, fit/crop/stretch/center, connected-display selection, search, paginated thumbnails and preview. The native Plasma plugin continues rotating with Pars Motion closed. Explicit Apply changes the current activity only and reads back the configuration; the login screen is not affected.
 
-Place optional PNG/JPG/JPEG/WebP/BMP files (including subfolders) in the extracted project's `wallpapers/` directory before running `bash upgrade.sh`. They are copied, renamed and content-deduplicated into the persistent `~/.local/share/pars-motion/wallpapers/` library (respecting XDG_DATA_HOME). The optional gallery image archive is not included. Add files or folders from the app later, or copy files directly into the library and refresh; direct copies retain their disk filenames. The original files and the library survive application updates and rollback. Selected slides are linked, not duplicated. Do not delete files used by a running slideshow. The 0.1.50 DEB includes the source gallery in `/usr/share/pars-motion/wallpapers`; use the in-app import as your normal user. It does not alter the active wallpaper.
+Place optional PNG/JPG/JPEG/WebP/BMP files (including subfolders) in the extracted project's `wallpapers/` directory before running `bash upgrade.sh`. They are copied, renamed and content-deduplicated into the persistent `~/.local/share/pars-motion/wallpapers/` library (respecting XDG_DATA_HOME). The optional gallery image archive is not included. Add files or folders from the app later, or copy files directly into the library and refresh; direct copies retain their disk filenames. The original files and the library survive application updates and rollback. Selected slides are linked, not duplicated. Do not delete files used by a running slideshow. The 0.1.51 DEB includes the source gallery in `/usr/share/pars-motion/wallpapers`; use the in-app import as your normal user. It does not alter the active wallpaper.
 
 See `docs/VERIFICATION-v0.1.41.txt` for test scope and limitations.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.51 — Wind Shift sustained motion (validation candidate)
+
+- Replace gesture-progress-driven wind with a finite, independent 1350 ms burst at normal KDE animation speed. Quick successful swipes retain the running animation; cancellation fades out within 220 ms at normal speed. No change to the desktop slide duration.
+- Soft attack, sustained stroke opacity and gradual dissolution; no full-screen effects or new idle timers. One shared clock, frame-cached stroke geometry, deferred texture uploads, and cached GUI sprite.
+- Native timing capability revision requires an explicit safe Wind Shift rebuild, even for a 0.1.50 position-capable library. All user settings and unrelated effect implementations remain unchanged.
+- KDE/Wayland runtime, native ABI and visual performance still require target validation.
+
 ## 0.1.50 — Wind Shift position and scoped effects (validation candidate)
 
 - Nine logical screen zones; bottom middle (8) by default. Medium 300 x 145 and small 210 x 100 logical pixels, both capped at 84% of the selected cell.

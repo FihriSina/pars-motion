@@ -1,5 +1,11 @@
 # Pars Motion
 
+## v0.1.51 — Wind Shift uzun ve akıcı rüzgâr (doğrulama adayı)
+
+- Normal KDE animasyon hızında 1350 ms bağımsız rüzgâr animasyonu. Hızlı başarılı jestler animasyonu kesmez veya ileri sıçratmaz; iptal normal hızda en fazla 220 ms içinde söner. KDE masaüstü geçiş hızı değişmez.
+- v0.1.50 konum destekli eklenti dahil native güncelleme gerekli: `pars-motion install-wind --yes`, oturumu kapatıp aç, ardından `pars-motion wind status` ve `pars-motion wind on`. Rüzgâr tercihleri değişmez.
+- Tek aktif zaman çizelgesi, önbellekli çizgi geometrisi ve küçük sprite; yeni boşta döngü yok. Gerçek Qt/KWin doğrulaması hedefte gerekli.
+
 ## v0.1.50 — Wind Shift 3×3 konum ve toplu efektler (doğrulama adayı)
 
 - Efektler → Masaüstü Efektleri → Pars Wind Shift → Ayarlar: 1–9 konum, varsayılan alt orta (8), küçük/orta boyut, renk, stil, yoğunluk ve iki yönlü ön izleme. Eski INI tercihleri korunur. `pars-motion wind configure --position 8 --size medium`.
@@ -15,7 +21,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.50 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.51 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
