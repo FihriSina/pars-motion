@@ -1,8 +1,12 @@
+## GRUB tema önizlemesi (0.1.82)
+
+Görünüm → GRUB temaları (yalnızca önizleme) veya kurulum yapmadan `pars_motion/grub_preview/index.html` dosyasını tarayıcıda aç. Dört tema çevrimdışıdır. `themes/*/theme.txt` dosyaları gerçek GRUB için aday temalardır; Pars Motion bunları hiçbir şekilde etkinleştirmez. Gerçek GRUB, mevcut menüsündeki girdileri gösterir. Tema kurulu işletim sistemlerini bağımsız olarak algılamaz ve eski menü girdilerini temizlemez. Örnek liste temsili, isteğe bağlı yerel yapılandırma dosyası okuma ise statik aday başlıklarla sınırlıdır; koşullar ve alt menüler doğrulanmaz. Dosyalar gönderilmez, komutlar çalıştırılmaz. Gerçek GRUB ve Qt doğrulaması yapılmadı. Sanal makine testi ve denenmiş kurtarma planı olmadan gerçek bilgisayarda etkinleştirme yapılmamalıdır.
+
 # Pars Motion
 
-## v0.1.79 - Dolphin Sol Panel V1 (doğrulama adayı)
+## v0.1.81 - Dolphin ozellestirmesinin kaldirilmasi
 
-Görünüm > Dolphin sol paneli: altı cam/akrilik tema ve 16 ek Apple/Fluent/Pars seçim rengi. Paneli kaydet ve Dolphin'i aç. Uygulama menüsündeki Dolphin — Pars Sidebar da aynı kaydı kullanır. Özgün Dolphin menüsü, yer işaretleri, simgeler, geri/ileri/görünüm düğmeleri ve diğer efektler korunur. Yalnız yeni Pars Motion Dolphin penceresinde yerel Qt stil kuralları uygulanır; mevcut pencerelere dokunulmaz. `pars-motion dolphin-sidebar off` ile sonraki açılışlarda sistem görünümüne dön. Ek GPU efekti/servis/derleme yok. Canlı görünüm ve enerji henüz doğrulanmadı; özel çizilmiş simgeler veya birebir macOS kırılması bu sürümde yok. V17 kurulumundaki eksik özel modül klasörü de düzeltilmiştir. Ayrıntılar: [Dolphin sol paneli](docs/dolphin-sidebar.md).
+Dolphin ve Pars Motion pencerelerini kapatin. `bash upgrade.sh` komutuyla guncelleyin; ilgisiz panel ve native guncelleme sorularina h cevabi verin. Onceki Pars Sidebar baslaticisi, ozel tema tercihleri ve olusturulan stil dosyalari temizlenir. Dolphin'i ozgun uygulama simgesinden acin. Control Station V17 ve diger efektler korunur.
 
 ## v0.1.78 - Rounded Glass V17 (dogrulama adayi)
 

@@ -1,0 +1,48 @@
+# Pars Motion - Pars Glass - unactivated theme candidate
+# GRUB's own menu supplies all entries. No boot commands in this theme.
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#071524"
+message-color: "#e9faff"
+message-bg-color: "#132f44"
+
++ label {
+  left = 16%
+  top = 10%
+  width = 68%
+  height = 36
+  align = "center"
+  text = "Pars"
+  color = "#e9faff"
+}
++ boot_menu {
+  left = 16%
+  top = 25%
+  width = 68%
+  height = 58%
+  item_color = "#e9faff"
+  selected_item_color = "#e9faff"
+  icon_width = 30
+  icon_height = 30
+  item_icon_space = 14
+  item_height = 50
+  item_padding = 8
+  item_spacing = 8
+  menu_pixmap_style = "menu_*.png"
+  item_pixmap_style = "row_*.png"
+  selected_item_pixmap_style = "selected_*.png"
+  scrollbar = true
+  scrollbar_width = 10
+  scrollbar_frame = "scroll_frame_*.png"
+  scrollbar_thumb = "scroll_thumb_*.png"
+}
++ label {
+  left = 8%
+  top = 91%
+  width = 84%
+  height = 28
+  align = "center"
+  text = "Up / Down  |  Enter  |  e  |  c"
+  color = "#bbd8e5"
+}

@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent, QSize, QProcess
+from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent, QSize
 from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QStyleFactory
 from PyQt6.QtWidgets import (
@@ -26,7 +26,6 @@ from . import __version__, patches, ui_model, i18n
 from .engine import Engine, MotionError, SUPPORTED
 from .preview import MotionPreview
 from .theme_manager import ThemeManager, ThemeError, STORE_ITEMS
-from .dolphin_sidebar import SidebarController, THEMES as SIDEBAR_THEMES, ACCENTS as SIDEBAR_ACCENTS, gradient as sidebar_gradient, selection_color as sidebar_selection_color
 from .scroll_cursor import enable_persistent, CapsuleController, CapsuleState, ScrollCursorError
 from .fast_shake import FastShakeController, SETTINGS
 from .wind_shift import WindController, STYLES as WIND_STYLES, COLORS as WIND_COLORS, DEFAULTS as WIND_DEFAULTS, SIZES as WIND_SIZES
@@ -419,72 +418,17 @@ class Window(QMainWindow):
         self.themeStatus=self.label('',small=True); self.themeStatus.setToolTip(self.t('theme_apply_help')); self.themeStatus.hide(); c.addWidget(self.themeStatus)
         theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_short_refresh',lambda:self.refresh_themes(),icon='view-refresh'); self.themeRefreshButton.setToolTip(self.t('theme_refresh')); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_short_restore',self.restore_appearance,icon='edit-undo'); self.themeRestoreButton.setToolTip(self.t('theme_restore')); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); c.addLayout(theme_actions)
         v.addWidget(f)
-        self.build_dolphin_sidebar(v)
+        f,c=self.card(); c.addWidget(self.label(self.t('grub_preview_title'),16,True))
+        c.addWidget(self.label(self.t('grub_preview_help'),small=True))
+        c.addWidget(self.button('grub_preview_open',self.open_grub_preview,icon='document-preview'),0,Qt.AlignmentFlag.AlignLeft)
+        v.addWidget(f)
         v.addStretch(1)
 
-    def build_dolphin_sidebar(self, layout):
-        self.sidebar_manager=SidebarController(self.engine.config_dir)
-        card,c=self.card(); c.addWidget(self.label(self.t('dolphin_sidebar_title'),16,True))
-        c.addWidget(self.label(self.t('dolphin_sidebar_hint'),small=True))
-        form=QFormLayout(); form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.sidebarProfileBox=QComboBox(); self.sidebarProfileBox.setAccessibleName(self.t('dolphin_sidebar_title'))
-        self.sidebarProfileBox.addItem(self.t('dolphin_sidebar_system'),'system')
-        for key,theme in SIDEBAR_THEMES.items():
-            self.sidebarProfileBox.addItem(ColorPage.swatch(theme.stops[0]),theme.name,key)
-        self.sidebarAccentBox=QComboBox(); self.sidebarAccentBox.setAccessibleName(self.t('dolphin_sidebar_accent'))
-        self.sidebarAccentBox.addItem(self.t('dolphin_sidebar_theme_accent'),'theme')
-        for key,color in SIDEBAR_ACCENTS.items():
-            if color:self.sidebarAccentBox.addItem(ColorPage.swatch(color),key.replace('-',' ').title()+' · '+color,key)
-        form.addRow(self.t('dolphin_sidebar_title'),self.sidebarProfileBox)
-        form.addRow(self.t('dolphin_sidebar_accent'),self.sidebarAccentBox)
-        c.addLayout(form)
-        self.sidebarSwatch=QFrame(); self.sidebarSwatch.setObjectName('dolphinSidebarPreview'); self.sidebarSwatch.setFixedHeight(62)
-        sw=QHBoxLayout(self.sidebarSwatch);sw.setContentsMargins(12,8,12,8)
-        self.sidebarSwatchText=QLabel(self.t('dolphin_sidebar_preview'));sw.addWidget(self.sidebarSwatchText,1)
-        self.sidebarSwatchAccent=QFrame(); self.sidebarSwatchAccent.setFixedSize(75,27);sw.addWidget(self.sidebarSwatchAccent);c.addWidget(self.sidebarSwatch)
-        self.sidebarStatus=self.label('',small=True);c.addWidget(self.sidebarStatus)
-        row=QHBoxLayout()
-        self.sidebarSaveButton=self.button('dolphin_sidebar_save',self.save_dolphin_sidebar,icon='dialog-ok-apply');row.addWidget(self.sidebarSaveButton)
-        self.sidebarOpenButton=self.button('dolphin_sidebar_open',self.open_dolphin_sidebar,icon='system-file-manager');row.addWidget(self.sidebarOpenButton)
-        row.addStretch(1);c.addLayout(row);layout.addWidget(card)
-        try:
-            choice=self.sidebar_manager.load()
-            self.sidebarProfileBox.setCurrentIndex(self.sidebarProfileBox.findData(choice.profile));self.sidebarAccentBox.setCurrentIndex(self.sidebarAccentBox.findData(choice.accent))
-            self.sidebarStatus.setText(self.t('dolphin_sidebar_saved',profile=self.sidebarProfileBox.currentText()))
-        except (RuntimeError,OSError,ValueError) as e:
-            self.sidebarStatus.setText(str(e));self.sidebarSaveButton.setEnabled(False);self.sidebarOpenButton.setEnabled(False)
-        self.sidebarProfileBox.currentIndexChanged.connect(self.update_dolphin_sidebar_preview)
-        self.sidebarAccentBox.currentIndexChanged.connect(self.update_dolphin_sidebar_preview)
-        self.update_dolphin_sidebar_preview()
-
-    def update_dolphin_sidebar_preview(self,*_):
-        profile=self.sidebarProfileBox.currentData();accent=self.sidebarAccentBox.currentData()
-        self.sidebarAccentBox.setEnabled(profile!='system')
-        theme=SIDEBAR_THEMES.get(profile)
-        if theme:
-            self.sidebarSwatch.setStyleSheet('QFrame#dolphinSidebarPreview { background-color: '+sidebar_gradient(theme)+'; border: 1px solid '+theme.border+'; border-radius: 13px; }')
-            self.sidebarSwatchText.setStyleSheet('color: '+theme.text+'; background: transparent;')
-            self.sidebarSwatchAccent.setStyleSheet('background: '+sidebar_selection_color(theme,accent)+'; border: 1px solid '+theme.border+'; border-radius: 10px;')
-        else:
-            self.sidebarSwatch.setStyleSheet('QFrame#dolphinSidebarPreview { background: palette(base); border: 1px solid palette(mid); border-radius: 13px; }')
-            self.sidebarSwatchText.setStyleSheet('color: palette(text); background: transparent;')
-            self.sidebarSwatchAccent.setStyleSheet('background: palette(highlight); border-radius: 10px;')
-
-    def save_dolphin_sidebar(self):
-        try:
-            self.sidebar_manager.save(self.sidebarProfileBox.currentData(),self.sidebarAccentBox.currentData())
-            self.sidebarStatus.setText(self.t('dolphin_sidebar_saved',profile=self.sidebarProfileBox.currentText()))
-            return True
-        except (RuntimeError,OSError,ValueError) as e:self.error(e);return False
-
-    def open_dolphin_sidebar(self):
-        # The button deliberately opens the saved choice, not a draft or the
-        # existing Dolphin process. No current file operation is interrupted.
-        try:
-            command=self.sidebar_manager.launch_args()
-            ok,_pid=QProcess.startDetached(command[0],command[1:])
-            if not ok:raise RuntimeError('Could not start Dolphin.')
-        except (RuntimeError,OSError,ValueError) as e:self.error(e)
+    def open_grub_preview(self):
+        from .grub_preview_path import preview_path
+        path=preview_path()
+        if not path.is_file() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            self.error(self.t('grub_preview_error'))
 
     def _populate_theme_combo(self,combo,key,list_key,recommended):
         combo.blockSignals(True); combo.clear()

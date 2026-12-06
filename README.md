@@ -1,8 +1,12 @@
+## GRUB preview (0.1.82)
+
+Open Appearance → GRUB themes (preview only), or open `pars_motion/grub_preview/index.html` directly in a browser without installing Pars Motion. The preview is fully offline. The four `themes/*/theme.txt` candidates are **not activated** by the app or its installer. Real GRUB will display only entries in its existing menu; the theme cannot identify installed operating systems independently or remove stale entries. Sample menu entries are illustrative. Optional local configuration import lists static candidate titles, including nested and conditional entries; it never executes them or sends them anywhere. No real bootloader testing was performed. Do not activate on a real computer without VM validation and a tested recovery plan.
+
 # Pars Motion
 
-## v0.1.79 - Dolphin Sidebar V1 (validation candidate)
+## v0.1.81 - Restore original Dolphin
 
-Appearance > Dolphin sidebar: choose one of six themes and 16 independent selection colors, save and open Dolphin. The Dolphin - Pars Sidebar menu entry uses the saved profile. The original Dolphin and its icon/settings choices remain unchanged. Restore with `pars-motion dolphin-sidebar off`. No extra GPU effect or compiled module. Live appearance and power require target validation; see [sidebar details](docs/dolphin-sidebar.md). V17 installation now creates its own missing module directory safely.
+Close Dolphin and Pars Motion. Run `bash upgrade.sh`; decline unrelated refresh/native update prompts. The user installer removes the previous Pars Sidebar launcher and its dedicated generated preferences and styles. Open Dolphin from its original menu entry. Control Station V17 and other effects remain unchanged.
 
 ## v0.1.78 - Rounded Glass V17 (target validation candidate)
 

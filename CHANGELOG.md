@@ -1,9 +1,16 @@
+## 0.1.82 — GRUB preview lab (not installed or activated)
+
+- Four offline, neutral-name theme candidates: Ice Glass, Azure Modern, Pars Glass and OLED Black.
+- Appearance opens an offline HTML preview; `pars-motion grub-preview` prints its local path without initializing the desktop engine.
+- Theme definitions use GRUB’s own `boot_menu`; no hard-coded OS entries, no OS probing, no changes to menu generation or default boot selection.
+- No bootloader installation, privileged action, service, EFI or disk changes. Existing 0.1.81 behavior is preserved.
+- Real GRUB rendering/boot and target Qt tests are separate and not certified by the preview.
+
 # Changelog
 
-## 0.1.79 - Dolphin Sidebar V1 (target validation candidate)
+## 0.1.81 - Restore original Dolphin
 
-- Six selectable native PlacesPanel styles: Apple Light Pastel, Apple Dark Graphite, Fluent Light Acrylic, Fluent Dark Acrylic, Apple Aqua Colorful, Hybrid Modern Glass. System default, 16 independent selection accents, Appearance card, CLI and separate Dolphin launcher. Native icons and model, toolbar and stock launcher are retained. No new compositor pass or resident process. Actual Qt/KDE rendering and power require target validation.
-- Fix missing owned ParsRoundedFrame directory during V17 installation; V17 rendering and other QML/native assets are unchanged.
+- Remove the optional Dolphin sidebar/window themes and their GUI, CLI, packaging and launcher. Restore the pre-Dolphin codebase from 0.1.78 while retaining the V17 directory-creation fix from 0.1.79. User installer removes the previous generated launcher and dedicated theme preferences/cache. Other modules and original Dolphin settings remain unchanged.
 
 ## 0.1.78 - Rounded Glass V17 (target validation candidate)
 

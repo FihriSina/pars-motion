@@ -15,15 +15,6 @@ MODES = ('auto', *LANGUAGES)
 
 # English | Turkish | German | French | Spanish
 MESSAGES = {
-    'dolphin_sidebar_title': ('Dolphin sidebar', 'Dolphin sol paneli', 'Dolphin-Seitenleiste', 'Barre latérale Dolphin', 'Barra lateral de Dolphin'),
-    'dolphin_sidebar_system': ('System appearance', 'Sistem görünümü', 'Systemdesign', 'Apparence système', 'Apariencia del sistema'),
-    'dolphin_sidebar_accent': ('Selection accent', 'Seçim rengi', 'Auswahlfarbe', 'Couleur de sélection', 'Color de selección'),
-    'dolphin_sidebar_theme_accent': ('Theme accent', 'Temanın rengi', 'Design-Akzent', 'Accent du thème', 'Acento del tema'),
-    'dolphin_sidebar_preview': ('Material preview', 'Yüzey ön izlemesi', 'Materialvorschau', 'Aperçu du matériau', 'Vista del material'),
-    'dolphin_sidebar_save': ('Save sidebar', 'Paneli kaydet', 'Seitenleiste speichern', 'Enregistrer la barre', 'Guardar barra lateral'),
-    'dolphin_sidebar_open': ('Open saved Dolphin', 'Dolphin’i aç', 'Dolphin öffnen', 'Ouvrir Dolphin', 'Abrir Dolphin'),
-    'dolphin_sidebar_saved': ('Saved: {profile}. Applies to the next Pars Motion Dolphin window.', 'Kaydedilen: {profile}. Sonraki Pars Motion Dolphin penceresinde uygulanır.', 'Gespeichert: {profile}. Gilt für das nächste Pars-Motion-Dolphin-Fenster.', 'Enregistré : {profile}. Pour la prochaine fenêtre Dolphin de Pars Motion.', 'Guardado: {profile}. Se aplica a la próxima ventana Dolphin de Pars Motion.'),
-    'dolphin_sidebar_hint': ('Six local Places panel themes. Save, then open Dolphin here or from Dolphin — Pars Sidebar in the application menu. Native icons, controls and other applications are unchanged. Existing windows are not modified.', 'Altı yerel sol panel teması. Kaydedip buradan veya uygulama menüsündeki Dolphin — Pars Sidebar ile aç. Native simgeler, kontroller ve diğer uygulamalar değişmez. Açık pencerelere dokunulmaz.', 'Sechs lokale Designs. Speichern und Dolphin hier oder über Dolphin — Pars Sidebar starten. Native Symbole, Bedienelemente und andere Anwendungen bleiben unverändert. Offene Fenster werden nicht verändert.', 'Six thèmes locaux. Enregistrez, puis ouvrez Dolphin ici ou via Dolphin — Pars Sidebar. Les icônes, commandes et autres applications sont inchangées. Les fenêtres ouvertes ne sont pas modifiées.', 'Seis temas locales. Guarda y abre Dolphin aquí o mediante Dolphin — Pars Sidebar. Los iconos, controles y otras aplicaciones no cambian. Las ventanas abiertas no se modifican.'),
     'control_glass_profile': ('Popup glass profile', 'Kontrol merkezi cam profili', 'Glasprofil des Kontrollzentrums', 'Profil de verre du centre', 'Perfil de cristal del centro'),
     'control_glass_on': ('Enable Glass popup', 'Cam kontrol merkezini etkinleştir', 'Glas-Kontrollzentrum aktivieren', 'Activer le centre en verre', 'Activar centro de cristal'),
     'control_glass_update': ('Update Glass popup', 'Cam görünümünü güncelle', 'Glas-Ansicht aktualisieren', 'Mettre à jour le verre', 'Actualizar vista de cristal'),
@@ -178,6 +169,10 @@ MESSAGES = {
 
 
 MESSAGES.update({
+    'grub_preview_title': ('GRUB themes (preview only)','GRUB temaları (yalnızca önizleme)','GRUB-Themen (nur Vorschau)','Thèmes GRUB (aperçu uniquement)','Temas GRUB (solo vista previa)'),
+    'grub_preview_help': ('Explore four offline themes. The bootloader and boot entries are never changed.','Dört çevrimdışı temayı incele. Önyükleyici ve açılış girdileri değiştirilmez.','Vier Offline-Themen ansehen. Bootloader und Starteinträge bleiben unverändert.','Découvrez quatre thèmes hors ligne. Le chargeur et les entrées de démarrage restent inchangés.','Explora cuatro temas sin conexión. El cargador y las entradas de arranque no cambian.'),
+    'grub_preview_open': ('Open preview','Önizlemeyi aç','Vorschau öffnen','Ouvrir l’aperçu','Abrir vista previa'),
+    'grub_preview_error': ('Could not open the local preview.','Yerel önizleme açılamadı.','Die lokale Vorschau konnte nicht geöffnet werden.','Impossible d’ouvrir l’aperçu local.','No se pudo abrir la vista previa local.'),
     'theme_intro': ('Choose your desktop look. Pars Motion keeps your application icons and adds its animations on top.', 'Masaüstü görünümünü seç. Pars Motion uygulama simgelerini korur, animasyonlarını üzerine ekler.', 'Wähle das Erscheinungsbild. Pars Motion behält Anwendungssymbole bei und legt Animationen darüber.', 'Choisissez l’apparence du bureau. Pars Motion conserve les icônes et ajoute ses animations.', 'Elige el aspecto del escritorio. Pars Motion conserva los iconos y añade sus animaciones.'),
     'theme_recommendations': ('Recommended look', 'Önerilen görünüm', 'Empfohlenes Erscheinungsbild', 'Apparence recommandée', 'Aspecto recomendado'),
     'theme_components': ('Appearance components', 'Görünüm bileşenleri', 'Darstellungskomponenten', 'Composants d’apparence', 'Componentes de apariencia'),
