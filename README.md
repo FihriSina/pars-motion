@@ -1,3 +1,13 @@
+# Pars Motion 0.1.91 — Adaptive panel scheduling
+
+Before applying, run `bash verify.sh --panel-qml` on the target desktop. If it passes, run `bash install.sh`, then `~/.local/bin/pars-motion refresh-icons --yes` (or Update icons in the manager). The latter updates managed sources and briefly restarts Plasma; save your work. The panel layout, selected effects, artwork, colors and native boot/login components are unchanged.
+
+Idle wave, launcher and tray observer polling are reduced to 500, 250 and 1500 ms respectively. Motion retains its 16 ms target; native hover and expansion signals remain immediate. Duplicate wake/frame/discovery work is coalesced. Settled geometry and fallback GPU captures refresh less often; live task status and first captures remain supported. Wi-Fi polling runs only for the visible connected native icon and uses a 5-second fallback plus native icon changes. Task-model signal bursts coalesce into a bounded scan.
+
+Verification: 481 core tests and 280 simulated panel JavaScript checks passed. Real Qt/Wayland rendering, power savings and frame timing on the target remain unverified. This is a load reduction, not a proven diagnosis of the reported stalls. No new background service, boot settings or native KWin changes.
+
+## Previous release notes (historical)
+
 # Pars Motion 0.1.90 — Optional native Plymouth spinner
 
 Install as an ordinary user with `bash install.sh`. Installation itself changes no system boot or SDDM configuration. GRUB V5 and SDDM 1.0.10 are unchanged.

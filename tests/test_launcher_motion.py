@@ -41,7 +41,7 @@ class LauncherMotionTests(unittest.TestCase):
         for token in ('live: visible && !root.cacheableOriginal','recursive: false','scheduleUpdate()','onPainted: root.builtinGlyphReady=true','hideSource: root.replacingNative','if (motion.running) motion.stop()','motion.duration=Math.max(1,Math.round(ms*remaining))','if (ms <= 0'):
             self.assertIn(token,SOURCE)
         self.assertNotIn('onProgressChanged: artwork.requestPaint()',SOURCE)
-        for token in ('externalProgress: launcherArt.progress','launcherCopy.item.glyphReady','launcherArt.pose.originalOpacity','launcherArt.pose.originalScale','launcherArt.pose.originalRotation','PARS_MOTION_PANEL_WAVE_READY v15'):
+        for token in ('externalProgress: launcherArt.progress','launcherCopy.item.glyphReady','launcherArt.pose.originalOpacity','launcherArt.pose.originalScale','launcherArt.pose.originalRotation','PARS_MOTION_PANEL_WAVE_READY v16'):
             self.assertIn(token,panel)
 
     def test_retarget_uses_remaining_phase_and_never_animates_replica(self):

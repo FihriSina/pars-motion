@@ -556,12 +556,13 @@ Item {
         try {
             for (var i = 0; i < m.count; i++) {
                 var idx = m.makeModelIndex(i)
-                var key = String(m.data(idx, TaskManager.AbstractTasksModel.AppId)) + " " + String(m.data(idx, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon))
                 var opened = m.data(idx, TaskManager.AbstractTasksModel.IsWindow) || m.data(idx, TaskManager.AbstractTasksModel.IsGroupParent) || m.data(idx, TaskManager.AbstractTasksModel.IsStartup)
                 if (!opened) continue
+                var key = String(m.data(idx, TaskManager.AbstractTasksModel.AppId)) + " " + String(m.data(idx, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon))
                 if (/(^|[^a-z0-9])dolphin([^a-z0-9]|$)/i.test(key)) f = true
                 if (/(^|[^a-z0-9])konsole([^a-z0-9]|$)/i.test(key)) t = true
                 if (/(^|[^a-z0-9])systemsettings([^a-z0-9]|$)/i.test(key)) s = true
+                if (f && t && s) break
             }
         } catch (e) {
             console.warn("PARS_MOTION task model:", e)
@@ -575,21 +576,24 @@ Item {
         if (s) { settingsLaunchPending = false; settingsLaunchTimeout.stop() }
         if(!initialized) { initialized=true; syncTerminalMotion(false) }
     }
+    // Coalesce bursts without restarting a one-shot on every signal. A
+    // continuously changing task model can no longer postpone scans forever.
+    function queueScan() { if (!scanTimer.running) scanTimer.start() }
     Timer { id: scanTimer; interval: 40; repeat: false; onTriggered: motion.scan() }
     Connections {
         target: motion.taskModel
         ignoreUnknownSignals: true
-        function onCountChanged() { scanTimer.restart() }
-        function onDataChanged() { scanTimer.restart() }
-        function onRowsInserted() { scanTimer.restart() }
-        function onRowsRemoved() { scanTimer.restart() }
-        function onRowsMoved() { scanTimer.restart() }
-        function onModelReset() { scanTimer.restart() }
-        function onLayoutChanged() { scanTimer.restart() }
+        function onCountChanged() { motion.queueScan() }
+        function onDataChanged() { motion.queueScan() }
+        function onRowsInserted() { motion.queueScan() }
+        function onRowsRemoved() { motion.queueScan() }
+        function onRowsMoved() { motion.queueScan() }
+        function onModelReset() { motion.queueScan() }
+        function onLayoutChanged() { motion.queueScan() }
     }
-    onTaskModelChanged: if (scanTimer) scanTimer.restart()
+    onTaskModelChanged: if (scanTimer) motion.queueScan()
     Component.onCompleted: {
         scanTimer.start()
-        console.warn("PARS_MOTION_TASK_WAVE_READY v10")
+        console.warn("PARS_MOTION_TASK_WAVE_READY v11")
     }
 }

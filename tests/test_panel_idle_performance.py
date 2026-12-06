@@ -1,0 +1,97 @@
+"""Panel timing policy and coalescing; JS simulation is not live frame timing."""
+import re
+import shutil
+import subprocess
+import unittest
+from pars_motion import patches
+
+PANEL=patches.qml('ParsMotionPanelWave.qml').decode()
+STATE=patches.qml('ParsMotionState.qml').decode()
+TRAY=patches.qml('ParsMotionTray.qml').decode()
+
+def function(source,name):
+    start=source.index('function '+name+'(')
+    pos=source.index('{',start); depth=0
+    for i in range(pos,len(source)):
+        if source[i]=='{':depth+=1
+        elif source[i]=='}':
+            depth-=1
+            if depth==0:return source[start:i+1]
+    raise AssertionError(name)
+
+class IdlePanelPerformanceTests(unittest.TestCase):
+    def js(self, source, names, script):
+        funcs='\n'.join(function(source,name) for name in names)
+        if not shutil.which('node'):
+            self.assertTrue(funcs);return
+        proc=subprocess.run(['node','-e','const assert=require("node:assert/strict");\n'+funcs+'\n'+script],capture_output=True,text=True,timeout=10)
+        self.assertEqual(proc.returncode,0,proc.stderr)
+
+    def test_adaptive_timer_contract(self):
+        for marker in ('interval: wave.wavePollDelay(wave.waveBusy)', 'interval: wave.observerPollDelay(wave.waveBusy)', 'interval: wave.launcherPollDelay(wave.inputActive, launcherArt.opened, launcherArt.progress, !!wave.launcherTargetApplet)', 'readonly property int frameInterval: 16', 'onHoveredChanged: if (hovered) wave.wake()', 'function onExpandedChanged() { wave.syncLauncher(true) }'):
+            self.assertIn(marker,PANEL)
+        self.js(PANEL,['wavePollDelay','launcherPollDelay','observerPollDelay'],'''
+const frameInterval=16;
+assert.equal(wavePollDelay(false),500);assert.equal(wavePollDelay(true),16);
+assert.equal(observerPollDelay(false),1500);assert.equal(observerPollDelay(true),500);
+assert.equal(launcherPollDelay(false,false,0,true),250);
+assert.equal(launcherPollDelay(false,true,1,true),150);
+assert.equal(launcherPollDelay(false,false,.5,true),50);
+assert.equal(launcherPollDelay(true,false,0,true),50);
+assert.equal(launcherPollDelay(false,false,0,false),1000);
+''')
+    def test_wake_burst_coalesced(self):
+        self.js(PANEL,['wake'],'''
+let now=1000;Date.now=()=>now;
+let safe=true,wakePending=false,group=null,launcherSafe=true,lastWakeAt=0;
+let queue=[],calls=[],point=null;let Qt={callLater(fn){queue.push(fn)}};
+function pointerPosition(){return point}
+function refreshTrayObservers(force){assert.equal(force,false);calls.push("tray")}
+function syncLauncher(force){assert.equal(force,false);calls.push("launcher")}
+function runTick(){calls.push("tick")} function stop(e){throw Error(e)}
+wake();wake();assert.equal(queue.length,1);queue.shift()();assert.deepEqual(calls,["launcher","tray","tick"]);
+now+=2;wake();queue.shift()();assert.equal(calls.length,3);
+now+=16;point={x:100,y:50};wake();queue.shift()();assert.deepEqual(calls.slice(3),["launcher","tick"]);
+safe=false;wake();assert.equal(queue.length,0);
+''')
+    def test_duplicate_ticks_and_tray_scans_are_bounded(self):
+        self.js(PANEL,['runTick','refreshTrayObservers'],'''
+let now=1000;Date.now=()=>now;
+let safe=true,ticking=false,lastRunAt=0,lastTrayObserverSync=0,frames=0,scans=0;
+function tick(){frames++;runTick()} function stop(e){throw Error(e)}
+function syncTrayObservers(){scans++}
+for(let i=0;i<120;i++){now=1000+i;runTick();refreshTrayObservers(false)}
+assert.equal(frames,15);assert.equal(scans,1);
+now=1120;refreshTrayObservers(false);assert.equal(scans,2);
+safe=false;refreshTrayObservers(true);assert.equal(scans,2);
+safe=true;refreshTrayObservers(true);assert.equal(scans,3);
+now=900;runTick();assert.equal(frames,16);
+''')
+    def test_task_model_signals_coalesce_without_starvation(self):
+        self.assertNotIn('scanTimer.restart()',STATE)
+        self.assertIn('interval: 40; repeat: false; onTriggered: motion.scan()',STATE)
+        self.js(STATE,['queueScan'],'''
+let starts=0;const scanTimer={running:false,start(){starts++;this.running=true}};
+for(let i=0;i<1000;i++)queueScan();assert.equal(starts,1);
+scanTimer.running=false;queueScan();assert.equal(starts,2);
+''')
+    def test_wifi_read_only_for_visible_connected_native_icon(self):
+        self.assertIn('interval:5000;repeat:true;running:!art.waveReplica&&art.visible&&art.mode==="wifi"&&art.wifiAvailable&&prefs.featureEnabled("wifi")',TRAY)
+        self.assertIn('onNetworkIconChanged: if (initialized) readWifi()',TRAY)
+        self.assertIn('--rescan no',TRAY)
+        self.js(TRAY,['readWifi'],'''
+let waveReplica=false,visible=true,mode="wifi",wifiAvailable=true,wifiCommand="nmcli",enabled=true;
+let requests=0,prefs={featureEnabled:()=>enabled};
+let wifiReader={connectedSources:[],connectSource(name){requests++;this.connectedSources.push(name)}};
+readWifi();readWifi();assert.equal(requests,1);
+wifiReader.connectedSources=[];visible=false;readWifi();visible=true;wifiAvailable=false;readWifi();wifiAvailable=true;waveReplica=true;readWifi();waveReplica=false;enabled=false;readWifi();assert.equal(requests,1);
+enabled=true;readWifi();assert.equal(requests,2);
+''')
+    def test_missing_launcher_fallback_probe_is_bounded(self):
+        self.js(PANEL,['syncLauncher'],'''
+let now=1000;Date.now=()=>now;
+let launcherSafe=true,launcherTargetApplet=null,lastLauncherGeometry=0,probes=0;
+function launcherApplet(){probes++;return null} function resetLauncher(){lastLauncherGeometry=0}
+for(let i=0;i<100;i++){now=1000+i*16;syncLauncher(false)}
+assert.equal(probes,2);syncLauncher(true);assert.equal(probes,3);
+''')

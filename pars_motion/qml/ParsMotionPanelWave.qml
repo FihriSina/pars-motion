@@ -44,6 +44,9 @@ Item {
     property int orphanedReadbacks: 0
     property bool wakePending: false
     property bool ticking: false
+    property double lastRunAt: 0
+    property double lastWakeAt: 0
+    property double lastTrayObserverSync: 0
     property var cachedGroups: []
     property double groupScanAt: 0
     property var cachedTrayItems: []
@@ -66,6 +69,18 @@ Item {
         return !!state && typeof state.panelPointerPosition === "function" && !!state.panelPointerPosition()
     })
     property var trayObservers: []
+    // Preserve 16 ms motion and native hover signals; idle checks are only
+    // recovery paths for nested/third-party applets with no useful signal.
+    readonly property bool inputActive: pointer.hovered || widgetHoverActive
+        || trayObservers.some(function(o){return o.handler && o.handler.hovered})
+    readonly property bool waveBusy: inputActive || !!group || trayLocalAmount>.012
+    function wavePollDelay(busy) { return busy ? frameInterval : 500 }
+    function launcherPollDelay(busy, opened, progress, available) {
+        if (!available) return 1000
+        if (busy || (progress>.001 && progress<.999)) return 50
+        return opened ? 150 : 250
+    }
+    function observerPollDelay(busy) { return busy ? 500 : 1500 }
     property Item launcherTargetApplet: null
     property Item launcherCompactItem: null
     property bool launcherWaveCaptureReported: false
@@ -121,19 +136,23 @@ Item {
             wakePending=false
             if (!safe) return
             try {
+                var now=Date.now(), gap=now-lastWakeAt
+                // Native MouseArea signals may fire much faster than a frame.
+                // Coalesce their expensive discovery with the next timer tick.
+                if (lastWakeAt && gap>=0 && gap<16) return
+                lastWakeAt=now
                 if (!group) {
-                    groupScanAt=0; trayScanAt=0
-                    // Existing observers already provide the first pointer sample.
-                    // Only discover the full tray tree synchronously when needed.
-                    if (launcherSafe) syncLauncher(true)
-                    if (!pointerPosition()) syncTrayObservers()
+                    if (launcherSafe) syncLauncher(false)
+                    if (!pointerPosition()) refreshTrayObservers(false)
                 }
                 runTick()
             } catch(e) { stop(String(e)) }
         })
     }
     function runTick() {
-        if (ticking) return
+        var now=Date.now(), gap=now-lastRunAt
+        if (ticking || (lastRunAt && gap>=0 && gap<8)) return
+        lastRunAt=now
         ticking=true
         try { tick() } catch(e) { stop(String(e)) }
         finally { ticking=false }
@@ -183,6 +202,15 @@ Item {
         if (trayEventSource===mouseSource) {
             trayEventPoint=null; trayEventDelegate=null; trayEventSource=null; trayEventAt=0
         }
+    }
+    function refreshTrayObservers(force) {
+        if (!safe) return
+        var now=Date.now(), gap=now-lastTrayObserverSync
+        // A missing delegate or rapid hover cannot repeatedly traverse the
+        // same tray tree within a frame. A layout change may explicitly force.
+        if (!force && lastTrayObserverSync && gap>=0 && gap<120) return
+        lastTrayObserverSync=now
+        syncTrayObservers()
     }
     function syncTrayObservers() {
         var targets=trayTargets(), next=[]
@@ -368,7 +396,7 @@ Item {
     function applyTrayTransform(v, factor, deltaX) {
         var o=trayObservers.find(function(ob){return ob.item===v.trayDelegate})
         if (!o && v.trayDelegate && v.trayDelegate.visible) {
-            syncTrayObservers(); o=trayObservers.find(function(ob){return ob.item===v.trayDelegate})
+            refreshTrayObservers(false); o=trayObservers.find(function(ob){return ob.item===v.trayDelegate})
         }
         if (!o || !v.item || !v.item.visible) return false
         if (o.effect && o.effect.visualTarget!==v.item) {o.effect.destroy();o.effect=null}
@@ -550,9 +578,10 @@ Item {
     function syncLauncher(force) {
         if (!launcherSafe) {resetLauncher();return}
         var now=Date.now()
-        // Keep the 50 ms open-state fallback; avoid repeatedly walking the
-        // panel tree and mapping geometry while the launcher state is stable.
-        // Native expansion signals and hover/reveal force a full refresh.
+        // Native expansion and geometry signals still update immediately.
+        // Missing launchers are probed at a bounded rate, not on every tick.
+        if (!force && !launcherTargetApplet && lastLauncherGeometry
+                && now>=lastLauncherGeometry && now-lastLauncherGeometry<1000) return
         if (!force && launcherTargetApplet && launcherCompactItem && launcherArt.sourceItem
                 && launcherTargetApplet.compactRepresentationItem===launcherCompactItem
                 && launcherExpanded(launcherTargetApplet)===launcherArt.opened) {
@@ -564,12 +593,12 @@ Item {
         }
         lastLauncherGeometry=now
         var app=launcherApplet(), compact=app ? app.compactRepresentationItem : null
-        if (!app || !compact) {resetLauncher();return}
+        if (!app || !compact) {resetLauncher();lastLauncherGeometry=now;return}
         var changed=launcherTargetApplet!==app || launcherCompactItem!==compact || !launcherArt.sourceItem
         var expanded=launcherExpanded(app)
         var artwork=changed ? (launcherArtworkItem(compact,5) || compact) : launcherArt.sourceItem
         var rect=launcherGeometry(artwork)
-        if (!rect) {resetLauncher();return}
+        if (!rect) {resetLauncher();lastLauncherGeometry=now;return}
         var point=mapFromGlobal(Qt.point(rect.x,rect.y))
         var geometryChanged=launcherArt.x!==point.x || launcherArt.y!==point.y
             || launcherArt.width!==rect.w || launcherArt.height!==rect.h
@@ -1027,6 +1056,8 @@ Item {
         if (now>=retryAfter) updateLocalTray(p,now)
         if (!p && !group) {
             trayFocus=""; blockedUntilExit=false; lastFrameAt=0; recentStarts=[]
+            // Do not retain stale geometry after a genuinely idle pointer.
+            if (groupScanAt) {groupScanAt=0;cachedGroups=[]}
             if (now>=retryAfter && slowFrames) {slowFrames=false;lateFrames=0;healthyFrames=0}
             return
         }
@@ -1037,7 +1068,7 @@ Item {
         // A settled hover still checks topology; movement or native clicks
         // return immediately to the original discovery cadence.
         var steady=presented && !!p && strength===1 && Math.abs(p.x-waveFocusX)<.05 && !trayPlacementPending
-        var scanInterval=now<clickHoldUntil ? 32 : (slowFrames?(steady?240:120):(steady?128:64))
+        var scanInterval=now<clickHoldUntil ? 32 : (slowFrames?(steady?320:120):(steady?192:64))
         var scan=!groupScanAt || modelGapAt>0 || now-groupScanAt>=scanInterval
         if (scan) {cachedGroups=groups(screen);groupScanAt=now}
         var all=cachedGroups, hit=p?hitGroup(all,p.x,p.y):null
@@ -1159,12 +1190,15 @@ Item {
                 var near=Math.abs(item.cx-waveFocusX)<item.pitch*1.5
                 // Complex fallback artwork refreshes slowly; live launchers and
                 // tray icons never enter this readback queue.
-                var minAge=isApplicationLauncher(item.plugin) ? 4000 : near ? (slowFrames?1000:500) : (slowFrames?2400:1600)
+                var minAge=isApplicationLauncher(item.plugin) ? 4000 : near ? (slowFrames?1600:900) : (slowFrames?4000:2400)
                 var priority=q.result ? (now-q.capturedAt)/minAge : (near?10000:1000)-Math.abs(item.cx-waveFocusX)/10000
                 if (priority>=1 && priority>score) {best=q;score=priority}
             }
             if (best) {
                 nextGrab=now+(slowFrames?150:60);capture(best,now)
+            } else {
+                // No useful capture due: don't rank every replica at 60 Hz.
+                nextGrab=now+(steady?160:64)
             }
         }
     }
@@ -1213,7 +1247,10 @@ Item {
     Connections {
         target: wave.panelLayout
         ignoreUnknownSignals: true
-        function onChildrenChanged() { if (wave.launcherSafe) Qt.callLater(wave.syncLauncher, true) }
+        function onChildrenChanged() {
+            if (wave.launcherSafe) Qt.callLater(wave.syncLauncher, true)
+            if (wave.safe) Qt.callLater(wave.refreshTrayObservers, false)
+        }
     }
     Timer {
         id: surfaceIdle
@@ -1221,18 +1258,20 @@ Item {
         onTriggered: if (!wave.group && wave.surface) { var old=wave.surface; wave.surface=null; old.destroy() }
     }
     Timer {
-        interval: 50; repeat: true; running: wave.launcherSafe; triggeredOnStart: true
+        interval: wave.launcherPollDelay(wave.inputActive, launcherArt.opened, launcherArt.progress, !!wave.launcherTargetApplet)
+        repeat: true; running: wave.launcherSafe; triggeredOnStart: true
         onTriggered: { try { wave.syncLauncher() } catch(e) { wave.report("LAUNCHER_FALLBACK",String(e)) } }
     }
     Timer {
-        interval: (pointer.hovered || wave.widgetHoverActive || !!wave.group || wave.trayLocalAmount>.012 || wave.trayObservers.some(function(o){return o.handler && o.handler.hovered})) ? wave.frameInterval : 160
+        interval: wave.wavePollDelay(wave.waveBusy)
         repeat:true
         running: wave.safe
         onTriggered: wave.runTick()
     }
     Timer {
-        interval: 500; repeat: true; running: wave.safe; triggeredOnStart: true
-        onTriggered: { try { wave.syncTrayObservers() } catch(e) { wave.report("TRAY_OBSERVER_FALLBACK","observer sync failed") } }
+        interval: wave.observerPollDelay(wave.waveBusy)
+        repeat: true; running: wave.safe; triggeredOnStart: true
+        onTriggered: { try { wave.refreshTrayObservers(false) } catch(e) { wave.report("TRAY_OBSERVER_FALLBACK","observer sync failed") } }
     }
     Component {
         id: trayHoverComponent
@@ -1468,8 +1507,8 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v15")
-        report("PERFORMANCE_ENGINE","v0.1.45 cached fit and demand-driven presentation")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v16")
+        report("PERFORMANCE_ENGINE","v0.1.91 adaptive idle polling; bounded discovery and readbacks")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {

@@ -1,3 +1,10 @@
+## 0.1.91 — Panel scheduling / power optimization
+- Reduce idle launcher polling (50 to 250 ms), panel pointer fallback (160 to 500 ms), and tray discovery (500 to 1500 ms). Preserve 16 ms active wave cadence and native immediate signal paths; avoid repeated missing-launcher probes.
+- Coalesce duplicate ticks, wake and tray-discovery bursts; reduce settled-hover discovery and non-live capture refresh work without changing panel geometry or artwork. Keep existing overload fallback and live task-copy updates.
+- Visible connected Wi-Fi only, 5-second fallback and immediate native icon updates; task model scan coalesces within 40 ms instead of indefinitely deferring on frequent signals.
+- Update live readiness markers to panel v16 / task v11. Existing guarded refresh-icons transaction, panel layout and user selections preserved. GRUB, Plymouth, SDDM and native effects unchanged.
+- 481 core tests and 280 mock-panel JS checks passed. Target Qt/Wayland and hardware measurements remain unverified.
+
 ## 0.1.90 — Optional native Plymouth spinner
 - Add an independently authorized Plymouth card in the GRUB gallery, initial status, native spinner activation and verified restoration.
 - Build only the running kernel's initramfs in a private mount namespace, validate candidate membership and embedded theme configuration, preserve a fallback kernel, and keep a root-only automatic backup and recovery journal. Reject unknown layouts, missing dependencies, active package updates and stale backups.

@@ -57,13 +57,16 @@ Item {
     onIconInkChanged: canvas.requestPaint()
     readonly property string wifiCommand: "nmcli -t -f IN-USE,SIGNAL device wifi list --rescan no"
     function readWifi(){
-        if(!waveReplica && mode === "wifi" && wifiAvailable && prefs.featureEnabled("wifi") && !wifiReader.connectedSources.includes(wifiCommand))
+        if(!waveReplica && visible && mode === "wifi" && wifiAvailable && prefs.featureEnabled("wifi") && !wifiReader.connectedSources.includes(wifiCommand))
             wifiReader.connectSource(wifiCommand)
     }
     onWifiAvailableChanged: {
         if(!wifiAvailable && !waveReplica)wifiSignal=-1
         else if(initialized)readWifi()
     }
+    // Native icon changes wake the signal read immediately; periodic reads
+    // merely refine the numeric level while the connected icon is visible.
+    onNetworkIconChanged: if (initialized) readWifi()
     Plasma5Support.DataSource {
         id:wifiReader; engine:"executable";connectedSources:[]
         onNewData:function(sourceName,data){
@@ -76,7 +79,7 @@ Item {
             disconnectSource(sourceName)
         }
     }
-    Timer {interval:2500;repeat:true;running:!art.waveReplica&&art.visible&&art.mode==="wifi"&&prefs.featureEnabled("wifi");triggeredOnStart:true;onTriggered:art.readWifi()}
+    Timer {interval:5000;repeat:true;running:!art.waveReplica&&art.visible&&art.mode==="wifi"&&art.wifiAvailable&&prefs.featureEnabled("wifi");triggeredOnStart:true;onTriggered:art.readWifi()}
     // Follow the clipboard applet popup state, not clipboard data or history events.
     Component.onCompleted:initialized=true
     Canvas {

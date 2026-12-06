@@ -29,7 +29,7 @@ function container(app){return {isAppletContainer:true,visible:true,applet:app,w
 let panelLayout={children:[launcher,tasks,widget,clock].map(container),mapToGlobal:(x,y)=>({x:x+42,y:y+650})};
 let pointer={hovered:false,point:{position:{x:0,y:0}}};
 let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect:screen,safe:true,above:true,widgetHoverActive:true,
- wake(){},wave:{},launcherSafe:false,launcherArt:{progress:0,opened:false},captureScale:1.7,slowFrames:false,lateFrames:0,healthyFrames:0,lastFrameAt:0,retryAfter:0,captureInFlight:false,captureDeadline:0,captureSerial:0,orphanedReadbacks:0,trayPlacementPending:false,cachedGroups:[],groupScanAt:0,cachedTrayItems:[],trayScanAt:0,lastCopySync:0,lastLayoutAt:0,lastLayoutFocus:-1,lastLayoutStrength:-1,recentStarts:[],get frameInterval(){return 16},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,presentationDirty:true,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
+ wake(){},wave:{},launcherSafe:false,launcherArt:{progress:0,opened:false},captureScale:1.7,slowFrames:false,lateFrames:0,healthyFrames:0,lastFrameAt:0,lastTrayObserverSync:0,retryAfter:0,captureInFlight:false,captureDeadline:0,captureSerial:0,orphanedReadbacks:0,trayPlacementPending:false,cachedGroups:[],groupScanAt:0,cachedTrayItems:[],trayScanAt:0,lastCopySync:0,lastLayoutAt:0,lastLayoutFocus:-1,lastLayoutStrength:-1,recentStarts:[],get frameInterval(){return 16},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,presentationDirty:true,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
  prefs:{duration:()=>140},Qt:{rect:(x,y,width,height)=>({x,y,width,height}),size:(width,height)=>({width,height}),WindowTransparentForInput:1},
  surfaceComponent:{createObject(){return {flags:1,host:{},get visible(){return ctx.showing}}}},
  replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,skipped:false,replaced:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get liveArtwork(){return !!(this.iconSource||this.customTray||this.controlSource)},get ready(){return this.nativeTray|| (this.taskCopy?this.taskCopy.artworkReady:this.liveArtwork||!!this.result)},set imageUrl(url){this._imageUrl=url;if(url)ctx.presentationDirty=true},get imageUrl(){return this._imageUrl||""},destroy(){this.destroyed=true}}}},
@@ -39,7 +39,7 @@ let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect
  hiderComponent:{createObject(_parent,props){hides++;return {...props,destroy(){assert.equal(this.sourceItem,null);restored++}}}}
 };
 vm.createContext(ctx);
-const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','nativeRect','isTaskManager','trayItems','allLiveTrayItems','liveTrayGeometry','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','liveIcon','customTrayArtwork','controlArtwork','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','sameLayout','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','suspendTaskFallback','start','capture','skipCapture','restoreSlot','finishPresentation','applyPlacements','observeFrame','tick'];
+const names=['report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','refreshTrayObservers','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','nativeRect','isTaskManager','trayItems','allLiveTrayItems','liveTrayGeometry','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','liveIcon','customTrayArtwork','controlArtwork','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','sameLayout','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','suspendTaskFallback','start','capture','skipCapture','restoreSlot','finishPresentation','applyPlacements','observeFrame','tick'];
 vm.runInContext(names.map(extract).join('\n'),ctx);
 function tick(ms=16,present=true){now+=ms;ctx.tick();if(present&&ctx.showing){ctx.firstFrameSeen=true;ctx.finishPresentation()}}
 check(ctx.pointerPosition()===null,'idle pointer');
@@ -69,11 +69,11 @@ let scans=0,solves=0;const discover=ctx.groups,place=ctx.applyPlacements;
 ctx.groups=function(...args){scans++;return discover(...args)};
 ctx.applyPlacements=function(...args){solves++;return place(...args)};
 for(let i=0;i<64;i++)tick();
-check(scans>=7&&scans<=9,'stable hover uses 128 ms discovery rather than 64 ms');
+check(scans>=5&&scans<=6,'stable hover uses 192 ms discovery rather than 64 ms');
 check(solves===0,'stationary geometry does not rerun the solver');
-clock.width+=2;for(let i=0;i<10;i++)tick();
+clock.width+=2;for(let i=0;i<14;i++)tick();
 check(solves>=1&&ctx.replicas[4].width===84,'actual native geometry changes invalidate the layout');
-clock.width-=2;for(let i=0;i<10;i++)tick();
+clock.width-=2;for(let i=0;i<14;i++)tick();
 scans=0;solves=0;
 for(let i=0;i<16;i++){nativePointer={x:118+i*2,y:672};tick()}
 check(scans>=3&&solves>=10,'motion restores the fast discovery and animation cadence');

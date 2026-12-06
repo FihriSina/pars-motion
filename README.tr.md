@@ -1,3 +1,14 @@
+# Pars Motion 0.1.91 — Panel akıcılığı ve boşta güç optimizasyonu
+
+Normal kullanıcı olarak kurulumdan önce `bash verify.sh --panel-qml` çalıştırın. Başarılıysa `bash install.sh`, ardından `~/.local/bin/pars-motion refresh-icons --yes` (veya uygulamadaki **Simgeleri güncelle**) ile mevcut yönetilen panel kaynaklarını güncelleyin. Bu işlem paneli kısa süreli yeniden başlatır; açık işlerinizi kaydedin. Mevcut panel düzeni, etkin efektler ve renk seçimleri korunur. GRUB, Plymouth, SDDM ve KWin yerel eklentilerine dokunulmaz.
+
+- Boşta panel dalgası denetimi 160 ms yerine 500 ms, başlatıcı denetimi 50 ms yerine 250 ms, tepsi gözlemci taraması 500 ms yerine 1500 ms. Fare etkileşiminde 16 ms hareket hedefi ve anlık genişleme/hover sinyalleri korunur. Olmayan başlatıcı saniyede bir aranır.
+- Yinelenen kare ve gözlemci çağrıları sınırlandırılır; sabit hover durumunda geometri taraması seyrekleştirilir. Gerçek hareket sırasında 64 ms, tıklama toleransında 32 ms geometri taraması korunur. GPU görüntü geri okumaları seyrekleşir; ilk görüntünün yakalanması ve canlı görev simgeleri korunur.
+- Wi-Fi bağlantısı görünür ve etkinse periyodik sorgu 2,5 yerine 5 saniyede bir yapılır; yerel simge değişimi sorguyu tetikler. Görev modeli değişimleri 40 ms içinde birleştirilir; sürekli sinyaller taramayı sonsuza kadar ertelemez.
+- 481 çekirdek testi ve 280 karışık panel JavaScript simülasyon kontrolü başarılı. Gerçek Qt/Wayland, GPU/CPU kullanımı ve FPS ölçümü hedef bilgisayarda doğrulanmalıdır. Takılmanın kaynağı yalnız kod incelemesiyle kesinleştirilemez. Yeni servis veya sürekli arka plan işlemi yoktur.
+
+## Önceki sürüm notları (tarihsel)
+
 # Pars Motion 0.1.90 — Plymouth açılış animasyonu
 
 Normal kullanıcı olarak `bash install.sh` çalıştırın. Kurulum GRUB, SDDM, EFI veya initramfs üzerinde değişiklik yapmaz. GRUB V5 ve SDDM 1.0.10 aynen korunur.
