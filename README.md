@@ -1,3 +1,23 @@
+# Pars Motion 0.1.89 — GRUB V5
+
+Run `bash install.sh` as the ordinary desktop user. Installation does not change the active GRUB or SDDM settings. SDDM 1.0.10 is unchanged and does not require reinstalling.
+
+Open GRUB Themes, choose the native resolution and explicitly select a theme (including the same V4 theme to upgrade). Prepare the temporary test and use the printed GRUB console source command before permanent activation. V5 has separate staging directories and recognizes exact V4 overrides for safe migration and restoration. Existing real entries and all nonvisual configuration checks are retained.
+
+Larger, proportional local PF2 fonts, crop-based backgrounds, stronger selection and updated gallery previews cover all ten themes. GRUB fonts remain bitmap-based. The native diagnostic terminal now uses full-screen geometry instead of a floating rectangle; messages remain visible, and the console may still be dark. This is not a spinner or Plymouth implementation. No kernel, initramfs, EFI or Plymouth changes. 453 core tests passed; real GRUB and Qt rendering remain unverified here.
+
+## Historical release notes
+
+# Pars Motion 0.1.88 — GRUB gallery and crisp SDDM glyphs
+
+Run `bash install.sh` as the desktop user, then explicitly update login themes with `~/.local/bin/pars-motion sddm-themes install --yes`. The installer leaves boot and login settings untouched; SDDM preflight runs all 18 local native/mock tests, including SVG decoding, before privileged writes. Current theme and service remain unchanged. Rollback: `~/.local/bin/pars-motion sddm-themes rollback --yes`; unused new SVG assets may remain.
+
+The sidebar now has a dedicated GRUB themes page. Ten cards can be previewed individually without changing selection. Choose a resolution, select a card, and use the page footer or the card Apply action. Enlarged previews are illustrative mockups using the actual theme textures and approximate fonts, not live GRUB captures. The offline browser preview and temporary hardware staging remain available. Native boot checks and actual entries are unchanged; test the selected theme temporarily before activation.
+
+All nine SDDM variants use scalable SVG glyphs and a fixed unboxed status label. Existing icon-only hover and authentication behavior remain. No new continuous animation, shader, or timer. All 449 core tests passed; Qt interaction and live target rendering have not been verified in this environment.
+
+## Historical release notes
+
 # Pars Motion 0.1.87 — Apply routing and GRUB staging
 
 The shared footer applies pending choices on the current page, including GRUB theme and resolution, inline effect colors and changed Control Station glass profiles. Explicit preview/install/restore actions are separate. Unstaged GRUB assets are prepared and validated during activation. The existing confirmation, syntax validation, nonvisual comparison and recovery checks remain in force. No automatic boot changes on app installation.

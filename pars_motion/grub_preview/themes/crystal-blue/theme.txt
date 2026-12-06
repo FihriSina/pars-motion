@@ -1,49 +1,56 @@
-# Pars Motion - Crystal Blue - GRUB visual revision 4 (1024x768)
+# Pars Motion - Crystal Blue - GRUB visual revision 5 (1024x768)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
-desktop-image-scale-method: "stretch"
+desktop-image-scale-method: "crop"
 desktop-color: "#061830"
 message-color: "#eef8ff"
 message-bg-color: "#152f51"
-message-font: "Terminus Regular 16"
-terminal-font: "Terminus Regular 14"
+message-font: "Pars V5 Menu Regular 18"
+terminal-font: "Pars V5 Terminal Regular 14"
+# A full-screen diagnostic handoff, not a floating black window on the menu.
+# Keep all native loader/error messages and the command-line available.
+terminal-left: "0%"
+terminal-top: "0%"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: 24
 
 + label {
-  left = 9%
+  left = 6%
   top = 13%
-  width = 74%
-  height = 72
+  width = 80%
+  height = 48
   align = "center"
   text = "Pars"
-  font = "Ashbury TR Regular 54"
+  font = "Pars V5 Title Regular 32"
   color = "#eef8ff"
 }
 + label {
-  left = 9%
+  left = 6%
   top = 25%
-  width = 74%
-  height = 22
+  width = 80%
+  height = 24
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Terminus Regular 14"
+  font = "Pars V5 Caption Regular 15"
   color = "#cadff6"
 }
 + boot_menu {
-  left = 9%
+  left = 6%
   top = 35%
-  width = 74%
-  height = 28%
-  item_font = "Terminus Regular 16"
-  selected_item_font = "Terminus Regular 16"
+  width = 80%
+  height = 30%
+  item_font = "Pars V5 Menu Regular 18"
+  selected_item_font = "Pars V5 Menu Regular 18"
   item_color = "#eef8ff"
   selected_item_color = "#eef8ff"
   icon_width = 18
   icon_height = 18
   item_icon_space = 8
-  item_height = 26
+  item_height = 28
   item_padding = 6
-  item_spacing = 22
+  item_spacing = 23
   menu_pixmap_style = "menu_*.png"
   item_pixmap_style = "row_*.png"
   selected_item_pixmap_style = "selected_*.png"
@@ -61,9 +68,9 @@ terminal-font: "Terminus Regular 14"
   left = 4%
   top = 82%
   width = 92%
-  height = 22
+  height = 24
   align = "center"
   text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Terminus Regular 14"
+  font = "Pars V5 Caption Regular 15"
   color = "#cadff6"
 }

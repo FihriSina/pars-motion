@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage the requested V4 theme; do not select it or reboot.
+# Stage the requested V5 theme; do not select it or reboot.
 set -euo pipefail
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$base"

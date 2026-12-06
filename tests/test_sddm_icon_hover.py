@@ -32,7 +32,7 @@ class SddmIconHoverTests(unittest.TestCase):
                 self.assertNotRegex(text,r'\b(?:ShaderEffect|MultiEffect|ColorOverlay|BrightnessContrast)\s*\{')
     def test_versioned_manifest_accepts_previous_release(self):
         manifest=json.loads((BUNDLE/'manifest.json').read_text())
-        self.assertEqual(manifest['version'],'1.0.9')
+        self.assertEqual(manifest['version'],'1.0.10')
         payload=json.loads((BUNDLE/'payload.json').read_text())
         for slug in THEMES:
             m=manifest['themes'][slug]

@@ -1,21 +1,34 @@
 {
-  "version": "1.0.9",
+  "version": "1.0.10",
   "themes": {
     "pars-glass": {
       "accepted_sha256": [
         "007658496799f96e9bb5609485e772910c21d1fba128092437adcaadb1e95532",
         "36baa494a9f3c093f2487e235c33ac84bd1f03befcf3e0319ba8cdb3fa6644c1",
+        "62e6098de640c0e0bda9bf004b5d5f1b735a52557986979b5e10a19ba4fda897",
         "7a2907097aa051024ecf2dd47ab27589581b203f394cffaffb410e1a4c4b2cd2",
         "7fec79eb83295c1944c283e62a9591c88098eebe350859a4594ed7e1335a4f82",
         "85866cbf10ca91dae1730cb373bd746824eaef485bc51f8dc927508d2063c5dc",
         "b052db46d6eb5f0c2b5a1bfc31781ce5e81de497a1502e2ef2ad55a244a1d22f",
         "da3a5fd4379c48bb1cd0b2b7a1716b54711ee0bd4eb52351207d1b960c86c529"
       ],
-      "new_sha256": "62e6098de640c0e0bda9bf004b5d5f1b735a52557986979b5e10a19ba4fda897",
+      "new_sha256": "f4337f230846acfeb307a16bb258780bdf9bd597e88f5c7637f497b3146644c9",
       "previous_files": {
-        "Main.qml": "b052db46d6eb5f0c2b5a1bfc31781ce5e81de497a1502e2ef2ad55a244a1d22f",
+        "Main.qml": "62e6098de640c0e0bda9bf004b5d5f1b735a52557986979b5e10a19ba4fda897",
         "metadata.desktop": "c9f34db08aa7ae4768fe55fe516ceb704bf3a39dabd1ef2caf76b2c79683d1ec",
         "preview.jpg": "a6ae85001bf10037c4790dfc67310aea69a167ba1f9d74baba346d7a54de47f5"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-neon": {
@@ -23,21 +36,35 @@
         "06b13574479ddde7ec0de1563d6bf61f7605d31de64215694b82a369618ad808",
         "10994adc5a993184a449c9167051665ad6c1c717fb46c46c4c87cd93b6a1c5e1",
         "21a47d97f473a76b71c46d6e4de5536b9a2fc99c2c41ae68a87146e1a1e68231",
+        "42fd4a971576a715661a81bc8380b6e1a29b84d79261a691488e5c4c62f9d129",
         "4d6dc1b5c8d610588ab44845f92bc4fb49c4ba513547168400d0023bb0e191fe",
         "c71b35984d6fe7752dad8d188df6ec7db854850b1365a85303b0c04bc8a86312",
         "da20d12a551abd4898ea80cda84f657e94e42c8e7cd2a884123765f989440e52",
         "fa64d848c60875e4b96cfd56f6b6f61f5af90a550b09ba94243baf8f393737aa"
       ],
-      "new_sha256": "42fd4a971576a715661a81bc8380b6e1a29b84d79261a691488e5c4c62f9d129",
+      "new_sha256": "41a0300699bf6eb385432b02955b71426b3fcbc7b2f54c34fdbdb1fcbc9d4668",
       "previous_files": {
-        "Main.qml": "da20d12a551abd4898ea80cda84f657e94e42c8e7cd2a884123765f989440e52",
+        "Main.qml": "42fd4a971576a715661a81bc8380b6e1a29b84d79261a691488e5c4c62f9d129",
         "metadata.desktop": "c90ebfe6796a6430ce4a75c6af461bfb0e76443bef0eb79f94b3d8110909a5a5",
         "preview.jpg": "961115983a09f3b3e7e619f8c12947a214bd7bb620a90f7c983612dd3a16ce7a"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-anadolu": {
       "accepted_sha256": [
         "7c0b65d1b99599c6b413f164810e390e6b79debeb0ecc8df3832bd00db5e9c38",
+        "7f4928e30b361bf7b2b1ba4d70234184526930e96ff34ae25822f8a3c1991c7c",
         "9a857b97f1452c72d6f5109c3b72aa26e8b4a8ced82105a851ca9e9bb1c658c2",
         "af7764895cca5ceeee86ebf3351e51b0d992b679ee19a735c32c89adde186866",
         "cab42d8592e6585874185f8c1572d8f61c1c389bb3525cf59f87cdfe9bef21eb",
@@ -45,11 +72,23 @@
         "e6d41cfd554363f5b58cb2cbce3e0b75ee70ce8a5368367edff4e571e5c7368f",
         "fc2ceaaf47bd1f784a62b4e62101a5de7a6b5526a2dd098aac9749489d0e6607"
       ],
-      "new_sha256": "7f4928e30b361bf7b2b1ba4d70234184526930e96ff34ae25822f8a3c1991c7c",
+      "new_sha256": "0c6d2ada98847c6c94147eecbecf20a2311f63125c0e96f6aaa18846222a4b8e",
       "previous_files": {
-        "Main.qml": "7c0b65d1b99599c6b413f164810e390e6b79debeb0ecc8df3832bd00db5e9c38",
+        "Main.qml": "7f4928e30b361bf7b2b1ba4d70234184526930e96ff34ae25822f8a3c1991c7c",
         "metadata.desktop": "0264cf967839f20c03805c1ab793c4e019a07d5c6a94136f8a83c3c8f644107e",
         "preview.jpg": "a9e310d57141166c6800b1401649f0f3ca210476b83e40b314a7a63006b8923b"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-minimal": {
@@ -60,76 +99,154 @@
         "47c14071b310e100bad0312f31e7013dfb56b373bfd567ba74cec175edee13bd",
         "6874b8b1c9d9df56789e170abad0ed6da787bf1b84ee3f23dc2cb131a724f296",
         "7ca4009bc97ff29cf919e29bef29db97635d53d68b2ae5b5ea2ee52f364070ce",
-        "b1560a97ee8f250217c75158d62b795d1f36c7f1416c282f9964e74dde9dda6f"
+        "b1560a97ee8f250217c75158d62b795d1f36c7f1416c282f9964e74dde9dda6f",
+        "efaa739e1300944ad2b004f6c474d11d96a545e547b119a95933da345e545881"
       ],
-      "new_sha256": "efaa739e1300944ad2b004f6c474d11d96a545e547b119a95933da345e545881",
+      "new_sha256": "cac23d8ec28ec1e67c8d9be175583f0d856dde2041770902a282d69727ba7daa",
       "previous_files": {
-        "Main.qml": "2fa3a186d4792ad6eab17bd7913f2ee407c1f204117391e1bffa953481517560",
+        "Main.qml": "efaa739e1300944ad2b004f6c474d11d96a545e547b119a95933da345e545881",
         "metadata.desktop": "e0486609bc437881219cbe20fdbaa84be26cbec61d2b91c576ee98895562ec06",
         "preview.jpg": "582dcd037cf86759a65f3bc742fa3274d1c91ddcea3cf8a4090db1023042ba10"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-fluent": {
       "accepted_sha256": [
         "44e372e323a7bec93b1f7545c899b4af3ed4119cce86914a2fc1f77cf2eafc65",
+        "63576becb364468dc1f1a107201b8f11e1c0b4c987d1c56bd2b622187c92dd46",
         "c86f445f3d9a4850a48cfb7ec7d934adfb8833faa22d6b735a68be79de247529",
         "d53b2ab9272109a5c780ed2b99b160975401c515167a06b2e453a175d1d0c5d0",
         "e5d8a697f3111ffdf6c02050a83d7b8d7d4c75094493f90093ea14a215d137b6"
       ],
-      "new_sha256": "63576becb364468dc1f1a107201b8f11e1c0b4c987d1c56bd2b622187c92dd46",
+      "new_sha256": "6504bce1435b1e6dfa5a97ce27ec7f89a699694095d5ea6f4072e894b81288f0",
       "previous_files": {
-        "Main.qml": "d53b2ab9272109a5c780ed2b99b160975401c515167a06b2e453a175d1d0c5d0",
+        "Main.qml": "63576becb364468dc1f1a107201b8f11e1c0b4c987d1c56bd2b622187c92dd46",
         "metadata.desktop": "0210fbc2523f07013b0e04a88ce249bde13127d0b1732000aa07a4db8fc7449b",
         "preview.jpg": "9828b8f55958341217d29aaa4f381473c39a9aa7b752700ce745fcc46e975aaf"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-flow": {
       "accepted_sha256": [
         "0dfd44b4a4ba1bd87ef1b718bcbd1854390b4c99f0626dafe3a6e5682283fc53",
+        "1389cf3ceee9fc7bb701adb751b9581e8adb0d7e0387e701c92c97303ecc3296",
         "2712e8f8e9f35ecdc90104588b2c8e2fdc48e8827e7c20a6135af188c6f619ae",
         "7c106812580f0b5eae2557d6da6d13a252d92157f310a542407025d009e4b2a4"
       ],
-      "new_sha256": "1389cf3ceee9fc7bb701adb751b9581e8adb0d7e0387e701c92c97303ecc3296",
+      "new_sha256": "46b7b4b5ef4c8b45fd432d2c67d9c5288b72a47f29bed6d1d41721283e1e9e87",
       "previous_files": {
-        "Main.qml": "7c106812580f0b5eae2557d6da6d13a252d92157f310a542407025d009e4b2a4",
+        "Main.qml": "1389cf3ceee9fc7bb701adb751b9581e8adb0d7e0387e701c92c97303ecc3296",
         "metadata.desktop": "61aa2d1ea9af8dcc1499517eb835e21452e1c0f64fe4ff18dc6610e2b024516e",
         "preview.jpg": "18af4cf0ed8f2c475275115d0b134bbd6ea3d07a969760be06379ebac5ce0cb7"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-flow-signature": {
       "accepted_sha256": [
         "0226331f87da3182700bcb6f210bd70d2a6cad31f56b45552689805a3a5e1c65",
         "11a3a15c79bc7d593ec565486aa8da3ec0a52c4fd8d98f43b7f9b5d227d0fb54",
+        "4ec0bf4aa8ed63372fe448498f4643e536900101dbd9040a3b36ef1b55bfd24d",
         "c7570670c78ee71be38bdd211324d9dff5e3b5c3487acc1e9ab2c3fd847566e9"
       ],
-      "new_sha256": "4ec0bf4aa8ed63372fe448498f4643e536900101dbd9040a3b36ef1b55bfd24d",
+      "new_sha256": "222e21a4d7ef28e4c2032298cfbb1fabe8edc1326b576908232a9efcd6d93d06",
       "previous_files": {
-        "Main.qml": "0226331f87da3182700bcb6f210bd70d2a6cad31f56b45552689805a3a5e1c65",
+        "Main.qml": "4ec0bf4aa8ed63372fe448498f4643e536900101dbd9040a3b36ef1b55bfd24d",
         "metadata.desktop": "4eb46991eb27b0a2b7eb268c0af2d9ad014e348940cfdefc4d0a47d9a4fa7849",
         "preview.jpg": "db8f58a66c406b0b4ef9f57ccd9252876bf8901d3c90415db202fbc17a9d8664"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-flow-pure": {
       "accepted_sha256": [
         "1076ce4eac7ee440e518130639681b670320bb3895b72a1b9e5b37c78298b1e9",
+        "5f5c16fdc825409352b8d2639973651fe062a853c300f76dbac19ee032f946c3",
         "a2dd3a529277a462c0579e55e5fde280e57f96fd46ee08ffe98b4b3343aeccf6",
         "dc913a574f98922864c10135ccb9c45eda2376854e57b31c439e7060ec11123e"
       ],
-      "new_sha256": "5f5c16fdc825409352b8d2639973651fe062a853c300f76dbac19ee032f946c3",
+      "new_sha256": "6d66d6e363114b28959c466ce0daf500a8599421a2956a31af0780221cd500af",
       "previous_files": {
-        "Main.qml": "1076ce4eac7ee440e518130639681b670320bb3895b72a1b9e5b37c78298b1e9",
+        "Main.qml": "5f5c16fdc825409352b8d2639973651fe062a853c300f76dbac19ee032f946c3",
         "metadata.desktop": "c463406b6d9459089c42fff9edeb111671bb2e93ef1592bf19eac784aedce27c",
         "preview.jpg": "f10cf2ac3ea2c1d5ca1a1d8875cda70533482b74e83e7188796ceeab9b2a24d2"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     },
     "pars-flow-pure-slim": {
       "accepted_sha256": [
+        "a81f09041d2a451ebf94bf6cd748ee56e6c8f576cde6530e36bb2f68b8b2b47b",
         "b663b38f2f6614947f97f92d40e465978140914c96d3adc2360dcb0c51454eec",
         "d7af96c5ace0cf0839f79f223f28188a74bcf987158907f875cbabf7e9cc4b35"
       ],
-      "new_sha256": "a81f09041d2a451ebf94bf6cd748ee56e6c8f576cde6530e36bb2f68b8b2b47b",
+      "new_sha256": "f15f0f6d8f7d49abb058c96f57ad763db25bba9fe4e274ed4b4b286ac3e34b7b",
       "previous_files": {
-        "Main.qml": "d7af96c5ace0cf0839f79f223f28188a74bcf987158907f875cbabf7e9cc4b35"
+        "Main.qml": "a81f09041d2a451ebf94bf6cd748ee56e6c8f576cde6530e36bb2f68b8b2b47b"
+      },
+      "added_files": {
+        "assets/power.svg": "a165eaa7deb4954e03813d3b127d7f0830687760023cd8905c0f131b13c0a1d3",
+        "assets/reboot.svg": "7680c55aa563db62b2151b93a1f6bf4d00df14972686112c82d1d3dc3a5c979b",
+        "assets/sleep.svg": "ff7a5d75651384bad8a7935ca3d25aaaa0bf3ed023d12ea2e48af4c330d0e5f5",
+        "assets/lock.svg": "31913b9951fb6a2d306ce464c62257dc5bf106428d34ab79d18413a8c3aa92bf",
+        "assets/eye.svg": "d52e5963a97d24585a5742eba4fece8b8de71bc04f37ea379ed2ab68410b5419",
+        "assets/eye-off.svg": "f4fe226316fb7cd19e45b57aad5fff8454864095e553dcdc009bf5ac3c4a454f",
+        "assets/monitor.svg": "608966bee0b156fe93ce4b185d6777ee5497a548de387b9df0a14fe4c63c5b60",
+        "assets/keyboard.svg": "ab39894fca26970b2d52fecaa4b8e6011de8241b62589bdab675427ae3c2343c",
+        "assets/person.svg": "8d45117203112adecc10707709aaab72fee817ce9c30d1daeea03b2e70d87d88",
+        "assets/arrow.svg": "83bb2dccac06af4993c91296ad0eea025defe1e6098ec8f19cff9e8b2291c8f7"
       }
     }
   }

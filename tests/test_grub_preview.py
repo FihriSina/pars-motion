@@ -1,4 +1,4 @@
-"""Safety, geometry and bundle structure checks for offline GRUB V4."""
+"""Safety, geometry and bundle structure checks for offline GRUB V5."""
 from pathlib import Path
 from unittest.mock import patch
 from contextlib import redirect_stdout
@@ -80,7 +80,7 @@ class GrubPreviewTests(unittest.TestCase):
                     top=self._png_size(folder/f'{prefix}_n.png')[1]
                     bottom=self._png_size(folder/f'{prefix}_s.png')[1]
                     self.assertGreaterEqual(spacing-top-bottom,6)
-                    self.assertLessEqual(height+top+bottom,42 if mode=='standard' else 54)
+                    self.assertLessEqual(height+top+bottom,44 if mode=='standard' else 58)
                     edges.append((top,bottom))
                 self.assertEqual(edges[0],edges[1]); self.assertGreaterEqual(height,m['menu_font']+5)
                 menu_edges=sum(self._png_size(folder/f'menu_{edge}.png')[1] for edge in ('n','s'))
@@ -108,7 +108,7 @@ class GrubPreviewTests(unittest.TestCase):
     def test_explicit_fonts_and_no_bundled_font_binaries(self):
         for _,m,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
-            for name in ('Terminus Regular 16','Terminus Regular 14','Ashbury TR Regular 54'):
+            for name in (f"Pars V5 Menu Regular {m['menu_font']}", f"Pars V5 Caption Regular {m['caption_font']}", f"Pars V5 Title Regular {m['title_font']}", f"Pars V5 Terminal Regular {m['terminal_font']}"):
                 self.assertIn(f'"{name}"',text)
             self.assertNotIn(' Bold ',text)
         self.assertFalse(list(self.root.rglob('*.pf2')))

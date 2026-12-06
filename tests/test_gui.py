@@ -413,7 +413,7 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.iconUpdate.click();launch.assert_called_once_with(['refresh-icons','--yes'],preserve_draft=True)
     def test_direct_animation_tab_and_selection(self):
-        self.assertEqual(self.w.tabs.count(),7);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
+        self.assertEqual(self.w.tabs.count(),8);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')
     def test_preview_and_palette(self):
         for key,row in self.w.rows.items():
@@ -473,7 +473,7 @@ class GuiTests(unittest.TestCase):
     def test_grub_footer_and_card_use_same_action(self):
         from pars_motion import grub_native
         with patch.object(grub_native,'configured_selection',return_value=None):
-            self.w.navButtons[1].click();self.w.refresh_grub_choices(reset=True)
+            self.w.navButtons[7].click();self.w.refresh_grub_choices(reset=True)
             self.assertFalse(self.w.applyButton.isEnabled())
             self.assertFalse(self.w.grubApplyButton.isEnabled())
             self.w.grubThemeBox.setCurrentIndex(self.w.grubThemeBox.findData('azure-modern'))
@@ -493,6 +493,28 @@ class GuiTests(unittest.TestCase):
             self.w.refresh_grub_choices();self.assertEqual(self.w.grub_selection(),('azure-modern','standard'))
             self.w.discardButton.click();self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'));self.assertFalse(self.w.grub_dirty())
         self.w.refresh_grub_choices(reset=True)
+
+    def test_grub_gallery_preview_and_page_isolation(self):
+        from pars_motion import grub_native
+        with patch.object(grub_native,'configured_selection',return_value=None):
+            self.w.navButtons[7].click();self.app.processEvents()
+            self.assertEqual(self.w.tabs.tabText(7),'GRUB temaları')
+            self.assertEqual(len(self.w.grubGallery.tiles),10)
+            self.assertTrue(self.w.grubModeBox.isEnabled())
+            self.w.grubModeBox.setCurrentIndex(self.w.grubModeBox.findData('fullhd'))
+            self.assertFalse(self.w.grub_dirty());self.assertFalse(self.w.applyButton.isEnabled())
+            self.assertTrue(all(not b.icon().isNull() for b in self.w.grubGallery.tiles.values()))
+            with patch.object(QDialog,'exec',return_value=0),patch.object(self.w,'launch') as launch:
+                self.w.grubGallery.previews['azure-modern'].click();launch.assert_not_called()
+                self.assertIsNone(self.w.grub_selection())
+            self.w.grubGallery.tiles['azure-modern'].click()
+            self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'))
+            self.assertTrue(self.w.applyButton.isEnabled())
+            self.w.navButtons[1].click();self.assertFalse(self.w.applyButton.isEnabled())
+            self.assertIsNone(self.w.grubGallery.loaded_mode)
+            self.w.navButtons[7].click();self.assertTrue(self.w.grubGallery.tiles['azure-modern'].isChecked())
+            self.assertTrue(self.w.applyButton.isEnabled())
+            self.w.discardButton.click();self.assertFalse(self.w.grub_dirty())
 
     def test_effect_footer_applies_both_inline_colors_only(self):
         page=self.w.colorPage;page.values['wifi']='#112233';page.render()
@@ -629,7 +651,7 @@ class GuiTests(unittest.TestCase):
             self.w.languageBox.setCurrentIndex(self.w.languageBox.findData(lang));self.app.processEvents()
             for width,height in ((720,540),(1120,780)):
                 self.w.resize(width,height); QTest.qWait(30)
-                for index in range(3):
+                for index in (0,1,2,7):
                     self.w.navButtons[index].click();QTest.qWait(15)
                     self.assertEqual(self.w.tabs.currentIndex(),index)
                     self.assertFalse(self.w.grab().isNull())

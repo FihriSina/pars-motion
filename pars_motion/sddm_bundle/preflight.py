@@ -35,7 +35,7 @@ def run_greeter(binary,theme,kind,base):
     text=log.read_text(errors='replace')
     # Do not treat a running fallback theme or a timeout as success. Ignore
     # only unrelated greeter socket messages and a missing native avatar.
-    fatal=re.search(r'PARS_SDDM_TEST_FAIL|Fallback to embedded theme|(?:Type|Reference|Syntax|Range)Error:|Cannot assign to non-existent property|is not a type|Binding loop detected|module .* is not installed|Unable to assign \[undefined\]',text,re.I)
+    fatal=re.search(r'PARS_SDDM_TEST_FAIL|Fallback to embedded theme|(?:Type|Reference|Syntax|Range)Error:|Cannot assign to non-existent property|is not a type|Binding loop detected|module .* is not installed|Unable to assign \[undefined\]|Cannot open:.*assets/.*\.svg|Error decoding:.*assets/.*\.svg',text,re.I)
     if sentinel not in text or fatal:
         print(text[-10000:]); raise RuntimeError(f'{theme.name}: {kind} Qt testi basarisiz. Kurulum yapilmadi.')
     print(f'{theme.name}: {kind} Qt testi BASARILI',flush=True)

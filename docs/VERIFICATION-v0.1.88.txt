@@ -1,0 +1,7 @@
+Pars Motion 0.1.88 verification
+Core suite: 449 tests, 449 passed (verify.sh --core-only).
+All 20 gallery PNGs verified with Pillow; sizes and aspect ratios checked.
+All 1264 pre-existing GRUB files byte-identical to 0.1.87. Native GRUB code unchanged.
+All 90 new SVGs parsed and SHA256 checked.
+Actual 0.1.87 SDDM bundle upgrade -> rollback -> reinstall passed on a temporary filesystem; active theme config unchanged. Failure-injection test removed partially added vector assets and restored previous QML.
+Qt GUI interaction and greeter not run here (PyQt6/SDDM unavailable). Added target Qt SVG decode probe and gallery GUI interaction tests. Real appearance is not verified; no measured power consumption.

@@ -253,7 +253,7 @@ Rectangle {
                 gradient: Gradient { GradientStop { position: 0; color: "#28636a" } GradientStop { position: 1; color: "#102c34" } }
                 border.color: root.accent; border.width: 1
                 // Static circular crop, using the CPU-backed Qt Canvas only on change.
-                Image { anchors.centerIn: parent; width: parent.width * 0.57; height: width; source: "assets/person.png"; fillMode: Image.PreserveAspectFit; mipmap: true }
+                ParsGlyph { anchors.centerIn: parent; width: parent.width * 0.57; height: width; source: "assets/person.svg"; glyphExtent: 80; fillMode: Image.PreserveAspectFit; mipmap: true }
                 Image {
                     id: userAvatarImage
                     visible: false; asynchronous: true
@@ -351,30 +351,25 @@ Rectangle {
                 focus: true
                 Accessible.name: qsTr("Parola")
                 background: Rectangle { radius: 13; color: "#142f38"; border.width: password.activeFocus ? 2 : 1; border.color: password.activeFocus ? root.accent : "#54757c" }
-                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/lock.png"; opacity: root.iconOpacity(password) }
+                ParsGlyph { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/lock.svg"; opacity: root.iconOpacity(password) }
                 C.Button {
                     id: reveal
                     hoverEnabled: true
                     anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42
                     enabled: !root.busy; Accessible.name: root.revealed ? qsTr("Parolayı gizle") : qsTr("Parolayı göster")
                     background: Rectangle { radius: 9; color: "transparent"; border.width: reveal.visualFocus ? 1 : 0; border.color: root.accent }
-                    contentItem: Image { source: root.revealed ? "assets/eye-off.png" : "assets/eye.png"; opacity: root.iconOpacity(reveal); fillMode: Image.PreserveAspectFit }
+                    contentItem: ParsGlyph { source: root.revealed ? "assets/eye-off.svg" : "assets/eye.svg"; opacity: root.iconOpacity(reveal); fillMode: Image.PreserveAspectFit }
                     padding: 10
                     onClicked: { root.revealed = !root.revealed; password.forceActiveFocus() }
                 }
                 onAccepted: root.submitLogin()
                 onTextChanged: { if (text.length) root.initialLayoutResolved=true; if (root.failure) { root.statusMessage = ""; root.failure = false } }
             }
-            Rectangle {
-                anchors.fill: statusLine; radius: 8
-                color: "#26152e3b"; border.color: "#45597683"; border.width: 1
-                visible: root.busy && statusLine.text.length > 0
-            }
             Text {
                 id: statusLine
                 x: 42; y: password.y + 60; width: card.width - 84; height: 40
                 text: root.statusMessage !== "" ? root.statusMessage : (keyboard.capsLock ? qsTr("Caps Lock açık") : "")
-                color: root.failure ? "#ffb4a7" : root.muted; font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
+                color: root.failure ? "#ffb4a7" : (root.busy ? root.ink : root.muted); font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
                 textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 clip: true
@@ -408,7 +403,7 @@ Rectangle {
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
                 background: Rectangle { radius: 9; color: "#1a343d"; border.color: sessions.activeFocus ? root.accent : "#4a656c"; border.width: sessions.activeFocus ? 2 : 1 }
                 contentItem: Text { text: qsTr("Oturum: ") + (sessions.currentIndex >= 0 ? sessions.currentText : qsTr("Yok")); leftPadding: 42; rightPadding: 30; font: sessions.font; color: root.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/monitor.png"; opacity: root.iconOpacity(sessions) }
+                ParsGlyph { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/monitor.svg"; opacity: root.iconOpacity(sessions) }
                 onActivated: password.forceActiveFocus()
             }
             ParsChoice {
@@ -423,7 +418,7 @@ Rectangle {
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
                 background: Rectangle { radius: 9; color: "#1a343d"; border.color: layouts.activeFocus ? root.accent : "#4a656c"; border.width: layouts.activeFocus ? 2 : 1 }
                 contentItem: Text { text: qsTr("Klavye: ") + (root.actualLayout >= 0 ? root.layoutNames[root.actualLayout] : qsTr("Algılanıyor")); leftPadding: 42; rightPadding: 30; font: layouts.font; color: root.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/keyboard.png"; opacity: root.iconOpacity(layouts) }
+                ParsGlyph { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/keyboard.svg"; opacity: root.iconOpacity(layouts) }
                 onActivated: function(index) { root.chooseLayout(index) }
             }
             Rectangle { visible: !root.centeredClock; x: 40; width: card.width - 80; height: 1; y: card.height - 86; color: "#35575e" }
@@ -588,6 +583,13 @@ Rectangle {
             visible: control.count > 1
         }
     }
+    component ParsGlyph: Image {
+        property real glyphExtent: 32
+        smooth: true
+        fillMode: Image.PreserveAspectFit
+        sourceSize.width: Math.min(512, Math.ceil(glyphExtent * Math.max(1, root.designScale) * 2))
+        sourceSize.height: Math.min(512, Math.ceil(glyphExtent * Math.max(1, root.designScale) * 2))
+    }
     component PowerButton: C.Button {
         id: powerButton
         hoverEnabled: true
@@ -598,7 +600,7 @@ Rectangle {
         background: Rectangle { radius: 9; color: "transparent"; border.width: powerButton.visualFocus ? 1 : 0; border.color: root.accent }
         contentItem: Column {
             spacing: 5
-            Image { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; source: "assets/" + powerButton.asset + ".png"; opacity: root.iconOpacity(powerButton); fillMode: Image.PreserveAspectFit }
+            ParsGlyph { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; source: "assets/" + powerButton.asset + ".svg"; opacity: root.iconOpacity(powerButton); fillMode: Image.PreserveAspectFit }
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: powerButton.label; font.pixelSize: 15; color: root.ink }
         }
     }

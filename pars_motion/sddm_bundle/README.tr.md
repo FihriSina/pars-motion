@@ -1,3 +1,7 @@
+# Pars SDDM 1.0.10 — Dokuz tema
+
+SVG simgeler, ölçeklenmiş vektör çözümlemesi, kutusuz sabit oturum açılıyor yazısı. `pars-motion sddm-themes install --yes` önce 18 yerel Qt greeter testi (SVG yükleme dahil) çalıştırır. Etkin tema, servis ve oturum ayarları değişmez. Bilinen önceki QML dosyaları `.pars-sddm-1.0.10.bak` olarak saklanır. `pars-motion sddm-themes rollback --yes` ile önceki QML geri gelir; yeni kullanılmayan SVG dosyaları güvenli biçimde kalır. Eski temaların PNG dosyaları korunur. Aşağıdaki eski sürüm notları tarihsel referanstır.
+
 # Pars SDDM 1.0.6 — Dokuz tema
 
 Pardus Flow Pure Slim 1.0.6 ayrı tema; özgün Pure 1.0.5 artık 1.0.7 olarak yalnızca kompakt parola alanıyla yerinde güncellenir. Pure yedekleri `.pars-sddm-1.0.7.bak`; diğer temaların mevcut yedekleri değişmez. Diğer yedi tema yerinde modernleştirildi. `pars-motion sddm-themes install --yes` önce 18 yerel greeter testi çalıştırır; onay olmadan sistem dosyaları değiştirilmez. Etkin tema, InputMethod, PAM ve oturum ayarları korunur. Güncellenen bilinen dosyaların yedeği `.pars-sddm-1.0.6.bak`; `pars-motion sddm-themes rollback --yes` bu dosyaları geri yükler, yeni temaları silmez ve seçili temayı değiştirmez. `restore --yes` önceki Pars dışı temayı seçer. Statik ön izlemeler tasarım görselleridir; gerçek greeter görüntüsü değildir.

@@ -1,3 +1,16 @@
+## 0.1.89 — GRUB V5 proportional type and diagnostic handoff
+- Preserve ten designs and their native-resolution backgrounds; replace small V4 monospace menu text and decorative title with locally generated proportional outline-derived PF2 fonts (HD menu/title/caption 26/44/20, standard 18/32/15). Validate exact names, Turkish and ASCII glyphs, and font metrics. PF2 remains a bitmap format; pixel-free text cannot be promised.
+- Increase selection contrast and row/panel space; proportional background crop prevents stretching. Regenerate all 20 illustrative gallery previews and the browser preview.
+- Full-screen native terminal geometry replaces the floating diagnostic window; loader/error messages and command access remain visible. This is not a spinner and the console may still be dark. No kernel arguments, Plymouth, initramfs, boot entries, EFI, or GRUB installation changes.
+- Recognize exact V4 overrides and migrate only on explicit selection, including same-theme upgrades. New assets stage separately under pars-motion-v5; V4 files and existing backup/recovery paths remain available. Nonvisual comparison remains strict.
+- 453 core tests passed, including 36 GRUB unit/fixture tests. Actual grub-mkfont, GRUB rendering, Plymouth, and Qt GUI were not tested in this container. Target native checks are required. SDDM unchanged from 0.1.88.
+
+## 0.1.88 — Dedicated GRUB gallery / SDDM 1.0.10
+- GRUB is a separate sidebar page, with ten selectable cards, twenty resolution-specific mockups, and an enlarged offline preview independent of selection. Page-local Apply and Discard do not commit hidden drafts. Native GRUB assets, transaction checks, and rollback are unchanged.
+- Nine SDDM themes use original SVG glyphs, bounded high-density rasterization and existing icon-only hover; the authentication status is centered, unboxed and fixed in place. Existing native authentication and power confirmation stay intact.
+- Known 1.0.9 QML hashes are accepted. Only approved new vector assets are installed before QML changes. Prior QML is backed up, and failure removes newly added assets. Explicit rollback restores older QML and leaves unused SVGs harmlessly present.
+- Core: 449 passing tests. Actual 0.1.87 SDDM file migration, rollback and reinstall tested in a temporary root. Qt GUI and actual greeter rendering remain unverified here; local SDDM preflight checks both native/mock models and SVG decoding.
+
 ## 0.1.87 — Shared footer and GRUB staging fix
 - Apply stages the requested GRUB theme automatically before the existing guarded transaction.
 - The current-page footer tracks GRUB, inline control/terminal colors and changed glass profiles; unrelated drafts and separate privileged confirmations are retained.

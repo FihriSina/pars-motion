@@ -1,0 +1,7 @@
+Pars Motion 0.1.89
+453/453 core tests passed (verify.sh --core-only).
+36 GRUB tests passed (native fixtures, geometry, manifests, preview).
+V4-to-V5 same-theme migration, restoration and injected generation failure covered.
+PF2 fixture name/glyph/metric validation covered; actual conversion not available in container.
+20 gallery previews rebuilt. Real GRUB, Plymouth and Qt GUI not verified.
+SDDM assets unchanged; no initramfs, kernel arguments or EFI changes.

@@ -21,12 +21,13 @@ import tempfile
 BASE=Path(__file__).resolve().parent/'grub_preview'
 MODES={'standard':('themes','1024x768,800x600,640x480,auto'),
        'fullhd':('themes_hd','1920x1080,1024x768,800x600,640x480,auto')}
-FONT_NAMES={'terminus-16.pf2':('Terminus Regular 16','Pardus GNU/Linux'),
-            'terminus-14.pf2':('Terminus Regular 14','Pars Enter'),
-            'ashbury_tr.pf2':('Ashbury TR Regular 54','Pars')}
-TAG='pars-motion-v4'
+LEGACY_FONT_NAMES=('terminus-16.pf2','terminus-14.pf2','ashbury_tr.pf2')
+FONT_NAMES=('menu.pf2','title.pf2','caption.pf2','terminal.pf2')
+TAG='pars-motion-v5'
+LEGACY_TAG='pars-motion-v4' 
 DROP='99-pars-motion-theme.cfg'
-MARK='# Pars Motion V4 managed visual settings only\n'
+MARK='# Pars Motion V5 managed visual settings only\n'
+LEGACY_MARK='# Pars Motion V4 managed visual settings only\n'
 SYSTEM_PATH='/usr/sbin:/usr/bin:/sbin:/bin'
 
 
@@ -34,10 +35,10 @@ def profiles():
     return json.loads((BASE/'profiles.json').read_text(encoding='utf-8'))
 
 
-def slug_path(slug,mode):
-    if slug not in profiles() or not re.fullmatch(r'[a-z0-9-]+',slug) or mode not in MODES:
+def slug_path(slug,mode,revision=TAG):
+    if slug not in profiles() or not re.fullmatch(r'[a-z0-9-]+',slug) or mode not in MODES or revision not in (TAG,LEGACY_TAG):
         raise RuntimeError('Unknown GRUB theme or resolution.')
-    return f'{TAG}/{slug}-{mode}'
+    return f'{revision}/{slug}-{mode}'
 
 
 def digest(data):return hashlib.sha256(data).hexdigest()
@@ -80,7 +81,7 @@ def pf2(data,name,required):
         if n>len(data)-pos:raise RuntimeError('Invalid PF2 section: '+name)
         sections[tag]=data[pos:pos+n];pos+=n
     if sections.get(b'FILE')!=b'PFF2' or sections.get(b'NAME',b'').rstrip(b'\0').decode('ascii')!=name:
-        raise RuntimeError('Unexpected local Bilge font: '+name)
+        raise RuntimeError('Unexpected local PF2 font: '+name)
     chars=sections.get(b'CHIX',b'')
     if len(chars)%9:raise RuntimeError('Invalid PF2 character index: '+name)
     codes={struct.unpack_from('>I',chars,i)[0] for i in range(0,len(chars),9)}
@@ -88,15 +89,49 @@ def pf2(data,name,required):
     return codes
 
 
-def font_files(root):
-    fonts={}
-    for filename,(name,required) in FONT_NAMES.items():
-        path=root/'boot/grub/themes/bilge'/filename;safe(path,'file');data=path.read_bytes()
-        if not 0<len(data)<=8*1024*1024:raise RuntimeError('Unexpected local PF2 size: '+filename)
-        codes=pf2(data,name,required)
-        if filename.startswith('terminus') and not set(map(ord,'ÇĞİÖŞÜçğıöşü'))<=codes:
-            print('Note: Turkish glyph fallback may use GRUB unicode font:',filename,flush=True)
-        fonts[filename]=data
+def font_specs(mode):
+    if mode not in MODES:raise RuntimeError('Unknown font resolution.')
+    sizes=(26,44,20,16) if mode=='fullhd' else (18,32,15,14)
+    return {filename:(f'Pars V5 {role}',size) for filename,role,size in zip(FONT_NAMES,('Menu','Title','Caption','Terminal'),sizes)}
+
+
+REQUIRED=''.join(map(chr,range(32,127)))+'ÇĞİÖŞÜçğıöşü'
+SANS_PATHS=('dejavu/DejaVuSans.ttf','liberation2/LiberationSans-Regular.ttf','liberation/LiberationSans-Regular.ttf','noto/NotoSans-Regular.ttf')
+MONO_PATHS=('dejavu/DejaVuSansMono.ttf','liberation2/LiberationMono-Regular.ttf','liberation/LiberationMono-Regular.ttf')
+
+
+def validate_font(data,family,size):
+    if not 0<len(data)<=8*1024*1024:raise RuntimeError('Unexpected PF2 size: '+family)
+    pf2(data,f'{family} Regular {size}',REQUIRED)
+    pos=0;sections={}
+    while pos+8<=len(data):
+        tag=data[pos:pos+4];n=struct.unpack_from('>I',data,pos+4)[0];pos+=8
+        if tag==b'DATA':break
+        sections[tag]=data[pos:pos+n];pos+=n
+    try:
+        ascent=struct.unpack('>H',sections[b'ASCE'])[0];descent=struct.unpack('>H',sections[b'DESC'])[0]
+    except (KeyError,struct.error):raise RuntimeError('Missing PF2 metrics: '+family)
+    # The row reserves 38/28 px for 26/18 px nominal fonts. Reject taller fonts.
+    limit=(38 if size==26 else 28) if family.endswith('Menu') else size+12
+    if not 0<ascent+descent<=limit:raise RuntimeError('PF2 exceeds layout height: '+family)
+
+
+def font_files(root,mode='standard'):
+    specs=font_specs(mode);fonts={}
+    with tempfile.TemporaryDirectory(prefix='pars-grub-fonts-') as tmp:
+        for filename,(family,size) in specs.items():
+            paths=MONO_PATHS if filename=='terminal.pf2' else SANS_PATHS
+            dest=Path(tmp)/filename
+            for relative in paths:
+                source=root/'usr/share/fonts/truetype'/relative
+                if not source.is_file() or source.is_symlink():continue
+                try:
+                    dest.unlink(missing_ok=True)
+                    native('grub-mkfont','--no-bitmap','-n',family,'-s',size,'-r','0x20-0x024f,0x2000-0x206f','-o',dest,source,timeout=30)
+                    data=dest.read_bytes();validate_font(data,family,size)
+                except (OSError,RuntimeError,ValueError,subprocess.SubprocessError):continue
+                fonts[filename]=data;break
+            if filename not in fonts:raise RuntimeError('No suitable local font for '+family+'; GRUB not modified.')
     return fonts
 
 
@@ -119,7 +154,7 @@ def asset_files(slug,mode):
 def preview_text(slug,mode):
     rel=slug_path(slug,mode);p='$prefix/themes/'+rel
     fonts=' '.join(p+'/'+x for x in FONT_NAMES)
-    return f'''# Temporary Pars Motion V4 preview. No saved environment or boot entries.
+    return f'''# Temporary Pars Motion V5 preview. No saved environment or boot entries.
 if loadfont {fonts}; then
   set timeout=-1
   terminal_output console
@@ -150,7 +185,7 @@ def preflight(root):
 def stage(slug,mode,root=Path('/')):
     preflight(root);rel=slug_path(slug,mode);target=root/'boot/grub/themes'/rel
     live=config_path(root).read_bytes();defaults=(root/'etc/default/grub').read_bytes()
-    files=asset_files(slug,mode);files.update(font_files(root));files['preview.cfg']=preview_text(slug,mode)
+    files=asset_files(slug,mode);files.update(font_files(root,mode));files['preview.cfg']=preview_text(slug,mode)
     safe(target.parent,'dir',missing=True);target.parent.mkdir(exist_ok=True,mode=0o755)
     safe(target,'dir',missing=True)
     if target.exists():
@@ -173,36 +208,44 @@ def stage(slug,mode,root=Path('/')):
             if tmp.exists():shutil.rmtree(tmp)
     if config_path(root).read_bytes()!=live or (root/'etc/default/grub').read_bytes()!=defaults:
         raise RuntimeError('GRUB configuration changed externally; stop and inspect.')
-    print('Prepared',slug,mode,'with the original local Bilge fonts. Existing GRUB configuration unchanged.')
+    print('Prepared',slug,mode,'with validated native-size local fonts. Existing GRUB configuration unchanged.')
     print('At the GRUB menu press c, enter this command, then Esc:')
     print('source $prefix/themes/'+rel+'/preview.cfg')
     print('Temporary preview only. Reboot returns to the current persistent theme.')
     return target
 
 
-def managed_drop(slug,mode):
-    return (MARK+f'GRUB_THEME="/boot/grub/themes/{slug_path(slug,mode)}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n').encode()
+def managed_drop(slug,mode,revision=TAG):
+    mark=MARK if revision==TAG else LEGACY_MARK
+    return (mark+f'GRUB_THEME="/boot/grub/themes/{slug_path(slug,mode,revision)}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n').encode()
 
 
-def parse_drop(data):
-    for slug in profiles():
-        for mode in MODES:
-            if data==managed_drop(slug,mode):return slug,mode
+def parse_drop(data,with_revision=False):
+    for revision in (TAG,LEGACY_TAG):
+        for slug in profiles():
+            for mode in MODES:
+                if data==managed_drop(slug,mode,revision):return (slug,mode,revision) if with_revision else (slug,mode)
     raise RuntimeError('Unrecognized GRUB drop-in; no changes made.')
 
 
-def configured_selection(root=Path('/')):
-    """Read the Pars-managed selection without privilege or writes.
-
-    None means no readable recognized managed override, not proof of the
-    currently rendered theme. Activation still performs full root preflight.
-    """
+def configured_state(root=Path('/')):
     path=drop_path(root)
     try:
         safe(path,'file',missing=True)
-        if path.exists():return parse_drop(path.read_bytes())
+        if path.exists():return parse_drop(path.read_bytes(),with_revision=True)
     except (OSError,ValueError,RuntimeError):pass
     return None
+
+
+def configured_selection(root=Path('/')):
+    """V5 selection only: an older V4 remains active until explicit upgrade."""
+    state=configured_state(root)
+    return state[:2] if state and state[2]==TAG else None
+
+
+def legacy_selection(root=Path('/')):
+    state=configured_state(root)
+    return state[:2] if state and state[2]==LEGACY_TAG else None
 
 
 def theme_lines(text):
@@ -215,7 +258,7 @@ def contains_theme(text,rel):
     return len(matches)==1 and bool(re.fullmatch(r'(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/'+re.escape(rel)+r'/theme\.txt', matches[0].strip(' \t"\'')))
 
 
-VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v4/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
+VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[45]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
 
 def nonvisual(text):
     """Remove only known standalone appearance statements in visual sections.
@@ -233,7 +276,7 @@ def nonvisual(text):
             if re.fullmatch(r'export theme',s):continue
             if (s.startswith('set theme=') or s.startswith('loadfont ')) and VISUAL_PATH.search(s):
                 # Reject injected trailing commands, variables, pipes or semicolons.
-                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v4/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
+                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[45]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
         result.append(line)
         if s.startswith('### END /etc/grub.d/'):section=''
     return ''.join(result)
@@ -296,7 +339,7 @@ def recover_pending(root):
 def change(action,slug=None,mode='standard',root=Path('/')):
     preflight(root);cfg=config_path(root);drop=drop_path(root);original=root/'etc/default/grub';before=cfg.read_bytes();defaults=original.read_bytes()
     safe(drop.parent,'dir',missing=True);safe(drop,'file',missing=True);prior=drop.read_bytes() if drop.exists() else None
-    text=before.decode('utf-8');current=parse_drop(prior) if prior is not None else None
+    text=before.decode('utf-8');current=parse_drop(prior,with_revision=True) if prior is not None else None
     old_rel=slug_path(*current) if current else 'bilge'
     if not contains_theme(text,old_rel):raise RuntimeError('Live GRUB theme is not the expected Bilge or Pars theme. No changes made.')
     if action=='restore':

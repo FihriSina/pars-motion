@@ -1,9 +1,21 @@
     // Appended only to a temporary copy by preflight.py, never installed.
     function checkNative(ok, label) { if (!ok) throw new Error(label) }
+    Item {
+        visible: false; width: 24; height: 24
+        Repeater {
+            id: vectorProbe
+            model: ["power", "reboot", "sleep", "lock", "eye", "eye-off", "monitor", "keyboard", "person", "arrow"]
+            delegate: ParsGlyph { width: 24; height: 24; source: "assets/" + modelData + ".svg" }
+        }
+    }
     Timer {
         interval: 1500; running: true; repeat: false
         onTriggered: {
             try {
+                for (var i=0;i<vectorProbe.count;++i) {
+                    var glyph=vectorProbe.itemAt(i)
+                    checkNative(glyph && glyph.status===Image.Ready && glyph.sourceSize.width>=48, "vector icon load " + i)
+                }
                 checkNative(stage.width === 1600 && stage.height === 900, "stage")
                 checkNative(Math.abs(Date.now() - root.clockDate.getTime()) < 2500, "clock")
                 checkNative(card.width > 0 && card.height > 0, "card")

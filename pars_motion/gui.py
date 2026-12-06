@@ -37,6 +37,7 @@ from .sddm import SddmManager
 from .customization_page import ColorPage, SddmPage
 from .wallpapers import WallpaperManager
 from .wallpaper_page import WallpaperPage
+from .grub_gallery import GrubGallery
 
 
 class Window(QMainWindow):
@@ -103,6 +104,7 @@ class Window(QMainWindow):
         if hasattr(self,'soundPage'):self.soundPage.stop()
         if hasattr(self,'sddmPage'):self.sddmPage.stop()
         if hasattr(self,'wallpaperPage'):self.wallpaperPage.stop()
+        if hasattr(self,'grubGallery'):self.grubGallery.stop()
         old=self.takeCentralWidget()
         if old is not None:old.deleteLater()
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
@@ -114,11 +116,13 @@ class Window(QMainWindow):
         brand.addWidget(self.label('Pars Motion',13,True),1); side.addLayout(brand)
         side.addWidget(self.label('v'+__version__,small=True)); side.addSpacing(20)
         self.navButtons=[]; self.navGroup=QButtonGroup(sidebar); self.navGroup.setExclusive(True)
-        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'),('sounds_page','preferences-desktop-sound'),('colors_page','preferences-desktop-color'),('sddm_page','preferences-system-login'),('wallpaper_page','preferences-desktop-wallpaper'))):
+        navScroll=QScrollArea();navScroll.setWidgetResizable(True);navScroll.setFrameShape(QFrame.Shape.NoFrame);navScroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        navContent=QWidget();navScroll.setWidget(navContent);navLayout=QVBoxLayout(navContent);navLayout.setContentsMargins(0,0,0,0);navLayout.setSpacing(6)
+        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'),('sounds_page','preferences-desktop-sound'),('colors_page','preferences-desktop-color'),('sddm_page','preferences-system-login'),('wallpaper_page','preferences-desktop-wallpaper'),('grub_preview_title','computer'))):
             button=QPushButton(self.t(key)); button.setObjectName('nav'); button.setCheckable(True); button.setIcon(QIcon.fromTheme(icon)); button.setAccessibleName(self.t(key)); button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.clicked.connect(lambda _checked=False,index=i:self.tabs.setCurrentIndex(index)); self.navGroup.addButton(button,i); self.navButtons.append(button); side.addWidget(button)
-        sidebar.setFixedWidth(max(190,min(245,max(b.sizeHint().width() for b in self.navButtons)+24)))
-        self.navButtons[0].setChecked(True); side.addStretch(1)
+            button.clicked.connect(lambda _checked=False,index=i:self.tabs.setCurrentIndex(index)); self.navGroup.addButton(button,i); self.navButtons.append(button); navLayout.addWidget(button)
+        sidebar.setFixedWidth(max(190,min(245,max(b.sizeHint().width() for b in self.navButtons)+38)))
+        self.navButtons[0].setChecked(True); navLayout.addStretch(1);side.addWidget(navScroll,1)
         side.addWidget(self.label(self.t('language'),small=True))
         self.languageBox=QComboBox(); self.languageBox.setAccessibleName(self.t('language')); self.languageBox.addItem(self.t('auto_language'),'auto')
         for code,name in i18n.LANGUAGES.items():self.languageBox.addItem(name,code)
@@ -133,12 +137,13 @@ class Window(QMainWindow):
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.setTextVisible(False); self.progress.setFixedHeight(4); self.progress.hide(); area.addWidget(self.progress)
         self.quickBar=QWidget(); self.quickTools=QVBoxLayout(self.quickBar); self.quickTools.setContentsMargins(0,0,0,0); self.quickTools.setSpacing(6); area.addWidget(self.quickBar)
         self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.tabBar().hide(); area.addWidget(self.tabs,1)
-        self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2,'sounds':3,'colors':4,'sddm':5,'wallpapers':6}
+        self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2,'sounds':3,'colors':4,'sddm':5,'wallpapers':6,'grub':7}
         self.build_animations(); self.build_appearance(); self.build_maintenance()
         _,sound_layout=self.page('sounds_page','preferences-desktop-sound'); self.soundPage=SoundPage(self,self.sound_manager); sound_layout.addWidget(self.soundPage); sound_layout.addStretch(1)
         _,color_layout=self.page('colors_page','preferences-desktop-color'); self.colorPage=ColorPage(self,self.color_manager);color_layout.addWidget(self.colorPage)
         _,sddm_layout=self.page('sddm_page','preferences-system-login'); self.sddmPage=SddmPage(self,self.sddm_manager);sddm_layout.addWidget(self.sddmPage)
         _,wallpaper_layout=self.page('wallpaper_page','preferences-desktop-wallpaper'); self.wallpaperPage=WallpaperPage(self,self.wallpaper_manager);wallpaper_layout.addWidget(self.wallpaperPage)
+        self.build_grub()
         self.tabs.currentChanged.connect(self.tab_changed)
         footer=QFrame(); footer.setObjectName('footer'); fl=QHBoxLayout(footer); fl.setContentsMargins(16,12,16,12); fl.setSpacing(8)
         self.footerText=self.label('',11,True); self.footerText.setToolTip(self.t('short_hint')); fl.addWidget(self.footerText,1)
@@ -161,6 +166,8 @@ class Window(QMainWindow):
             QPushButton#nav:hover { background: palette(base); }
             QPushButton#nav:checked { background: palette(highlight); color: palette(highlighted-text); font-weight: 600; }
             QPushButton#primary, QPushButton#toggle:checked { background: palette(highlight); color: palette(highlighted-text); border: 1px solid palette(highlight); font-weight: 600; }
+            QToolButton#grubTile { padding: 6px; }
+            QToolButton#grubTile:checked { border: 2px solid palette(highlight); background: palette(alternate-base); padding: 5px; font-weight: 600; }
             QPushButton#toggle { min-width: 64px; padding: 6px 9px; }
             QToolButton#gearChoice { padding: 5px 3px; font-size: 11px; }
             QToolButton#gearChoice:checked { border: 2px solid palette(highlight); background: palette(alternate-base); padding: 4px 2px; font-weight: 600; }
@@ -192,6 +199,7 @@ class Window(QMainWindow):
         elif page==4:self.colorPage.apply()
         elif page==5:self.sddmPage.apply()
         elif page==6:self.wallpaperPage.apply()
+        elif page==7:ui_model.apply_grub_footer(self)
         elif page==0:ui_model.apply_effects_footer(self)
         else:self.apply()
 
@@ -217,11 +225,12 @@ class Window(QMainWindow):
     def discard_current_page(self):
         page=self.tabs.currentIndex()
         if page==1:
-            self.refresh_themes(preserve=False);self.refresh_grub_choices(reset=True)
+            self.refresh_themes(preserve=False)
         elif page==3:self.soundPage.discard()
         elif page==4:self.colorPage.discard()
         elif page==5:self.sddmPage.discard()
         elif page==6:self.wallpaperPage.discard()
+        elif page==7:self.refresh_grub_choices(reset=True)
         else:
             self.discard()
             if page==0:
@@ -275,7 +284,8 @@ class Window(QMainWindow):
         if not self._refreshing:
             if index==0:self.refresh_cursors()
             if index in (0,1,4):self.refresh_color_display()
-            if index==1:self.refresh_grub_choices()
+            if index==7:self.refresh_grub_choices()
+            else:self.grubGallery.stop()
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
             if index==5:self.sddmPage.reload()
@@ -451,6 +461,10 @@ class Window(QMainWindow):
         self.themeStatus=self.label('',small=True); self.themeStatus.setToolTip(self.t('theme_apply_help')); self.themeStatus.hide(); c.addWidget(self.themeStatus)
         theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_short_refresh',lambda:self.refresh_themes(),icon='view-refresh'); self.themeRefreshButton.setToolTip(self.t('theme_refresh')); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_short_restore',self.restore_appearance,icon='edit-undo'); self.themeRestoreButton.setToolTip(self.t('theme_restore')); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); c.addLayout(theme_actions)
         v.addWidget(f)
+        v.addStretch(1)
+
+    def build_grub(self):
+        grubScroll,v=self.page('grub_preview_title','computer')
         f,c=self.card(); c.addWidget(self.label(self.t('grub_preview_title'),16,True))
         c.addWidget(self.label(self.t('grub_preview_help'),small=True))
         c.addWidget(self.button('grub_preview_open',self.open_grub_preview,icon='document-preview'),0,Qt.AlignmentFlag.AlignLeft)
@@ -461,14 +475,17 @@ class Window(QMainWindow):
         for slug,profile in grub_profiles().items():self.grubThemeBox.addItem(profile['name'],slug)
         self.grubModeBox=QComboBox();self.grubModeBox.setAccessibleName(self.t('grub_mode'))
         self.grubModeBox.addItem(self.t('grub_standard'),'standard');self.grubModeBox.addItem('Full HD · 1920 × 1080','fullhd')
-        choice=QHBoxLayout();choice.addWidget(self.grubThemeBox,1);choice.addWidget(self.grubModeBox,1);c.addLayout(choice)
-        actions=QHBoxLayout();self.grubStageButton=self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview');actions.addWidget(self.grubStageButton);self.grubApplyButton=self.button('grub_activate',lambda:self.grub_action('activate'),icon='dialog-ok-apply');actions.addWidget(self.grubApplyButton);self.grubRestoreButton=self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo');actions.addWidget(self.grubRestoreButton);actions.addStretch(1);c.addLayout(actions)
+        choice=QHBoxLayout()
+        for combo in (self.grubThemeBox,self.grubModeBox):
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);combo.setMinimumContentsLength(12);choice.addWidget(combo,1)
+        c.addLayout(choice)
+        actions=QHBoxLayout();self.grubStageButton=self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview');actions.addWidget(self.grubStageButton);self.grubApplyButton=self.button('grub_activate',lambda:self.grub_action('activate'),icon='dialog-ok-apply');actions.addWidget(self.grubApplyButton);self.grubRestoreButton=self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo');actions.addStretch(1);c.addLayout(actions);c.addWidget(self.grubRestoreButton,0,Qt.AlignmentFlag.AlignLeft)
         self.grubSaved=None;self.grubStatus=self.label('',small=True);c.addWidget(self.grubStatus)
-        self.refresh_grub_choices(reset=True)
-        self.grubThemeBox.currentIndexChanged.connect(self.selection_changed);self.grubModeBox.currentIndexChanged.connect(self.selection_changed)
         c.addWidget(self.label(self.t('grub_native_note'),small=True))
         v.addWidget(f)
-        v.addStretch(1)
+        self.grubGallery=GrubGallery(self,grubScroll.viewport());v.addWidget(self.grubGallery);v.addStretch(1)
+        self.refresh_grub_choices(reset=True)
+        self.grubThemeBox.currentIndexChanged.connect(self.grub_selection_changed);self.grubModeBox.currentIndexChanged.connect(self.grub_selection_changed)
 
     def grub_selection(self):
         slug=self.grubThemeBox.currentData();mode=self.grubModeBox.currentData()
@@ -478,24 +495,36 @@ class Window(QMainWindow):
         selection=self.grub_selection()
         return selection is not None and selection!=self.grubSaved
 
-    def set_grub_selection(self,selection):
-        slug,mode=selection if selection else (None,'standard')
+    def grub_selection_changed(self,*_):
+        self.grubGallery.sync(load=self.tabs.currentIndex()==7)
+        self.selection_changed()
+
+    def set_grub_selection(self,selection,mode_if_empty='standard'):
+        slug,mode=selection if selection else (None,mode_if_empty)
         for box,value in ((self.grubThemeBox,slug),(self.grubModeBox,mode)):
             previous=box.blockSignals(True)
             try:box.setCurrentIndex(max(0,box.findData(value)))
             finally:box.blockSignals(previous)
+        self.grubGallery.sync(load=self.tabs.currentIndex()==7)
 
     def refresh_grub_choices(self,reset=False):
-        from .grub_native import configured_selection
-        old=self.grub_selection();pending=self.grub_dirty() if hasattr(self,'grubSaved') else False
+        from .grub_native import configured_selection, legacy_selection
+        old=self.grub_selection();old_mode=self.grubModeBox.currentData();pending=self.grub_dirty() if hasattr(self,'grubSaved') else False
         self.grubSaved=configured_selection()
-        self.set_grub_selection(old if pending and not reset else self.grubSaved)
+        self.set_grub_selection(old if pending and not reset else self.grubSaved,mode_if_empty=old_mode if not reset else 'standard')
         if self.grubSaved:
             slug,mode=self.grubSaved
             name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
             mode_name=self.grubModeBox.itemText(self.grubModeBox.findData(mode))
             self.grubStatus.setText(self.t('grub_configured',name=name,mode=mode_name))
-        else:self.grubStatus.setText(self.t('grub_no_override'))
+        else:
+            legacy=legacy_selection()
+            if legacy:
+                slug,mode=legacy
+                name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+                self.grubStatus.setText(self.t('grub_legacy',name=name))
+                if reset:self.set_grub_selection(None,mode_if_empty=mode)
+            else:self.grubStatus.setText(self.t('grub_no_override'))
         if not self._refreshing and hasattr(self,'applyButton'):self.update_controls()
 
     def grub_action(self,action):
@@ -988,7 +1017,7 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData(),control_style=self.controlStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'glass_profile':self.controlGlassProfileBox.currentData()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -1009,7 +1038,7 @@ class Window(QMainWindow):
         self.colorPage.restore_snapshot(draft.get('colors'))
         if draft.get('tab')==5:self.sddmPage.reload();self.sddmPage.restore_snapshot(draft.get('sddm'))
         self.wallpaperPage.restore_snapshot(draft.get('wallpapers'))
-        if 'grub' in draft:self.set_grub_selection(draft['grub'])
+        if 'grub' in draft:self.set_grub_selection(draft['grub'],mode_if_empty=draft.get('grub_preview_mode','standard'))
         if 'glass_profile' in draft:self.controlGlassProfileBox.setCurrentIndex(max(0,self.controlGlassProfileBox.findData(draft['glass_profile'])))
         self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.update_controls()
 
@@ -1042,7 +1071,7 @@ class Window(QMainWindow):
         effects=self.tabs.currentIndex()==0
         glass_pending=effects and self.glass_dirty()
         inline_count=len(self.inline_color_keys()) if effects else 0
-        count,dirty,can_apply=ui_model.footer_choices(self.tabs.currentIndex(),draft,appearance_changes=len(self.theme_changes()) if appearance else 0,grub_changed=self.grub_dirty() if appearance else False,inline_colors=inline_count,glass_changed=glass_pending,busy=busy,safe=safe)
+        count,dirty,can_apply=ui_model.footer_choices(self.tabs.currentIndex(),draft,appearance_changes=len(self.theme_changes()) if appearance else 0,grub_changed=self.grub_dirty() if self.tabs.currentIndex()==7 else False,inline_colors=inline_count,glass_changed=glass_pending,busy=busy,safe=safe)
         self.applyButton.setText(self.t('panel_apply' if appearance or not setup_mode or not draft['dirty'] else 'panel_setup'))
         self.applyButton.setEnabled(can_apply); self.reviewButton.setVisible(not appearance); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and dirty)
         self.footerText.setText(self.t('changes_count',count=count) if count else self.t('no_changes'))
@@ -1085,7 +1114,8 @@ class Window(QMainWindow):
         if hasattr(self,"grubCard"):
             self.grubCard.setEnabled(not busy)
             selected=self.grub_selection() is not None
-            self.grubModeBox.setEnabled(not busy and selected)
+            self.grubModeBox.setEnabled(not busy)
+            self.grubGallery.setEnabled(not busy)
             self.grubStageButton.setEnabled(not busy and selected)
             self.grubApplyButton.setEnabled(not busy and self.grub_dirty())
             self.grubRestoreButton.setEnabled(not busy)
@@ -1103,6 +1133,11 @@ class Window(QMainWindow):
 
         if self.tabs.currentIndex()==6:
             page=self.wallpaperPage;dirty=page.dirty();self.applyButton.setText(self.t('panel_apply'));self.applyButton.setEnabled(not busy and page.can_apply());self.discardButton.setEnabled(not busy and dirty);self.reviewButton.hide();self.footerText.setText(self.t('changes_count',count=1) if dirty else self.t('no_changes'));self.footerText.setToolTip(self.t('wallpaper_intro'))
+
+        if self.tabs.currentIndex()==7:
+            dirty=self.grub_dirty();self.applyButton.setText(self.t('panel_apply'));self.applyButton.setEnabled(not busy and dirty)
+            self.discardButton.setEnabled(not busy and dirty);self.reviewButton.hide()
+            self.footerText.setText(self.t('changes_count',count=1) if dirty else self.t('no_changes'));self.footerText.setToolTip(self.t('grub_native_note'))
 
     def update_banner(self):
         info=self.info; version=info.get('version','?')
@@ -1284,7 +1319,7 @@ class Window(QMainWindow):
         if self.process is not None or self.wallpaperPage.busy:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
         if (self.draft()['dirty'] or self.theme_dirty() or self.grub_dirty() or self.glass_dirty() or self.soundPage.dirty() or self.colorPage.dirty() or self.sddmPage.dirty() or self.wallpaperPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
-        self.soundPage.stop(); self.sddmPage.stop(); self.wallpaperPage.stop(); event.accept()
+        self.soundPage.stop(); self.sddmPage.stop(); self.wallpaperPage.stop(); self.grubGallery.stop(); event.accept()
 
 
 def main(language=None):

@@ -182,6 +182,41 @@ class SddmIntegrationTests(unittest.TestCase):
         self.assertEqual((self.breeze.parent/'pars-flow-pure/Main.qml').read_bytes(),pure)
         self.assertTrue(self.manager.installed('pars-flow-pure-slim'))
 
+    def test_known_old_theme_gains_only_approved_vector_assets(self):
+        import copy
+        import update
+        sdm.install(self.root)
+        slug='pars-glass';directory=self.breeze.parent/slug
+        approved=copy.deepcopy(sdm.manifest())
+        old=b'known previous QML fixture'
+        digest=hashlib.sha256(old).hexdigest()
+        approved[slug]['accepted_sha256'].append(digest)
+        approved[slug]['previous_files']['Main.qml']=digest
+        added=list(approved[slug]['added_files'])
+        for rel in added:(directory/rel).unlink()
+        (directory/'Main.qml').write_bytes(old)
+        before=self.conf.read_bytes()
+        with patch.object(sdm,'manifest',return_value=approved),patch.object(update,'manifest',return_value=approved):
+            write=sdm.atomic_write
+            def fail_main(path,data,mode):
+                if path==directory/'Main.qml' and data!=old:raise OSError('fixture write failed')
+                return write(path,data,mode)
+            with patch.object(sdm,'atomic_write',side_effect=fail_main):
+                with self.assertRaises(OSError):sdm.install(self.root)
+            self.assertTrue(all(not (directory/rel).exists() for rel in added))
+            self.assertEqual((directory/'Main.qml').read_bytes(),old)
+            sdm.install(self.root);self.assertTrue(self.manager.installed(slug))
+            self.assertEqual(update.change(self.root,True),1)
+            self.assertEqual((directory/'Main.qml').read_bytes(),old)
+            sdm.install(self.root);self.assertTrue(self.manager.installed(slug))
+        self.assertEqual(self.conf.read_bytes(),before)
+
+    def test_missing_vector_in_current_theme_is_not_silently_repaired(self):
+        sdm.install(self.root);path=self.breeze.parent/'pars-flow/assets/power.svg';path.unlink()
+        before=self.conf.read_bytes()
+        with self.assertRaises(RuntimeError):sdm.install(self.root)
+        self.assertFalse(path.exists());self.assertEqual(self.conf.read_bytes(),before)
+
     def test_all_managed_files_required_for_ready(self):
         sdm.install(self.root);p=self.breeze.parent/'pars-flow/preview.jpg';p.write_bytes(b'external')
         self.assertFalse(self.manager.installed('pars-flow'))

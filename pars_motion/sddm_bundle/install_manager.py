@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit, narrowly scoped install/select/restore for the 1.0.9 collection.
+"""Explicit, narrowly scoped install/select/restore for the 1.0.10 collection.
 No daemon, login, PAM, keyboard, session or auto-login configuration is changed.
 """
 from pathlib import Path
@@ -30,6 +30,11 @@ def check_collection(root, allow_missing=True, slugs=SLUGS):
             if not allow_missing: raise RuntimeError('Theme not installed: '+slug)
             plan.append((src,dest,'new')); continue
         if not dest.is_dir(): raise RuntimeError('Invalid theme directory: '+slug)
+        main=dest/'Main.qml'
+        if main.is_symlink() or not main.is_file():raise RuntimeError('Missing or unsafe Main.qml: '+str(main))
+        old_main=hashlib.sha256(main.read_bytes()).hexdigest()
+        # New nonexecutable SVG assets may be added only to a known older theme.
+        additions=approved[slug].get('added_files',{})
         # Preserve local theme.conf.user, backup files, and all other themes.
         # Never replace an externally edited asset or executable QML file.
         for file in src.rglob('*'):
@@ -38,7 +43,13 @@ def check_collection(root, allow_missing=True, slugs=SLUGS):
             if file.is_dir():
                 if not target.is_dir(): raise RuntimeError('Missing theme directory: '+str(target))
                 continue
-            if not target.is_file(): raise RuntimeError('Missing theme file: '+str(target))
+            if not target.is_file():
+                rel=relative.as_posix()
+                if (allow_missing and not target.exists() and old_main in approved[slug]['accepted_sha256']
+                        and rel in additions and relative.parts[0]=='assets' and relative.suffix=='.svg'
+                        and hashlib.sha256(file.read_bytes()).hexdigest()==additions[rel]):
+                    plan.append((file,target,'add'));continue
+                raise RuntimeError('Missing theme file: '+str(target))
             current=hashlib.sha256(target.read_bytes()).hexdigest()
             expected=hashlib.sha256(file.read_bytes()).hexdigest()
             if current!=expected:
@@ -75,14 +86,18 @@ def install(root=Path('/')):
         helper_previous=(old,stat.S_IMODE(helper.stat().st_mode))
     # No configuration writes, including no change of current theme.
     safe_directory(base); safe_directory(helper.parent)
-    stage=Path(tempfile.mkdtemp(prefix='.pars-motion-sddm-',dir=base)); created=[]; modified=[]; helper_created=False
+    stage=Path(tempfile.mkdtemp(prefix='.pars-motion-sddm-',dir=base)); created=[]; added=[]; modified=[]; helper_created=False
     try:
-        for src,dest,operation in plan:
+        # Assets must exist before any new QML starts referring to them.
+        for src,dest,operation in sorted(plan,key=lambda entry:{'new':0,'add':1,'update':2}[entry[2]]):
             if operation=='new':
                 staged=stage/dest.name; shutil.copytree(src,staged)
                 for p in (staged,*staged.rglob('*')): p.chmod(0o755 if p.is_dir() else 0o644)
                 if dest.exists() or dest.is_symlink(): raise RuntimeError('Theme appeared during installation.')
                 staged.rename(dest); created.append(dest)
+            elif operation=='add':
+                if dest.exists() or dest.is_symlink():raise RuntimeError('Theme asset appeared during installation: '+str(dest))
+                atomic_write(dest,src.read_bytes(),0o644);added.append(dest)
             else:
                 target=dest; old=target.read_bytes(); mode=stat.S_IMODE(target.stat().st_mode)
                 backup=target.with_name(target.name+backup_suffix(target.relative_to(base).parts[0]))
@@ -97,12 +112,13 @@ def install(root=Path('/')):
         check_collection(root,False)
     except BaseException:
         for target,old,mode in reversed(modified): atomic_write(target,old,mode)
+        for path in reversed(added): path.unlink()
         for path in reversed(created): shutil.rmtree(path)
         if helper_created:helper.unlink()
         elif helper_previous is not None:atomic_write(helper,*helper_previous)
         raise
     finally: shutil.rmtree(stage)
-    print('Nine Pars SDDM themes (1.0.9 collection; fixed authentication status and icon-only hover) installed or already current. Active theme unchanged.')
+    print('Nine Pars SDDM themes (1.0.10 collection; vector icons and unboxed authentication status) installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):

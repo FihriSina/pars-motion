@@ -1,3 +1,25 @@
+# Pars Motion 0.1.89 — GRUB V5
+
+Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum mevcut GRUB, SDDM, EFI veya initramfs yapılandırmasını değiştirmez. SDDM 1.0.10 aynen korunur; yeniden kurmak gerekmez.
+
+GRUB Temaları sayfasında çözünürlüğü ve temayı seçin. V4 kullanıyorsanız aynı temayı yeniden seçerek V5'e geçebilirsiniz. Önce **Denemeyi hazırla**, sonra GRUB ekranında `c` tuşu ve hazırlama çıktısındaki `source` komutu, ardından `Esc`. Geçici test başarılıysa uygulamadan kalıcı seçimi onaylayın. `Bilge'ye dön` işlemi ve mevcut otomatik geri alma kontrolleri korunur. V4 ve V5 ayrı dizinlerde saklanır; önceki tema silinmez.
+
+Tüm 10 temada daha büyük ve orantılı yerel PF2 yazı tipleri, belirgin seçim satırı ve oran koruyan arka plan kullanılır. PF2 bitmap olduğu için mutlak pürüzsüzlük garanti edilmez. Yükleme ile komut satırı için tam ekran terminal geometrisi kullanılır; gerçek hata ve yükleme mesajları gizlenmez. Bu değişiklik dönen yükleme animasyonu değildir ve ekran koyu kalabilir. Plymouth veya initramfs değiştirilmez; animasyon çekirdek devraldıktan sonra ayrı bir bileşendir.
+
+453 çekirdek testi başarılı. Yeni fontların gerçek GRUB'da üretimi/görünümü ve Qt arayüzü bu ortamda doğrulanamadı. Donanım önizlemesi gereklidir. Galeri görselleri örnektir.
+
+## Önceki sürüm notları (tarihsel)
+
+# Pars Motion 0.1.88 — GRUB galerisi ve SDDM net simgeler
+
+Kurulum: normal kullanıcıyla `bash install.sh`. Ardından SDDM dosyalarını güncellemek için `~/.local/bin/pars-motion sddm-themes install --yes`. Uygulama kurucusu tek başına GRUB veya SDDM ayarlarını değiştirmez; SDDM güncellemesi mevcut seçimi ve servisi korur. Dokuz temanın 18 yerel Qt testi, SVG dosyalarının okunabilirliği dahil, başarılı olmadan SDDM yazma işlemi başlamaz. Geri alma: `~/.local/bin/pars-motion sddm-themes rollback --yes` (bilinen önceki QML; yeni ve kullanılmayan SVG dosyaları kalabilir).
+
+Sol menüde **GRUB temaları** ayrı sayfadır. Çözünürlük seçin; her temanın kartındaki Önizle düğmesi seçimi değiştirmeden büyük bir temsilî görsel açar. Kartın adına tıklamak taslak seçimi değiştirir; Kaydet ve uygula veya Temayı uygula açık onayla gerçek işlemi başlatır. Önizlemeler gerçek GRUB ekran görüntüsü değildir; örnek Pardus menüsü ve yaklaşık fontlarla mevcut tema görsellerinden hazırlanmıştır. Eski tarayıcı önizlemesi ve geçici donanım denemesi korunur. İlk kalıcı uygulamadan önce donanım denemesini yapın. Yerel Bilge fontları, gerçek açılış girdileri, güvenlik kontrolleri ve otomatik yedekleme değişmedi.
+
+SDDM'de güç, yeniden başlatma, uyku, parola, klavye, oturum ve avatar yer tutucusu SVG tabanlıdır. İmleç yalnız simgeyi belirginleştirir. Oturum açılıyor metninin arka plan kutusu kaldırıldı. Sürekli yeni animasyon, shader veya zamanlayıcı yoktur. Qt arayüz ve fiziksel greeter görüntüsü bu geliştirme ortamında çalıştırılmadı; 449 çekirdek testi geçti.
+
+## Önceki sürüm notları (tarihsel)
+
 # Pars Motion 0.1.87 — Uygula düğmesi ve GRUB düzeltmesi
 
 Görünüm sayfasında GRUB tema ve çözünürlük seçimi alt düğmeye bağlandı. Tema henüz hazırlanmamışsa doğrulanmış dosyalar uygulama sırasında hazırlanır. Denemeyi hazırla bağımsız, kalıcı olmayan testtir; ilk kalıcı uygulama öncesinde önerilir. Efektler sayfasında kontrol merkezi ve terminal renkleri ile değiştirilen cam profili de alt düğmeye dahildir. Alt düğme açık sayfadaki seçimleri uygular; diğer sayfaların taslaklarını, deneme/kurulum/geri alma gibi ayrı işlemleri otomatik tetiklemez. Ayrı işlemler sırayla tamamlanır, toplu atomik işlem değildir.

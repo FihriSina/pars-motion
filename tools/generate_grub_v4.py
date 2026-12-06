@@ -1,4 +1,4 @@
-"""Build static GRUB V4 assets for two native resolutions.
+"""Build static GRUB V5 assets for two native resolutions.
 Optional developer tool (Pillow, NumPy); no runtime dependency or host changes.
 """
 from pathlib import Path
@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import re
+import sys
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
@@ -24,14 +25,14 @@ P['pars-glass'].update(card_alpha=146, row_alpha=44, selection='#146b7c', sel_bo
 
 # A resolution is an explicit preview target, not a change to GRUB_GFXMODE.
 MODES = {
-    'standard': dict(folder='themes', width=1024, height=768, panel_width=74, center=13, azure=9,
-        menu_height=28, menu_edge=14, row_edge=8, item_height=26, spacing=22, pad=6,
-        icon=18, icon_gap=8, scrollbar=12, scroll_gap=5, menu_font=16, title_font=54, caption_font=14,
-        title_height=72, caption_height=22, line=.75),
-    'fullhd': dict(folder='themes_hd', width=1920, height=1080, panel_width=62, center=19, azure=13,
-        menu_height=24, menu_edge=18, row_edge=10, item_height=34, spacing=28, pad=8,
-        icon=24, icon_gap=10, scrollbar=14, scroll_gap=6, menu_font=16, title_font=54, caption_font=14,
-        title_height=72, caption_height=28, line=1.0),
+    'standard': dict(folder='themes', width=1024, height=768, panel_width=80, center=10, azure=6,
+        menu_height=30, menu_edge=14, row_edge=8, item_height=28, spacing=23, pad=6,
+        icon=18, icon_gap=8, scrollbar=12, scroll_gap=5, menu_font=18, title_font=32, caption_font=15,
+        title_height=48, caption_height=24, line=.9, terminal_font=14),
+    'fullhd': dict(folder='themes_hd', width=1920, height=1080, panel_width=68, center=16, azure=10,
+        menu_height=26, menu_edge=18, row_edge=10, item_height=38, spacing=28, pad=8,
+        icon=24, icon_gap=10, scrollbar=14, scroll_gap=6, menu_font=26, title_font=44, caption_font=20,
+        title_height=60, caption_height=30, line=1.0, terminal_font=16),
 }
 (BASE/'resolutions.json').write_text(json.dumps(MODES,indent=2)+'\n')
 
@@ -107,26 +108,34 @@ def icons(folder,ink,size):
 for mode,m in MODES.items():
     for slug,v in P.items():
         f=BASE/m['folder']/slug;f.mkdir(parents=True,exist_ok=True)
-        backdrop(v,m['width'],m['height'],slug).save(f/'background.png',compress_level=4)
+        if '--reuse-backgrounds' not in sys.argv or not (f/'background.png').is_file():
+            backdrop(v,m['width'],m['height'],slug).save(f/'background.png',compress_level=4)
         me,re_=m['menu_edge'],m['row_edge']; line=m['line']
         oled=slug=='oled-black'; ice=slug=='ice-glass'
         slices(f,'menu',box((112,112),me,v['card'],v['card_alpha'],v['border'],105 if not oled else 70,line,4),me)
         slices(f,'row',box((96,48),re_,v['row'],v['row_alpha'],v['border'],35 if not oled else 15,line,2),re_)
-        slices(f,'selected',box((96,48),re_,v['selection'],215 if not ice else 205,v['sel_border'],165,line,8),re_)
+        slices(f,'selected',box((96,48),re_,v['selection'],248 if not ice else 240,v['sel_border'],255,line*1.8,18),re_)
         slices(f,'scroll_frame',box((8,20),2,v['card'],90,v['border'],50,line),2)
         slices(f,'scroll_thumb',box((8,20),2,v['sel_border'],200,v['sel_border'],140,line),2)
         icons(f/'icons',v['ink'],m['icon'])
         left=m['azure'] if v['mode']=='left' else m['center']; width=m['panel_width']
-        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 4 ({m['width']}x{m['height']})
+        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 5 ({m['width']}x{m['height']})
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
-desktop-image-scale-method: "stretch"
+desktop-image-scale-method: "crop"
 desktop-color: "{v['bg'][0]}"
 message-color: "{v['ink']}"
 message-bg-color: "{v['card']}"
-message-font: "Terminus Regular 16"
-terminal-font: "Terminus Regular 14"
+message-font: "Pars V5 Menu Regular {m['menu_font']}"
+terminal-font: "Pars V5 Terminal Regular {m['terminal_font']}"
+# A full-screen diagnostic handoff, not a floating black window on the menu.
+# Keep all native loader/error messages and the command-line available.
+terminal-left: "0%"
+terminal-top: "0%"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: 24
 
 + label {{
   left = {left}%
@@ -135,7 +144,7 @@ terminal-font: "Terminus Regular 14"
   height = {m['title_height']}
   align = "center"
   text = "Pars"
-  font = "Ashbury TR Regular 54"
+  font = "Pars V5 Title Regular {m['title_font']}"
   color = "{v['ink']}"
 }}
 + label {{
@@ -145,7 +154,7 @@ terminal-font: "Terminus Regular 14"
   height = {m['caption_height']}
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Terminus Regular 14"
+  font = "Pars V5 Caption Regular {m['caption_font']}"
   color = "{v['muted']}"
 }}
 + boot_menu {{
@@ -153,8 +162,8 @@ terminal-font: "Terminus Regular 14"
   top = 35%
   width = {width}%
   height = {m['menu_height']}%
-  item_font = "Terminus Regular 16"
-  selected_item_font = "Terminus Regular 16"
+  item_font = "Pars V5 Menu Regular {m['menu_font']}"
+  selected_item_font = "Pars V5 Menu Regular {m['menu_font']}"
   item_color = "{v['ink']}"
   selected_item_color = "{v['ink']}"
   icon_width = {m['icon']}
@@ -183,7 +192,7 @@ terminal-font: "Terminus Regular 14"
   height = {m['caption_height']}
   align = "center"
   text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Terminus Regular 14"
+  font = "Pars V5 Caption Regular {m['caption_font']}"
   color = "{v['muted']}"
 }}
 ''',encoding='utf-8')

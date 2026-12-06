@@ -110,7 +110,10 @@ def footer_choices(page, panel, *, appearance_changes=0, grub_changed=False,
     pages must never be committed by an unrelated footer click.
     """
     if page == 1:
-        count = appearance_changes + int(grub_changed)
+        count = appearance_changes
+        return count, bool(count), bool(not busy and count)
+    if page == 7:
+        count = int(grub_changed)
         return count, bool(count), bool(not busy and count)
     colors = inline_colors if page == 0 else 0
     glass = bool(glass_changed and page == 0)
@@ -124,9 +127,13 @@ def footer_choices(page, panel, *, appearance_changes=0, grub_changed=False,
 
 
 def apply_appearance_footer(window):
-    """Desktop preferences first; the exact same confirmed GRUB action next."""
-    if window.theme_dirty() and not window.apply_appearance():
-        return
+    """Apply only desktop appearance; never commit a hidden GRUB draft."""
+    if window.theme_dirty():
+        window.apply_appearance()
+
+
+def apply_grub_footer(window):
+    """GRUB page uses the same explicit, confirmed action as its card."""
     if window.grub_dirty():
         window.grub_action('activate')
 
