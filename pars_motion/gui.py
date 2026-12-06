@@ -284,7 +284,7 @@ class Window(QMainWindow):
         if not self._refreshing:
             if index==0:self.refresh_cursors()
             if index in (0,1,4):self.refresh_color_display()
-            if index==7:self.refresh_grub_choices()
+            if index==7:self.refresh_grub_choices();self.refresh_boot_splash()
             else:self.grubGallery.stop()
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
@@ -483,9 +483,34 @@ class Window(QMainWindow):
         self.grubSaved=None;self.grubStatus=self.label('',small=True);c.addWidget(self.grubStatus)
         c.addWidget(self.label(self.t('grub_native_note'),small=True))
         v.addWidget(f)
+        self.build_boot_splash(v)
         self.grubGallery=GrubGallery(self,grubScroll.viewport());v.addWidget(self.grubGallery);v.addStretch(1)
         self.refresh_grub_choices(reset=True)
         self.grubThemeBox.currentIndexChanged.connect(self.grub_selection_changed);self.grubModeBox.currentIndexChanged.connect(self.grub_selection_changed)
+
+    def build_boot_splash(self,layout):
+        self.splashCard,c=self.card()
+        c.addWidget(self.label(self.t('splash_title'),16,True))
+        c.addWidget(self.label(self.t('splash_note'),small=True))
+        self.splashStatus=self.label('',small=True);c.addWidget(self.splashStatus)
+        row=QHBoxLayout()
+        self.splashCheck=self.button('splash_check',self.refresh_boot_splash,icon='view-refresh')
+        self.splashActivate=self.button('splash_activate',lambda:self.splash_action('activate'),icon='media-playback-start')
+        self.splashRestore=self.button('splash_restore',lambda:self.splash_action('restore'),icon='edit-undo')
+        row.addWidget(self.splashCheck);row.addWidget(self.splashActivate);row.addWidget(self.splashRestore);row.addStretch(1);c.addLayout(row)
+        layout.addWidget(self.splashCard);self.refresh_boot_splash()
+
+    def refresh_boot_splash(self,*_):
+        from .boot_splash import status
+        info=status();self.splash_ready=info['ready']
+        self.splashStatus.setText(self.t('splash_status',theme=info['theme'] or '—',kernel=info['kernel'])+'\n'+(self.t('splash_ready') if info['ready'] else self.t('splash_blocked',reason=info['reason'])))
+        self.splashActivate.setEnabled(self.process is None and self.splash_ready)
+
+    def splash_action(self,action):
+        if self.process is not None or self.wallpaperPage.busy:return
+        if action=='activate' and not self.splash_ready:return
+        if self.ask(self.t('splash_'+action),self.t('splash_'+action+'_confirm')):
+            self.launch(['boot-splash',action,'--yes'],preserve_draft=True)
 
     def grub_selection(self):
         slug=self.grubThemeBox.currentData();mode=self.grubModeBox.currentData()
@@ -1119,6 +1144,8 @@ class Window(QMainWindow):
             self.grubStageButton.setEnabled(not busy and selected)
             self.grubApplyButton.setEnabled(not busy and self.grub_dirty())
             self.grubRestoreButton.setEnabled(not busy)
+            self.splashCard.setEnabled(not busy)
+            self.splashActivate.setEnabled(not busy and self.splash_ready)
         if self.tabs.currentIndex()==3:
             sound_dirty=self.soundPage.dirty()
             self.applyButton.setText(self.t('panel_apply')); self.applyButton.setEnabled(not busy and sound_dirty)
@@ -1297,6 +1324,9 @@ class Window(QMainWindow):
                     self.preserved_draft[key]=self.info.get(key,default)
             if code==0 and self.operation=='control-glass':self.preserved_draft['glass_profile']=self.glass_saved_profile
             self.load_draft(self.preserved_draft)
+        if self.operation=='boot-splash':
+            self.refresh_boot_splash()
+            if code==0:self.dialog_text(self.t('splash_title'),self.t('splash_result'),self.last_log or '')
         if self.operation=='grub-theme' and code==0:
             self.refresh_grub_choices(reset=self.operation_args[1] in ('activate','restore'))
             self.dialog_text(self.t('grub_preview_title'),self.t('grub_result'),self.last_log or '')

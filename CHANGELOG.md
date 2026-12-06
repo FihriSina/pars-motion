@@ -1,3 +1,9 @@
+## 0.1.90 — Optional native Plymouth spinner
+- Add an independently authorized Plymouth card in the GRUB gallery, initial status, native spinner activation and verified restoration.
+- Build only the running kernel's initramfs in a private mount namespace, validate candidate membership and embedded theme configuration, preserve a fallback kernel, and keep a root-only automatic backup and recovery journal. Reject unknown layouts, missing dependencies, active package updates and stale backups.
+- No new runtime service, no automatic package installation/reboot, no changes to GRUB V5 assets, kernel arguments, EFI or SDDM. The spinner does not run in GRUB itself.
+- 475 core tests passed; native archive read/extract fixture passed. Real Plymouth/boot and Qt interaction remain unverified.
+
 ## 0.1.89 — GRUB V5 proportional type and diagnostic handoff
 - Preserve ten designs and their native-resolution backgrounds; replace small V4 monospace menu text and decorative title with locally generated proportional outline-derived PF2 fonts (HD menu/title/caption 26/44/20, standard 18/32/15). Validate exact names, Turkish and ASCII glyphs, and font metrics. PF2 remains a bitmap format; pixel-free text cannot be promised.
 - Increase selection contrast and row/panel space; proportional background crop prevents stretching. Regenerate all 20 illustrative gallery previews and the browser preview.

@@ -516,6 +516,22 @@ class GuiTests(unittest.TestCase):
             self.assertTrue(self.w.applyButton.isEnabled())
             self.w.discardButton.click();self.assertFalse(self.w.grub_dirty())
 
+    def test_boot_spinner_explicit_action_does_not_apply_grub_draft(self):
+        from pars_motion import boot_splash,grub_native
+        info={'ready':True,'theme':'bilge','kernel':'6.12.118','reason':''}
+        with patch.object(boot_splash,'status',return_value=info),patch.object(grub_native,'configured_selection',return_value=None):
+            self.w.navButtons[7].click();self.app.processEvents()
+            self.assertTrue(self.w.splashActivate.isEnabled())
+            self.w.grubThemeBox.setCurrentIndex(self.w.grubThemeBox.findData('azure-modern'))
+            with patch.object(self.w,'launch') as launch,patch.object(self.w,'ask',return_value=True):
+                self.w.splashActivate.click();launch.assert_called_once_with(['boot-splash','activate','--yes'],preserve_draft=True)
+                launch.reset_mock();self.w.splashRestore.click();launch.assert_called_once_with(['boot-splash','restore','--yes'],preserve_draft=True)
+                launch.reset_mock();self.w.applyButton.click();self.assertEqual(launch.call_args.args[0][0],'grub-theme')
+            self.assertTrue(self.w.grub_dirty())
+        self.w.discardButton.click()
+        with patch.object(boot_splash,'status',return_value={**info,'ready':False,'reason':'Missing spinner'}):
+            self.w.refresh_boot_splash();self.assertFalse(self.w.splashActivate.isEnabled());self.assertIn('Missing spinner',self.w.splashStatus.text())
+
     def test_effect_footer_applies_both_inline_colors_only(self):
         page=self.w.colorPage;page.values['wifi']='#112233';page.render()
         self.assertFalse(self.w.applyButton.isEnabled())

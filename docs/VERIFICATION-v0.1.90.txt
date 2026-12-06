@@ -1,0 +1,6 @@
+Pars Motion 0.1.90
+475/475 core tests passed (python3 verify.py --core-only), 0 failures/errors/skips.
+22 new Plymouth fixture tests: explicit dispatch, config scope, missing dependencies, fallback, missing nonvisual files, embedded config, missing assets, commit failure, interrupted rollback, stale image and backup checksum.
+Native lsinitramfs and unmkinitramfs successfully read/extracted a disposable compressed CPIO fixture. No host boot file was changed.
+PyQt6 and Plymouth daemon unavailable in development container. Qt interaction, actual mkinitramfs generation in target namespace, native graphics and physical boot were not verified.
+Existing GRUB V5 and SDDM files are unchanged.

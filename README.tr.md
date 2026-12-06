@@ -1,3 +1,19 @@
+# Pars Motion 0.1.90 — Plymouth açılış animasyonu
+
+Normal kullanıcı olarak `bash install.sh` çalıştırın. Kurulum GRUB, SDDM, EFI veya initramfs üzerinde değişiklik yapmaz. GRUB V5 ve SDDM 1.0.10 aynen korunur.
+
+**GRUB temaları → Açılış animasyonu · Plymouth → Kontrol et → Dönen simgeyi etkinleştir.** Uygulama, Pardus/Debian paketindeki yerel `spinner` temasını kullanır: koyu zemin ve dönen simge. Bu, GRUB tema seçiminden ayrı ve yönetici onayı gerektiren işlemdir. Çalışan en yeni normal GRUB çekirdeğinin initramfs dosyası için geçerlidir; diğer çekirdeklerin dosyaları değiştirilmez. Paket eksikse işlem durur; paketler otomatik kurulmaz. `quiet splash` / grafik desteği mevcut olmalıdır; çekirdek parametreleri değiştirilmez. Eksik bileşenler varsa önce `pars-motion boot-splash status` çıktısını inceleyin. Distro paketinin adı `plymouth-themes` (ve `plymouth`).
+
+Uygulama, initramfs'i özel mount namespace içinde ayrı dosyada üretir. Eski arşivin görsel olmayan dosya adları, yerel spinner dosyaları, ana çekirdeğin modülleri ve adayın içindeki Plymouth ayarı kontrol edilir. Aday doğrulanmadan mevcut initramfs değiştirilmez. Önceki initramfs ve yapılandırma `/boot/.pars-motion-plymouth` altında root erişimli olarak saklanır. Eksik veya desteklenmeyen koşullarda işlem reddedilir. İşlem sırasında bilgisayarı kapatmayın veya yeniden başlatmayın. Bu denetimler açılış garantisi değildir. Kurtarma gerektiğinde GRUB'un gelişmiş seçeneklerinden önceki çekirdeği açabilirsiniz. Grafik yükleme sırasında Esc ile metin görüntüsüne geçilebilir.
+
+**Önceki animasyona dön** aynı çekirdek ve değişmemiş dosyalar için doğrulanmış yedeği geri yükler. Çekirdek/sistem güncellemesi sonucu farklı bir initramfs oluştuysa eski yedek otomatik yazılmaz; dağıtım aracından yeni çekirdek için tema yeniden seçilmelidir. CLI: `pars-motion boot-splash status`, `pars-motion boot-splash activate --yes`, `pars-motion boot-splash restore --yes`. Uygulama içi işlemden sonra çıktıyı inceleyin; yeniden başlatma otomatik değildir.
+
+GRUB içindeki Linux/initrd yükleme süresi Plymouth başlamadan öncedir. Bu kısa bölüm V5'in tam ekran tanılama geçişi olarak kalır; dönen simge ancak çekirdek ve Plymouth başladıktan sonra görüntülenebilir. Donanım/ekran sürücüsü görüntünün ne zaman başlayacağını etkiler. Yeni servis veya masaüstü arka plan animasyonu eklenmedi.
+
+475 çekirdek testi geçti. 22 Plymouth fixture testi ile ayrıca gerçek lsinitramfs/unmkinitramfs kullanılarak geçici CPIO arşivi doğrulandı. Gerçek mkinitramfs üretimi, Pardus üzerinde etkinleştirme, görsel açılış ve Qt tıklama testi bu ortamda çalıştırılmadı.
+
+## Önceki sürüm notları (tarihsel)
+
 # Pars Motion 0.1.89 — GRUB V5
 
 Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum mevcut GRUB, SDDM, EFI veya initramfs yapılandırmasını değiştirmez. SDDM 1.0.10 aynen korunur; yeniden kurmak gerekmez.
