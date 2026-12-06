@@ -44,6 +44,8 @@ Item {
     property int orphanedReadbacks: 0
     property bool wakePending: false
     property bool ticking: false
+    property bool frameDemand: false
+    property double launcherMotionUntil: 0
     property double lastRunAt: 0
     property double lastWakeAt: 0
     property double lastTrayObserverSync: 0
@@ -74,7 +76,20 @@ Item {
     readonly property bool inputActive: pointer.hovered || widgetHoverActive
         || trayObservers.some(function(o){return o.handler && o.handler.hovered})
     readonly property bool waveBusy: inputActive || !!group || trayLocalAmount>.012
-    function wavePollDelay(busy) { return busy ? frameInterval : 500 }
+    // Render-clock motion only when a change is in progress. A stationary
+    // hover keeps its topology and capture recovery poll without forcing frames.
+    function wavePollDelay(busy) { return busy ? 64 : 500 }
+    function motionNeedsFrame(now, moved) {
+        if (!safe || blockedUntilExit || now<retryAfter) return false
+        if (lastWakeAt && now>=lastWakeAt && now-lastWakeAt<140) return true
+        if (group && (!presented || strength<.999 || moved)) return true
+        return trayLocalAmount>.012 && (trayLocalAmount<.999 || moved)
+    }
+    readonly property bool launcherMotionHot: launcherArt.transitioning
+    function launcherWorkDeferred(now) {
+        return launcherMotionHot || now<launcherMotionUntil
+    }
+    onInputActiveChanged: if (safe) wake()
     function launcherPollDelay(busy, opened, progress, available) {
         if (!available) return 1000
         if (busy || (progress>.001 && progress<.999)) return 50
@@ -117,7 +132,7 @@ Item {
     property double shownAt: 0
     property double nextGrab: 0
     property double lastHover: 0
-    ParsMotionPrefs { id: prefs; readWaveStyle: true; readLauncherStyle: true }
+    ParsMotionPrefs { id: prefs; readWaveStyle: true; readLauncherStyle: true; deferAppearanceRead: wave.launcherMotionHot || (wave.frameDemand && !!wave.group && wave.strength<.999) }
     HoverHandler {
         id: pointer
         parent: wave.panelLayout || wave
@@ -125,12 +140,22 @@ Item {
         enabled: wave.safe
         blocking: false
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onHoveredChanged: if (hovered) wave.wake()
+        onHoveredChanged: wave.wake()
+        onPointChanged: if (hovered) wave.wake()
     }
     // Schedule immediately on the first native hover, including panel reveal.
     // Coalesce multiple input sources in the same event loop.
     function wake() {
-        if (!safe || wakePending) return
+        if (!safe) return
+        if (!frameDemand) {
+            // Resume from rest, not from the deliberately slower idle poll.
+            var resumedAt=Date.now()
+            lastFrameAt=0
+            if (group) lastTick=resumedAt
+            if (trayLocalAmount>.012) trayLocalTime=resumedAt
+        }
+        frameDemand=true
+        if (wakePending) return
         wakePending=true
         Qt.callLater(function() {
             wakePending=false
@@ -141,20 +166,31 @@ Item {
                 // Coalesce their expensive discovery with the next timer tick.
                 if (lastWakeAt && gap>=0 && gap<16) return
                 lastWakeAt=now
-                if (!group) {
+                if (!group && !launcherWorkDeferred(now)) {
                     if (launcherSafe) syncLauncher(false)
                     if (!pointerPosition()) refreshTrayObservers(false)
                 }
-                runTick()
+                // One owner for active motion: never advance a second time
+                // from the native pointer event in the same rendered frame.
+                if (!frameClock.running) runTick(false)
             } catch(e) { stop(String(e)) }
         })
     }
-    function runTick() {
+    function runTick(fromFrame) {
         var now=Date.now(), gap=now-lastRunAt
-        if (ticking || (lastRunAt && gap>=0 && gap<8)) return
+        // The old 8 ms gate dropped every other frame on 144/165 Hz displays.
+        // Only coalesce non-frame callbacks; FrameAnimation is the sole driver
+        // while active. Keep the reentrancy guard for callbacks from Qt.
+        if (ticking || (!fromFrame && lastRunAt && gap>=0 && gap<8)) return
         lastRunAt=now
         ticking=true
-        try { tick() } catch(e) { stop(String(e)) }
+        var oldFocus=waveFocusX, oldTrayX=trayLocalX, oldTrayY=trayLocalY
+        try {
+            tick(!!fromFrame)
+            var moved=Math.abs(waveFocusX-oldFocus)>.025 || Math.abs(trayLocalX-oldTrayX)>.025 || Math.abs(trayLocalY-oldTrayY)>.025
+            frameDemand=motionNeedsFrame(now,moved)
+            if (!frameDemand) lastFrameAt=0
+        } catch(e) { stop(String(e)); frameDemand=false }
         finally { ticking=false }
     }
     function report(code, detail) {
@@ -196,11 +232,12 @@ Item {
         var y=mouse && isFinite(mouse.y) ? mouse.y : mouseSource.mouseY
         var p=mouseSource.mapToGlobal(x,y), r=nativeRect(delegateItem)
         if (!r || !pointInRect(p,r)) return
-        trayEventPoint=p; trayEventDelegate=delegateItem; trayEventSource=mouseSource; trayEventAt=Date.now(); if (!group) wake()
+        trayEventPoint=p; trayEventDelegate=delegateItem; trayEventSource=mouseSource; trayEventAt=Date.now(); wake()
     }
     function forgetTrayEvent(mouseSource) {
         if (trayEventSource===mouseSource) {
             trayEventPoint=null; trayEventDelegate=null; trayEventSource=null; trayEventAt=0
+            wake()
         }
     }
     function refreshTrayObservers(force) {
@@ -566,7 +603,7 @@ Item {
         if (typeof launcherArt === "undefined" || !launcherArt) return
         if (launcherArt.sourceItem || launcherArt.active || launcherArt.opened) report("LAUNCHER_RESET","native icon restored")
         launcherArt.active=false; launcherArt.suppressed=false; launcherArt.opened=false; launcherArt.sourceItem=null
-        launcherTargetApplet=null; launcherCompactItem=null; launcherWaveCaptureReported=false; lastLauncherGeometry=0
+        launcherTargetApplet=null; launcherCompactItem=null; launcherWaveCaptureReported=false; lastLauncherGeometry=0; launcherMotionUntil=0
     }
     function launcherExpanded(app) {
         try {
@@ -574,6 +611,19 @@ Item {
             if (typeof app.expanded === "boolean") return app.expanded
         } catch(e) {}
         return false
+    }
+    // Native popup signals may arrive on both the applet and its plasmoid.
+    // Retarget immediately from the cached native state, without walking the
+    // panel, recomputing artwork bounds or re-creating any visual copies.
+    function syncLauncherExpansion() {
+        if (!launcherSafe || !launcherTargetApplet || !launcherCompactItem || !launcherArt.sourceItem) return false
+        if (launcherTargetApplet.compactRepresentationItem!==launcherCompactItem) return false
+        var expanded=launcherExpanded(launcherTargetApplet)
+        if (expanded===launcherArt.opened) return false
+        launcherMotionUntil=Date.now()+100
+        launcherArt.opened=expanded
+        report("LAUNCHER_OPEN",expanded?"open":"closed")
+        return true
     }
     function syncLauncher(force) {
         if (!launcherSafe) {resetLauncher();return}
@@ -583,10 +633,10 @@ Item {
         if (!force && !launcherTargetApplet && lastLauncherGeometry
                 && now>=lastLauncherGeometry && now-lastLauncherGeometry<1000) return
         if (!force && launcherTargetApplet && launcherCompactItem && launcherArt.sourceItem
-                && launcherTargetApplet.compactRepresentationItem===launcherCompactItem
-                && launcherExpanded(launcherTargetApplet)===launcherArt.opened) {
-            // Expanded signals remain immediate. Poll only as a fallback; do
-            // not walk the entire applet tree at 20 Hz during the morph.
+                && launcherTargetApplet.compactRepresentationItem===launcherCompactItem) {
+            // Native expansion is immediate; polling is only a backup.
+            // Preserve the current geometry across the critical animation.
+            if (syncLauncherExpansion() || launcherWorkDeferred(now)) return
             var interval=pointer.hovered || widgetHoverActive ? 100
                 : launcherArt.opened || launcherArt.progress>.001 ? 350 : 250
             if (now-lastLauncherGeometry<interval) return
@@ -635,10 +685,7 @@ Item {
             report("LAUNCHER_BOUNDS",Math.round(rect.w)+"x"+Math.round(rect.h)+" paint="+Math.round(nextArtworkRect.width)+"x"+Math.round(nextArtworkRect.height))
         }
         launcherArt.active=true
-        if (launcherArt.opened!==expanded) {
-            launcherArt.opened=expanded
-            report("LAUNCHER_OPEN",expanded?"open":"closed")
-        }
+        syncLauncherExpansion()
     }
     function groups(screen) {
         var candidates=[]
@@ -1046,7 +1093,7 @@ Item {
         }
         return true
     }
-    function tick() {
+    function tick(fromFrame) {
         if (!safe) { if (group) stop(""); else resetTrayTransforms(); return }
         var now=Date.now(), screen=screenRect
         if (!screen || screen.width<2 || screen.height<2) {
@@ -1062,13 +1109,22 @@ Item {
             return
         }
         if (now<retryAfter) return
-        if (presented && !observeFrame(now)) return
+        // Idle/settled maintenance intentionally runs more slowly. Never
+        // classify those deliberate gaps as slow GPU frames or trigger fallback.
+        if (presented) {
+            if (fromFrame!==false) { if (!observeFrame(now)) return }
+            else lastFrameAt=0
+        }
         // Native geometry is comparatively slow to discover. Keep the
         // animation at frame cadence but re-scan only when needed.
         // A settled hover still checks topology; movement or native clicks
         // return immediately to the original discovery cadence.
         var steady=presented && !!p && strength===1 && Math.abs(p.x-waveFocusX)<.05 && !trayPlacementPending
         var scanInterval=now<clickHoldUntil ? 32 : (slowFrames?(steady?320:120):(steady?192:64))
+        // Let a popup/morph finish without competing with a full subtree scan.
+        // Actual task clicks, missing groups and invalid geometry retain the
+        // existing fast recovery path.
+        if (group && !modelGapAt && now>=clickHoldUntil && launcherWorkDeferred(now)) scanInterval=Math.max(scanInterval,120)
         var scan=!groupScanAt || modelGapAt>0 || now-groupScanAt>=scanInterval
         if (scan) {cachedGroups=groups(screen);groupScanAt=now}
         var all=cachedGroups, hit=p?hitGroup(all,p.x,p.y):null
@@ -1182,7 +1238,7 @@ Item {
         }
         // Geometry runs at frame cadence; content updates are throttled to avoid continuous GPU readbacks.
         // Prefer the hovered widget, with fair refreshes for its neighbours.
-        if (!captureInFlight && active && now>=nextGrab) {
+        if (!captureInFlight && active && now>=nextGrab && !launcherWorkDeferred(now)) {
             var best=null, score=0
             for (var l=0;l<replicas.length;++l) {
                 var q=replicas[l], item=group.items[l]
@@ -1215,12 +1271,12 @@ Item {
     Connections {
         target: wave.launcherTargetApplet ? wave.launcherTargetApplet.plasmoid : null
         ignoreUnknownSignals: true
-        function onExpandedChanged() { wave.syncLauncher(true) }
+        function onExpandedChanged() { wave.syncLauncherExpansion() }
     }
     Connections {
         target: wave.launcherTargetApplet
         ignoreUnknownSignals: true
-        function onExpandedChanged() { wave.syncLauncher(true) }
+        function onExpandedChanged() { wave.syncLauncherExpansion() }
     }
     Connections {
         target: launcherArt.sourceItem
@@ -1229,8 +1285,8 @@ Item {
         function onYChanged() { Qt.callLater(wave.syncLauncher, true) }
         function onWidthChanged() { Qt.callLater(wave.syncLauncher, true) }
         function onHeightChanged() { Qt.callLater(wave.syncLauncher, true) }
-        function onPaintedWidthChanged() { Qt.callLater(wave.syncLauncher, true) }
-        function onPaintedHeightChanged() { Qt.callLater(wave.syncLauncher, true) }
+        function onPaintedWidthChanged() { Qt.callLater(wave.syncLauncher, false) }
+        function onPaintedHeightChanged() { Qt.callLater(wave.syncLauncher, false) }
     }
     Connections {
         target: wave.launcherCompactItem
@@ -1262,11 +1318,18 @@ Item {
         repeat: true; running: wave.launcherSafe; triggeredOnStart: true
         onTriggered: { try { wave.syncLauncher() } catch(e) { wave.report("LAUNCHER_FALLBACK",String(e)) } }
     }
+    // FrameAnimation is a Qt 6.4+ render-clock callback. Do not use a fixed
+    // 16 ms timer to drive imperative animation on faster displays.
+    FrameAnimation {
+        id: frameClock
+        running: wave.safe && wave.waveBusy && wave.frameDemand
+        onTriggered: wave.runTick(true)
+    }
     Timer {
         interval: wave.wavePollDelay(wave.waveBusy)
         repeat:true
-        running: wave.safe
-        onTriggered: wave.runTick()
+        running: wave.safe && !frameClock.running
+        onTriggered: wave.runTick(false)
     }
     Timer {
         interval: wave.observerPollDelay(wave.waveBusy)
@@ -1280,7 +1343,8 @@ Item {
             enabled: wave.safe
             blocking: false
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onHoveredChanged: if (hovered) wave.wake()
+            onHoveredChanged: wave.wake()
+            onPointChanged: if (hovered) wave.wake()
         }
     }
     Component {
@@ -1507,8 +1571,8 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v16")
-        report("PERFORMANCE_ENGINE","v0.1.91 adaptive idle polling; bounded discovery and readbacks")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v17")
+        report("PERFORMANCE_ENGINE","v0.1.92 frame-clock motion; isolated launcher retarget and deferred captures")
         report("STATE",safe?"enabled":inactiveReason)
     }
     Component.onDestruction: {

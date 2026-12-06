@@ -3,6 +3,7 @@
 // ShaderEffectSource keeps the user's selected icon theme and custom artwork.
 import QtQuick
 import QtQuick.Window
+import org.kde.kirigami as Kirigami
 
 Item {
     id: root
@@ -40,6 +41,11 @@ Item {
     readonly property real originalRotation: glyphReady ? pose.originalRotation : 0
     readonly property bool cacheableOriginal: !!sourceItem && typeof sourceItem.source !== "undefined"
         && typeof sourceItem.paintedWidth === "number" && typeof sourceItem.paintedHeight === "number"
+    readonly property bool nativeMirrorEligible: !externalOriginal && cacheableOriginal
+        && typeof sourceItem.valid === "boolean" && typeof sourceItem.isMask === "boolean"
+        && typeof sourceItem.roundToIconSize === "boolean"
+        && sourceItem.paintedWidth>1 && sourceItem.paintedHeight>1 && !!sourceItem.source
+    readonly property bool nativeMirrorReady: nativeMirrorEligible && nativeMirror.valid
     readonly property bool replacingNative: visible && !externalOriginal && !!sourceItem && progress > .001 && glyphReady
     // Prewarm the static glyph while the native launcher is still visible.
     // The overlay never handles input; at phase zero it does not hide the source.
@@ -66,7 +72,9 @@ Item {
     }
     onOpenedChanged: retarget()
     onActiveChanged: retarget()
-    onExternalProgressChanged: if (initialized) retarget()
+    // Replica phase is a binding, not a second animation; do not execute
+    // retarget for every external animation frame.
+    onExternalProgressChanged: if (initialized && (externalProgress<0 || motion.running)) retarget()
     onDurationChanged: if (initialized && duration <= 0 && opened) { motion.stop(); retarget() }
     onCloseDurationChanged: if (initialized && closeDuration <= 0 && !opened) { motion.stop(); retarget() }
 
@@ -140,14 +148,16 @@ Item {
         ShaderEffectSource {
             id: original
             anchors.fill: parent
-            sourceItem: root.replacingNative ? root.sourceItem : null
+            // Keep the association stable during the transition and its
+            // native/overflow handoff. No hide or live capture while idle.
+            sourceItem: root.active && !root.externalOriginal ? root.sourceItem : null
             hideSource: root.replacingNative
-            visible: root.replacingNative && root.originalOpacity > .001
+            visible: root.replacingNative && root.originalOpacity > .001 && !root.nativeMirrorReady
             // Static themed icons reuse one GPU snapshot per transition, with
             // updates only for real source/size changes. Complex custom artwork
             // retains live capture while visible; neither draws when settled.
             live: visible && !root.cacheableOriginal
-            onSourceItemChanged: if (sourceItem) scheduleUpdate()
+            onSourceItemChanged: if (sourceItem && visible) scheduleUpdate()
             onVisibleChanged: if (visible) scheduleUpdate()
             onTextureSizeChanged: if (sourceItem && visible) scheduleUpdate()
             recursive: false
@@ -160,6 +170,32 @@ Item {
             rotation: root.originalRotation
         }
 
+        // Same native icon engine as the live wave copy. It resolves the
+        // user's QIcon or source URL before a click, with no extra live FBO.
+        // Unknown or invalid artwork continues through ShaderEffectSource.
+        Item {
+            anchors.fill: parent
+            // Keep the icon item eligible for loading at phase zero; a zero
+            // opacity layer never duplicates the native icon on screen.
+            visible: root.nativeMirrorEligible && root.active && !root.suppressed
+            opacity: root.nativeMirrorReady && root.replacingNative ? root.originalOpacity : 0
+            scale: root.originalScale
+            rotation: root.originalRotation
+            Kirigami.Icon {
+                id: nativeMirror
+                anchors.centerIn: parent
+                width: root.nativeMirrorEligible ? 2*Math.min(root.width,root.sourceItem.paintedWidth) : 1
+                height: root.nativeMirrorEligible ? 2*Math.min(root.height,root.sourceItem.paintedHeight) : 1
+                scale: .5
+                source: root.nativeMirrorEligible ? root.sourceItem.source : ""
+                active: root.nativeMirrorEligible && root.sourceItem.active === true
+                selected: root.nativeMirrorEligible && root.sourceItem.selected === true
+                isMask: root.nativeMirrorEligible && root.sourceItem.isMask === true
+                color: root.nativeMirrorEligible && root.sourceItem.isMask === true ? root.sourceItem.color : "transparent"
+                smooth: true
+                roundToIconSize: false
+            }
+        }
         Connections {
             target: root.cacheableOriginal ? root.sourceItem : null
             ignoreUnknownSignals: true
@@ -381,5 +417,5 @@ Item {
         }
     }
 
-    Component.onCompleted: { initialized=true; retarget(); console.info("PARS_MOTION_LAUNCHER_READY v2", style) }
+    Component.onCompleted: { initialized=true; retarget(); console.info("PARS_MOTION_LAUNCHER_READY v3", style) }
 }

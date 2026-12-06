@@ -109,7 +109,8 @@ PANEL_WAVE_HOVER = """                // PARS_MOTION_PATCH - observe only; nativ
                     enabled: parsPanelWave.safe
                     // Non-blocking by default; do not set Qt 6.3-only blocking in QtQuick 2.15.
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onHoveredChanged: if (hovered) parsPanelWave.wake()
+                    onHoveredChanged: parsPanelWave.wake()
+                    onPointChanged: if (hovered) parsPanelWave.wake()
                 }
 """
 

@@ -1,3 +1,15 @@
+# Pars Motion 0.1.92 — Akıcı panel animasyonları
+
+Normal kullanıcı olarak `bash verify.sh --panel-qml` çalıştırın. Başarılıysa `bash install.sh` ve `~/.local/bin/pars-motion refresh-icons --yes` (veya uygulamada **Simgeleri güncelle**) ile mevcut yönetilen panel kaynaklarını güncelleyin. Plasma kısa süreli yeniden başlar; önce açık işlerinizi kaydedin. Panel düzeni, etkin efektler, renk ve simge seçimleri korunur.
+
+- Aktif panel ve görev çubuğu dalga hareketi, sabit 16 ms zamanlayıcı yerine Qt kare saatini kullanır. Sabit hover bakım aralığı 64 ms, boşta 500 ms. Yerel fare sinyalleri hareketi uyandırır; bilerek seyrek yapılan bakım kontrolleri yavaş kare sayılmaz.
+- Başlatıcı simgesi, yerel açılma sinyalinden gecikmeden yön değiştirir. Desteklenen simgeler için doğrudan Kirigami çizimi, diğerleri için önceki güvenli yakalama yolu kullanılır. Geçiş sırasında ağır görüntü yakalama ve gereksiz geometri/renk taramaları ertelenir. Tüm 28 simge stili ve mevcut animasyon süreleri korunur.
+- Klasik ayarlar dişlisi her karede yeniden çizilmez; sadece renk katmanının opaklığı değişir. Mevcut diğer efektler, sistem animasyon hızı tercihi ve güvenli geri dönüş korunur. GRUB, Plymouth, SDDM ve yerel KWin bileşenlerine dokunulmaz.
+
+487 çekirdek testi ve 282 panel JavaScript simülasyon kontrolü başarılı. 60–240 Hz testleri simüle edilmiş kare çağrılarıdır, gerçek FPS ölçümü değildir. Qt/Wayland görüntüsü, donanım akıcılığı ve güç tüketimi hedef bilgisayarda henüz doğrulanmamıştır.
+
+## Önceki sürüm notları (tarihsel)
+
 # Pars Motion 0.1.91 — Panel akıcılığı ve boşta güç optimizasyonu
 
 Normal kullanıcı olarak kurulumdan önce `bash verify.sh --panel-qml` çalıştırın. Başarılıysa `bash install.sh`, ardından `~/.local/bin/pars-motion refresh-icons --yes` (veya uygulamadaki **Simgeleri güncelle**) ile mevcut yönetilen panel kaynaklarını güncelleyin. Bu işlem paneli kısa süreli yeniden başlatır; açık işlerinizi kaydedin. Mevcut panel düzeni, etkin efektler ve renk seçimleri korunur. GRUB, Plymouth, SDDM ve KWin yerel eklentilerine dokunulmaz.

@@ -56,3 +56,7 @@ Blue Breaker, Foam Twins and Kanagawa Crest are original vector redraws informed
 ## Modular Glass V13
 
 The Default layout adaptation and original test fixture excerpts are derived from KDE Control Station 2.11.0 by Eliver Lara and contributors, GPLv3 (https://github.com/EliverLara/kde-control-station). The fixtures contain source only, not installed user configuration. The complete upstream applet is not redistributed.
+
+## Frame-clock panel scheduling (0.1.92)
+
+Uses Qt Quick FrameAnimation (Qt 6.4+) for active imperative panel motion, and existing Kirigami.Icon source properties for the optional direct native-icon mirror. References: https://doc.qt.io/qt-6/qml-qtquick-frameanimation.html and https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html . No new third-party artwork or runtime service is bundled.

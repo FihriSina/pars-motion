@@ -108,7 +108,7 @@ if not syntax.isError() or not any('expected' in e.description().lower() for e i
 
 controller, integration, baseline, patched = sys.argv[1:]
 task_ui = Path(controller).parent / "pars-motion-task-preflight"
-for filename in (str(Path(controller).parent / "ParsMotionCustomIcon.qml"), str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionState.qml"), str(task_ui / "ParsMotionControl.qml"), str(task_ui / "ParsMotionTerminal.qml")):
+for filename in (str(Path(controller).parent / "ParsMotionCustomIcon.qml"), str(Path(controller).parent / "ParsMotionBridge.qml"), str(Path(controller).parent / "ParsMotionLauncher.qml"), str(Path(controller).parent / "ParsMotionTray.qml"), controller, integration, str(task_ui / "ParsMotionTask.qml"), str(task_ui / "ParsMotionGear.qml"), str(task_ui / "ParsMotionState.qml"), str(task_ui / "ParsMotionControl.qml"), str(task_ui / "ParsMotionTerminal.qml")):
     component = compile_file(filename)
     if not component.isReady():
         fail(filename, component)
@@ -234,6 +234,10 @@ Item {
         onTriggered: {
             if (Math.abs(morph.progress-1)>.1) { testResult="open transition failed"; return }
             if (replica.progress!==morph.progress || replica.transitioning) { testResult="replica phase failed"; return }
+            // The synthetic Rectangle is not a native Kirigami icon. The
+            // ordinary source path must remain supported, not replaced with
+            // a generic icon just to avoid a GPU texture.
+            if (morph.nativeMirrorEligible || replica.nativeMirrorEligible) { testResult="native mirror eligibility failed"; return }
             morph.opened=false
             closeWait.start()
         }

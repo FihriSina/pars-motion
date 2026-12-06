@@ -69,6 +69,14 @@ Item {
     property real waveFocus: 0
     property double waveTime: 0
     property bool waveFailed: false
+    property bool fallbackFrameDemand: true
+    readonly property bool fallbackWaveBusy: waveTracking && !waveFailed && (waveActive || waveShowing || waveStrength>.012)
+    onWaveXChanged: {
+        if (!fallbackFrameDemand && waveShowing) waveTime=Date.now()
+        fallbackFrameDemand=true
+        if (panelWaveOwner && typeof panelWaveOwner.wake === "function") panelWaveOwner.wake()
+    }
+    onWaveActiveChanged: fallbackFrameDemand=true
     property double waveShownAt: 0
     // Native pointer grabs and startup delegates can briefly interrupt hover.
     // Preserve the existing focus/strength, never reinitialize on a click.
@@ -132,7 +140,7 @@ Item {
         interval: 1800; repeat: false
         onTriggered: if (!motion.waveShowing && motion.waveWindow) {var old=motion.waveWindow;motion.waveWindow=null;old.destroy()}
     }
-    onWaveTrackingChanged: if (!waveTracking) cancelWave()
+    onWaveTrackingChanged: { if (!waveTracking) cancelWave(); else fallbackFrameDemand=true }
     HoverHandler {
         id: wavePointer
         parent: motion.waveContainer || motion
@@ -387,8 +395,10 @@ Item {
         if (pointerActive && now >= waveFocusHoldUntil) {
             if (waveStrength <= .012) waveFocus=target
             else waveFocus+=(target-waveFocus)*ease
+            if (Math.abs(target-waveFocus)<.05) waveFocus=target
         }
         waveStrength+=((active?1:0)-waveStrength)*ease
+        if (active && waveStrength>.999) waveStrength=1
         waveAbove=waveRoot.plasmoid.location !== PlasmaCore.Types.TopEdge
         // Fixed window extent throughout a normal hover: avoid moving/resizing
         // the Wayland surface for each animation frame. Use actual screen bounds.
@@ -444,16 +454,26 @@ Item {
             waveFailed=true; cancelWave()
         }
     }
-    Timer {
-        interval: 16; repeat: true
-        running: motion.waveTracking && !motion.waveFailed && (motion.waveActive || motion.waveShowing || motion.waveStrength > .012)
-        onTriggered: {
-            try { motion.updateWave() }
-            catch (e) {
-                console.warn("PARS_MOTION Dock Wave:",e)
-                motion.waveFailed=true; motion.cancelWave()
-            }
+    function updateFallbackFrame() {
+        var previous=waveFocus, previousStrength=waveStrength
+        try {
+            updateWave()
+            fallbackFrameDemand=fallbackWaveBusy && waveShowing && (waveStrength<.999
+                || Math.abs(waveFocus-previous)>.025 || Math.abs(waveStrength-previousStrength)>.0005)
+        } catch (e) {
+            console.warn("PARS_MOTION Dock Wave:",e)
+            waveFailed=true; cancelWave(); fallbackFrameDemand=false
         }
+    }
+    FrameAnimation {
+        id: fallbackClock
+        running: motion.fallbackWaveBusy && motion.fallbackFrameDemand
+        onTriggered: motion.updateFallbackFrame()
+    }
+    Timer {
+        interval: 64; repeat: true
+        running: motion.fallbackWaveBusy && !fallbackClock.running
+        onTriggered: motion.updateFallbackFrame()
     }
     Component {
         id: waveCloneComponent
@@ -521,7 +541,7 @@ Item {
     }
     readonly property string settingsStyle: prefs.gearStyle
     readonly property string waveStyle: prefs.waveStyle
-    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled; readTerminalStyle: motion.terminalEnabled; deferAppearanceRead: terminalMotion.running }
+    ParsMotionPrefs { id: prefs; readPalette: motion.folderEnabled; readGear: motion.settingsEnabled; readWaveStyle: motion.hoverEnabled; readTerminalStyle: motion.terminalEnabled; deferAppearanceRead: terminalMotion.running || (motion.folderProgress>0 && motion.folderProgress<1) || (motion.settingsProgress>0 && motion.settingsProgress<1) }
     property bool folderLaunchPending: false
     property bool terminalLaunchPending: false
     property bool settingsLaunchPending: false
@@ -594,6 +614,6 @@ Item {
     onTaskModelChanged: if (scanTimer) motion.queueScan()
     Component.onCompleted: {
         scanTimer.start()
-        console.warn("PARS_MOTION_TASK_WAVE_READY v11")
+        console.warn("PARS_MOTION_TASK_WAVE_READY v12")
     }
 }

@@ -119,7 +119,7 @@ class WaveTests(unittest.TestCase):
         self.assertIn('waveClickUntil = Date.now() + 450',state)
         self.assertIn('var clickBridge = hold && !pointerActive',state)
         self.assertIn('waveActivationUntil = Date.now() + 1200',state)
-        self.assertIn('onWaveTrackingChanged: if (!waveTracking) cancelWave()',state)
+        self.assertIn('onWaveTrackingChanged: { if (!waveTracking) cancelWave(); else fallbackFrameDemand=true }',state)
         self.assertNotIn('if (changed && waveShowing)',state)
         self.assertIn('if (!waveShowing || changed)',state)
 

@@ -24,7 +24,6 @@ Item {
         Connections { target: gear; function onAccentChanged() { glyph.requestPaint() } function onCustomColorChanged() { glyph.requestPaint() } }
         Connections {
             target: gear
-            function onProgressChanged() { if (gear.gearStyle === "classic") glyph.requestPaint() }
             function onGearStyleChanged() { glyph.requestPaint() }
         }
         // The three V2 preview designs use the same 536-unit square and (256,256) pivot.
@@ -118,11 +117,29 @@ Item {
             c.fillStyle = gradient; c.fill()
             c.strokeStyle = Qt.rgba(1, 1, 1, .22); c.lineWidth = .45; c.stroke()
             c.beginPath(); c.arc(0, 0, 4.05, 0, Math.PI*2); c.fillStyle = "#87959E"; c.fill()
-            c.fillStyle = gear.accent; c.globalAlpha = .55 * gear.progress; c.fill()
-            c.globalAlpha = 1
             c.beginPath(); c.arc(0, 0, 1.9, 0, Math.PI*2); c.fillStyle = "#26343D"; c.fill()
             c.restore()
             if (!gear.ready) { gear.ready = true; console.info("PARS_MOTION_READY settings") }
+        }
+    }
+    // Identical concentric hub geometry; animate opacity as a scene-graph
+    // property instead of repainting the entire 40-point rotor per frame.
+    Item {
+        anchors.centerIn: parent
+        width: glyph.width; height: glyph.height
+        scale: glyph.scale
+        rotation: glyph.rotation
+        visible: gear.ready && gear.gearStyle === "classic" && gear.progress>0
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width * 8.1/32; height: width; radius: width/2
+            color: gear.accent; opacity: .55*gear.progress
+            antialiasing: true
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width * 3.8/32; height: width; radius: width/2
+            color: "#26343D"; antialiasing: true
         }
     }
 }

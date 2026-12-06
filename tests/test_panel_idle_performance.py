@@ -28,11 +28,11 @@ class IdlePanelPerformanceTests(unittest.TestCase):
         self.assertEqual(proc.returncode,0,proc.stderr)
 
     def test_adaptive_timer_contract(self):
-        for marker in ('interval: wave.wavePollDelay(wave.waveBusy)', 'interval: wave.observerPollDelay(wave.waveBusy)', 'interval: wave.launcherPollDelay(wave.inputActive, launcherArt.opened, launcherArt.progress, !!wave.launcherTargetApplet)', 'readonly property int frameInterval: 16', 'onHoveredChanged: if (hovered) wave.wake()', 'function onExpandedChanged() { wave.syncLauncher(true) }'):
+        for marker in ('interval: wave.wavePollDelay(wave.waveBusy)', 'interval: wave.observerPollDelay(wave.waveBusy)', 'interval: wave.launcherPollDelay(wave.inputActive, launcherArt.opened, launcherArt.progress, !!wave.launcherTargetApplet)', 'readonly property int frameInterval: 16', 'onHoveredChanged: wave.wake()', 'function onExpandedChanged() { wave.syncLauncherExpansion() }', 'running: wave.safe && wave.waveBusy && wave.frameDemand', 'running: wave.safe && !frameClock.running'):
             self.assertIn(marker,PANEL)
         self.js(PANEL,['wavePollDelay','launcherPollDelay','observerPollDelay'],'''
 const frameInterval=16;
-assert.equal(wavePollDelay(false),500);assert.equal(wavePollDelay(true),16);
+assert.equal(wavePollDelay(false),500);assert.equal(wavePollDelay(true),64);
 assert.equal(observerPollDelay(false),1500);assert.equal(observerPollDelay(true),500);
 assert.equal(launcherPollDelay(false,false,0,true),250);
 assert.equal(launcherPollDelay(false,true,1,true),150);
@@ -43,7 +43,8 @@ assert.equal(launcherPollDelay(false,false,0,false),1000);
     def test_wake_burst_coalesced(self):
         self.js(PANEL,['wake'],'''
 let now=1000;Date.now=()=>now;
-let safe=true,wakePending=false,group=null,launcherSafe=true,lastWakeAt=0;
+let safe=true,wakePending=false,group=null,launcherSafe=true,lastWakeAt=0,frameDemand=false,lastFrameAt=0,lastTick=0,trayLocalAmount=0,trayLocalTime=0;
+let frameClock={running:false};function launcherWorkDeferred(){return false}
 let queue=[],calls=[],point=null;let Qt={callLater(fn){queue.push(fn)}};
 function pointerPosition(){return point}
 function refreshTrayObservers(force){assert.equal(force,false);calls.push("tray")}
@@ -57,7 +58,8 @@ safe=false;wake();assert.equal(queue.length,0);
     def test_duplicate_ticks_and_tray_scans_are_bounded(self):
         self.js(PANEL,['runTick','refreshTrayObservers'],'''
 let now=1000;Date.now=()=>now;
-let safe=true,ticking=false,lastRunAt=0,lastTrayObserverSync=0,frames=0,scans=0;
+let safe=true,ticking=false,lastRunAt=0,lastTrayObserverSync=0,frames=0,scans=0,frameDemand=false,waveFocusX=0,trayLocalX=0,trayLocalY=0,lastFrameAt=0;
+function motionNeedsFrame(){return false}
 function tick(){frames++;runTick()} function stop(e){throw Error(e)}
 function syncTrayObservers(){scans++}
 for(let i=0;i<120;i++){now=1000+i;runTick();refreshTrayObservers(false)}

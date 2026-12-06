@@ -1,3 +1,9 @@
+## 0.1.92 — Frame-clock panel motion / launcher morph
+- Drive active combined-panel and task-fallback motion from Qt Quick FrameAnimation (Qt 6.4+). Stop the frame clock at rest; preserve 500 ms idle fallback and use 64 ms stationary-hover maintenance. Native passive pointer events wake motion, and deliberate maintenance ticks cannot trigger the overload detector.
+- Start launcher expansion/reversal directly from cached native signals; avoid duplicate geometry scans on popup events. Defer GPU readbacks and nonessential appearance reads during the morph. Use a direct Kirigami native-icon mirror for supported sources; retain ShaderEffectSource for unknown/custom sources and native restore on failure. Keep one shared phase and all 28 styles, colors and existing durations.
+- Cache the classic gear rotor; animate only the accent hub opacity. Preserve existing folder, Konsole, tray and Control Station effects, user selections, reduced-motion preference and transaction safeguards. No new persistent service, no boot/login changes.
+- 487 core tests and 282 mixed-panel JS simulation checks passed. Simulated 60–240 Hz callbacks do not measure rendered FPS. Target Qt/Wayland rendering, exact frame pacing and power measurements are unverified; run the local preflight before applying.
+
 ## 0.1.91 — Panel scheduling / power optimization
 - Reduce idle launcher polling (50 to 250 ms), panel pointer fallback (160 to 500 ms), and tray discovery (500 to 1500 ms). Preserve 16 ms active wave cadence and native immediate signal paths; avoid repeated missing-launcher probes.
 - Coalesce duplicate ticks, wake and tray-discovery bursts; reduce settled-hover discovery and non-live capture refresh work without changing panel geometry or artwork. Keep existing overload fallback and live task-copy updates.

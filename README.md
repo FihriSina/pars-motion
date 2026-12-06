@@ -1,3 +1,13 @@
+# Pars Motion 0.1.92 — Fluid panel motion
+
+Before applying on Pardus, run `bash verify.sh --panel-qml`. If it passes, run `bash install.sh` and `~/.local/bin/pars-motion refresh-icons --yes` (or Update icons in the manager). Save your work before this brief Plasma restart. The update preserves settings, artwork, panel layout and boot/login components.
+
+Active panel and task-fallback motion follows Qt's animation frame clock instead of the fixed 16 ms timer. A stopped clock uses 64 ms stationary-hover maintenance or 500 ms idle polling. Native pointer events resume it; idle gaps are excluded from overload measurements. The launcher uses direct expansion signals and a supported native icon mirror, with the prior snapshot path retained for other artwork. Nonessential GPU captures and geometry work are deferred while the launcher morph is in flight. Classic gear artwork is cached and only the hub tint changes per frame.
+
+487 core tests and 282 mock-panel JavaScript checks passed. The 60–240 Hz callback tests are simulations, not measured FPS. Real Qt/Wayland render pacing, CPU/GPU usage and panel behavior still require the target preflight and live test. No new always-running animation or daemon is introduced. Existing GRUB, Plymouth, SDDM, native KWin effects and other features remain intact.
+
+## Previous release notes (historical)
+
 # Pars Motion 0.1.91 — Adaptive panel scheduling
 
 Before applying, run `bash verify.sh --panel-qml` on the target desktop. If it passes, run `bash install.sh`, then `~/.local/bin/pars-motion refresh-icons --yes` (or Update icons in the manager). The latter updates managed sources and briefly restarts Plasma; save your work. The panel layout, selected effects, artwork, colors and native boot/login components are unchanged.
