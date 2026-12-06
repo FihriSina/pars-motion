@@ -256,7 +256,7 @@ class GlassTransforms(unittest.TestCase):
         self.assertIn('onClicked: quickActionTriggered()',out['lib/Icon.qml'])
         self.assertIn('root.usePlasmaSliders ? plasmaSlider : customSlider',out['lib/Slider.qml'])
         self.assertIn('onWheel: wheel => slider.increase()',out['lib/Slider.qml'])
-        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 6 : 9',out['lib/Slider.qml'])
+        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 5 : 7',out['lib/Slider.qml'])
         self.assertIn('slider.position * Math.max(0, parent.width - handle.width)',out['lib/Slider.qml'])
         self.assertIn('slider.mirrored ? parent.right',out['lib/Slider.qml'])
         self.assertIn('Kirigami.Units.veryShortDuration',out['lib/Icon.qml'])
@@ -267,13 +267,13 @@ class GlassTransforms(unittest.TestCase):
         self.assertIn('property: "opacity"',out)
         self.assertIn('fullRep.expanded',out)
         self.assertIn('Binding.RestoreBindingOrValue',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V9',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V9',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V10',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V10',out)
         self.assertIn('when: fullRep.parsGlassNativeFrame !== null && root.enableTransparency',out)
         self.assertIn('parsGlassPopup.visible && fullRep.expanded',out)
         self.assertIn('parsGlassProbeFrame(parsGlassPopup, fullRep, root, parsGlassRoundedPath)',out)
         self.assertIn('Qt.callLater(parsGlassRetry)',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V9',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V10',out)
         self.assertIn('property: "backgroundHints"',out)
         self.assertIn('fullRep.parsGlassOpacity < 1',out)
         self.assertNotIn('parsGlassSurface',out)
@@ -377,7 +377,7 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
         self.assertIn('color: icon.selected ? highlightColor : root.disabledBgColor',icon)
         self.assertIn('visible: rect.color.a > 0',icon)
         self.assertIn('opacity: rect.color.a',icon)
-        self.assertIn('Qt.lighter(highlightColor, 1.65)',slider)
+        self.assertIn('Qt.lighter(highlightColor, 1.32)',slider)
         self.assertIn('color: highlightColor',slider)
         self.assertNotIn('layer.enabled: true',card)
         for output in (card,icon,slider):
@@ -561,13 +561,13 @@ console.log(cases+' bounded optical paint cases passed');
             for name in ('center','top','bottom','left','right','topleft','topright','bottomleft','bottomright'):
                 self.assertIn(prefix+name,els)
             for name in ('top','bottom'):
-                self.assertEqual(els[prefix+'hint-'+name+'-margin'].attrib['height'],'16')
+                self.assertEqual(els[prefix+'hint-'+name+'-margin'].attrib['height'],'20')
             for name in ('left','right'):
-                self.assertEqual(els[prefix+'hint-'+name+'-margin'].attrib['width'],'16')
+                self.assertEqual(els[prefix+'hint-'+name+'-margin'].attrib['width'],'20')
         self.assertEqual(els['mask-center'].attrib['fill'],'#ffffff')
-        self.assertEqual(els['mask-top'].attrib['height'],'36')
-        self.assertEqual(els['mask-left'].attrib['width'],'36')
-        self.assertIn('A 36,36',els['mask-topleft'].attrib['d'])
+        self.assertEqual(els['mask-top'].attrib['height'],'52')
+        self.assertEqual(els['mask-left'].attrib['width'],'52')
+        self.assertIn('A 52,52',els['mask-topleft'].attrib['d'])
         compile(glass.PROBE,'probe','exec')
         self.assertIn('mask.contains(QPoint',glass.PROBE)
         self.assertIn('KSvg rounded-mask: three native sizes verified',glass.PROBE)
@@ -591,7 +591,7 @@ wrapper.children=[svg];svg.parent={};assert.strictEqual(parsGlassMaskSvg(wrapper
         self.assertIn('parsGlassMaskTarget.enabledBorders === 15',out)
         self.assertIn('item.imagePath === parsGlassRoundedPath && original',out)
         self.assertIn('parsGlassPopup.backgroundHints !== 0',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_MASK V9',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_MASK V10',out)
         self.assertNotIn('window.mask',out)
 
     def test_native_mask_lifecycle_uses_actual_qml_functions(self):
@@ -637,7 +637,7 @@ parsGlassMaskAllowed=false;parsGlassSyncMask();assert.equal(second.imagePath,'di
         with self.assertRaises(patches.PatchError):glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml']+'\n    id: fullRep\n')
     def test_old_two_way_slider(self):
         src=SOURCES['lib/Slider.qml'].replace('    property bool mediumSizeSlider: false\n','').replace('thinSlider ? 7 : mediumSizeSlider ? 11 : 22','thinSlider ? 7 : 22')
-        self.assertIn('thinSlider ? 4 : 9',glass.transform('lib/Slider.qml',src))
+        self.assertIn('thinSlider ? 4 : 7',glass.transform('lib/Slider.qml',src))
     def test_cli_and_allowlist(self):
         self.assertEqual(parser().parse_args(['control-glass','on','--yes']).action,'on')
         self.assertTrue(set(glass.KEYS)<=patches.allowed_keys())

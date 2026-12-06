@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.70 — Düşük Güç Tüketimli Optical Glass (doğrulama adayı)
+
+V10 yalnızca Control Station için 52 mantıksal piksel köşe maskesi, daha ince cam kenarları ve sürgüler sağlar; taşan dış dekorasyon kaldırılır. Native bulanıklık, saydamlık, beş yerleşim ve kişisel ayarlar korunur. Deneysel KWin kırılma eklentisi ayrı kaynak kodudur; varsayılan olarak kapalıdır. Ek blur veya sürekli çizim döngüsü yoktur; tek RGBA8 doku en fazla 1 MiB, yalnızca uygun mevcut çizim karelerinin dört kenar bandında işlem yapılır. Gerçek derleme ve güç tüketimi hedef sistemde doğrulanmalıdır. Kullanım ve geri alma: [deneysel kırılma](docs/glass-refraction.md).
+
 ## v0.1.69 — Native Rounded Glass (doğrulama adayı)
 
 V9 yalnızca Control Station için 36 mantıksal piksel köşeli ve 16 piksel içerik boşluklu KSvg çerçevesi ekler. Hedefte gerçek KSvg maskesi kurulmadan önce test edilir. V4 saydamlık ve beş düzen korunur. İsteğe bağlı qsb aracı analitik GPU kenar gölgelendiricisini derler; yoksa statik Canvas kullanılır. Shader gerçek masaüstü kırılması yapmaz; bunun için compositor düzeyinde entegrasyon gerekir. Mevcut KWin bulanıklığı ve diğer araç takımları korunur.

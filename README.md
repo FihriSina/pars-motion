@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.70 — Low Power Optical Glass (validation candidate)
+
+V10 refines the scoped rounded popup to 52 logical pixels, removes outer artwork overflow and reduces rim and slider thickness, preserving the native blur, opacity and five layouts. A separate experimental compositor plugin is available as source, off by default; it reuses the rendered blurred background with a bounded GPU texture, no continuous repaint and conservative mask/output checks. See [experimental refraction and rollback](docs/glass-refraction.md). Real native build, visual and energy verification remain target-only.
+
 ## v0.1.69 - Native Rounded Glass (validation candidate)
 
 V9 adds a widget-local KSvg rounded frame with a 36 logical-pixel radius and 16-pixel padding, verified by a real KSvg mask probe on the target before publishing. V4 opacity and existing five layouts remain. The optional qsb tool bakes an analytical GPU bevel shader; when absent, the static Canvas path remains. The shader does not perform actual backdrop refraction: that requires compositor-level integration. The existing KWin blur is preserved. Native shadows and other widgets are not changed.

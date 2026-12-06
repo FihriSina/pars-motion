@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.70 — Low Power Optical Glass V10 (validation candidate)
+
+- Scope a 52 logical-pixel rounded frame to Control Station, narrow the highlights and sliders, and remove artwork extending outside the popup. Preserve V4 opacity, V9 transactional mask binding, native shadow, all five layouts and fallback.
+- Add a separate opt-in experimental KWin refraction source plugin, with exact ABI checks, a 1 MiB RGBA8 texture cap, four edge bands and no scheduled repaint or CPU readback. It never replaces stock Blur. Runtime draw verification is required before persistent activation. The native build and target power use remain unverified; see docs/glass-refraction.md.
+
 ## 0.1.69 — Native Rounded Glass (validation candidate)
 
 - Scoped KSvg nine-slice popup mask and mandatory native mask preflight; V4 opacity preserved.

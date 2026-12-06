@@ -386,7 +386,7 @@ class Engine:
                 'update_available':outdated,
                 'layouts':list(control_glass.LAYOUT_NAMES),
                 'gpu_material': 'baked-shader-on-disk' if control_glass.SHADER_KEY in managed and control_glass.SHADER_KEY not in drift else 'static-canvas-fallback',
-                'blur':'native Plasma/KWin; V9 requests a local rounded KSvg mask on the owned popup; unknown shapes retain native fallback. Optional GPU bevel does not sample the desktop. Check the MASK V9 log for live status. No global settings changed.'}
+                'blur':'native Plasma/KWin; V10 uses an owned 52px rounded KSvg mask and restrained edge material. Native fallback retained. Optional experimental Pars Glass Refraction is separate, disabled by default; see docs/glass-refraction.md. Check MASK V10 for live status. No global settings changed.'}
 
 
     def set_control_glass(self, enabled):
@@ -429,7 +429,8 @@ class Engine:
                         extra[control_glass.FRAME_KEY]=control_glass.rounded_frame_svg()
                     if control_glass.SHADER_KEY in control_glass.KEYS:
                         shader=control_glass.bake_rim_shader()
-                        if shader is None and control_glass.SHADER_KEY in data['files']:
+                        if (shader is None and control_glass.SHADER_KEY in data['files']
+                                and control_glass.MARKER.encode() in (before.get(control_glass.SOURCE_KEYS[0]) or b'')):
                             # Preserve a previously validated shader if the optional tool was removed.
                             shader=before[control_glass.SHADER_KEY]
                         extra[control_glass.SHADER_KEY]=shader

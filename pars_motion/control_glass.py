@@ -3,9 +3,9 @@
 The widget's models, layout, actions and page navigation remain upstream code.
 Only known visual anchors are changed; unknown source shapes fail before writes.
 Plasma's existing popup frame supplies compositor blur when the theme enables it.
-V9 retains the proven V4 popup ownership, native frame and opacity bindings.
-Adds a widget-local nine-slice mask and an optional GPU bevel shader with
-static Canvas fallback. Actual desktop refraction is not provided.
+V10 retains the proven V4 popup ownership, native frame and opacity bindings.
+Larger widget-local rounded mask, restrained GPU bevel and static Canvas fallback.
+Separate opt-in KWin prototype can sample the already blurred outer rim.
 """
 from __future__ import annotations
 import os
@@ -32,17 +32,17 @@ PREVIOUS_KEYS = SOURCE_KEYS[:6]
 V8_KEYS = SOURCE_KEYS
 LAYOUT_NAMES = ('Default', 'ControlCenter', 'Flat', 'Tahoe', 'Custom')
 LAYOUT_FILES = tuple('layouts/' + name + '.qml' for name in LAYOUT_NAMES)
-MARKER = 'PARS_MOTION_CONTROL_GLASS_V9'
+MARKER = 'PARS_MOTION_CONTROL_GLASS_V10'
 MARKER_PREFIX = 'PARS_MOTION_CONTROL_GLASS_V'
-REVISION = 'V9'
+REVISION = 'V10'
 
 
-# Native KSvg nine-slice frame. 36 logical-pixel outer corners, 16-pixel
+# Native KSvg nine-slice frame. 52 logical-pixel outer corners, 20-pixel
 # content padding; independent opaque mask pieces keep the blur region even
 # when the wrapper's visual opacity is zero. The real KSvg mask is tested by
 # the target Qt preflight before any transaction can publish this asset.
-FRAME_RADIUS = 36
-FRAME_PADDING = 16
+FRAME_RADIUS = 52
+FRAME_PADDING = 20
 
 
 def rounded_frame_svg():
@@ -64,7 +64,7 @@ def rounded_frame_svg():
             result.append(f'<path id="{prefix}{name}" transform="translate({x},{yy+y})" d="{path}" {fill}/>')
         return result
     parts=['<?xml version="1.0" encoding="UTF-8"?>', f'<svg xmlns="http://www.w3.org/2000/svg" width="{d+32}" height="{2*d+32}" viewBox="0 0 {d+32} {2*d+32}">',
-           '<!-- PARS_MOTION_CONTROL_GLASS_V9 original Pars Motion frame -->',
+           '<!-- PARS_MOTION_CONTROL_GLASS_V10 original Pars Motion frame -->',
            '<style id="current-color-scheme" type="text/css">.ColorScheme-Background { color: #29333b; }</style>']
     parts+=pieces('',0,'class="ColorScheme-Background" fill="currentColor"')
     parts+=pieces('mask-',d+8,'fill="#ffffff"')
@@ -109,8 +109,8 @@ void main() {
     vec2 n=q.x>0.0 || q.y>0.0 ? normalize(max(q,vec2(0.0))+vec2(0.0001))*sign(p)
           : (q.x>q.y ? vec2(sign(p.x),0.0) : vec2(0.0,sign(p.y)));
     float light=abs(dot(n,normalize(vec2(-0.72,-0.69))));
-    float rim=exp(-depth*depth/1.8)*(0.22+0.68*pow(light,3.0));
-    float bevel=exp(-depth/2.8)*(0.05+0.20*pow(light,2.0));
+    float rim=exp(-depth*depth/0.95)*(0.15+0.65*pow(light,4.0));
+    float bevel=exp(-depth/1.4)*(0.025+0.12*pow(light,3.0));
     float endFocus=pow(abs((qt_TexCoord0.x+qt_TexCoord0.y)-1.0),1.5);
     float a=coverage*clamp(rim+bevel,0.0,0.92)*mix(1.0,endFocus,ubuf.outerRim)*ubuf.qt_Opacity;
     fragColor=vec4(vec3(a),a);
@@ -290,7 +290,7 @@ def _optical_rim(ident, radius, enabled, alpha, outer=False, gpu=False):
         if (w < 8 || h < 8) return;
         var r = Math.min(cornerSize, w / 2, h / 2);
         var inset = Math.max(0.8, Math.min(2.0, Math.min(w,h) * 0.025));
-        var inner = Math.min(2.4, Math.min(w,h) * 0.065);
+        var inner = Math.min(1.4, Math.min(w,h) * 0.045);
         ctx.save();
         parsRound(ctx, 0, 0, w, h, r); ctx.clip();
         // A diagonal light field is strongest at the upper-left and lower-right.
@@ -306,13 +306,13 @@ def _optical_rim(ident, radius, enabled, alpha, outer=False, gpu=False):
         for (var i = 3; i >= 1; --i) {
             var pad = inset + i * inner / 3;
             if (w <= 2*pad || h <= 2*pad) continue;
-            ctx.globalAlpha = (4-i)*0.045;
+            ctx.globalAlpha = (4-i)*0.025;
             ctx.lineWidth = Math.max(0.7, inner / 2);
             parsEdge(ctx, pad, pad, w-2*pad, h-2*pad, r-pad);
             ctx.stroke();
         }
         ctx.globalAlpha = @STROKE@;
-        ctx.lineWidth = Math.max(0.8, Math.min(1.4, inset));
+        ctx.lineWidth = Math.max(0.8, Math.min(1.1, inset));
         parsEdge(ctx, inset, inset, w-2*inset, h-2*inset, r-inset);
         ctx.stroke();
         ctx.restore();
@@ -347,9 +347,12 @@ def _optical_rim(ident, radius, enabled, alpha, outer=False, gpu=False):
     property real cornerSize: @RADIUS@
     property real outerRim: @OUTER@
     fragmentShader: parsGlassGpuConfigured ? Qt.resolvedUrl("@URL@") : ""
-    onStatusChanged: if (parsGlassGpuConfigured && status === ShaderEffect.Error) console.info("PARS_MOTION_CONTROL_GLASS_SHADER_FALLBACK V9", log)
+    onStatusChanged: {
+        if (parsGlassGpuConfigured && status === ShaderEffect.Error) console.info("PARS_MOTION_CONTROL_GLASS_SHADER_FALLBACK V10", log);
+        else if (parsGlassGpuConfigured && visible && status === ShaderEffect.Compiled && outerRim > 0) console.info("PARS_MOTION_CONTROL_GLASS_SHADER V10 compiled");
+    }
     // The outer shader is a representative readiness readback, not a FPS claim.
-    onVisibleChanged: if (visible && outerRim > 0 && status === ShaderEffect.Compiled) console.info("PARS_MOTION_CONTROL_GLASS_SHADER V9 compiled")
+    onVisibleChanged: if (visible && outerRim > 0 && status === ShaderEffect.Compiled) console.info("PARS_MOTION_CONTROL_GLASS_SHADER V10 compiled")
 }'''
     if outer:
         shader=shader.replace('anchors.fill: parent', 'anchors.fill: parent\n    anchors.margins: -fullRep.parsGlassOuterExpansion',1)
@@ -379,7 +382,7 @@ def _full(text):
         text = 'import QtQml 2.15\n' + text
     return _once(text, r'^([ \t]*)id:\s*fullRep[ \t]*$', lambda m: m[0] + '''
 
-    // PARS_MOTION_CONTROL_GLASS_V9: reveal the native compositor-blurred backdrop.
+    // PARS_MOTION_CONTROL_GLASS_V10: reveal the native compositor-blurred backdrop.
     // Only the matched popup background responds to transparency; content is opaque at rest.
 ''' + FRAME_SELECTOR + '''
     readonly property var parsGlassPopup: fullRep.Window.window
@@ -392,11 +395,11 @@ def _full(text):
     ParsGlassSvg.FrameSvgItem {
         id: parsGlassMaskAsset
         visible: false
-        width: 96; height: 96
+        width: 128; height: 128
         imagePath: fullRep.parsGlassRoundedPath
     }
     readonly property bool parsGlassAssetValid: !!parsGlassRoundedPath &&
-        parsGlassMaskAsset.minimumDrawingWidth === 72 && parsGlassMaskAsset.minimumDrawingHeight === 72 &&
+        parsGlassMaskAsset.minimumDrawingWidth === 104 && parsGlassMaskAsset.minimumDrawingHeight === 104 &&
         parsGlassMaskAsset.hasElementPrefix("mask")
 
     readonly property bool parsGlassOpen: !!parsGlassPopup && parsGlassPopup.visible && fullRep.expanded
@@ -434,7 +437,7 @@ def _full(text):
     readonly property Item parsGlassMaskTarget: parsGlassMaskSvg(parsGlassNativeFrame, parsGlassRoundedPath)
     readonly property bool parsGlassMaskAllowed: parsGlassAssetValid && parsGlassMaskTarget !== null &&
         root.enableTransparency && parsGlassOpacity < 1 &&
-        parsGlassMaskTarget.enabledBorders === 15 && parsGlassPopup.width >= 100 && parsGlassPopup.height >= 100
+        parsGlassMaskTarget.enabledBorders === 15 && parsGlassPopup.width >= 144 && parsGlassPopup.height >= 144
     // Change only a recognized native SVG child after V4's hint has settled.
     // The native maskChanged connection updates the compositor's blur region.
     // If Plasma already changed its own path, never overwrite that update on
@@ -443,9 +446,18 @@ def _full(text):
     property string parsGlassOriginalPath: ""
     readonly property bool parsGlassMaskApplied: !!parsGlassAppliedSvg &&
         parsGlassAppliedSvg.imagePath === parsGlassRoundedPath
-    readonly property real parsGlassOuterExpansion: parsGlassMaskApplied && parsGlassPopup &&
-        parsGlassPopup.mainItem && Math.abs(width - parsGlassPopup.mainItem.width) < 1 &&
-        Math.abs(height - parsGlassPopup.mainItem.height) < 1 ? 16 : 0
+    // Never extend artwork beyond the content area. V9 could expose a
+    // second silhouette at the outer corner; use native mask alone there.
+    readonly property real parsGlassOuterExpansion: 0
+    // Native experimental effect may select ONLY this owned rounded popup.
+    // Binding restores its prior title on close, disable or fallback.
+    Binding {
+        target: fullRep.parsGlassPopup
+        property: "title"
+        value: "Pars Motion Control Station Glass V10"
+        when: fullRep.parsGlassOpen && fullRep.parsGlassMaskApplied && fullRep.parsGlassNativeFrame !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
     function parsGlassReleaseMask() {
         var item = parsGlassAppliedSvg;
         var original = parsGlassOriginalPath;
@@ -478,15 +490,15 @@ def _full(text):
         parsGlassSyncMask();
         var probe = parsGlassProbe;
         if (probe.frame !== null) {
-            console.info("PARS_MOTION_CONTROL_GLASS_MASK V9", "mode",
+            console.info("PARS_MOTION_CONTROL_GLASS_MASK V10", "mode",
                          parsGlassMaskApplied ? "rounded-svg" : "native-fallback",
                          "asset", parsGlassAssetValid, "borders", parsGlassMaskTarget ? parsGlassMaskTarget.enabledBorders : -1);
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V9", "mode", probe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V10", "mode", probe.mode,
                          "opacity", probe.frame.opacity, "target", parsGlassLayerOpacity,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency,
                          "backgroundHints", parsGlassPopup.backgroundHints);
         } else
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V9", "reason", probe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V10", "reason", probe.reason,
                          "window", probe.windowType, "children", probe.children);
     }
     // Native popup owns its close, focus, placement and blur mask. Animate only
@@ -525,17 +537,17 @@ def _full(text):
     readonly property string parsGlassFrameState: parsGlassProbe ? parsGlassProbe.reason + ":" + parsGlassProbe.mode : "initial"
     onParsGlassFrameStateChanged: {
         if (parsGlassNativeFrame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V9", "mode", parsGlassProbe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V10", "mode", parsGlassProbe.mode,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency)
         else if (parsGlassOpen && parsGlassProbe)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V9", "reason", parsGlassProbe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V10", "reason", parsGlassProbe.reason,
                          "window", parsGlassProbe.windowType, "children", parsGlassProbe.children);
     }
-    // V9 changes the owned SVG mask only; native placement and shadows remain.
+    // V10 changes the owned SVG mask only; native placement and shadows remain.
 ''' + '\n' + '\n'.join('    ' + line for line in _optical_rim(
-        'parsGlassOuterOptics', 'fullRep.parsGlassMaskApplied ? 36 : Math.min(38 * root.scale, width * 0.12, height * 0.12)',
-        'fullRep.parsGlassOpen && fullRep.parsGlassNativeFrame !== null && root.enableTransparency && root.showBorders && fullRep.parsGlassLayerOpacity > 0',
-        'Math.min(0.85, 1.75 * Math.sqrt(fullRep.parsGlassLayerOpacity))', outer=True, gpu=True).splitlines()) + '\n', 'full representation')
+        'parsGlassOuterOptics', 'Math.min(38 * root.scale, width * 0.12, height * 0.12)',
+        'fullRep.parsGlassOpen && !fullRep.parsGlassMaskApplied && fullRep.parsGlassNativeFrame !== null && root.enableTransparency && root.showBorders && fullRep.parsGlassLayerOpacity > 0',
+        'Math.min(0.55, 1.15 * Math.sqrt(fullRep.parsGlassLayerOpacity))', outer=True, gpu=True).splitlines()) + '\n', 'full representation')
 
 
 def _card(text):
@@ -555,7 +567,7 @@ def _card(text):
             'Math.max(0, Math.min(width, height) * ((rectangle.roundedWidget && rectangle.noMargins) || width >= 2.15 * height ? 0.50 : rectangle.roundedWidget ? 0.46 : 0.39))', 'card radius')
         # A single inexpensive rounded gradient: no layer, shader, capture or blur.
         end = block.rfind('\n') + 1
-        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V9: lit curved glass without extra blur.
+        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V10: lit curved glass without extra blur.
         // Leave the status-color override of CommandRun unobscured. The
         // highlight fades to zero with the same transparency preference.
         Rectangle {
@@ -576,13 +588,13 @@ def _card(text):
 ''' + '\n'.join('        ' + line for line in _optical_rim(
             'parsGlassCardOptics', 'cardBg.radius',
             'rectangle.filled && cardBg.border.width > 0 && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)',
-            'Math.min(0.98, (rectangle.hovered ? 1.70 : 1.55) * Math.sqrt(rectangle.parsGlassAlpha))', gpu=True).splitlines()) + '\n' + block[end:]
+            'Math.min(0.80, (rectangle.hovered ? 1.35 : 1.15) * Math.sqrt(rectangle.parsGlassAlpha))', gpu=True).splitlines()) + '\n' + block[end:]
     text = _object(text, 'Rectangle', 'cardBg', bg)
     def shadow(block):
         # Keep the geometry reference; remove expensive per-card FBO and shadow
         # rendering. Plasma still draws the single native window shadow.
         block = _once(block, r'^([ \t]*)visible:\s*shadow\s*$',
-                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V9', 'shadow visibility')
+                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V10', 'shadow visibility')
         return _once(block, r'^([ \t]*)layer\.enabled:\s*true\s*$',
                      lambda m: m[1] + 'layer.enabled: false', 'shadow layer')
     text = _object(text, 'Item', 'shadowContainer', shadow)
@@ -601,7 +613,7 @@ def _contrast_label(block):
     if re.search(r'^\s*(?:style|styleColor)\s*:', block, re.M):
         raise PatchError('Control Station glass: existing label style.')
     return _once(block, r'^([ \t]*)id:\s*\w+[ \t]*$', lambda m: m[0] + '\n' + m[1] +
-        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V9', 'label style')
+        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V10', 'label style')
 
 
 def _button(text):
@@ -661,7 +673,7 @@ def _icon(text):
         if re.search(r'^'+re.escape(indent)+r'(?:border\.|Behavior on color)', block, re.M):
             raise PatchError('Control Station glass: unknown toggle surface styling.')
         return _once(block, r'^' + re.escape(indent) + r'anchors\.fill:\s*parent[ \t]*$', lambda m: m[0] + '''
-        // PARS_MOTION_CONTROL_GLASS_V9: preserve selected/custom color.
+        // PARS_MOTION_CONTROL_GLASS_V10: preserve selected/custom color.
         border.width: root.showBorders ? 1 : 0
         border.color: Qt.rgba(1, 1, 1, (icon.selected ? 0.46 : 0.16) * rect.color.a)
         // Do not recolor custom icons or change selected/inactive state.
@@ -687,9 +699,9 @@ def _icon(text):
 def _slider(text):
     # Modify only the custom slider visuals. If the user selected Plasma sliders,
     # their existing sourceComponent selection is untouched. No input changes.
-    size = 'thinSlider ? 4 : mediumSizeSlider ? 6 : 9' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 9'
+    size = 'thinSlider ? 4 : mediumSizeSlider ? 5 : 7' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 7'
     text = _once(text, r'(^[ \t]*)implicitHeight:[ \t]*[^\n]*thinSlider[^\n]*\n(?=\1width:\s*slider\.availableWidth)',
-                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V9\n', 'slider track implicit height')
+                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V10\n', 'slider track implicit height')
     # Match track width/height and border together so the handle or level cannot be accidentally changed.
     text = _once(text, r'(^[ \t]*)width:\s*slider\.availableWidth\s*\n\1height:\s*parent\.height\s*\n\1radius:\s*height\s*/\s*2\s*$',
                  lambda m: m[1] + 'width: slider.availableWidth\n' + m[1] + 'height: Math.max(1, Math.min(slider.availableHeight, Math.max(3, Math.round((' + size + ') * root.scale))))\n' + m[1] + 'radius: height / 2', 'slider track')
@@ -700,7 +712,7 @@ def _slider(text):
     def fill(block):
         block = _line(block, 'width', 'Math.max(0, Math.min(parent.width, slider.position * Math.max(0, parent.width - handle.width) + handle.width / 2))', 'slider fill width')
         block = _line(block, 'height', 'parent.height', 'slider fill height')
-        block = _once(block, r'^([ \t]*)color:\s*highlightColor\s*$', lambda m: m[0] + '\n' + m[1] + 'gradient: Gradient {\n' + m[1] + '    GradientStop { position: 0; color: Qt.lighter(highlightColor, 1.65) }\n' + m[1] + '    GradientStop { position: 1; color: highlightColor }\n' + m[1] + '}', 'slider fill sheen')
+        block = _once(block, r'^([ \t]*)color:\s*highlightColor\s*$', lambda m: m[0] + '\n' + m[1] + 'gradient: Gradient {\n' + m[1] + '    GradientStop { position: 0; color: Qt.lighter(highlightColor, 1.32) }\n' + m[1] + '    GradientStop { position: 1; color: highlightColor }\n' + m[1] + '}', 'slider fill sheen')
         return _once(block, r'^([ \t]*)anchors\.verticalCenter:\s*parent\.verticalCenter\s*$', lambda m:m[0] + '\n' + m[1] + 'anchors.left: slider.mirrored ? undefined : parent.left\n' + m[1] + 'anchors.right: slider.mirrored ? parent.right : undefined', 'slider RTL')
     text = _object(text, 'Rectangle', 'levelIndicator', fill)
     # handle: Rectangle differs from standalone Rectangle, use a strict prefix.
@@ -725,7 +737,7 @@ def _command(text):
     # the live binding after a command ran. Keep its actual command, timer,
     # success/error feedback and model untouched; restore a binding instead.
     return _once(text, r'^([ \t]*)cmdRunButton\.customBgColor\s*=\s*normalBgColor\s*;?[ \t]*$',
-                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V9', 'command status reset')
+                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V10', 'command status reset')
 
 
 def _network(text):
@@ -746,7 +758,7 @@ def _media(text):
         if re.search(r'^\s*background\s*:', block, re.M):
             raise PatchError('Control Station glass: existing media button background.')
         return _once(block, r'^([ \t]*)id:\s*playPauseButton[ \t]*$', lambda m: m[0] + r'''
-                // PARS_MOTION_CONTROL_GLASS_V9: round glass play/pause surface.
+                // PARS_MOTION_CONTROL_GLASS_V10: round glass play/pause surface.
                 background: Rectangle {
                     radius: Math.min(width, height) / 2
                     color: Qt.rgba(1, 1, 1, playPauseButton.down ? 0.26 : playPauseButton.hovered ? 0.18 : 0.10)
@@ -854,7 +866,7 @@ if asset.is_file():
         if not isinstance(mask,QRegion) or mask.isEmpty() or not all(mask.contains(QPoint(x,y)) for x,y in ((w//2,h//2),(w//2,1),(1,h//2),(w-2,h//2),(w//2,h-2))) or any(mask.contains(QPoint(x,y)) for x,y in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))):
             raise RuntimeError('KSvg rounded-mask preflight: invalid silhouette at %dx%d' % (w,h))
         for prop in ('minimumDrawingWidth','minimumDrawingHeight'):
-            if item.property(prop)!=72:raise RuntimeError('KSvg frame geometry mismatch: '+prop)
+            if item.property(prop)!=104:raise RuntimeError('KSvg frame geometry mismatch: '+prop)
         item.deleteLater();app.processEvents()
     print('KSvg rounded-mask: three native sizes verified',flush=True)
 
