@@ -1,3 +1,7 @@
+# Pars Motion 0.1.87 — Uygula düğmesi ve GRUB düzeltmesi
+
+Görünüm sayfasında GRUB tema ve çözünürlük seçimi alt düğmeye bağlandı. Tema henüz hazırlanmamışsa doğrulanmış dosyalar uygulama sırasında hazırlanır. Denemeyi hazırla bağımsız, kalıcı olmayan testtir; ilk kalıcı uygulama öncesinde önerilir. Efektler sayfasında kontrol merkezi ve terminal renkleri ile değiştirilen cam profili de alt düğmeye dahildir. Alt düğme açık sayfadaki seçimleri uygular; diğer sayfaların taslaklarını, deneme/kurulum/geri alma gibi ayrı işlemleri otomatik tetiklemez. Ayrı işlemler sırayla tamamlanır, toplu atomik işlem değildir.
+
 # Pars Motion 0.1.86 — SDDM simge parlaklığı
 
 Dokuz SDDM temasında güç, yeniden başlatma, uyku, parola gösterme, oturum/klavye seçicileri ve giriş oklarının hover davranışı güncellendi. Simge kendi renginde belirginleşir; kutu dolgusu değişmez. Klavye odağı için ayrı kenarlık korunur. Yeni shader, timer veya sürekli animasyon yoktur. GRUB V4 ve diğer özellikler aynen korunur.

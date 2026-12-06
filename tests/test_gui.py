@@ -470,6 +470,51 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(self.w.reviewButton.isVisible())
         self.assertTrue(self.w.checks['wifi'].isChecked());self.assertTrue(self.w.applyButton.isEnabled())
 
+    def test_grub_footer_and_card_use_same_action(self):
+        from pars_motion import grub_native
+        with patch.object(grub_native,'configured_selection',return_value=None):
+            self.w.navButtons[1].click();self.w.refresh_grub_choices(reset=True)
+            self.assertFalse(self.w.applyButton.isEnabled())
+            self.assertFalse(self.w.grubApplyButton.isEnabled())
+            self.w.grubThemeBox.setCurrentIndex(self.w.grubThemeBox.findData('azure-modern'))
+            self.w.grubModeBox.setCurrentIndex(self.w.grubModeBox.findData('fullhd'))
+            self.assertTrue(self.w.grub_dirty());self.assertTrue(self.w.applyButton.isEnabled());self.assertTrue(self.w.grubApplyButton.isEnabled())
+            with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+                self.w.applyButton.click()
+                expected=['grub-theme','activate','--yes','azure-modern','--resolution','fullhd']
+                launch.assert_called_once_with(expected,preserve_draft=True)
+                launch.reset_mock();self.w.grubApplyButton.click();launch.assert_called_once_with(expected,preserve_draft=True)
+            with patch.object(self.w,'ask',return_value=False),patch.object(self.w,'launch') as launch:
+                self.w.applyButton.click();launch.assert_not_called();self.assertTrue(self.w.grub_dirty())
+            self.w.discardButton.click();self.assertFalse(self.w.grub_dirty());self.assertFalse(self.w.applyButton.isEnabled())
+        with patch.object(grub_native,'configured_selection',return_value=('azure-modern','fullhd')):
+            self.w.refresh_grub_choices(reset=True);self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'));self.assertFalse(self.w.grub_dirty())
+            self.w.grubModeBox.setCurrentIndex(self.w.grubModeBox.findData('standard'));self.assertTrue(self.w.grub_dirty())
+            self.w.refresh_grub_choices();self.assertEqual(self.w.grub_selection(),('azure-modern','standard'))
+            self.w.discardButton.click();self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'));self.assertFalse(self.w.grub_dirty())
+        self.w.refresh_grub_choices(reset=True)
+
+    def test_effect_footer_applies_both_inline_colors_only(self):
+        page=self.w.colorPage;page.values['wifi']='#112233';page.render()
+        self.assertFalse(self.w.applyButton.isEnabled())
+        self.w.controlColorBox.activated.emit(self.w.controlColorBox.findData('#D0AD72'))
+        self.w.terminalColorBox.activated.emit(self.w.terminalColorBox.findData('#A78BFA'))
+        self.assertTrue(self.w.applyButton.isEnabled())
+        self.w.applyButton.click();self.assertEqual(page.manager.read(),{'control':'#D0AD72','terminal':'#A78BFA'})
+        self.assertEqual(page.values['wifi'],'#112233');self.assertTrue(page.dirty());self.assertFalse(self.w.applyButton.isEnabled())
+        self.w.controlColorReset.click();self.assertTrue(self.w.applyButton.isEnabled());self.w.discardButton.click()
+        self.assertEqual(page.values['control'],'#D0AD72');self.assertEqual(page.values['wifi'],'#112233')
+        page.discard()
+
+    def test_glass_profile_footer_routes_to_local_action(self):
+        self.w.info['control_glass']={'state':'on','available':True,'managed':9,'profile':'rounded'}
+        self.w.update_controls();self.assertFalse(self.w.glass_dirty())
+        self.w.controlGlassProfileBox.setCurrentIndex(self.w.controlGlassProfileBox.findData('modular'))
+        self.assertTrue(self.w.glass_dirty());self.assertTrue(self.w.applyButton.isEnabled())
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.applyButton.click();launch.assert_called_once_with(['control-glass','on','--profile','modular','--yes'],preserve_draft=True)
+        self.w.discardButton.click();self.assertFalse(self.w.glass_dirty())
+
     def test_category_filter_and_search_preserve_choices(self):
         self.w.checks['settings'].setChecked(True)
         self.w.sectionBox.setCurrentIndex(self.w.sectionBox.findData('tray'));self.app.processEvents()

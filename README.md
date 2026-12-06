@@ -1,3 +1,7 @@
+# Pars Motion 0.1.87 — Apply routing and GRUB staging
+
+The shared footer applies pending choices on the current page, including GRUB theme and resolution, inline effect colors and changed Control Station glass profiles. Explicit preview/install/restore actions are separate. Unstaged GRUB assets are prepared and validated during activation. The existing confirmation, syntax validation, nonvisual comparison and recovery checks remain in force. No automatic boot changes on app installation.
+
 # Pars Motion 0.1.86 — SDDM icon-only hover
 
 All nine SDDM themes now highlight interactive icons without changing the surrounding button fill. Keyboard focus keeps a distinct outline. Bitmap opacity and glyph color bindings require no shader, animation, or timer. GRUB V4 and all other features are unchanged.

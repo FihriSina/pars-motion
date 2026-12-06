@@ -1,0 +1,10 @@
+Pars Motion 0.1.87 - verification
+Core suite: 445/445 tests passed; no failures, errors, or skips.
+Includes GRUB missing-directory staging, managed selection, footer routing,
+transaction guards and the existing regressions.
+New Qt interaction tests included in tests/test_gui.py; not executed here
+because PyQt6 is unavailable in the build environment.
+Live Pardus/GRUB activation not executed here. The existing GRUB syntax,
+nonvisual comparison and rollback safeguards are retained. First run a
+nonpersistent hardware preview before activating a theme.
+No changes to SDDM themes or existing effects in this revision.

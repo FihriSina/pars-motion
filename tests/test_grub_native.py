@@ -78,9 +78,28 @@ class NativeGrubTests(unittest.TestCase):
         f.write_bytes(original);dest=self.stage();(dest/'theme.txt').write_text('foreign edit')
         with self.assertRaises(RuntimeError):self.stage()
         self.assert_unchanged();self.assertEqual((dest/'theme.txt').read_text(),'foreign edit')
-    def test_no_activation_without_stage(self):
-        with self.assertRaises(RuntimeError):self.activate()
+    def test_activation_prepares_missing_theme(self):
+        slug,mode='azure-modern','fullhd'
+        target=self.root/'boot/grub/themes'/g.slug_path(slug,mode)
+        self.assertFalse(target.exists())
+        self.assertIsNone(g.configured_selection(self.root))
+        new=cfg(g.slug_path(slug,mode),mode)
+        with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
+        self.assertTrue((target/'theme.txt').is_file())
+        self.assertEqual(self.live.read_bytes(),new)
+        self.assertEqual(g.configured_selection(self.root),(slug,mode))
+        self.assertEqual(self.defaults.read_bytes(),self.original)
+    def test_automatic_stage_failure_never_changes_config(self):
+        (self.bilge/'terminus-16.pf2').write_bytes(b'bad font')
+        with patch.object(g,'candidate') as generate,self.assertRaises(RuntimeError):self.activate('azure-modern','fullhd')
+        generate.assert_not_called();self.assert_unchanged()
+    def test_unstaged_candidate_failure_keeps_original_cfg(self):
+        with patch.object(g,'candidate',side_effect=RuntimeError('generation failed')),self.assertRaisesRegex(RuntimeError,'generation failed'):
+            self.activate('azure-modern','fullhd')
         self.assert_unchanged()
+    def test_configured_selection_ignores_foreign_override(self):
+        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_text('# foreign')
+        self.assertIsNone(g.configured_selection(self.root));self.assertEqual(drop.read_text(),'# foreign')
     def test_activation_switch_restore_and_original_defaults(self):
         self.stage();first=g.slug_path('pars-glass','standard');new=cfg(first)
         with patch.object(g,'candidate',return_value=new):self.activate()

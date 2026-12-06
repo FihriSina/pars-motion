@@ -1,3 +1,8 @@
+## 0.1.87 — Shared footer and GRUB staging fix
+- Apply stages the requested GRUB theme automatically before the existing guarded transaction.
+- The current-page footer tracks GRUB, inline control/terminal colors and changed glass profiles; unrelated drafts and separate privileged confirmations are retained.
+- GRUB selection is initialized from the recognized managed override; no implicit selection or activation.
+
 ## 0.1.86 — SDDM 1.0.9 icon-only hover
 
 - Nine themes: original-color bitmap opacity and hue-preserving glyph brightness, with unchanged icon-button backgrounds. Keyboard focus remains visible through a border.

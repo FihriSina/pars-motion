@@ -191,6 +191,20 @@ def parse_drop(data):
     raise RuntimeError('Unrecognized GRUB drop-in; no changes made.')
 
 
+def configured_selection(root=Path('/')):
+    """Read the Pars-managed selection without privilege or writes.
+
+    None means no readable recognized managed override, not proof of the
+    currently rendered theme. Activation still performs full root preflight.
+    """
+    path=drop_path(root)
+    try:
+        safe(path,'file',missing=True)
+        if path.exists():return parse_drop(path.read_bytes())
+    except (OSError,ValueError,RuntimeError):pass
+    return None
+
+
 def theme_lines(text):
     return re.findall(r'(?m)^\s*set theme=([^\r\n]+)$',text)
 
@@ -289,8 +303,9 @@ def change(action,slug=None,mode='standard',root=Path('/')):
         if prior is None:print('Bilge theme already selected. No changes.');return
         desired=None;new_rel='bilge';new_mode=None
     elif action=='activate':
-        # Require explicit staging before activation. Re-check every asset and font.
-        target=root/'boot/grub/themes'/slug_path(slug,mode);safe(target,'dir')
+        # Activation itself prepares the selected theme if missing. This is
+        # still an explicit authorized action; stage verifies both new and
+        # previously prepared files without changing the boot configuration.
         stage(slug,mode,root)
         desired=managed_drop(slug,mode);new_rel=slug_path(slug,mode);new_mode=mode
         if prior==desired:print('Theme already selected.');return

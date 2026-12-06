@@ -62,6 +62,7 @@ class Window(QMainWindow):
         self.language=i18n.resolve(self.language_mode)
         self.process=None; self.result_dir=None; self.last_log=''; self.info={}
         self.result_kind=None; self._refreshing=True; self._columns=0
+        self._footer_effect_followup=False
         self.setWindowTitle('Pars Motion v'+__version__); self.resize(1120,780); self.setMinimumSize(760,540)
         icon=Path(__file__).parent.parent/'assets/pars-motion.svg'
         self.setWindowIcon(QIcon(str(icon)) if icon.is_file() else QIcon.fromTheme('preferences-desktop-effects'))
@@ -182,20 +183,51 @@ class Window(QMainWindow):
         self.applyButton.click()
 
     def apply_current_page(self):
-        if self.tabs.currentIndex()==1:self.apply_appearance()
-        elif self.tabs.currentIndex()==3:self.soundPage.apply()
-        elif self.tabs.currentIndex()==4:self.colorPage.apply()
-        elif self.tabs.currentIndex()==5:self.sddmPage.apply()
-        elif self.tabs.currentIndex()==6:self.wallpaperPage.apply()
+        # The footer is page-scoped; do not silently activate system-wide
+        # selections from hidden pages. Immediate action buttons remain explicit.
+        if self.process is not None or self.wallpaperPage.busy:return
+        page=self.tabs.currentIndex()
+        if page==1:ui_model.apply_appearance_footer(self)
+        elif page==3:self.soundPage.apply()
+        elif page==4:self.colorPage.apply()
+        elif page==5:self.sddmPage.apply()
+        elif page==6:self.wallpaperPage.apply()
+        elif page==0:ui_model.apply_effects_footer(self)
         else:self.apply()
 
+    def inline_color_keys(self):
+        return tuple(k for k in ('control','terminal') if self.colorPage.dirty_one(k))
+
+    def glass_dirty(self):
+        state=self.info.get('control_glass',{})
+        return bool(state.get('available') and state.get('state') in ('on','off') and
+                    self.controlGlassProfileBox.currentData()!=self.glass_saved_profile)
+
+    def apply_inline_effects(self):
+        if self.process is not None or self.wallpaperPage.busy:return
+        keys=self.inline_color_keys()
+        if keys:
+            if not self.colorPage.apply_keys(keys):
+                self.result_kind='failed';self.update_banner();return
+            self.result_kind='saved';self.update_banner()
+        if self.glass_dirty() and self.controlGlassButton.isEnabled():
+            # Exactly the same confirmation and native command as the card.
+            self.change_control_glass()
+
     def discard_current_page(self):
-        if self.tabs.currentIndex()==1:self.refresh_themes(preserve=False)
-        elif self.tabs.currentIndex()==3:self.soundPage.discard()
-        elif self.tabs.currentIndex()==4:self.colorPage.discard()
-        elif self.tabs.currentIndex()==5:self.sddmPage.discard()
-        elif self.tabs.currentIndex()==6:self.wallpaperPage.discard()
-        else:self.discard()
+        page=self.tabs.currentIndex()
+        if page==1:
+            self.refresh_themes(preserve=False);self.refresh_grub_choices(reset=True)
+        elif page==3:self.soundPage.discard()
+        elif page==4:self.colorPage.discard()
+        elif page==5:self.sddmPage.discard()
+        elif page==6:self.wallpaperPage.discard()
+        else:
+            self.discard()
+            if page==0:
+                self.colorPage.discard_keys(('control','terminal'))
+                self.controlGlassProfileBox.setCurrentIndex(max(0,self.controlGlassProfileBox.findData(self.glass_saved_profile)))
+                self.update_controls()
 
     def build_animations(self):
         self.animationScroll,v=self.page('animations','preferences-desktop-effects')
@@ -243,6 +275,7 @@ class Window(QMainWindow):
         if not self._refreshing:
             if index==0:self.refresh_cursors()
             if index in (0,1,4):self.refresh_color_display()
+            if index==1:self.refresh_grub_choices()
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
             if index==5:self.sddmPage.reload()
@@ -295,7 +328,7 @@ class Window(QMainWindow):
             self.controlGlassProfileBox=QComboBox(); self.controlGlassProfileBox.setAccessibleName(self.t('control_glass_profile'))
             for label,profile in (('Cupertino Glass V12','cupertino'),('Modular Glass V16','modular'),('Rounded Glass V17','rounded'),('Native Glass V11','native'),('Optical Glass V10','v10')):
                 self.controlGlassProfileBox.addItem(label,profile)
-            self._glass_profile_status=None
+            self._glass_profile_status=None; self.glass_saved_profile='cupertino'
             self.controlGlassProfileBox.currentIndexChanged.connect(self.selection_changed); c.addWidget(self.controlGlassProfileBox)
             self.controlGlassButton=self.button("control_glass_on",self.change_control_glass)
             self.controlGlassButton.setToolTip(self.t("control_glass_hint")); c.addWidget(self.controlGlassButton)
@@ -424,23 +457,55 @@ class Window(QMainWindow):
         from .grub_native import profiles as grub_profiles
         self.grubCard=f
         self.grubThemeBox=QComboBox();self.grubThemeBox.setAccessibleName(self.t('grub_preview_title'))
+        self.grubThemeBox.addItem(self.t('grub_keep'),None)
         for slug,profile in grub_profiles().items():self.grubThemeBox.addItem(profile['name'],slug)
-        self.grubThemeBox.setCurrentIndex(max(0,self.grubThemeBox.findData('pars-glass')))
         self.grubModeBox=QComboBox();self.grubModeBox.setAccessibleName(self.t('grub_mode'))
         self.grubModeBox.addItem(self.t('grub_standard'),'standard');self.grubModeBox.addItem('Full HD · 1920 × 1080','fullhd')
         choice=QHBoxLayout();choice.addWidget(self.grubThemeBox,1);choice.addWidget(self.grubModeBox,1);c.addLayout(choice)
-        actions=QHBoxLayout();actions.addWidget(self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview'));actions.addWidget(self.button('grub_activate',lambda:self.grub_action('activate'),icon='dialog-ok-apply'));actions.addWidget(self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo'));actions.addStretch(1);c.addLayout(actions)
+        actions=QHBoxLayout();self.grubStageButton=self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview');actions.addWidget(self.grubStageButton);self.grubApplyButton=self.button('grub_activate',lambda:self.grub_action('activate'),icon='dialog-ok-apply');actions.addWidget(self.grubApplyButton);self.grubRestoreButton=self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo');actions.addWidget(self.grubRestoreButton);actions.addStretch(1);c.addLayout(actions)
+        self.grubSaved=None;self.grubStatus=self.label('',small=True);c.addWidget(self.grubStatus)
+        self.refresh_grub_choices(reset=True)
+        self.grubThemeBox.currentIndexChanged.connect(self.selection_changed);self.grubModeBox.currentIndexChanged.connect(self.selection_changed)
         c.addWidget(self.label(self.t('grub_native_note'),small=True))
         v.addWidget(f)
         v.addStretch(1)
 
-    def grub_action(self,action):
-        if self.process is not None:return
+    def grub_selection(self):
         slug=self.grubThemeBox.currentData();mode=self.grubModeBox.currentData()
+        return (slug,mode) if slug else None
+
+    def grub_dirty(self):
+        selection=self.grub_selection()
+        return selection is not None and selection!=self.grubSaved
+
+    def set_grub_selection(self,selection):
+        slug,mode=selection if selection else (None,'standard')
+        for box,value in ((self.grubThemeBox,slug),(self.grubModeBox,mode)):
+            previous=box.blockSignals(True)
+            try:box.setCurrentIndex(max(0,box.findData(value)))
+            finally:box.blockSignals(previous)
+
+    def refresh_grub_choices(self,reset=False):
+        from .grub_native import configured_selection
+        old=self.grub_selection();pending=self.grub_dirty() if hasattr(self,'grubSaved') else False
+        self.grubSaved=configured_selection()
+        self.set_grub_selection(old if pending and not reset else self.grubSaved)
+        if self.grubSaved:
+            slug,mode=self.grubSaved
+            name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+            mode_name=self.grubModeBox.itemText(self.grubModeBox.findData(mode))
+            self.grubStatus.setText(self.t('grub_configured',name=name,mode=mode_name))
+        else:self.grubStatus.setText(self.t('grub_no_override'))
+        if not self._refreshing and hasattr(self,'applyButton'):self.update_controls()
+
+    def grub_action(self,action):
+        if self.process is not None or self.wallpaperPage.busy:return
+        selection=self.grub_selection()
+        if action!='restore' and selection is None:return
         prompt=self.t('grub_'+action+'_confirm')
         if not self.ask(self.t('grub_'+action),prompt):return
         argv=['grub-theme',action,'--yes']
-        if action!='restore':argv.extend([slug,'--resolution',mode])
+        if action!='restore':argv.extend([selection[0],'--resolution',selection[1]])
         self.launch(argv,preserve_draft=True)
 
     def open_grub_preview(self):
@@ -607,14 +672,15 @@ class Window(QMainWindow):
         self.accentBox.setCurrentIndex(idx)
 
     def apply_appearance(self):
-        if self.process is not None or not self.theme_dirty():return
+        if self.process is not None:return False
+        if not self.theme_dirty():return True
         try:
             result=self.theme_manager.apply(self.theme_selections(),QStyleFactory.keys())
             self.themeStatus.setText(self.t('theme_applied')+' '+result)
             self.refresh_themes(preserve=False)
-            self.result_kind='saved'; self.update_banner()
+            self.result_kind='saved'; self.update_banner();return True
         except (ThemeError,OSError,ValueError) as e:
-            self.error(e)
+            self.error(e);return False
 
     def restore_appearance(self):
         if not self.ask(self.t('theme_restore'),self.t('theme_restore_help')):return
@@ -872,6 +938,17 @@ class Window(QMainWindow):
         if changed and not self._refreshing and _:preview.play()
         self.selection_changed()
 
+    def sync_glass_profile(self):
+        glass=self.info.get('control_glass',{})
+        signature=(glass.get('state'),glass.get('profile'))
+        if signature!=self._glass_profile_status:
+            self._glass_profile_status=signature
+            selected=self.controlGlassProfileBox.findData(glass.get('profile')) if glass.get('state')=='on' else -1
+            previous=self.controlGlassProfileBox.blockSignals(True)
+            try:self.controlGlassProfileBox.setCurrentIndex(max(0,selected))
+            finally:self.controlGlassProfileBox.blockSignals(previous)
+            self.glass_saved_profile=self.controlGlassProfileBox.currentData()
+
     def glass_profile_action(self, state):
         profile=self.controlGlassProfileBox.currentData() or 'cupertino'
         current=state.get('profile')
@@ -911,7 +988,7 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData(),control_style=self.controlStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'glass_profile':self.controlGlassProfileBox.currentData()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -932,6 +1009,8 @@ class Window(QMainWindow):
         self.colorPage.restore_snapshot(draft.get('colors'))
         if draft.get('tab')==5:self.sddmPage.reload();self.sddmPage.restore_snapshot(draft.get('sddm'))
         self.wallpaperPage.restore_snapshot(draft.get('wallpapers'))
+        if 'grub' in draft:self.set_grub_selection(draft['grub'])
+        if 'glass_profile' in draft:self.controlGlassProfileBox.setCurrentIndex(max(0,self.controlGlassProfileBox.findData(draft['glass_profile'])))
         self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
@@ -958,13 +1037,17 @@ class Window(QMainWindow):
         safe=not busy and info.get('version')==SUPPORTED and not any(info.get(k) for k in ('drift','pending','error'))
         setup_mode=bool(draft['setup'] or (not info.get('live') and not draft['preferences_only']))
         self.iconUpdate.setVisible(bool(info.get('icon_update_available'))); self.iconUpdate.setEnabled(safe)
+        self.sync_glass_profile()
         appearance=self.tabs.currentIndex()==1
-        count=len(self.theme_changes()) if appearance else draft['count']
-        dirty=bool(count) if appearance else draft['dirty']
-        self.applyButton.setText(self.t('panel_apply' if appearance or not setup_mode else 'panel_setup'))
-        self.applyButton.setEnabled(bool((not busy if appearance else safe) and dirty)); self.reviewButton.setVisible(not appearance); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and dirty)
+        effects=self.tabs.currentIndex()==0
+        glass_pending=effects and self.glass_dirty()
+        inline_count=len(self.inline_color_keys()) if effects else 0
+        count,dirty,can_apply=ui_model.footer_choices(self.tabs.currentIndex(),draft,appearance_changes=len(self.theme_changes()) if appearance else 0,grub_changed=self.grub_dirty() if appearance else False,inline_colors=inline_count,glass_changed=glass_pending,busy=busy,safe=safe)
+        self.applyButton.setText(self.t('panel_apply' if appearance or not setup_mode or not draft['dirty'] else 'panel_setup'))
+        self.applyButton.setEnabled(can_apply); self.reviewButton.setVisible(not appearance); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and dirty)
         self.footerText.setText(self.t('changes_count',count=count) if count else self.t('no_changes'))
-        self.footerHint.setText(self.t('theme_apply_help' if appearance else 'layout_hint' if draft['layout'] else 'setup_hint' if draft['setup'] else 'live_hint')); self.footerText.setToolTip(self.footerHint.text())
+        self.footerHint.setText(self.t('footer_appearance_scope' if appearance else 'footer_effect_scope' if effects and (inline_count or glass_pending) else 'layout_hint' if draft['layout'] else 'setup_hint' if draft['setup'] else 'live_hint')); self.footerText.setToolTip(self.footerHint.text())
+        self.applyButton.setToolTip(self.t('footer_page_scope'))
         self.sidebarSystem.setText('Plasma '+str(info.get('version','?')))
         self.pin.setEnabled(not busy and 'settings' in chosen); self.arrangeTray.setEnabled(not busy)
         self.google.setEnabled(not busy and 'clock' in chosen and bool(info.get('google_available'))); self.fontStatus.setText(self.t('font_present' if info.get('google_available') else 'font_missing'))
@@ -982,13 +1065,6 @@ class Window(QMainWindow):
         self.launcherStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('launcher')))
         self.controlStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('control')))
         glass=info.get('control_glass',{})
-        signature=(glass.get('state'),glass.get('profile'))
-        if signature!=self._glass_profile_status:
-            self._glass_profile_status=signature
-            selected=self.controlGlassProfileBox.findData(glass.get('profile')) if glass.get('state')=='on' else -1
-            self.controlGlassProfileBox.blockSignals(True)
-            self.controlGlassProfileBox.setCurrentIndex(max(0,selected))
-            self.controlGlassProfileBox.blockSignals(False)
         _,_,glass_title=self.glass_profile_action(glass)
         self.controlGlassButton.setText(self.t(glass_title))
         glass_safe=safe and bool(glass.get('available')) and glass.get('state') not in ('drift','partial')
@@ -1006,7 +1082,13 @@ class Window(QMainWindow):
         for row in self.rows.values():
             if row.get('artwork_button') is not None:row['artwork_button'].setEnabled(not busy and self.colorPage.artwork_ok)
         for page in (self.soundPage,self.colorPage,self.sddmPage,self.wallpaperPage):page.setEnabled(not busy)
-        if hasattr(self,"grubCard"):self.grubCard.setEnabled(not busy)
+        if hasattr(self,"grubCard"):
+            self.grubCard.setEnabled(not busy)
+            selected=self.grub_selection() is not None
+            self.grubModeBox.setEnabled(not busy and selected)
+            self.grubStageButton.setEnabled(not busy and selected)
+            self.grubApplyButton.setEnabled(not busy and self.grub_dirty())
+            self.grubRestoreButton.setEnabled(not busy)
         if self.tabs.currentIndex()==3:
             sound_dirty=self.soundPage.dirty()
             self.applyButton.setText(self.t('panel_apply')); self.applyButton.setEnabled(not busy and sound_dirty)
@@ -1166,6 +1248,7 @@ class Window(QMainWindow):
         except (ValueError,OSError):pass
         try:self.last_log=(Path(self.result_dir.name)/'operation.log').read_text(errors='replace')
         except OSError:self.last_log=''
+        followup=self._footer_effect_followup;self._footer_effect_followup=False
         self.process=None; self.timer.stop(); self.result_dir.cleanup(); self.result_dir=None; self.result_kind='saved' if code==0 else 'failed'
         self.refresh((code==0 and self.operation!='sddm-themes') or self.operation=='all-effects')
         if hasattr(self,'themeCombos'):
@@ -1177,8 +1260,11 @@ class Window(QMainWindow):
                 # Explicit recommended action supersedes only these two panel design drafts.
                 for key,default in (('control_style',patches.CONTROL_DEFAULT),('terminal_style',patches.TERMINAL_DEFAULT)):
                     self.preserved_draft[key]=self.info.get(key,default)
+            if code==0 and self.operation=='control-glass':self.preserved_draft['glass_profile']=self.glass_saved_profile
             self.load_draft(self.preserved_draft)
-        if self.operation=='grub-theme' and code==0:self.dialog_text(self.t('grub_preview_title'),self.t('grub_result'),self.last_log or '')
+        if self.operation=='grub-theme' and code==0:
+            self.refresh_grub_choices(reset=self.operation_args[1] in ('activate','restore'))
+            self.dialog_text(self.t('grub_preview_title'),self.t('grub_result'),self.last_log or '')
         if self.operation=='all-effects' and code==0:self.dialog_text(self.t('quick_all'),self.t('quick_done'),self.last_log or '')
         if code!=0:
             if self.operation=='all-effects':self.dialog_text(self.t('quick_all'),self.t('quick_partial'),self.last_log or 'No operation result received.')
@@ -1186,6 +1272,7 @@ class Window(QMainWindow):
         if code==0 and self.operation=='upgrade-shake':
             QMessageBox.information(self,self.t('shake_upgrade'),self.t('shake_upgrade_login'))
         self.preserved_draft=None; self.update_banner()
+        if followup and code==0:self.apply_inline_effects()
 
     def changeEvent(self,event):
         super().changeEvent(event)
@@ -1196,7 +1283,7 @@ class Window(QMainWindow):
     def closeEvent(self,event):
         if self.process is not None or self.wallpaperPage.busy:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
-        if (self.draft()['dirty'] or self.theme_dirty() or self.soundPage.dirty() or self.colorPage.dirty() or self.sddmPage.dirty() or self.wallpaperPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
+        if (self.draft()['dirty'] or self.theme_dirty() or self.grub_dirty() or self.glass_dirty() or self.soundPage.dirty() or self.colorPage.dirty() or self.sddmPage.dirty() or self.wallpaperPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
         self.soundPage.stop(); self.sddmPage.stop(); self.wallpaperPage.stop(); event.accept()
 
 

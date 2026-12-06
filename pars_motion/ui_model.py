@@ -100,3 +100,42 @@ def matches_gallery(group, category, searchable, query):
 def appearance_changes(current, selections):
     """Never apply an untouched theme or an explicit keep-current item."""
     return {k:v for k,v in selections.items() if v and v!='__keep__' and v!=current.get(k)}
+
+
+def footer_choices(page, panel, *, appearance_changes=0, grub_changed=False,
+                   inline_colors=0, glass_changed=False, busy=False, safe=True):
+    """Describe pending settings on the visible effects/appearance/maintenance page.
+
+    Other pages supply their own validated draft. System actions on hidden
+    pages must never be committed by an unrelated footer click.
+    """
+    if page == 1:
+        count = appearance_changes + int(grub_changed)
+        return count, bool(count), bool(not busy and count)
+    colors = inline_colors if page == 0 else 0
+    glass = bool(glass_changed and page == 0)
+    count = panel['count'] + colors + int(glass)
+    # Setup-only transactions can be dirty even without a setting difference.
+    if panel['dirty'] and panel['count'] == 0:
+        count += 1
+    dirty = bool(panel['dirty'] or colors or glass)
+    enabled = dirty and not busy and (safe or not (panel['dirty'] or glass))
+    return count, dirty, enabled
+
+
+def apply_appearance_footer(window):
+    """Desktop preferences first; the exact same confirmed GRUB action next."""
+    if window.theme_dirty() and not window.apply_appearance():
+        return
+    if window.grub_dirty():
+        window.grub_action('activate')
+
+
+def apply_effects_footer(window):
+    """Panel transaction precedes independent inline settings, if required."""
+    if window.draft()['dirty']:
+        window.apply()
+        # No continuation after cancellation, refusal or worker start failure.
+        window._footer_effect_followup = window.process is not None
+    else:
+        window.apply_inline_effects()

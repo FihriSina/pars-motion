@@ -176,12 +176,27 @@ class ColorPage(QWidget):
     def reset_one(self,key):self.values.pop(key,None);self.render()
     def reset_all(self):self.values={};self.render()
     def dirty_one(self,key):return self.read_ok and self.saved.get(key)!=self.values.get(key)
-    def apply_one(self,key):
-        if not self.dirty_one(key):return
+    def apply_keys(self,keys):
+        # Commit just the inline effect colors; leave unrelated color-page
+        # drafts intact. Both inline colors share one verified atomic write.
+        pending=[key for key in keys if self.dirty_one(key)]
+        if not pending:return True
+        updated=dict(self.saved)
+        for key in pending:
+            if key in self.values:updated[key]=self.values[key]
+            else:updated.pop(key,None)
         try:
-            self.saved=self.manager.save_one(key,self.values.get(key),self.saved)
-            self.refresh_defaults()
-        except (OSError,ValueError) as e:self.w.error(e)
+            self.manager.save(updated,self.saved)
+            self.saved=self.manager.read();self.refresh_defaults()
+            return True
+        except (OSError,ValueError) as e:self.w.error(e);return False
+    def apply_one(self,key):
+        return self.apply_keys((key,))
+    def discard_keys(self,keys):
+        for key in keys:
+            if key in self.saved:self.values[key]=self.saved[key]
+            else:self.values.pop(key,None)
+        self.render()
     def dirty(self):return self.read_ok and self.saved!=self.values
     def snapshot(self):return dict(self.values)
     def restore_snapshot(self,data):
