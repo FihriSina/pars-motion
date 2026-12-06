@@ -31,12 +31,12 @@
     "ink": "#203149",
     "muted": "#384f69",
     "card": "#e6f2fc",
-    "card_alpha": 195,
+    "card_alpha": 144,
     "border": "#ffffff",
-    "selection": "#87bdf1",
-    "sel_border": "#d6efff",
+    "selection": "#99c9ee",
+    "sel_border": "#f3faff",
     "row": "#d8e7f5",
-    "row_alpha": 115,
+    "row_alpha": 38,
     "mode": "center"
   },
   "azure-modern": {
@@ -71,12 +71,12 @@
     "ink": "#f4faff",
     "muted": "#d6e9ff",
     "card": "#244f9a",
-    "card_alpha": 188,
+    "card_alpha": 135,
     "border": "#9ddfff",
-    "selection": "#126bea",
-    "sel_border": "#7becff",
+    "selection": "#205dbe",
+    "sel_border": "#a1d8fa",
     "row": "#679ed8",
-    "row_alpha": 76,
+    "row_alpha": 50,
     "mode": "left"
   },
   "pars-glass": {
@@ -111,41 +111,51 @@
     "ink": "#e9faff",
     "muted": "#bbd8e5",
     "card": "#132f44",
-    "card_alpha": 208,
+    "card_alpha": 146,
     "border": "#68c2d8",
-    "selection": "#076b7f",
-    "sel_border": "#4df5ea",
+    "selection": "#146b7c",
+    "sel_border": "#89dce3",
     "row": "#33556b",
-    "row_alpha": 112,
+    "row_alpha": 44,
     "mode": "center"
   },
   "oled-black": {
-    "name": "OLED Black",
-    "desc": "Siyah ve sade mavi vurgu",
+    "name": "Graphite Black",
+    "desc": "Antrasit, grafit ve yumuşak mavi vurgu",
     "bg": [
-      "#030405",
-      "#000000",
-      "#020304"
+      "#252c36",
+      "#202b39",
+      "#111820"
     ],
     "glows": [
       [
-        "#111820",
-        0.08,
-        0.05,
-        0.3,
+        "#405367",
+        0.13,
+        0.11,
+        0.42,
+        0.36
+      ],
+      [
+        "#31455a",
+        0.91,
+        0.85,
+        0.48,
         0.3
       ]
     ],
-    "waves": [],
-    "ink": "#f3f6fa",
-    "muted": "#b1b8c1",
-    "card": "#05070a",
-    "card_alpha": 150,
-    "border": "#252d36",
-    "selection": "#12202c",
-    "sel_border": "#4795d2",
-    "row": "#080a0d",
-    "row_alpha": 120,
+    "waves": [
+      "#293948",
+      "#1b2633"
+    ],
+    "ink": "#f1f5fa",
+    "muted": "#becbd8",
+    "card": "#222d3a",
+    "card_alpha": 90,
+    "border": "#728398",
+    "selection": "#344b60",
+    "sel_border": "#83badb",
+    "row": "#2c3949",
+    "row_alpha": 25,
     "mode": "center"
   }
 }

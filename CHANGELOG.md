@@ -1,3 +1,8 @@
+## 0.1.84 — GRUB V3 Compact Glass
+
+- Slimmer regular-weight typography, tighter layouts and anti-aliased native-resolution static artwork for 1024x768 and 1920x1080. OLED Black is now Graphite Black (the existing `oled-black` identifier is retained).
+- VM lab defaults to Full HD, with an explicit standard-resolution alternative and locally validated PF2 fonts. No live boot activation or host configuration changes.
+
 ## 0.1.83 — GRUB preview geometry V2
 
 Fix GRUB 2.12 row overlap, equalize slice padding, validate scroll track width, increase font sizes using locally generated PF2 files, and align offline preview with 1024x768. Isolated VM tester includes all four themes. No live GRUB activation.

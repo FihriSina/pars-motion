@@ -1,56 +1,55 @@
-# Pars Motion - OLED Black - GRUB 2.12 geometry revision 2
-# Preview candidate only; fonts are generated locally by the isolated VM test.
-# GRUB's own boot_menu supplies all entries; no boot commands here.
+# Pars Motion - Graphite Black - GRUB visual revision 3 (1024x768)
+# Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
 desktop-image-scale-method: "stretch"
-desktop-color: "#030405"
-message-color: "#f3f6fa"
-message-bg-color: "#05070a"
-message-font: "Pars Menu Regular 20"
+desktop-color: "#252c36"
+message-color: "#f1f5fa"
+message-bg-color: "#222d3a"
+message-font: "Pars Menu Regular 17"
 
 + label {
-  left = 6%
-  top = 10%
-  width = 88%
-  height = 60
+  left = 13%
+  top = 17%
+  width = 74%
+  height = 42
   align = "center"
   text = "Pars"
-  font = "Pars Title Bold 42"
-  color = "#f3f6fa"
+  font = "Pars Title Regular 32"
+  color = "#f1f5fa"
 }
 + label {
-  left = 6%
-  top = 21%
-  width = 88%
-  height = 26
+  left = 13%
+  top = 25%
+  width = 74%
+  height = 22
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Pars Caption Regular 16"
-  color = "#b1b8c1"
+  font = "Pars Caption Regular 13"
+  color = "#becbd8"
 }
 + boot_menu {
-  left = 6%
-  top = 30%
-  width = 88%
-  height = 44%
-  item_font = "Pars Menu Regular 20"
-  selected_item_font = "Pars Menu Regular 20"
-  item_color = "#f3f6fa"
-  selected_item_color = "#f3f6fa"
-  icon_width = 24
-  icon_height = 24
-  item_icon_space = 10
-  item_height = 38
+  left = 13%
+  top = 35%
+  width = 74%
+  height = 28%
+  item_font = "Pars Menu Regular 17"
+  selected_item_font = "Pars Menu Regular 17"
+  item_color = "#f1f5fa"
+  selected_item_color = "#f1f5fa"
+  icon_width = 18
+  icon_height = 18
+  item_icon_space = 8
+  item_height = 26
   item_padding = 6
-  item_spacing = 32
+  item_spacing = 22
   menu_pixmap_style = "menu_*.png"
   item_pixmap_style = "row_*.png"
   selected_item_pixmap_style = "selected_*.png"
   scrollbar = true
-  scrollbar_width = 14
+  scrollbar_width = 12
   scrollbar_slice = "center"
-  scrollbar_left_pad = 6
+  scrollbar_left_pad = 5
   scrollbar_right_pad = 0
   scrollbar_top_pad = 4
   scrollbar_bottom_pad = 4
@@ -59,11 +58,11 @@ message-font: "Pars Menu Regular 20"
 }
 + label {
   left = 4%
-  top = 88%
+  top = 82%
   width = 92%
-  height = 26
+  height = 22
   align = "center"
   text = "↑ ↓ Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Pars Caption Regular 16"
-  color = "#b1b8c1"
+  font = "Pars Caption Regular 13"
+  color = "#becbd8"
 }

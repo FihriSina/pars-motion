@@ -1,3 +1,7 @@
+## GRUB görsel testi V3 (0.1.84)
+
+`bash pars-grub-vm-test.sh all fullhd` dört temayı 1920×1080 olarak istemektedir. Sanal firmware bu modu desteklemiyorsa `bash pars-grub-vm-test.sh all standard` ile 1024×768 sürümlerini kullanın. Temalar daha ince ve kompakt; OLED Black artık Graphite Black (`oled-black` kodu korunur). Ana menü girdileri sabit görseller değildir; kalabalık menülerde kaydırma kullanılır. PF2 bitmap fontları yerel olarak oluşturulur; yazı pürüzsüzlüğü gerçek grafik moda bağlıdır. Bunlar yalnızca QEMU görsel testleridir; gerçek GRUB, EFI ve disk ayarları değişmez.
+
 ## GRUB görsel testi V2 (0.1.83)
 
 Paket klasöründe `bash pars-grub-vm-test.sh pars-glass` veya `bash pars-grub-vm-test.sh all` çalıştırın. QEMU yalnızca geçici ISO ve sanal firmware kopyası kullanır. GRUB yazı tipleri yerel sistemde geçici PF2 dosyalarına dönüştürülür. Gerçek GRUB, EFI, disk ve açılış girdileri değiştirilmez. 1024×768 hedeflenmiştir; diğer çözünürlükler ve canlı açılış doğrulanmamıştır.

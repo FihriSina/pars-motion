@@ -1,3 +1,7 @@
+## GRUB visual test V3 (0.1.84)
+
+Run `bash pars-grub-vm-test.sh all fullhd` to request 1920x1080 in the disposable VM. If the virtual firmware does not provide this mode, use `bash pars-grub-vm-test.sh all standard` for 1024x768. Compact themes, lighter regular fonts, and native resolution assets; OLED Black is now Graphite Black (same slug). Real GRUB menu entries remain dynamic and can scroll. The VM generates and validates PF2 fonts locally. Host boot configuration and disks are never modified.
+
 ## GRUB visual test V2 (0.1.83)
 
 Run `bash pars-grub-vm-test.sh pars-glass` or `bash pars-grub-vm-test.sh all` from the extracted package. Fonts are built locally into the disposable VM ISO. No host disks or boot configuration are modified. Targets 1024x768; live GRUB and fallback resolutions are unverified.

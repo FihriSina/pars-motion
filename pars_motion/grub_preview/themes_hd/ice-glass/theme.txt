@@ -1,0 +1,68 @@
+# Pars Motion - Ice Glass - GRUB visual revision 3 (1920x1080)
+# Static theme candidate only. No new entries, boot commands or host settings.
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#ecf4fe"
+message-color: "#203149"
+message-bg-color: "#e6f2fc"
+message-font: "Pars Menu Regular 22"
+
++ label {
+  left = 19%
+  top = 17%
+  width = 62%
+  height = 54
+  align = "center"
+  text = "Pars"
+  font = "Pars Title Regular 44"
+  color = "#203149"
+}
++ label {
+  left = 19%
+  top = 25%
+  width = 62%
+  height = 28
+  align = "center"
+  text = "Önyükleme menüsü"
+  font = "Pars Caption Regular 17"
+  color = "#384f69"
+}
++ boot_menu {
+  left = 19%
+  top = 35%
+  width = 62%
+  height = 24%
+  item_font = "Pars Menu Regular 22"
+  selected_item_font = "Pars Menu Regular 22"
+  item_color = "#203149"
+  selected_item_color = "#203149"
+  icon_width = 24
+  icon_height = 24
+  item_icon_space = 10
+  item_height = 34
+  item_padding = 8
+  item_spacing = 28
+  menu_pixmap_style = "menu_*.png"
+  item_pixmap_style = "row_*.png"
+  selected_item_pixmap_style = "selected_*.png"
+  scrollbar = true
+  scrollbar_width = 14
+  scrollbar_slice = "center"
+  scrollbar_left_pad = 6
+  scrollbar_right_pad = 0
+  scrollbar_top_pad = 4
+  scrollbar_bottom_pad = 4
+  scrollbar_frame = "scroll_frame_*.png"
+  scrollbar_thumb = "scroll_thumb_*.png"
+}
++ label {
+  left = 4%
+  top = 82%
+  width = 92%
+  height = 28
+  align = "center"
+  text = "↑ ↓ Seçim     Enter Başlat     e Düzenle     c Komut satırı"
+  font = "Pars Caption Regular 17"
+  color = "#384f69"
+}
