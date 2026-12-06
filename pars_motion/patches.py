@@ -282,7 +282,7 @@ def allowed_keys() -> set[str]:
         keys.update('system/'+p+'/contents/ui/'+x for x in ['main.qml','ParsMotionTray.qml','ParsMotionPrefs.qml','ParsMotionCompact.qml','ParsMotionCustomIcon.qml'])
     keys.update('system/'+CLOCK+x for x in ['DigitalClock.qml','ParsMotionClock.qml','ParsMotionPrefs.qml'])
     keys.update('user/'+CONTROL+x for x in ['CompactRepresentation.qml','ParsMotionControl.qml','ParsMotionPrefs.qml','ParsMotionCustomIcon.qml'])
-    from .control_glass import KEYS as glass_keys
-    keys.update(glass_keys)
+    from .control_glass import managed_keys
+    keys.update(managed_keys())
     keys.update('system/'+PANEL+x for x in ('main.qml','ParsMotionPanelWave.qml','ParsMotionPrefs.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml','ParsMotionCustomIcon.qml'))
     return keys

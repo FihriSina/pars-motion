@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.1.78 - Rounded Glass V17 (target validation candidate)
+
+- Opt-in, per-Control-Station 2.11.0 rounded frame and matching native shadow (34 logical px). A small local Qt/QML helper validates Plasma Wayland popup ownership, mask and shadow. V16 modular cards, layout, controls and other profiles are preserved.
+- Build and offscreen module/KSvg checks precede transactional installation. Fallback to native V16 frame on incompatible live geometry/ownership. No KWin effect, custom GPU shader, global theme edit or polling. Actual Qt/KDE build, screenshot and power require target verification.
+
+## 0.1.77 - Modular Glass V16 (target validation candidate)
+
+- Restore native paired icon background/glyph bindings after V15 made selected Wi-Fi and Bluetooth icons nearly invisible on the target. Clearer card fill, a subtle native gradient and visible single border. Preserve V14 slider geometry and all original actions, custom colors, layouts and preferences.
+- Recognize V15 for transactional updates; keep physical outside corners, blur and shadow owned by Plasma. No added GPU effects or timers. Actual target rendering and power are not verified.
+
+## 0.1.76 - Modular Glass V15 (target validation candidate)
+
+- Keep the V14 Default layout and slider sizing; brighter translucent card material, gentler borders, softer non-capsule card corners and system-accent selected icons. Explicit custom colors and icons stay unchanged.
+- Reduce native enclosing frame tint at intermediate transparency. Physical outer radius, blur mask and shadow remain Plasma theme-owned; no custom mask, compositor plugin, extra layer or timer. V14 is recognized as an update candidate. Actual Qt/KDE appearance and power require target verification.
+
+## 0.1.75 - Modular Glass V14 (target validation candidate)
+
+- Fix V13 slider clipping: real native implicit height is propagated through the original brightness/volume Loader wrappers, with compact vertical padding and a conservative initial size hint. Preserve native controls, title/percentage, thin/flat and theme slider settings.
+- Only Modular Default opts in; preserve other layouts, V10/V11/V12, V13 transaction rollback and Wave V15. No new timer, blur, shader or native library.
+- V13 status remains readable and offers a V14 update. Real Qt/KDE and energy validation remain required.
+
+## 0.1.74 - Modular Glass V13 (target validation candidate)
+
+- Uses the actual supplied KDE Control Station 2.11.0 source. Replaces the Default layout with horizontal connectivity capsules, adjacent media, thin full-width sliders, and a visibility-aware quick-action grid. Other layout choices remain intact.
+- New reversible `modular` profile, retains V10/V11/V12. The original Default layout is hash-gated and backed up in the same transaction.
+- Lighter card fill, softer radii, native frame/mask/shadow and no new compositor effect. Existing native blur and input remain. Live Qt/KDE appearance and power still require target verification.
+
+
+## 0.1.73 - Cupertino Glass V12 (validation candidate)
+
+- New selectable Cupertino profile, derived from the installed widget QML via the V11 ownership/transaction path. The real theme frame becomes less visually dominant at intermediate transparency settings; mask, shadow and blur stay theme-owned.
+- Rounded-square, capsule and circular card geometry; live theme-accent tint, a single native gradient rectangle with antialiasing, thin custom slider and pill handle, simpler toggle and media surfaces. No new Canvas, ShaderEffect, capture, timers or native library.
+- Preserve all five layouts, status colors, original models and selected colors. Tahoe is the closest existing layout to the modular reference; never switch layout automatically. V10 and V11 remain selectable in GUI and CLI.
+- Dock Wave V15 and all native sources/assets unchanged. Real target Qt rendering, outer silhouette, visual match and power still require validation.
+
+## 0.1.72 — Native Glass V11 (validation candidate)
+
+- Default native QML profile: preserve V4 opacity, native blur, five layouts and models; restore Plasma theme-owned mask/shadow.
+- Replace added Canvas/ShaderEffect rims with antialiased Qt Quick card material. No additional capture, blur, timer or native library update.
+- Reversible V10 profile, manifest migration/removal of owned assets, strict preflight and drift checks. Dock Wave V15 unchanged.
+- Target Qt/QML rendering, outer corners and power remain unverified; no true optical refraction claimed.
+
 ## 0.1.71 - Dock Wave v15
 
 - Native-click discovery coalesced to 32 ms; immediate invalidation and bounded model-gap recovery retained.

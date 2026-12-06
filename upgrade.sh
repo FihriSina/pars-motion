@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.71 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged v0.1.78 update. No automatic SDDM, Plymouth or unrelated theme action.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
@@ -44,11 +44,11 @@ if "$BIN" status --json | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.
 fi
 
 # The popup is an independent appearance choice, never an implicit animation toggle.
-if "$BIN" control-glass status | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("available") and (s.get("state")=="off" or s.get("update_available")) else 1)'; then
-    printf '\nKDE Control Station cam gorunumu uygulansin/guncellensin mi? Mevcut duzen korunur; Plasma kisa sure yeniden yuklenir. [e/H] '
+if "$BIN" control-glass status | /usr/bin/python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("available") and s.get("widget_version") == "2.11.0" and (s.get("state")=="off" or s.get("update_available") or s.get("native_update_available") or s.get("profile") in ("native","cupertino","modular")) else 1)'; then
+    printf '\nKDE Control Station Rounded Glass V17 uygulansin mi? Yalniz widget icin kose ve golge yardimcisi yerelde derlenir; ayarlar korunur. Basarisiz olursa mevcut gorunum kalir. [e/H] '
     read -r answer || answer=n
     case "$answer" in y|Y|yes|YES|e|E|evet|EVET)
-        if ! "$BIN" control-glass on --yes; then
+        if ! "$BIN" control-glass on --profile rounded --yes; then
             echo 'Control Station skin not applied. Original files retained or recovery required; inspect control-glass status. No further changes will be attempted.' >&2
             exit 1
         fi;;

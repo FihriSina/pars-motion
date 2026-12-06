@@ -49,7 +49,7 @@ def parser():
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
     refresh=sub.add_parser('refresh-icons',help='Update the managed icon artworks without changing preferences');refresh.add_argument('--yes',action='store_true')
-    glass=sub.add_parser('control-glass',help='Apply or restore the Control Station popup glass skin');glass.add_argument('action',choices=['on','off','status']);glass.add_argument('--yes',action='store_true')
+    glass=sub.add_parser('control-glass',help='Apply or restore the Control Station popup glass skin');glass.add_argument('action',choices=['on','off','status']);glass.add_argument('--yes',action='store_true');glass.add_argument('--profile',choices=['cupertino','native','v10','modular','rounded'],default='native',help='Rounded Glass V17 (local native helper), Modular Glass V16 (Control Station 2.11.0), Cupertino Glass V12, Native Glass V11 (default) or legacy V10 optical glass')
     refract=sub.add_parser('glass-refraction',help='Opt-in experimental KWin glass rim refraction; not included in bulk updates');refract.add_argument('action',choices=['status','install','on','off','startup-on','startup-off']);refract.add_argument('--yes',action='store_true')
     wave=sub.add_parser('dock-wave',help='Enable or disable persistent Dock Wave without changing other effects');wave.add_argument('action',choices=['on','off','status']);wave.add_argument('--yes',action='store_true')
     size=sub.add_parser('normal-tray-size',help='Restore normal KDE tray sizing without changing other panel settings');size.add_argument('--yes',action='store_true')
@@ -231,8 +231,8 @@ def main(argv=None):
                 result=controller.report();print(json.dumps(result,indent=2));return int(bool(result['error']))
         elif args.command=='control-glass':
             if args.action=='status':print(json.dumps(engine.control_glass_status(),indent=2))
-            elif confirm(args,'Change only the user-local Control Station popup skin? The Plasma panel briefly restarts; existing layout and settings are preserved.'):
-                print('Completed:',engine.set_control_glass(args.action=='on'))
+            elif confirm(args,'Change only the user-local Control Station popup skin? The Plasma panel briefly restarts; layout selection and settings are preserved; Modular redesigns Default.'):
+                print('Completed:',engine.set_control_glass(args.action=='on',profile=args.profile))
         elif args.command=='dock-wave':
             if args.action=='status':
                 info=engine.status()

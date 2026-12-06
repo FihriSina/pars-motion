@@ -114,18 +114,23 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'ask',return_value=False),patch.object(self.w,'launch') as launch:
             self.w.controlGlassButton.click();launch.assert_not_called()
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
-            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--yes'],preserve_draft=True)
+            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--profile','cupertino','--yes'],preserve_draft=True)
         self.assertEqual(self.w.capture_draft(),before)
-        self.w.info['control_glass']={'state':'on','available':True,'managed':5}
+        self.w.info['control_glass']={'state':'on','available':True,'managed':9,'profile':'native'}
         self.w.update_controls()
+        self.assertEqual(self.w.controlGlassProfileBox.currentData(),'native')
         self.assertEqual(self.w.controlGlassButton.text(),self.w.t('control_glass_off'))
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','off','--yes'],preserve_draft=True)
+        self.w.controlGlassProfileBox.setCurrentIndex(self.w.controlGlassProfileBox.findData('cupertino'))
+        self.assertEqual(self.w.controlGlassButton.text(),self.w.t('control_glass_update'))
+        with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
+            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--profile','cupertino','--yes'],preserve_draft=True)
         self.w.info['control_glass']={'state':'on','available':True,'managed':5,'update_available':True}
         self.w.update_controls()
         self.assertEqual(self.w.controlGlassButton.text(),self.w.t('control_glass_update'))
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
-            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--yes'],preserve_draft=True)
+            self.w.controlGlassButton.click();launch.assert_called_once_with(['control-glass','on','--profile','cupertino','--yes'],preserve_draft=True)
         self.w.info['control_glass']={'state':'drift','available':True,'managed':5}
         self.w.update_controls();self.assertFalse(self.w.controlGlassButton.isEnabled())
 

@@ -1,5 +1,34 @@
 # Pars Motion
 
+## v0.1.78 - Rounded Glass V17 (target validation candidate)
+
+Per-popup 34 logical px rounded frame and matching KDE native shadow for Control Station 2.11.0, preserving the V16 modular cards and layout. Run `bash upgrade.sh`, accept the Rounded Glass V17 prompt. The local Qt6 Quick/QML and KF6WindowSystem development dependencies are required. The helper and KSvg mask are checked before any live file update; incompatible runtime ownership/geometry falls back to the theme-owned frame. No new KWin effect or polling. Restore V16: `pars-motion control-glass on --profile modular --yes`. Actual KDE rendering and power have not been measured.
+
+## v0.1.77 - Modular Glass V16 (target validation candidate)
+
+Restores the native selected icon color pair, reduces the milky fill and improves the directional gradient and single border. V15 migrates transactionally. V14 layout/slider sizing, earlier profiles, Dock Wave and user settings are unchanged. Native theme owns the physical popup corners; no new effect, layer or timer. Live appearance and power remain unverified.
+
+## v0.1.76 - Modular Glass V15 (target validation candidate)
+
+Brighter native AA cards and quieter borders on the V14 layout. Native frame tint is reduced; physical outer corners remain owned by Plasma. No extra blur, mask, shader, native plugin or timer. V14 migrates transactionally; previous profiles, preferences and Dock Wave stay intact. Qt/KDE appearance and energy have not been measured.
+
+## v0.1.75 - Modular Glass V14 (target validation candidate)
+
+Fixes the V13 clipped brightness and volume controls by relaying the real slider size hint through their original 2.11.0 QML wrappers. Only Modular Default opts in. V13 is recognized as an update candidate; previous profiles and layouts are retained. No added timers, layers, blur or native builds. Live Qt/KDE rendering remains unverified.
+
+## v0.1.74 - Modular Glass V13 (validation candidate)
+
+On KDE Control Station 2.11.0, run `pars-motion control-glass on --profile modular --yes`. Choose the existing Default layout to see the redesigned arrangement. This uses the supplied original QML, not a third-party widget replacement. The other four layouts retain their original geometry. Restore V12 using `pars-motion control-glass on --profile cupertino --yes`. The physical popup corners remain theme-owned.
+
+
+## v0.1.73 - Cupertino Glass V12 (validation candidate)
+
+A selectable, modular glass profile based on the installed Control Station QML. Enable with `pars-motion control-glass on --profile cupertino --yes` or select Cupertino Glass V12 in the Control Station card. `upgrade.sh` asks before applying it. The original layout selection is never changed; the existing Tahoe layout is closest to the reference. For the trial disable experimental refraction (`pars-motion glass-refraction off --yes`). Cards use antialiased native rounded geometry, one native gradient, theme-accent tint, slimmer sliders and pill handles. The enclosing native frame is less dominant at intermediate transparency; 0/100 endpoints remain. Plasma owns the actual outside radius, mask, shadow and blur; this is not pixel-identical macOS, independent per-card compositor blur or true refraction. V11 (`--profile native`), V10 (`--profile v10`) and original (`control-glass off --yes`) remain reversible. All five layouts and user settings remain. Target QML preflight is mandatory; actual rendering and energy are unverified. No new native library is required; Dock Wave V15 unchanged.
+
+## v0.1.72 — Native Glass V11 (validation candidate)
+
+The default glass profile edits the installed original Control Station QML with the reversible transaction. It retains V4 opacity and all five layouts, but leaves the physical outer mask and shadow to the Plasma theme. Qt Quick antialiasing and a restrained native card border replace Canvas/qsb optical rims. Run `pars-motion glass-refraction off --yes`, then `pars-motion control-glass on --profile native --yes`. Use `--profile v10` for the prior optional look. D5 libraries and backups are untouched. Outer radius is theme-dependent; target Qt/KDE validation remains required. Dock Wave V15 is unchanged.
+
 ## v0.1.70 — Low Power Optical Glass (validation candidate)
 
 V10 refines the scoped rounded popup to 52 logical pixels, removes outer artwork overflow and reduces rim and slider thickness, preserving the native blur, opacity and five layouts. A separate experimental compositor plugin is available as source, off by default; it reuses the rendered blurred background with a bounded GPU texture, no continuous repaint and conservative mask/output checks. See [experimental refraction and rollback](docs/glass-refraction.md). Real native build, visual and energy verification remain target-only.

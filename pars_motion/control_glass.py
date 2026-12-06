@@ -17,6 +17,7 @@ import sys
 import tempfile
 
 from .patches import CONTROL, PatchError
+from . import control_modular, control_rounded
 
 FILES = ('FullRepresentation.qml', 'lib/Card.qml', 'lib/CardButton.qml',
          'lib/Icon.qml', 'lib/Slider.qml', 'components/CommandRun.qml',
@@ -35,6 +36,20 @@ LAYOUT_FILES = tuple('layouts/' + name + '.qml' for name in LAYOUT_NAMES)
 MARKER = 'PARS_MOTION_CONTROL_GLASS_V10'
 MARKER_PREFIX = 'PARS_MOTION_CONTROL_GLASS_V'
 REVISION = 'V10'
+NATIVE_MARKER = 'PARS_MOTION_CONTROL_GLASS_V11'
+NATIVE_REVISION = 'V11'
+CUPERTINO_MARKER = 'PARS_MOTION_CONTROL_GLASS_V12'
+CUPERTINO_REVISION = 'V12'
+PROFILES = ('cupertino', 'native', 'v10', 'modular', 'rounded')
+MODULAR_KEY = 'user/' + CONTROL + control_modular.DEFAULT
+MODULAR_MARKER = control_modular.MARKER
+MODULAR_SLIDER_KEYS = tuple('user/' + CONTROL + name for name in control_modular.SLIDER_SOURCES)
+
+ROUNDED_KEYS = tuple('user/' + CONTROL + name for name in control_rounded.FILES)
+
+def managed_keys():
+    return (*KEYS, MODULAR_KEY, *MODULAR_SLIDER_KEYS, *ROUNDED_KEYS)
+
 
 
 # Native KSvg nine-slice frame. 52 logical-pixel outer corners, 20-pixel
@@ -45,8 +60,8 @@ FRAME_RADIUS = 52
 FRAME_PADDING = 20
 
 
-def rounded_frame_svg():
-    r = FRAME_RADIUS
+def rounded_frame_svg(radius=FRAME_RADIUS, padding=FRAME_PADDING, marker=MARKER):
+    r = radius
     d = 2*r + 8
     # Each element is an independent nine-slice with exact native bounds.
     # Isolate the mask pieces spatially; they are not painted as normal parts.
@@ -64,13 +79,13 @@ def rounded_frame_svg():
             result.append(f'<path id="{prefix}{name}" transform="translate({x},{yy+y})" d="{path}" {fill}/>')
         return result
     parts=['<?xml version="1.0" encoding="UTF-8"?>', f'<svg xmlns="http://www.w3.org/2000/svg" width="{d+32}" height="{2*d+32}" viewBox="0 0 {d+32} {2*d+32}">',
-           '<!-- PARS_MOTION_CONTROL_GLASS_V10 original Pars Motion frame -->',
+           f'<!-- {marker} original Pars Motion frame -->',
            '<style id="current-color-scheme" type="text/css">.ColorScheme-Background { color: #29333b; }</style>']
     parts+=pieces('',0,'class="ColorScheme-Background" fill="currentColor"')
     parts+=pieces('mask-',d+8,'fill="#ffffff"')
     for prefix,y in (('',0),('mask-',d+8)):
         for i,side in enumerate(('top','bottom','left','right')):
-            w,h=(1,FRAME_PADDING) if side in ('top','bottom') else (FRAME_PADDING,1)
+            w,h=(1,padding) if side in ('top','bottom') else (padding,1)
             parts.append(f'<rect id="{prefix}hint-{side}-margin" x="{d+2+i*2}" y="{y+i*4}" width="{w}" height="{h}" fill="#000000"/>')
         parts.append(f'<rect id="{prefix}hint-stretch-borders" x="{d+1}" y="{y+28}" width="1" height="1" fill="#000000"/>')
     parts.append('</svg>')
@@ -819,6 +834,273 @@ def transform(name, source):
     return updated
 
 
+def _drop_generated_range(text, start, end):
+    # Only generated, uniquely identified sections may be removed.
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise PatchError('Native Glass: unexpected generated section.')
+    a=text.index(start); b=text.index(end,a+len(start))
+    return text[:a]+text[b:]
+
+
+def transform_native(name, source):
+    """Patch original widget QML, preserving behavior and the theme silhouette.
+
+    V10 remains selectable. No custom SVG mask, marker title, Canvas, qsb,
+    framebuffer sampling or second window shape is used by Native Glass.
+    """
+    out=transform(name,source)
+    if name == 'FullRepresentation.qml':
+        out=out.replace('\nimport org.kde.ksvg as ParsGlassSvg','',1)
+        out=_drop_generated_range(out,'    readonly property string parsGlassRoundedPath:',
+                                  '    readonly property bool parsGlassOpen:')
+        out=out.replace('root, parsGlassRoundedPath);','root, "");',1)
+        out=_drop_generated_range(out,'    readonly property Item parsGlassMaskTarget:',
+                                  '    function parsGlassRetry() {')
+        out=out.replace('        parsGlassSyncMask();\n','',1)
+        out=_drop_generated_range(out,'            console.info("PARS_MOTION_CONTROL_GLASS_MASK V10",',
+                                  '            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V10",')
+        out=out.replace('        } else {\n            parsGlassReleaseMask();\n        }','        }',1)
+        # The exact generated outer optical block is removed, not the upstream content.
+        outer='\n'.join('    '+line for line in _optical_rim(
+            'parsGlassOuterOptics', 'Math.min(38 * root.scale, width * 0.12, height * 0.12)',
+            'fullRep.parsGlassOpen && !fullRep.parsGlassMaskApplied && fullRep.parsGlassNativeFrame !== null && root.enableTransparency && root.showBorders && fullRep.parsGlassLayerOpacity > 0',
+            'Math.min(0.55, 1.15 * Math.sqrt(fullRep.parsGlassLayerOpacity))', outer=True, gpu=True).splitlines())
+        if out.count(outer)!=1: raise PatchError('Native Glass: missing generated outer material.')
+        out=out.replace(outer,'',1).replace('    // V10 changes the owned SVG mask only; native placement and shadows remain.',
+            '    // V11: retain the theme-owned frame, mask, margins and shadows.',1)
+        out=out.replace('    // Native outer frame and two decorative corner highlights. Unsupported\n    // popup shapes retain the original theme silhouette.',
+                        '    // The theme owns the physical popup silhouette.',1)
+        # No custom path or mask accessor is needed in the native profile.
+        out=_drop_generated_range(out,'    function parsGlassMaskSvg(', '    function parsGlassProbeFrame(')
+    elif name == 'lib/Card.qml':
+        optics='\n'.join('        '+line for line in _optical_rim(
+            'parsGlassCardOptics','cardBg.radius',
+            'rectangle.filled && cardBg.border.width > 0 && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)',
+            'Math.min(0.80, (rectangle.hovered ? 1.35 : 1.15) * Math.sqrt(rectangle.parsGlassAlpha))',gpu=True).splitlines())
+        if out.count(optics)!=1: raise PatchError('Native Glass: missing generated card material.')
+        out=out.replace(optics,'',1)
+        old='(parsGlassCardOptics.available && parsGlassCardOptics.visible || parsGlassCardOpticsGpu.visible && parsGlassCardOpticsGpu.status === ShaderEffect.Compiled) ? "transparent" : Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.30 : 0.14) + 0.22 * Math.sqrt(rectangle.parsGlassAlpha))'
+        if out.count(old)!=1: raise PatchError('Native Glass: missing generated border.')
+        out=out.replace(old,'Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.20 : 0.09) + 0.18 * Math.sqrt(rectangle.parsGlassAlpha))',1)
+        def smooth(block):
+            # Existing radius and border width remain; use built-in AA.
+            indent=re.search(r'^([ \t]*)id:\s*cardBg;?[ \t]*$',block,re.M)[1]
+            pattern=r'^'+re.escape(indent)+r'antialiasing:[^\n]*$'
+            if re.search(pattern,block,re.M):
+                return _once(block,pattern,indent+'antialiasing: true','native antialiasing')
+            return _once(block,r'^'+re.escape(indent)+r'id:\s*cardBg;?[ \t]*$',lambda m:m[0]+'\n'+indent+'antialiasing: true','native antialiasing')
+        # _object accepts the original id including its optional semicolon.
+        out=_object(out,'Rectangle','cardBg',smooth)
+        # Less white haze: preserve transparency endpoints, status override,
+        # card radius, flat mode, border width and content geometry.
+        for old,new in [('root.isDarkTheme ? 0.29 : 0.32','root.isDarkTheme ? 0.18 : 0.22'),
+                        ('position: 0.20; color: Qt.rgba(1, 1, 1, 0.18)','position: 0.20; color: Qt.rgba(1, 1, 1, 0.10)'),
+                        ('position: 0.84; color: Qt.rgba(1, 1, 1, 0.13)','position: 0.84; color: Qt.rgba(1, 1, 1, 0.07)'),
+                        ('position: 1; color: Qt.rgba(1, 1, 1, 0.22)','position: 1; color: Qt.rgba(1, 1, 1, 0.12)')]:
+            if out.count(old)!=1: raise PatchError('Native Glass: missing generated gradient.')
+            out=out.replace(old,new,1)
+    out=out.replace(MARKER,NATIVE_MARKER).replace('FRAME_READBACK V10','FRAME_READBACK V11').replace('FRAME_MATCH V10','FRAME_MATCH V11').replace('FRAME_UNMATCHED V10','FRAME_UNMATCHED V11')
+    if any(token in out for token in ('parsGlassRoundedPath','parsGlassMaskApplied','parsGlassSyncMask','parsGlassReleaseMask','parsGlassCardOptics','parsGlassOuterOptics','PARS_GLASS_GPU_AVAILABLE')):
+        raise PatchError('Native Glass: stale experimental material.')
+    if NATIVE_MARKER not in out: raise PatchError('Native Glass: missing revision.')
+    return out
+
+
+def _cupertino_replace(text, old, new):
+    if text.count(old) != 1:
+        raise PatchError('Cupertino Glass: missing or ambiguous generated anchor: ' + old[:70])
+    return text.replace(old, new, 1)
+
+
+def _cupertino_aa(block, ident):
+    match = re.search(r'^([ \t]*)id:\s*' + re.escape(ident) + r';?[ \t]*$', block, re.M)
+    if not match:
+        raise PatchError('Cupertino Glass: missing AA anchor.')
+    indent = match[1]
+    pattern = r'^' + re.escape(indent) + r'antialiasing:[^\n]*$'
+    if re.search(pattern, block, re.M):
+        return _once(block, pattern, indent + 'antialiasing: true', 'Cupertino AA')
+    return _once(block, r'^'+re.escape(indent)+r'id:\s*'+re.escape(ident)+r';?[ \t]*$',
+                 lambda m: m[0]+'\n'+indent+'antialiasing: true', 'Cupertino AA')
+
+
+def transform_cupertino(name, source):
+    """Floating, softly rounded modules on the real native blurred popup.
+
+    Work from original installed sources via the existing V11 transformer.
+    No additional frame, shape mask, backdrop sampler or offscreen layer.
+    The native theme still owns the physical window silhouette and shadow.
+    """
+    out = transform_native(name, source)
+    change = _cupertino_replace
+    if name == 'FullRepresentation.qml':
+        # De-emphasize the enclosing sheet rather than creating a second,
+        # mismatched rounded silhouette. Respect 0/100 and restore bindings.
+        out = change(out, 'parsGlassLayerOpacity: 1 - Math.sqrt(1 - parsGlassOpacity)',
+                     'parsGlassLayerOpacity: (1 - Math.sqrt(1 - parsGlassOpacity)) * (0.35 + 0.65 * parsGlassOpacity)')
+    elif name == 'lib/Card.qml':
+        # One rounded rectangle per card: remove the V11 second sheen surface.
+        # Remove precisely the generated sheen child, not a native child.
+        out = _once(out, r'^        // PARS_MOTION_CONTROL_GLASS_V11: lit curved glass without extra blur\.\n[\s\S]*?^        \}[ \t]*\n', '', 'Cupertino card sheen')
+        out = change(out, 'parsGlassAlpha: parsGlassBaseAlpha + 1.15 * parsGlassBaseAlpha * (1 - parsGlassBaseAlpha) * (1 - parsGlassBaseAlpha)',
+                     'parsGlassAlpha: parsGlassBaseAlpha + 2.10 * parsGlassBaseAlpha * Math.pow(1 - parsGlassBaseAlpha, 2)')
+        # Tint with the user's theme accent, not a hardcoded blue wallpaper.
+        # Use the Qt color channels; retain customBgColor and command feedback.
+        out = change(out, 'readonly property real parsGlassTint: root.enableTransparency ? 0.28 * (1 - parsGlassBaseAlpha) : 0',
+                     'readonly property real parsGlassTint: root.enableTransparency ? 0.44 * (1 - parsGlassBaseAlpha) : 0.0\n'
+                     '    readonly property color parsCupertinoAccent: root.themeHighlightColor\n'
+                     '    readonly property real parsCupertinoChroma: root.enableTransparency ? 0.26 * (1 - parsGlassBaseAlpha) : 0.0\n'
+                     '    readonly property color parsCupertinoBase: Qt.rgba(root.themeBgColor.r * (1 - parsCupertinoChroma) + parsCupertinoAccent.r * parsCupertinoChroma, root.themeBgColor.g * (1 - parsCupertinoChroma) + parsCupertinoAccent.g * parsCupertinoChroma, root.themeBgColor.b * (1 - parsCupertinoChroma) + parsCupertinoAccent.b * parsCupertinoChroma, 1)')
+        for channel in 'rgb':
+            out = change(out, f'root.themeBgColor.{channel} + (1 - root.themeBgColor.{channel}) * parsGlassTint',
+                         f'parsCupertinoBase.{channel} + ((root.isDarkTheme ? 1 : 0.82) - parsCupertinoBase.{channel}) * parsGlassTint')
+        out = change(out, 'Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.20 : 0.09) + 0.18 * Math.sqrt(rectangle.parsGlassAlpha))',
+                     'root.isDarkTheme ? Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.19 : 0.12) + 0.28 * Math.sqrt(rectangle.parsGlassAlpha)) : Qt.rgba(0.25, 0.35, 0.45, (rectangle.hovered ? 0.20 : 0.11) + 0.16 * Math.sqrt(rectangle.parsGlassAlpha))')
+        out = change(out, 'Math.max(0, Math.min(width, height) * ((rectangle.roundedWidget && rectangle.noMargins) || width >= 2.15 * height ? 0.50 : rectangle.roundedWidget ? 0.46 : 0.39))',
+                     'Math.max(0, rectangle.roundedWidget && rectangle.noMargins ? Math.min(width, height) / 2 : width >= 1.65 * height && height <= 68 * root.scale && rectangle.roundedWidget ? Math.min(width, height) / 2 : Math.min(32 * root.scale, Math.min(width, height) * 0.36))')
+        # A single native gradient on cardBg itself. A status override keeps
+        # its exact color, and the gradient is absent in Flat or 100% clear mode.
+        def card_gradient(block):
+            if re.search(r'^        gradient\s*:', block, re.M):
+                raise PatchError('Cupertino Glass: upstream card already has a gradient.')
+            return _once(block, r'^([ \t]*)id:\s*cardBg;?[ \t]*$', lambda m: m[0] + """
+        property Gradient parsCupertinoGradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Qt.rgba(rectangle.parsGlassNormalColor.r + (1 - rectangle.parsGlassNormalColor.r) * 0.14, rectangle.parsGlassNormalColor.g + (1 - rectangle.parsGlassNormalColor.g) * 0.14, rectangle.parsGlassNormalColor.b + (1 - rectangle.parsGlassNormalColor.b) * 0.14, rectangle.parsGlassAlpha)
+            }
+            GradientStop { position: 0.55; color: rectangle.parsGlassNormalColor }
+            GradientStop {
+                position: 1
+                color: Qt.rgba(rectangle.parsGlassNormalColor.r * 0.94, rectangle.parsGlassNormalColor.g * 0.94, rectangle.parsGlassNormalColor.b * 0.94, rectangle.parsGlassAlpha)
+            }
+        }
+        gradient: rectangle.filled && root.enableTransparency && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor) ? parsCupertinoGradient : null
+""", 'Cupertino card gradient')
+        out = _object(out, 'Rectangle', 'cardBg', card_gradient)
+        # A little breathing room between modules, without editing layout sizes.
+        out = change(out, 'Math.max(2, Math.min(6, Math.round(4 * root.scale)))',
+                     'Math.max(2, Math.min(7, Math.round(5 * root.scale)))')
+    elif name == 'lib/CardButton.qml':
+        # Keep explicit cells, title/heading visibility and user icon-only mode.
+        out = change(out, 'Math.max(112 * root.scale, cardButton.height * 1.30)',
+                     'Math.max(106 * root.scale, cardButton.height * 1.20)')
+        out = change(out, 'Math.max(3, Math.round(6 * root.scale))', 'Math.max(4, Math.round(8 * root.scale))')
+    elif name == 'lib/Icon.qml':
+        # A clear selected disk in the real user-selected color, not a second
+        # milky gradient. Preserve selected/customIcon/sourceColor and actions.
+        out = _once(out, r'^        // Do not recolor custom icons or change selected/inactive state\.\n[\s\S]*?^        \}[ \t]*\n', '', 'Cupertino toggle sheen')
+        out = change(out, 'border.color: Qt.rgba(1, 1, 1, (icon.selected ? 0.46 : 0.16) * rect.color.a)',
+                     'border.color: Qt.rgba(1, 1, 1, (icon.selected ? 0.24 : 0.12) * rect.color.a)')
+        out = _object(out, 'Rectangle', 'rect', lambda b: _cupertino_aa(b, 'rect'))
+    elif name == 'lib/Slider.qml':
+        # Keep all native input and Plasma slider choice. The custom track is
+        # slim, with a small white pill handle and a clean selected-color fill.
+        size = 'thinSlider ? 4 : mediumSizeSlider ? 5 : 7' if re.search(r'property\s+bool\s+mediumSizeSlider\b', source) else 'thinSlider ? 4 : 7'
+        newsize = 'thinSlider ? 3 : mediumSizeSlider ? 4 : 5' if 'mediumSizeSlider' in size else 'thinSlider ? 3 : 5'
+        out = change(out, '(' + size + ') * root.scale', '(' + newsize + ') * root.scale')
+        out = change(out, 'Math.max(14, Math.round(18 * root.scale))', 'Math.max(15, Math.round(21 * root.scale))')
+        out = change(out, 'implicitHeight: implicitWidth', 'implicitHeight: Math.max(10, Math.round(12 * root.scale))')
+        out = change(out, 'color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.15)',
+                     'color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.17) : Qt.rgba(0, 0, 0, 0.13)')
+        out = _once(out, r'^([ \t]*)gradient: Gradient \{\n\1    GradientStop \{ position: 0; color: Qt\.lighter\(highlightColor, 1\.32\) \}\n\1    GradientStop \{ position: 1; color: highlightColor \}\n\1\}[ \t]*\n', '', 'Cupertino slider sheen')
+        out = change(out, 'color: slider.pressed ? "#dfe8ef" : "#f8fafc"', 'color: slider.pressed ? "#e7f0f8" : "#ffffff"')
+        # Add AA only to the generated custom fill/handle; preserve native
+        # x/y, visualPosition and RTL. Never recolor a chosen highlight.
+        for kind, ident in (('Rectangle','levelIndicator'), ('handle: Rectangle','handle')):
+            out = _object(out, kind, ident, lambda b: _cupertino_aa(b, ident))
+        for label in ('title', 'secondaryTitle'):
+            if re.search(r'^\s*id:\s*'+label+r'[ \t]*$', source, re.M):
+                out = _object(out, 'PlasmaComponents.Label', label, lambda b: _line(b, 'font.weight', 'Font.DemiBold', 'Cupertino slider label'))
+    elif name == 'components/MediaPlayer.qml':
+        # One soft translucent playback button; the original artwork, MPRIS
+        # model, focus, accessibility and previous/next remain upstream.
+        out = _once(out, r'^                    Rectangle \{\n                        anchors.fill: parent\n                        anchors.margins: 1\n[\s\S]*?^                    \}[ \t]*\n', '', 'Cupertino media sheen')
+        out = change(out, 'playPauseButton.down ? 0.26 : playPauseButton.hovered ? 0.18 : 0.10',
+                     'playPauseButton.down ? 0.23 : playPauseButton.hovered ? 0.15 : 0.06')
+        out = change(out, 'playPauseButton.activeFocus ? 0.86 : 0.40', 'playPauseButton.activeFocus ? 0.86 : 0.17')
+        if re.search(r'^\s*id:\s*audioTitle[ \t]*$', source, re.M):
+            out = _object(out, 'PlasmaComponents.Label', 'audioTitle', lambda b: _line(b, 'font.weight', 'Font.DemiBold', 'Cupertino media title'))
+    out = out.replace(NATIVE_MARKER, CUPERTINO_MARKER).replace('FRAME_READBACK V11','FRAME_READBACK V12').replace('FRAME_MATCH V11','FRAME_MATCH V12').replace('FRAME_UNMATCHED V11','FRAME_UNMATCHED V12').replace('// V11: retain the theme-owned', '// V12: retain the theme-owned')
+    if CUPERTINO_MARKER not in out or any(token in out for token in ('Canvas {', 'ShaderEffect {', 'parsGlassRoundedPath')):
+        raise PatchError('Cupertino Glass: unexpected optical material or missing marker.')
+    return out
+
+
+def transform_modular(name, source):
+    """V16: clearer glass with native selected-icon contrast; V14 geometry.
+
+    Other layout choices remain upstream; same shared components and input.
+    """
+    out = transform_cupertino(name, source)
+    change = _cupertino_replace
+    if name == 'FullRepresentation.qml':
+        out = change(out, '(0.35 + 0.65 * parsGlassOpacity)', 'Math.pow(parsGlassOpacity, 2)')
+        # Log actual instantiated layout dimensions once per Loader load.
+        out = _object(out, 'Loader', 'wrapper', lambda b: _once(b,
+            r'^([ \t]*)id:\s*wrapper[ \t]*$', lambda m: m[0] + '\n' + m[1] +
+            'onLoaded: console.info("PARS_MOTION_CONTROL_GLASS_LAYOUT V16", source, item ? item.implicitWidth : 0, item ? item.implicitHeight : 0)', 'modular runtime layout'))
+    elif name == 'lib/Card.qml':
+        out = change(out, 'parsGlassBaseAlpha + 2.10 * parsGlassBaseAlpha * Math.pow(1 - parsGlassBaseAlpha, 2)',
+                     'parsGlassBaseAlpha + 0.65 * parsGlassBaseAlpha * Math.pow(1 - parsGlassBaseAlpha, 2)')
+        out = change(out, '0.44 * (1 - parsGlassBaseAlpha)', '0.32 * (1 - parsGlassBaseAlpha)')
+        out = change(out, '0.26 * (1 - parsGlassBaseAlpha)', '0.40 * (1 - parsGlassBaseAlpha)')
+        out = change(out, 'Math.max(0, rectangle.roundedWidget && rectangle.noMargins ? Math.min(width, height) / 2 : width >= 1.65 * height && height <= 68 * root.scale && rectangle.roundedWidget ? Math.min(width, height) / 2 : Math.min(32 * root.scale, Math.min(width, height) * 0.36))',
+                     'Math.max(0, rectangle.roundedWidget && (rectangle.noMargins || width >= 1.55 * height) ? Math.min(width, height) / 2 : Math.min(44 * root.scale, Math.min(width, height) * 0.47))')
+        # A clearer accent-tinted surface instead of the V15 milky fill.
+        # Preserve both transparency endpoints and the native silhouette.
+        for channel in 'rgb':
+            out = change(out, f'((root.isDarkTheme ? 1 : 0.82) - parsCupertinoBase.{channel})',
+                         f'(1 - parsCupertinoBase.{channel})')
+        out = change(out,
+            'root.isDarkTheme ? Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.19 : 0.12) + 0.28 * Math.sqrt(rectangle.parsGlassAlpha)) : Qt.rgba(0.25, 0.35, 0.45, (rectangle.hovered ? 0.20 : 0.11) + 0.16 * Math.sqrt(rectangle.parsGlassAlpha))',
+            'root.isDarkTheme ? Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.29 : 0.16) + 0.18 * rectangle.parsGlassAlpha) : Qt.rgba(0.20, 0.30, 0.40, (rectangle.hovered ? 0.26 : 0.14) + 0.14 * rectangle.parsGlassAlpha)')
+        # Actual layout spacing provides the gaps, not a large extra inset.
+        out = change(out, 'Math.max(2, Math.min(7, Math.round(5 * root.scale)))', 'Math.max(2, Math.min(5, Math.round(3 * root.scale)))')
+        # One native gradient; give the top surface a subtle directional
+        # highlight and keep the lower surface clearer. No extra layer.
+        out = change(out, 'position: 0.55; color: rectangle.parsGlassNormalColor',
+                     'position: 0.42; color: rectangle.parsGlassNormalColor')
+        out = change(out, 'rectangle.parsGlassNormalColor.r + (1 - rectangle.parsGlassNormalColor.r) * 0.14, rectangle.parsGlassNormalColor.g + (1 - rectangle.parsGlassNormalColor.g) * 0.14, rectangle.parsGlassNormalColor.b + (1 - rectangle.parsGlassNormalColor.b) * 0.14, rectangle.parsGlassAlpha)',
+                     'rectangle.parsGlassNormalColor.r + (1 - rectangle.parsGlassNormalColor.r) * 0.26, rectangle.parsGlassNormalColor.g + (1 - rectangle.parsGlassNormalColor.g) * 0.26, rectangle.parsGlassNormalColor.b + (1 - rectangle.parsGlassNormalColor.b) * 0.26, rectangle.parsGlassAlpha * (1 + 0.40 * (1 - rectangle.parsGlassAlpha)))')
+        out = change(out, 'rectangle.parsGlassNormalColor.r * 0.94, rectangle.parsGlassNormalColor.g * 0.94, rectangle.parsGlassNormalColor.b * 0.94, rectangle.parsGlassAlpha)',
+                     'rectangle.parsGlassNormalColor.r * 0.94, rectangle.parsGlassNormalColor.g * 0.94, rectangle.parsGlassNormalColor.b * 0.94, rectangle.parsGlassAlpha * (0.76 + 0.24 * rectangle.parsGlassAlpha))')
+        out = change(out, 'rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)',
+                     'rectangle.parsGlassAlpha > 0 && rectangle.parsGlassAlpha < 1 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)')
+    # Keep the original paired selected fill / glyph and isMask bindings.
+    # V15 forced a white disk, but non-mask theme icons can ignore color.
+    # V14's native pair was visible on the user's actual desktop.
+    elif name == 'lib/Slider.qml':
+        # The original ColumnLayout is inside Card's dataContainer and adds
+        # its own vertical margins. Expose the complete native size hint,
+        # rather than guessing the size from the slider's decorative track.
+        # Keep other layouts unchanged (the new wrapper flag defaults false).
+        out = change(out, '    property bool mediumSizeSlider: false',
+            '    property bool mediumSizeSlider: false\n'
+            '    property bool parsGlassFitContent: false\n'
+            '    implicitHeight: parsGlassFitContent ? Math.ceil(sliderColumn.implicitHeight +\n'
+            '        sliderColumn.anchors.topMargin + sliderColumn.anchors.bottomMargin +\n'
+            '        sliderColumn.parent.anchors.topMargin + sliderColumn.parent.anchors.bottomMargin) : 0')
+        out = change(out, '    ColumnLayout {\n        anchors.fill: parent\n        anchors.margins: root.largeSpacing',
+            '    ColumnLayout {\n        id: sliderColumn\n        anchors.fill: parent\n        anchors.margins: root.largeSpacing\n'
+            '        anchors.topMargin: sliderComp.parsGlassFitContent ? Math.max(3, Math.round(5 * root.scale)) : root.largeSpacing\n'
+            '        anchors.bottomMargin: sliderComp.parsGlassFitContent ? Math.max(3, Math.round(5 * root.scale)) : root.largeSpacing')
+        out = _object(out, 'Loader', 'sliderLoader', lambda b: change(b,
+            '                Layout.fillWidth: true',
+            '                Layout.fillWidth: true\n'
+            '                Layout.preferredHeight: sliderComp.parsGlassFitContent ? (item ? Math.max(1, item.implicitHeight) : Math.max(18, Math.round(24 * root.scale))) : -1'))
+    elif name == 'components/MediaPlayer.qml':
+        # Keep native MPRIS controls and artwork. Bound the existing art mask
+        # for the new half-width card; no extra offscreen layer is introduced.
+        out = _object(out, 'Image', 'audioThumb', lambda b: _once(b,
+            r'^([ \t]*)Layout.preferredWidth:\s*height[ \t]*$', lambda m: m[1] +
+            'Layout.preferredWidth: Math.min(height, parent.width)\n' + m[1] +
+            'Layout.maximumHeight: mediaPlayer.small ? Math.max(1, Math.round(parent.height * 0.42)) : parent.height', 'modular album art bounds'))
+        # 3 controls must fit at half-width even when labels use a large font.
+        out = change(out, 'anchors.margins: root.largeSpacing', 'anchors.margins: Math.max(4, Math.round((mediaPlayer.small ? 8 : 12) * root.scale))')
+    return out.replace(CUPERTINO_MARKER, MODULAR_MARKER).replace('FRAME_READBACK V12','FRAME_READBACK V16').replace('FRAME_MATCH V12','FRAME_MATCH V16').replace('FRAME_UNMATCHED V12','FRAME_UNMATCHED V16')
+
+
 # Compile the actual installed source and its staged counterpart, using the
 # real Qt engine. No component is instantiated; no widget commands are invoked.
 # The only deferred case is the same runtime-registered Plasma import error
@@ -870,6 +1152,44 @@ if asset.is_file():
         item.deleteLater();app.processEvents()
     print('KSvg rounded-mask: three native sizes verified',flush=True)
 
+# V17 helper is a new native QML dependency. Unlike the applet-runtime
+# imports, its actual compilation and object creation MUST succeed offscreen.
+rounded = Path(sys.argv[2]) / 'lib/ParsRoundedFrameV17.svg'
+if rounded.is_file():
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QRegion
+    import json
+    bridge = QQmlComponent(engine, QUrl.fromLocalFile(str(rounded.parent/'ParsRoundedFrameBridge.qml')))
+    deadline=time.monotonic()+10
+    while bridge.isLoading() and time.monotonic()<deadline:
+        app.processEvents();time.sleep(.02)
+    if not bridge.isReady():
+        raise RuntimeError('V17 QML helper load failed: '+str([e.description() for e in bridge.errors()]))
+    obj=bridge.create()
+    if obj is None or obj.property('nativeRevision')!='PARS_MOTION_ROUNDED_V17' or obj.property('applied'):
+        raise RuntimeError('V17 helper revision or detached-window guard failed')
+    obj.deleteLater();app.processEvents()
+    for w,h in ((160,180),(460,458),(520,300)):
+        c=QQmlComponent(engine)
+        code='import QtQuick\nimport org.kde.ksvg\nFrameSvgItem { width: %d; height: %d; imagePath: %s }' % (w,h,json.dumps(str(rounded)))
+        c.setData(code.encode(),QUrl.fromLocalFile(str(rounded.parent/'rounded-probe.qml')))
+        deadline=time.monotonic()+5
+        while c.isLoading() and time.monotonic()<deadline:
+            app.processEvents();time.sleep(.02)
+        if not c.isReady():raise RuntimeError('V17 KSvg probe failed: '+str([e.description() for e in c.errors()]))
+        item=c.create()
+        if item is None:raise RuntimeError('V17 KSvg creation failed')
+        for _ in range(4):app.processEvents()
+        mask=item.property('mask')
+        if (not isinstance(mask,QRegion) or mask.isEmpty() or
+            not all(mask.contains(QPoint(x,y)) for x,y in ((w//2,h//2),(34,1),(w-35,1),(1,h//2),(w-2,h//2),(w//2,h-2),(17,17),(w-18,h-18))) or
+            any(mask.contains(QPoint(x,y)) for x,y in ((0,0),(w-1,0),(0,h-1),(w-1,h-1)))):
+            raise RuntimeError('V17 KSvg mask silhouette failed at %dx%d' % (w,h))
+        if item.property('minimumDrawingWidth')!=68 or item.property('minimumDrawingHeight')!=68:
+            raise RuntimeError('V17 KSvg radius differs from shadow radius')
+        item.deleteLater();app.processEvents()
+    print('V17 helper loaded; detached guard and three native masks verified',flush=True)
+
 expected = 'module "org.kde.plasma.plasmoid" is not installed'
 for name in sys.argv[3:]:
     base = compile_file(Path(sys.argv[1]) / name)
@@ -912,10 +1232,11 @@ def preflight(ui, desired):
                 target.write_bytes(content)
         env = os.environ.copy()
         env.update(QT_QPA_PLATFORM='offscreen', QML_DISABLE_DISK_CACHE='1')
+        if desired.get(control_rounded.ASSET):env['QT_SCALE_FACTOR']='1.15'
         # Keep the offscreen Qt engine away from user configuration and caches.
         env.update(XDG_CONFIG_HOME=str(Path(directory)/'config'), XDG_CACHE_HOME=str(Path(directory)/'cache'))
         try:
-            result = subprocess.run([sys.executable, '-c', PROBE, str(ui), str(target_ui), *FILES, *LAYOUT_FILES],
+            result = subprocess.run([sys.executable, '-c', PROBE, str(ui), str(target_ui), *FILES, *(name for name in control_modular.SLIDER_SOURCES if name in desired), *LAYOUT_FILES],
                                     env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     timeout=120, check=False)
         except (OSError, subprocess.TimeoutExpired) as e:

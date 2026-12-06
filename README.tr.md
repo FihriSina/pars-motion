@@ -1,5 +1,34 @@
 # Pars Motion
 
+## v0.1.78 - Rounded Glass V17 (dogrulama adayi)
+
+Yalniz Control Station 2.11.0 icin 34 mantiksal piksel kose maskesi ve uyumlu native KDE golgesi. V16 kartlari, yerlesimi, kontrolleri ve diger profiller korunur. `bash upgrade.sh` ile Rounded Glass V17 sorusuna e. Qt6 Quick/QML ve KF6WindowSystem gelistirme dosyalari gerekir. Kurulumdan once yerel derleme ve KSvg/modul on kontrolu zorunludur; canli sahiplik/geometri uyumsuzlugunda tema cercevesi kullanilir. Yeni KWin efekti veya timer yok. Geri donus: `pars-motion control-glass on --profile modular --yes`. Gercek KDE goruntusu ve enerji henuz dogrulanmadi.
+
+## v0.1.77 - Modular Glass V16 (dogrulama adayi)
+
+Secili Wi-Fi/Bluetooth simgelerinin ozgun renk baglari geri getirildi. Daha saydam kart dolgusu, hafif yonlu isik gecisi ve belirgin tek ince kenar. V15 guvenli guncellenir. V14 yerlesim/surgu olculeri, diger profiller, Dock Wave ve ayarlar korunur. Dis koseler Plasma temasina aittir. Yeni efekt, katman veya timer yok; canli goruntu ve enerji henuz dogrulanmadi.
+
+## v0.1.76 - Modular Glass V15 (dogrulama adayi)
+
+V14 yerlesimi ve surgu olculeri korunur. Daha acik saydam kartlar, ince kenarliklar, yumusak kart koseleri ve sistem vurgusuyla secili simgeler. Dis zemin rengi azaltildi; fiziksel dis kose, golge ve blur maskesi Plasma temasina aittir. Yeni maske, shader, ek blur veya native eklenti yok. V14 guvenli guncellenir; onceki profiller, tercihler ve Dock Wave korunur. Canli Qt/KDE goruntu ve enerji dogrulanmadi.
+
+## v0.1.75 - Modular Glass V14 (dogrulama adayi)
+
+V13 ses ve parlaklik surgu kesilmesi icin: ozgun 2.11.0 QML Loader sarmalayicilari gercek icerik yuksekligini aktarir. Sadece Modular Default bu boyutlandirmayi kullanir. V13 guncelleme adayi olarak taninir; onceki profiller ve diger duzenler korunur. Yeni timer, katman, blur veya native derleme yok. Canli Qt/KDE goruntu dogrulamasi hedefte gerekir.
+
+## v0.1.74 - Modular Glass V13 (doğrulama adayı)
+
+Control Station 2.11.0 özgün kaynaklarından Default düzeni yeniden tasarlandı. `pars-motion control-glass on --profile modular --yes` ile uygulanır. Layout seçimi Default olarak kalmalı. Diğer dört düzen, tercihler ve önceki profiller korunur. V12 dönüşü: `pars-motion control-glass on --profile cupertino --yes`. Fiziksel dış pencere köşeleri Plasma temasına aittir.
+
+
+## v0.1.73 - Cupertino Glass V12 (dogrulama adayi)
+
+Control Station'in kurulu QML bilesenlerinden uretilen secilebilir moduler cam profili. `pars-motion control-glass on --profile cupertino --yes` veya Control Station kartindaki Cupertino Glass V12 secenegiyle uygula. `upgrade.sh` gorunum degisikligi icin onay ister. Mevcut yerlesim otomatik degismez; referanslardaki moduler duzene en yakin mevcut yerlesim Tahoe'dur. Deneysel kirilmayi kapat: `pars-motion glass-refraction off --yes`. Kartlarda antialiasing, tek native gradient, tema vurgusuna uyumlu acik renk, ince surgu ve kapsul tutamac kullanilir. Ara saydamliklarda dis cercevenin opakligi azaltildi; %0/%100 uclari korunur. Fiziksel dis kose yaricapi, maske, golge ve blur Plasma temasina aittir; birebir macOS veya bagimsiz kart bazli optik kirilma degildir. V11 (`--profile native`), V10 (`--profile v10`) ve orijinal widget (`control-glass off --yes`) geri alinabilir. Bes duzen, kisisel ayarlar ve Dock Wave V15 korunur. Hedef Qt/QML on kontrolu zorunlu; canli goruntu ve enerji olcumu yapilmadi. Yeni native kutuphane gerekmez.
+
+## v0.1.72 — Native Glass V11 (doğrulama adayı)
+
+Varsayılan cam profili artık Control Station’ın mevcut QML bileşenlerini doğrudan düzenler. V4 saydamlık bağını ve beş yerleşimi korur; dış pencere maskesi ve gölgesi Plasma temasına bırakılır. Kartlarda Qt Quick antialiasing ve daha hafif tek kenarlık kullanılır. V11 özel KSvg maskesi, Canvas, qsb veya deneysel native kırılma gerektirmez. Önce `pars-motion glass-refraction off --yes`, sonra `pars-motion control-glass on --profile native --yes`. `--profile v10` önceki görünüme dönmek için kullanılabilir. D5 kütüphanesi/yedekleri değiştirilmez. Dış köşe yarıçapı temaya bağlıdır; gerçek Qt/KDE doğrulaması hedefte yapılmalıdır. Dock Wave V15 aynen korunur.
+
 ## v0.1.70 — Düşük Güç Tüketimli Optical Glass (doğrulama adayı)
 
 V10 yalnızca Control Station için 52 mantıksal piksel köşe maskesi, daha ince cam kenarları ve sürgüler sağlar; taşan dış dekorasyon kaldırılır. Native bulanıklık, saydamlık, beş yerleşim ve kişisel ayarlar korunur. Deneysel KWin kırılma eklentisi ayrı kaynak kodudur; varsayılan olarak kapalıdır. Ek blur veya sürekli çizim döngüsü yoktur; tek RGBA8 doku en fazla 1 MiB, yalnızca uygun mevcut çizim karelerinin dört kenar bandında işlem yapılır. Gerçek derleme ve güç tüketimi hedef sistemde doğrulanmalıdır. Kullanım ve geri alma: [deneysel kırılma](docs/glass-refraction.md).

@@ -52,3 +52,7 @@ The bundled Pars SDDM themes and original generated design assets are the previo
 ## Japanese Wave Collection (v0.1.56)
 
 Blue Breaker, Foam Twins and Kanagawa Crest are original vector redraws informed by the three user-supplied wave references. Only the wave silhouettes and foam/color vocabulary are interpreted. The reference photographs, background scenery, typography and other elements are not embedded in the distribution. The artwork is expressed as the shared vector/palette source in `pars_motion/wind_native/` under its existing license.
+
+## Modular Glass V13
+
+The Default layout adaptation and original test fixture excerpts are derived from KDE Control Station 2.11.0 by Eliver Lara and contributors, GPLv3 (https://github.com/EliverLara/kde-control-station). The fixtures contain source only, not installed user configuration. The complete upstream applet is not redistributed.

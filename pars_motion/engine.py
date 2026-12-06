@@ -207,7 +207,7 @@ class Engine:
         for key in records:
             if key not in desired:
                 # The popup skin is an independent appearance choice, not an icon animation.
-                desired[key]=before[key] if preserve_glass and key in control_glass.KEYS else bases[key]
+                desired[key]=before[key] if preserve_glass and key in control_glass.managed_keys() else bases[key]
         if migrate:
             unused=[k for k in self.legacy_sources() if k not in desired]
             if unused:notes.append('Unselected legacy components remain as before: '+', '.join(unused))
@@ -360,7 +360,7 @@ class Engine:
     def control_glass_status(self, data=None):
         """Disk/manifest state, not a claim that the popup has been rendered."""
         data=self.load() if data is None else data
-        managed=set(data['files']) & set(control_glass.KEYS)
+        managed=set(data['files']) & set(control_glass.managed_keys())
         try:
             available=all(self.target(key).is_file() for key in control_glass.SOURCE_KEYS)
             ui=self.target(control_glass.KEYS[0]).parent
@@ -378,19 +378,44 @@ class Engine:
         current={key:self.read_target(key) for key in managed}
         drift=[key for key in sorted(managed) if sha(current[key])!=data['files'][key]['installed_sha']]
         required=set(control_glass.KEYS)-{control_glass.SHADER_KEY}
-        supported=(set(control_glass.KEYS),required,set(control_glass.LEGACY_KEYS),set(control_glass.PREVIOUS_KEYS),set(control_glass.V8_KEYS))
+        modular_v13_keys=set(control_glass.SOURCE_KEYS)|{control_glass.MODULAR_KEY}
+        modular_v14_keys=modular_v13_keys|set(control_glass.MODULAR_SLIDER_KEYS)
+        rounded_keys=modular_v14_keys|set(control_glass.ROUNDED_KEYS)
+        supported=(rounded_keys,modular_v14_keys,modular_v13_keys,set(control_glass.KEYS),required,set(control_glass.LEGACY_KEYS),set(control_glass.PREVIOUS_KEYS),set(control_glass.V8_KEYS))
         state='drift' if drift else 'on' if managed in supported else 'partial' if managed else 'off'
-        outdated=state=='on' and (not required.issubset(managed) or any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed if key!=control_glass.SHADER_KEY))
+        native=(state=='on' and managed==set(control_glass.SOURCE_KEYS) and
+                all(control_glass.NATIVE_MARKER.encode() in (current[key] or b'') for key in managed))
+        cupertino=(state=='on' and managed==set(control_glass.SOURCE_KEYS) and
+                   all(control_glass.CUPERTINO_MARKER.encode() in (current[key] or b'') for key in managed))
+        rounded=(state=='on' and managed==rounded_keys and
+                 all(control_glass.control_rounded.MARKER.encode() in (current[key] or b'') for key in modular_v14_keys) and
+                 control_glass.control_rounded.MARKER.encode() in (current.get(control_glass.ROUNDED_KEYS[0]) or b'') and
+                 (current.get(control_glass.ROUNDED_KEYS[-1]) or b'').startswith(b'\x7fELF'))
+        modular_current=(state=='on' and managed==modular_v14_keys and
+                 all(control_glass.MODULAR_MARKER.encode() in (current[key] or b'') for key in managed))
+        modular_v15=(state=='on' and managed==modular_v14_keys and
+                 all(control_glass.control_modular.V15_MARKER.encode() in (current[key] or b'') for key in managed))
+        modular_v14=(state=='on' and managed==modular_v14_keys and
+                 all(control_glass.control_modular.PREVIOUS_MARKER.encode() in (current[key] or b'') for key in managed))
+        modular_v13=(state=='on' and managed==modular_v13_keys and
+                 all(control_glass.control_modular.LEGACY_MARKER.encode() in (current[key] or b'') for key in managed))
+        modular=modular_current or modular_v15 or modular_v14 or modular_v13
+        v10=(state=='on' and required.issubset(managed) and
+             all(control_glass.MARKER.encode() in (current[key] or b'') for key in managed if key!=control_glass.SHADER_KEY))
+        outdated=state=='on' and not (native or v10 or cupertino or modular_current or rounded)
         return {'state':state,'available':available,'managed':len(managed),'drift':drift,'widget_version':widget_version,
-                'revision':('legacy' if outdated else control_glass.REVISION) if state=='on' else None,
+                'revision':('V17' if rounded else control_glass.control_modular.REVISION if modular_current else 'V15' if modular_v15 else 'V14' if modular_v14 else 'V13' if modular_v13 else control_glass.CUPERTINO_REVISION if cupertino else control_glass.NATIVE_REVISION if native else control_glass.REVISION if v10 else 'legacy') if state=='on' else None,
+                'profile':('rounded' if rounded else 'modular' if modular else 'cupertino' if cupertino else 'native' if native else 'v10' if v10 else 'legacy') if state=='on' else None,
                 'update_available':outdated,
+                'native_update_available':state=='on' and not (native or cupertino or modular or rounded),
                 'layouts':list(control_glass.LAYOUT_NAMES),
-                'gpu_material': 'baked-shader-on-disk' if control_glass.SHADER_KEY in managed and control_glass.SHADER_KEY not in drift else 'static-canvas-fallback',
-                'blur':'native Plasma/KWin; V10 uses an owned 52px rounded KSvg mask and restrained edge material. Native fallback retained. Optional experimental Pars Glass Refraction is separate, disabled by default; see docs/glass-refraction.md. Check MASK V10 for live status. No global settings changed.'}
+                'gpu_material': 'qtquick-native-aa' if native or cupertino or modular or rounded else 'baked-shader-on-disk' if control_glass.SHADER_KEY in managed and control_glass.SHADER_KEY not in drift else 'static-canvas-fallback',
+                'blur':('native Plasma/KWin; scoped rounded mask and matching native shadow adapter on disk; V16 fallback; live readback required.' if rounded else 'native Plasma/KWin; theme-owned frame, mask and shadow; Qt Quick antialiased cards, no added optical shader or Canvas.' if native or cupertino or modular else 'native Plasma/KWin; legacy V10 mask and optional optical material. Experimental Pars Glass Refraction is separate. No global settings changed.')}
 
 
-    def set_control_glass(self, enabled):
+    def set_control_glass(self, enabled, profile="native"):
         """Install or restore just the Control Station popup, never its compact icon."""
+        if profile not in control_glass.PROFILES:raise MotionError("Unknown Control Station glass profile.")
         self.check_session()
         with self.lock():
             if self.pending.exists():raise MotionError('An interrupted transaction exists. Recover first.')
@@ -411,6 +436,10 @@ class Engine:
                     if native_main.is_symlink() or not native_main.is_file():raise MotionError('Control Station main.qml is missing or linked.')
                     root_source=native_main.read_text(encoding='utf-8')
                     control_glass.check_root(root_source)
+                    if profile in ("cupertino","modular","rounded") and not re.search(r"\bproperty\s+color\s+themeHighlightColor\s*:",root_source):
+                        raise patches.PatchError("Cupertino Glass: missing theme accent property.")
+                    if profile in ("modular","rounded") and json.loads(metadata.read_text(encoding='utf-8')).get('KPlugin',{}).get('Version')!='2.11.0':
+                        raise MotionError('Modular/Rounded Glass requires verified Control Station 2.11.0.')
                     full_key=control_glass.KEYS[0]
                     full_source=bases[full_key] if full_key in bases else self.read_target(full_key)
                     if full_source is None:raise MotionError('Missing Control Station full representation.')
@@ -421,19 +450,45 @@ class Engine:
                             if current is None:raise MotionError('Missing Control Station source: '+name)
                             before[key]=bases[key]=current
                         if bases[key] is None:raise MotionError('Missing Control Station original: '+name)
-                        desired[key]=control_glass.transform(name,bases[key].decode('utf-8')).encode('utf-8')
+                        transform={"native":control_glass.transform_native,"v10":control_glass.transform,"cupertino":control_glass.transform_cupertino,"modular":control_glass.transform_modular,"rounded":control_glass.control_rounded.transform}[profile]
+                        desired[key]=transform(name,bases[key].decode('utf-8')).encode('utf-8')
                     # New assets are managed in the same rollback transaction.
                     # Never adopt a foreign file even if its filename matches.
                     extra={}
-                    if control_glass.FRAME_KEY in control_glass.KEYS:
+                    if profile=="v10" and control_glass.FRAME_KEY in control_glass.KEYS:
                         extra[control_glass.FRAME_KEY]=control_glass.rounded_frame_svg()
-                    if control_glass.SHADER_KEY in control_glass.KEYS:
+                    if profile=="v10" and control_glass.SHADER_KEY in control_glass.KEYS:
                         shader=control_glass.bake_rim_shader()
                         if (shader is None and control_glass.SHADER_KEY in data['files']
                                 and control_glass.MARKER.encode() in (before.get(control_glass.SOURCE_KEYS[0]) or b'')):
                             # Preserve a previously validated shader if the optional tool was removed.
                             shader=before[control_glass.SHADER_KEY]
                         extra[control_glass.SHADER_KEY]=shader
+                    if profile in ("native","cupertino","modular","rounded"):
+                        for key in (control_glass.FRAME_KEY,control_glass.SHADER_KEY):
+                            if key in before:
+                                if bases[key] is not None:raise MotionError("Unexpected original Control Station asset: "+key)
+                                extra[key]=None
+                            elif self.read_target(key) is not None:
+                                raise MotionError("Unmanaged Control Station asset: "+key)
+                    if profile=="rounded":
+                        # Reject foreign files before the build; do not adopt them.
+                        for key in control_glass.ROUNDED_KEYS:
+                            if key in before:
+                                if bases[key] is not None:raise MotionError('Unexpected original rounded frame asset: '+key)
+                            elif self.read_target(key) is not None:raise MotionError('Unmanaged rounded frame asset: '+key)
+                        if self.control_glass_status(data).get('profile')=='rounded':
+                            extra.update({key:before[key] for key in control_glass.ROUNDED_KEYS})
+                        else:
+                            built=control_glass.control_rounded.build_assets()
+                            if set(built)!=set(control_glass.control_rounded.FILES):raise MotionError('Incomplete rounded frame build.')
+                            extra.update({key:built[name] for key,name in zip(control_glass.ROUNDED_KEYS,control_glass.control_rounded.FILES)})
+                    else:
+                        for key in control_glass.ROUNDED_KEYS:
+                            if key in before:
+                                if bases[key] is not None:raise MotionError('Unexpected original rounded frame asset: '+key)
+                                extra[key]=None
+                            elif self.read_target(key) is not None:raise MotionError('Unmanaged rounded frame asset: '+key)
                     for key,content in extra.items():
                         if key not in before:
                             current=self.read_target(key)
@@ -441,22 +496,49 @@ class Engine:
                             before[key]=bases[key]=None
                         elif bases[key] is not None:raise MotionError('Unexpected original Control Station asset: '+key)
                         desired[key]=content
+                    layout_key=control_glass.MODULAR_KEY
+                    if profile in ("modular","rounded"):
+                        if json.loads(metadata.read_text(encoding='utf-8')).get('KPlugin',{}).get('Version')!='2.11.0':
+                            raise MotionError('Modular Glass requires verified Control Station 2.11.0.')
+                        if layout_key not in before:
+                            before[layout_key]=bases[layout_key]=self.read_target(layout_key)
+                        if bases[layout_key] is None:raise MotionError('Missing original Default layout.')
+                        desired[layout_key]=control_glass.control_modular.layout(bases[layout_key])
+                        if profile=="rounded":desired[layout_key]=control_glass.control_rounded.mark(desired[layout_key])
+                    elif layout_key in before:
+                        desired[layout_key]=bases[layout_key]
+                    # Scope wrapper changes to this profile, using the same
+                    # owned original backups and atomic transaction as Default.
+                    slider_staged={}
+                    for key,name in zip(control_glass.MODULAR_SLIDER_KEYS,control_glass.control_modular.SLIDER_SOURCES):
+                        if profile in ("modular","rounded"):
+                            if key not in before:
+                                before[key]=bases[key]=self.read_target(key)
+                            if bases[key] is None:raise MotionError('Missing original slider wrapper: '+name)
+                            desired[key]=control_glass.control_modular.slider_wrapper(name,bases[key])
+                            if profile=="rounded":desired[key]=control_glass.control_rounded.mark(desired[key])
+                            slider_staged[name]=desired[key]
+                        elif key in before:
+                            desired[key]=bases[key]
+                            slider_staged[name]=desired[key]
                     if extra.get(control_glass.SHADER_KEY):
                         for key in control_glass.SOURCE_KEYS:
                             if key in desired and desired[key] is not None:
                                 desired[key]=desired[key].replace(b'/* PARS_GLASS_GPU_AVAILABLE */ false',b'/* PARS_GLASS_GPU_AVAILABLE */ true')
-                    if any(desired[k]!=before[k] for k in control_glass.KEYS):
+                    if any(desired[k]!=before[k] for k in control_glass.managed_keys() if k in desired):
                         staged={name:desired[key] for key,name in zip(control_glass.KEYS,control_glass.FILES)}
                         staged.update({key[len('user/'+patches.CONTROL):]:content for key,content in extra.items()})
+                        if layout_key in desired:staged[control_glass.control_modular.DEFAULT]=desired[layout_key]
+                        staged.update(slider_staged)
                         control_glass.preflight(ui,staged)
                 except (patches.PatchError,UnicodeError,ValueError,AttributeError) as e:raise MotionError(str(e)) from e
             else:
-                for key in control_glass.KEYS:
+                for key in control_glass.managed_keys():
                     if key in before:desired[key]=bases[key]
             plan=Plan(set(data['features']),desired,before,bases,data.get('google',False),
                       active=set(data['active']) if 'active' in data else None,
                       live_google=data.get('live_google',False),preserve_runtime=True)
-            plan.notes.append('Control Station glass skin '+('saved' if enabled else 'restored')+'. Existing layout, preferences and icon animations unchanged. Open the popup to verify the actual appearance.')
+            plan.notes.append('Control Station glass skin '+('saved' if enabled else 'restored')+'. Layout selection, preferences and icon animations unchanged. Modular profile redesigns Default layout only. Open the popup to verify the actual appearance.')
             return self.commit(plan,pin=False,arrange_tray=False,migrate=False)
 
     def status(self):
@@ -779,7 +861,7 @@ class Engine:
                 log=run(['journalctl','--user','-u',SERVICE,'-b','_PID='+pid,'--no-pager','-o','cat'],check=False,timeout=15).stdout
                 wave_runtime_error=re.compile(r'TypeError:|ReferenceError:|Unable to assign',re.I)
                 wave_paths=[p for p in paths if p.endswith(('ParsMotionState.qml','ParsMotionTask.qml','ParsMotionPanelWave.qml','ParsMotionBridge.qml','ParsMotionLauncher.qml','ParsMotionTray.qml','ParsMotionControl.qml','ParsMotionCustomIcon.qml'))]
-                wave_paths.extend(str(self.target(k)) for k in changes if k in control_glass.KEYS)
+                wave_paths.extend(str(self.target(k)) for k in changes if k in control_glass.managed_keys())
                 bad=[line for line in log.splitlines() if (fatal.search(line) and ('ParsMotion' in line or any(p in line for p in paths)))
                      or (wave_runtime_error.search(line) and any(p in line for p in wave_paths))]
                 if bad:raise MotionError('QML startup errors detected:\n'+'\n'.join(bad[:8]))

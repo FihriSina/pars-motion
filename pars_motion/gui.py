@@ -291,6 +291,12 @@ class Window(QMainWindow):
             self.controlColorBox.activated.connect(lambda index:self.colorPage.choose("control",index,self.controlColorBox)); c.addWidget(self.controlColorBox)
             color_actions=QHBoxLayout(); self.controlColorApply=self.button("control_color_apply",lambda:self.colorPage.apply_one("control")); color_actions.addWidget(self.controlColorApply)
             self.controlColorReset=self.button("colors_reset_one",lambda:self.colorPage.reset_one("control")); color_actions.addWidget(self.controlColorReset); color_actions.addStretch(1); c.addLayout(color_actions)
+            c.addWidget(self.label(self.t('control_glass_profile'),small=True))
+            self.controlGlassProfileBox=QComboBox(); self.controlGlassProfileBox.setAccessibleName(self.t('control_glass_profile'))
+            for label,profile in (('Cupertino Glass V12','cupertino'),('Modular Glass V16','modular'),('Rounded Glass V17','rounded'),('Native Glass V11','native'),('Optical Glass V10','v10')):
+                self.controlGlassProfileBox.addItem(label,profile)
+            self._glass_profile_status=None
+            self.controlGlassProfileBox.currentIndexChanged.connect(self.selection_changed); c.addWidget(self.controlGlassProfileBox)
             self.controlGlassButton=self.button("control_glass_on",self.change_control_glass)
             self.controlGlassButton.setToolTip(self.t("control_glass_hint")); c.addWidget(self.controlGlassButton)
 
@@ -837,13 +843,19 @@ class Window(QMainWindow):
         if changed and not self._refreshing and _:preview.play()
         self.selection_changed()
 
+    def glass_profile_action(self, state):
+        profile=self.controlGlassProfileBox.currentData() or 'cupertino'
+        current=state.get('profile')
+        update=bool(state.get('update_available') or (state.get('state')=='on' and current in ('cupertino','native','v10','modular','rounded') and current!=profile))
+        enable=state.get('state')!='on' or update
+        return profile,enable,'control_glass_update' if update else 'control_glass_on' if enable else 'control_glass_off'
+
     def change_control_glass(self):
         state=self.info.get('control_glass',{})
-        update=bool(state.get('update_available'))
-        enable=state.get('state')!='on' or update
-        title='control_glass_update' if update else 'control_glass_on' if enable else 'control_glass_off'
+        profile,enable,title=self.glass_profile_action(state)
         if self.ask(self.t(title),self.t('control_glass_confirm')):
-            self.launch(['control-glass','on' if enable else 'off','--yes'],preserve_draft=True)
+            args=['control-glass','on','--profile',profile,'--yes'] if enable else ['control-glass','off','--yes']
+            self.launch(args,preserve_draft=True)
 
     def control_changed(self,*_):
         if 'control' not in self.rows or not hasattr(self,'controlStyleBox'):return
@@ -941,8 +953,17 @@ class Window(QMainWindow):
         self.launcherStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('launcher')))
         self.controlStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('control')))
         glass=info.get('control_glass',{})
-        self.controlGlassButton.setText(self.t('control_glass_update' if glass.get('update_available') else 'control_glass_off' if glass.get('state')=='on' else 'control_glass_on'))
-        self.controlGlassButton.setEnabled(safe and bool(glass.get('available')) and glass.get('state') not in ('drift','partial'))
+        signature=(glass.get('state'),glass.get('profile'))
+        if signature!=self._glass_profile_status:
+            self._glass_profile_status=signature
+            selected=self.controlGlassProfileBox.findData(glass.get('profile')) if glass.get('state')=='on' else -1
+            self.controlGlassProfileBox.blockSignals(True)
+            self.controlGlassProfileBox.setCurrentIndex(max(0,selected))
+            self.controlGlassProfileBox.blockSignals(False)
+        _,_,glass_title=self.glass_profile_action(glass)
+        self.controlGlassButton.setText(self.t(glass_title))
+        glass_safe=safe and bool(glass.get('available')) and glass.get('state') not in ('drift','partial')
+        self.controlGlassButton.setEnabled(glass_safe); self.controlGlassProfileBox.setEnabled(glass_safe)
 
         self.terminalStyleBox.setEnabled(not busy and bool(info.get('available',{}).get('terminal')))
         self.controlColorBox.setEnabled(not busy and self.colorPage.read_ok)

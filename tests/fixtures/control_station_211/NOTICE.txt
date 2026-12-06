@@ -1,0 +1,1 @@
+KDE Control Station 2.11.0, by Eliver Lara and contributors, GPLv3. Original QML fixture excerpts from the supplied installed source and original backups. https://github.com/EliverLara/kde-control-station . No user configuration or personal data. See project GPL license.
