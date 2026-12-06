@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.71 - Dock Wave v15
+
+- Native-click discovery coalesced to 32 ms; immediate invalidation and bounded model-gap recovery retained.
+- Overload reduces background discovery and fallback artwork refresh, not animation cadence or capture resolution. Native watchdog retained.
+- Avoid unchanged replica/tray property writes; settled tray geometry snaps without changing maximum magnification.
+- V10 skin and experimental native installation policy unchanged. D4/D5 are separate trials, not integrated into the full application.
+
+
 ## 0.1.70 — Low Power Optical Glass V10 (validation candidate)
 
 - Scope a 52 logical-pixel rounded frame to Control Station, narrow the highlights and sliders, and remove artwork extending outside the popup. Preserve V4 opacity, V9 transactional mask binding, native shadow, all five layouts and fallback.

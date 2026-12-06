@@ -346,3 +346,8 @@ pars-motion restore
 ```
 
 **Test ve sınırlar:** Güncel test sonuçları docs/TESTING.md ve sürüm test günlüğündedir. Grafik arayüz testlerinde Qt eksikliği tam doğrulamayı engeller; atlamaya izin verilmez. Canlı KDE ortamında arayüz ve QML çizimi doğrulanmadı. İlk kurulumda sistem QML dosyaları değiştiği için bilgisayardaki diğer kullanıcı hesapları da etkilenebilir. Sürüm Alpha'dır; şifresiz sudo ayarı veya saklanan parola yoktur. Control Station ayrıca kurulu olmalıdır. Google Sans pakete dahil değildir. [Test listesi](docs/TESTING.md) · [Lisans](LICENSE) · [Yayın kılavuzu](docs/RELEASE.md).
+
+
+### 0.1.71
+
+Dock Wave v15: 16 ms hedef hareket aralığı, tıklama sırasında birleştirilmiş panel taramaları, yüke göre seyrekleşen yedek görsel yenilemeleri, korunan çözünürlük ve yerel güvenlik mekanizması. Deneysel D5 cam kırılması ayrı bir oturum denemesidir; bu güncelleme kurulu cam kütüphanesini değiştirmez.

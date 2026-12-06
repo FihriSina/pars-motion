@@ -335,3 +335,8 @@ This is an **alpha** release, not a universal Plasma theme. System QML patches m
 **Validation for v0.1.15:** see docs/TESTING.md and the packaged release test log. Real KWin rendering and PyQt6 GUI execution still require a compatible desktop.
 
 License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No official KDE or Pardus affiliation is implied.
+
+
+### 0.1.71
+
+Dock Wave v15: 16 ms motion cadence, coalesced click topology scans, adaptive fallback refresh, unchanged resolution and native safety watchdog. Experimental glass D5 remains a separate session-only trial; this upgrade does not replace existing glass binaries.

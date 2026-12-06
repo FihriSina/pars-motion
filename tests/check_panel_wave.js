@@ -29,7 +29,7 @@ function container(app){return {isAppletContainer:true,visible:true,applet:app,w
 let panelLayout={children:[launcher,tasks,widget,clock].map(container),mapToGlobal:(x,y)=>({x:x+42,y:y+650})};
 let pointer={hovered:false,point:{position:{x:0,y:0}}};
 let ctx={console,Date:{now:()=>now},Math,isFinite,panelLayout,pointer,screenRect:screen,safe:true,above:true,widgetHoverActive:true,
- wake(){},wave:{},launcherSafe:false,launcherArt:{progress:0,opened:false},captureScale:1.7,slowFrames:false,lateFrames:0,healthyFrames:0,lastFrameAt:0,retryAfter:0,captureInFlight:false,captureDeadline:0,captureSerial:0,orphanedReadbacks:0,trayPlacementPending:false,cachedGroups:[],groupScanAt:0,cachedTrayItems:[],trayScanAt:0,lastCopySync:0,lastLayoutAt:0,lastLayoutFocus:-1,lastLayoutStrength:-1,recentStarts:[],get frameInterval(){return this.slowFrames?33:16},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,presentationDirty:true,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
+ wake(){},wave:{},launcherSafe:false,launcherArt:{progress:0,opened:false},captureScale:1.7,slowFrames:false,lateFrames:0,healthyFrames:0,lastFrameAt:0,retryAfter:0,captureInFlight:false,captureDeadline:0,captureSerial:0,orphanedReadbacks:0,trayPlacementPending:false,cachedGroups:[],groupScanAt:0,cachedTrayItems:[],trayScanAt:0,lastCopySync:0,lastLayoutAt:0,lastLayoutFocus:-1,lastLayoutStrength:-1,recentStarts:[],get frameInterval(){return 16},trayObservers:[],trayFocus:"",trayEventPoint:null,trayEventDelegate:null,trayEventSource:null,trayEventAt:0,trayLocalAmount:0,trayLocalX:0,trayLocalY:0,trayLocalTime:0,trayLiveReported:false,failedItems:[],claimedStates:[],lastReport:'',lastReportAt:0,replicas:[],group:null,surface:null,extent:{},showing:false,presented:false,firstFrameSeen:false,presentationDirty:true,blockedUntilExit:false,generation:0,strength:0,waveFocusX:0,lastTick:0,shownAt:0,nextGrab:0,lastHover:0,startedAt:0,clickHoldUntil:0,modelGapAt:0,
  prefs:{duration:()=>140},Qt:{rect:(x,y,width,height)=>({x,y,width,height}),size:(width,height)=>({width,height}),WindowTransparentForInput:1},
  surfaceComponent:{createObject(){return {flags:1,host:{},get visible(){return ctx.showing}}}},
  replicaComponent:{createObject(_parent,props){return {...props,taskCopy:null,pending:false,skipped:false,replaced:false,result:null,requestedAt:0,capturedAt:0,scale:1,visible:true,failed:false,get liveArtwork(){return !!(this.iconSource||this.customTray||this.controlSource)},get ready(){return this.nativeTray|| (this.taskCopy?this.taskCopy.artworkReady:this.liveArtwork||!!this.result)},set imageUrl(url){this._imageUrl=url;if(url)ctx.presentationDirty=true},get imageUrl(){return this._imageUrl||""},destroy(){this.destroyed=true}}}},
@@ -80,6 +80,11 @@ check(scans>=3&&solves>=10,'motion restores the fast discovery and animation cad
 nativePointer={x:118,y:672};for(let i=0;i<50;i++)tick();
 ctx.groups=discover;ctx.applyPlacements=place;
 
+// A held click must not scan the entire panel every animation frame.
+scans=0;ctx.groups=function(...args){scans++;return discover(...args)};
+ctx.noteTaskPress(a,true);for(let i=0;i<64;i++)tick();
+check(scans>=31&&scans<=33,'held native click scans about half as often, preserving motion');
+ctx.groups=discover;
 const copy=ctx.replicas[1].taskCopy, surface=ctx.surface;
 ctx.noteTaskPress(a,true);nativePointer=null;tick();check(ctx.presented&&ctx.strength>.9,'press retains magnification');
 ctx.noteTaskPress(a,false);check(ctx.noteTaskActivation(a),'accepted activation holds group');
@@ -160,7 +165,9 @@ const liveGroup=ctx.group;callback({url:'image://mock/stale'});check(!ctx.captur
 launcher.grabToImage=originalGrab;
 for(let i=0;i<30;i++)tick();check(ctx.presented,'surface recovers after old callback');
 let before=captures;for(let i=0;i<60;i++)tick();check(captures-before<=5,'stable hover has bounded readbacks');
-for(let i=0;i<5;i++)tick(80);check(ctx.slowFrames,'late frames switch to adaptive 30 FPS');
+for(let i=0;i<5;i++)tick(80);check(ctx.slowFrames&&ctx.frameInterval===16,'late frames reduce maintenance, retain motion cadence');
+for(let i=0;i<120;i++)tick();check(!ctx.slowFrames&&ctx.frameInterval===16,'healthy frames restore maintenance cadence');
+for(let i=0;i<5;i++)tick(80);check(ctx.slowFrames,'repeated load re-enters maintenance mode');
 for(let i=0;i<5;i++)tick(100);check(!ctx.group&&ctx.blockedUntilExit&&ctx.retryAfter>now,'sustained delay restores native panel and backs off');
 check(state.panelWaveOwner===null&&!replacement.panelWavePresented,'watchdog releases native task artwork');
 check(state.suspended,'watchdog prevents immediate creation of standalone task overflow');

@@ -32,7 +32,7 @@ Item {
     readonly property bool above: !panelContainment || panelContainment.location !== PlasmaCore.Types.TopEdge
     // Size for the actual 1.7x maximum zoom, rather than a second
     // oversampling pass. Slow hardware uses native DPR without extra zoom samples.
-    readonly property real captureScale: Math.max(1, Math.min(3, Screen.devicePixelRatio * (slowFrames ? 1 : 1.7)))
+    readonly property real captureScale: Math.max(1, Math.min(3, Screen.devicePixelRatio * 1.7))
     property bool slowFrames: false
     property int lateFrames: 0
     property int healthyFrames: 0
@@ -56,7 +56,7 @@ Item {
     property real lastLayoutFocus: -1
     property real lastLayoutStrength: -1
     property var recentStarts: []
-    readonly property int frameInterval: slowFrames ? 33 : 16
+    readonly property int frameInterval: 16
     // Each native container also has its own passive observer. Reading its
     // handler directly avoids depending solely on an ancestor's hover state.
     readonly property bool widgetHoverActive: !!panelLayout && panelLayout.children.some(function(c) {
@@ -381,12 +381,14 @@ Item {
         // outside that window on Wayland, so cap the zoom by available height.
         var limit=Math.max(1,Math.min(1.7,v.hit.h/Math.max(1,v.h)))
         var scale=Math.max(1,Math.min(limit,factor))
-        o.effect.magnification=scale
+        if (o.effect.magnification!==scale) o.effect.magnification=scale
         // Preserve idle positions; cap displacement at a fraction of a cell
         // to avoid pushing native tray icons beyond their panel's edge.
-        o.effect.shiftX=Math.max(-v.pitch*.45,Math.min(v.pitch*.45,deltaX))
+        var shiftX=Math.max(-v.pitch*.45,Math.min(v.pitch*.45,deltaX))
+        if (o.effect.shiftX!==shiftX) o.effect.shiftX=shiftX
         var lift=Math.max(0,Math.min((v.hit.h-v.h*scale)/2,(scale-1)*v.h*.22))
-        o.effect.shiftY=above ? -lift : lift
+        var shiftY=above ? -lift : lift
+        if (o.effect.shiftY!==shiftY) o.effect.shiftY=shiftY
         if (factor>1.10 && limit<=1.03) report("TRAY_SIZE_LIMIT",v.plugin+" cell="+v.hit.h+" icon="+v.h)
         if (!trayLiveReported && scale>1.03) {
             trayLiveReported=true;report("TRAY_LIVE",v.plugin+" scale="+scale.toFixed(2)+" mode="+(o.effect.attachedScale?"transform":"binding"))
@@ -407,6 +409,9 @@ Item {
         var ease=1-Math.exp(-dt/Math.max(12,prefs.duration(170)/3.3))
         if (hit) {trayLocalX+=(p.x-trayLocalX)*ease;trayLocalY+=(p.y-trayLocalY)*ease}
         trayLocalAmount+=((hit?1:0)-trayLocalAmount)*ease
+        if (hit && trayLocalAmount>.999) trayLocalAmount=1
+        if (hit && Math.abs(p.x-trayLocalX)<.05) trayLocalX=p.x
+        if (hit && Math.abs(p.y-trayLocalY)<.05) trayLocalY=p.y
         if (!hit && trayLocalAmount<.012) {resetTrayTransforms();return}
         if (hit && trayFocus!==hit.plugin) {trayFocus=hit.plugin;report("TRAY_FOCUS",trayFocus)}
         for (var i=0;i<items.length;++i) {
@@ -750,10 +755,12 @@ Item {
     function noteTaskPress(art,down) {
         if (!hasTask(art) || !showing) return
         clickHoldUntil=Date.now()+(down?1500:450)
+        groupScanAt=0
     }
     function noteTaskActivation(art) {
         if (!hasTask(art) || !showing) return false
         clickHoldUntil=Date.now()+1200
+        groupScanAt=0
         return true
     }
     function weight(d) {
@@ -972,7 +979,10 @@ Item {
         var retryTray=false
         for (var k=0;k<replicas.length;++k) {
             var slot=replicas[k], v=group.items[k]
-            slot.x=placements[k].cx-extent.x-v.w/2; slot.y=v.y-extent.y; slot.scale=placements[k].scale
+            var x=placements[k].cx-extent.x-v.w/2, y=v.y-extent.y, scale=placements[k].scale
+            if (slot.x!==x) slot.x=x
+            if (slot.y!==y) slot.y=y
+            if (slot.scale!==scale) slot.scale=scale
             if (v.nativeTray) { if (!applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)) retryTray=true }
         }
         trayPlacementPending=retryTray
@@ -995,16 +1005,15 @@ Item {
         }
         if (!slowFrames && lateFrames>=3) {
             slowFrames=true; lateFrames=0; healthyFrames=0
-            report("PERFORMANCE","adaptive 30 FPS; reduced capture size")
+            report("PERFORMANCE","adaptive discovery and capture; full motion cadence and resolution")
         } else if (slowFrames && lateFrames>=4) {
             retryAfter=now+3000; lateFrames=0; healthyFrames=0
             suspendTaskFallback(group)
             stop("sustained frame delay; native panel restored")
             return false
         } else if (slowFrames && healthyFrames>=120) {
-            // Keep 30 FPS for the remainder of this hover; allow a fresh
-            // full-speed attempt after the pointer exits instead of oscillating.
-            healthyFrames=120
+            // Recover after a sustained healthy period, without changing motion cadence.
+            slowFrames=false; lateFrames=0; healthyFrames=0
         }
         return true
     }
@@ -1018,7 +1027,7 @@ Item {
         if (now>=retryAfter) updateLocalTray(p,now)
         if (!p && !group) {
             trayFocus=""; blockedUntilExit=false; lastFrameAt=0; recentStarts=[]
-            if (now>=retryAfter && healthyFrames>=120) {slowFrames=false;lateFrames=0;healthyFrames=0}
+            if (now>=retryAfter && slowFrames) {slowFrames=false;lateFrames=0;healthyFrames=0}
             return
         }
         if (now<retryAfter) return
@@ -1028,8 +1037,8 @@ Item {
         // A settled hover still checks topology; movement or native clicks
         // return immediately to the original discovery cadence.
         var steady=presented && !!p && strength===1 && Math.abs(p.x-waveFocusX)<.05 && !trayPlacementPending
-        var scan=now<clickHoldUntil || !groupScanAt || !cachedGroups.length
-            || now-groupScanAt>=(slowFrames?(steady?240:120):(steady?128:64))
+        var scanInterval=now<clickHoldUntil ? 32 : (slowFrames?(steady?240:120):(steady?128:64))
+        var scan=!groupScanAt || modelGapAt>0 || now-groupScanAt>=scanInterval
         if (scan) {cachedGroups=groups(screen);groupScanAt=now}
         var all=cachedGroups, hit=p?hitGroup(all,p.x,p.y):null
         var focusedTray=hit && hit.items.find(function(v) {
@@ -1150,7 +1159,7 @@ Item {
                 var near=Math.abs(item.cx-waveFocusX)<item.pitch*1.5
                 // Complex fallback artwork refreshes slowly; live launchers and
                 // tray icons never enter this readback queue.
-                var minAge=isApplicationLauncher(item.plugin) ? 4000 : near ? 500 : 1600
+                var minAge=isApplicationLauncher(item.plugin) ? 4000 : near ? (slowFrames?1000:500) : (slowFrames?2400:1600)
                 var priority=q.result ? (now-q.capturedAt)/minAge : (near?10000:1000)-Math.abs(item.cx-waveFocusX)/10000
                 if (priority>=1 && priority>score) {best=q;score=priority}
             }
@@ -1459,7 +1468,7 @@ Item {
         }
     }
     Component.onCompleted: {
-        console.warn("PARS_MOTION_PANEL_WAVE_READY v14")
+        console.warn("PARS_MOTION_PANEL_WAVE_READY v15")
         report("PERFORMANCE_ENGINE","v0.1.45 cached fit and demand-driven presentation")
         report("STATE",safe?"enabled":inactiveReason)
     }
