@@ -1,4 +1,12 @@
-## GRUB visual test V3 (0.1.84)
+# Pars Motion 0.1.86 — SDDM icon-only hover
+
+All nine SDDM themes now highlight interactive icons without changing the surrounding button fill. Keyboard focus keeps a distinct outline. Bitmap opacity and glyph color bindings require no shader, animation, or timer. GRUB V4 and all other features are unchanged.
+
+Install the app as an ordinary user using `bash install.sh`. No GRUB or SDDM activation occurs automatically. Apply the SDDM fix separately with `~/.local/bin/pars-motion sddm-themes install --yes`; the existing greeter preflight runs all nine themes twice and refuses writes on failure. See README.tr.md for the full target workflow, recovery paths and limitations.
+
+Ten static GRUB themes, with six new designs and two native asset resolutions. Local Bilge PF2 fonts are used without redistributing fonts. Standard (1024x768) is the default, Full HD is optional with the same bitmap font sizes. In Appearance, prepare a temporary test, test it on hardware, and only then explicitly activate. A strict visual-only candidate comparison, native syntax checks, backups, and interruption journal guard GRUB changes. The original `/etc/default/grub`, existing menu entries, EFI and bootloader installation are not changed. Restore Bilge is available. Live GRUB/SDDM and power consumption remain unverified for this revision.
+
+## Archived: GRUB visual test V3 (0.1.84)
 
 Run `bash pars-grub-vm-test.sh all fullhd` to request 1920x1080 in the disposable VM. If the virtual firmware does not provide this mode, use `bash pars-grub-vm-test.sh all standard` for 1024x768. Compact themes, lighter regular fonts, and native resolution assets; OLED Black is now Graphite Black (same slug). Real GRUB menu entries remain dynamic and can scroll. The VM generates and validates PF2 fonts locally. Host boot configuration and disks are never modified.
 

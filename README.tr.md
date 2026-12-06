@@ -1,4 +1,22 @@
-## GRUB görsel testi V3 (0.1.84)
+# Pars Motion 0.1.86 — SDDM simge parlaklığı
+
+Dokuz SDDM temasında güç, yeniden başlatma, uyku, parola gösterme, oturum/klavye seçicileri ve giriş oklarının hover davranışı güncellendi. Simge kendi renginde belirginleşir; kutu dolgusu değişmez. Klavye odağı için ayrı kenarlık korunur. Yeni shader, timer veya sürekli animasyon yoktur. GRUB V4 ve diğer özellikler aynen korunur.
+
+Mevcut uygulamayı normal kullanıcıyla `bash install.sh` komutuyla güncelleyin. Bu komut GRUB/SDDM ayarlarına veya çalışan efektlere dokunmaz. Önceki uygulama otomatik olarak saklanır. SDDM düzeltmesini ayrıca `~/.local/bin/pars-motion sddm-themes install --yes` ile uygulayın. Bu işlem gerçek hedefte dokuz temanın native ve mock Qt testlerini tamamlamadan kurulum yapmaz; etkin SDDM teması, kullanıcı tercihleri ve servis durumu korunur. Geri alma: `pars-motion sddm-themes rollback --yes`.
+
+## GRUB V4 — on tema
+
+Ice Glass, Azure Modern, Pars Glass, Graphite Black; yeni Forest Mist, Violet Haze, Amber Dawn, Ember Night, Lunar Shore ve Crystal Blue. Yeni temaların beşi mevcut proje duvar kâğıtlarından, biri soyut statik çizimlerden üretilmiştir. İki çözünürlük seçeneği vardır. Mevcut Bilge temasından **Terminus Regular 16, Terminus Regular 14 ve Ashbury TR Regular 54** yerel olarak kopyalanır; font dosyaları bu pakette yoktur. Varsayılan 1024×768 mevcut Bilge boyutudur; 1920×1080 aynı yerel fontları kullanır ve yazılar göreli olarak daha küçük görünebilir. GRUB yazısının fiziksel görüntüdeki netliği hedef donanımda doğrulanmalıdır.
+
+1. Görünüm > GRUB temaları > Önizlemeyi aç. Tarayıcı yalnızca temsilî fontlar gösterir.
+2. Tema ve çözünürlük seçin, Denemeyi hazırla düğmesine basın. CLI: `pars-motion grub-theme stage pars-glass --resolution standard --yes`. Yalnız seçili tema yeni klasöre kopyalanır; mevcut GRUB ayarları değişmez.
+3. Başarılı çıktıdaki komutu yeniden başlatıp GRUB'da `c` tuşuyla açılan komut satırına yazın, ardından Esc. Örnek: `source $prefix/themes/pars-motion-v4/pars-glass-standard/preview.cfg`. Geçici deneme; yeniden başlatınca etkin kalıcı ayarlar geri gelir. Normal Pardus seçeneğini başlatıp çalıştığını doğrulayın.
+4. Yalnız başarılı gerçek donanım denemesinden sonra Temayı uygula düğmesini kullanın. CLI: `pars-motion grub-theme activate pars-glass --resolution standard --yes`. Mevcut cfg, yazı tipleri, aday cfg ve menülerin tüm görsel olmayan satırları denetlenir. Fark varsa işlem durur. `/etc/default/grub` dosyası, önyükleyici, EFI, varsayılan işletim sistemi ve gerçek açılış girdileri değiştirilmez; yönetilen görsel drop-in ve doğrulanan cfg ayrı tutulur. Full HD, `GRUB_GFXPAYLOAD_LINUX=keep` varsa erken açılış görüntüsünü de etkileyebilir. Hiçbir aşama otomatik yeniden başlatmaz.
+5. Bilge'ye dön düğmesi ya da `pars-motion grub-theme restore --yes` ile yönetilen görsel ayarlar kaldırılır. Aday yapılandırma doğrulanamazsa mevcut dosya korunur. Önceki cfg otomatik olarak `/boot/grub/pars-motion-v4-before.cfg` ve son işlem yedeği `/var/lib/pars-motion-grub/` içinde saklanır. Acil durumda ve yalnız ilgili kernel dosyaları hâlâ mevcutsa GRUB komut satırından `configfile $prefix/pars-motion-v4-before.cfg` ile önceki cfg denenebilir. Bu bir kurtarma garantisi değildir. Yarım kalan işlemler sonraki yönetim komutunda yalnız bilinen hash durumlarında kurtarılır.
+
+İsteğe bağlı QEMU testi: `bash pars-grub-vm-test.sh all standard` veya `bash pars-grub-vm-test.sh all fullhd`. Mevcut Bilge fontlarına okuma erişimi gerekir; gerçek disk veya EFI kullanılmaz. Önceki v0.1.84 V3 donanım testi başarılıydı; V4 gerçek GRUB ve SDDM testi henüz yapılmadı. Yerel fontlar ve gerçek grub-mkconfig çıktısı yalnız hedefte doğrulanabilir. Yeni arka plan ve giriş durumu statiktir; yeni sürekli timer, shader, blur veya arka plan süreci eklenmedi. Güç tüketimi ölçülmedi.
+
+## Arşiv: GRUB görsel testi V3 (0.1.84)
 
 `bash pars-grub-vm-test.sh all fullhd` dört temayı 1920×1080 olarak istemektedir. Sanal firmware bu modu desteklemiyorsa `bash pars-grub-vm-test.sh all standard` ile 1024×768 sürümlerini kullanın. Temalar daha ince ve kompakt; OLED Black artık Graphite Black (`oled-black` kodu korunur). Ana menü girdileri sabit görseller değildir; kalabalık menülerde kaydırma kullanılır. PF2 bitmap fontları yerel olarak oluşturulur; yazı pürüzsüzlüğü gerçek grafik moda bağlıdır. Bunlar yalnızca QEMU görsel testleridir; gerçek GRUB, EFI ve disk ayarları değişmez.
 

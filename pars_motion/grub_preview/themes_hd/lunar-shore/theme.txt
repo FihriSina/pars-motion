@@ -1,0 +1,69 @@
+# Pars Motion - Lunar Shore - GRUB visual revision 4 (1920x1080)
+# Static theme candidate only. No new entries, boot commands or host settings.
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#061628"
+message-color: "#eef7ff"
+message-bg-color: "#102c49"
+message-font: "Terminus Regular 16"
+terminal-font: "Terminus Regular 14"
+
++ label {
+  left = 19%
+  top = 13%
+  width = 62%
+  height = 72
+  align = "center"
+  text = "Pars"
+  font = "Ashbury TR Regular 54"
+  color = "#eef7ff"
+}
++ label {
+  left = 19%
+  top = 25%
+  width = 62%
+  height = 28
+  align = "center"
+  text = "Önyükleme menüsü"
+  font = "Terminus Regular 14"
+  color = "#c4d8f2"
+}
++ boot_menu {
+  left = 19%
+  top = 35%
+  width = 62%
+  height = 24%
+  item_font = "Terminus Regular 16"
+  selected_item_font = "Terminus Regular 16"
+  item_color = "#eef7ff"
+  selected_item_color = "#eef7ff"
+  icon_width = 24
+  icon_height = 24
+  item_icon_space = 10
+  item_height = 34
+  item_padding = 8
+  item_spacing = 28
+  menu_pixmap_style = "menu_*.png"
+  item_pixmap_style = "row_*.png"
+  selected_item_pixmap_style = "selected_*.png"
+  scrollbar = true
+  scrollbar_width = 14
+  scrollbar_slice = "center"
+  scrollbar_left_pad = 6
+  scrollbar_right_pad = 0
+  scrollbar_top_pad = 4
+  scrollbar_bottom_pad = 4
+  scrollbar_frame = "scroll_frame_*.png"
+  scrollbar_thumb = "scroll_thumb_*.png"
+}
++ label {
+  left = 4%
+  top = 82%
+  width = 92%
+  height = 28
+  align = "center"
+  text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
+  font = "Terminus Regular 14"
+  color = "#c4d8f2"
+}

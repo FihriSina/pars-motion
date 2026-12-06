@@ -68,6 +68,9 @@
                     if (userAvatarImage.status!==Image.Ready || !avatarCanvas.available) { if (++testRetries>12) throw new Error("avatar load timeout"); return }
                     checkMock(root.username==="fixture-one" && realNames.currentValue==="Birinci Kullanıcı", "initial user")
                     checkMock(root.actualLayout===1 && root.layoutNames[1]==="Türkçe (Q)", "initial keyboard")
+                    checkMock(root.iconOpacity({enabled:true,hovered:true})===1.0, "icon-only hover bright")
+                    checkMock(root.iconOpacity({enabled:true,hovered:false})===0.76, "icon-only idle")
+                    checkMock(root.iconOpacity({enabled:false,hovered:true})===0.76, "disabled icon unchanged")
                     checkRound()
                     password.text="clear-me"; root.revealed=true
                     root.openChoices(users); checkMenu(); root.acceptChoice(1)
@@ -94,7 +97,13 @@
                     root.askPower("sleep"); confirmPower.clicked(); checkMock(fixtureProxy.powerAction==="sleep", "mock power confirm")
                     fixtureKeyboard.enabled=false
                     checkMock(!root.keyboardAvailable && !layouts.visible, "disabled keyboard hidden")
+                    var beforeStatus = [statusLine.x, statusLine.y, statusLine.width, statusLine.height]
+                    var beforeButton = [login.x, login.y, login.width, login.height, login.text]
                     password.text="fixture-not-real"; root.submitLogin()
+                    checkMock(root.busy && !login.enabled && statusLine.text===qsTr("Oturum açılıyor…"), "single busy status")
+                    checkMock(JSON.stringify(beforeStatus)===JSON.stringify([statusLine.x,statusLine.y,statusLine.width,statusLine.height]), "stable status geometry")
+                    checkMock(JSON.stringify(beforeButton)===JSON.stringify([login.x,login.y,login.width,login.height,login.text]), "stable action geometry")
+                    checkMock(statusLine.horizontalAlignment===Text.AlignHCenter && statusLine.verticalAlignment===Text.AlignVCenter, "centered status")
                     checkMock(fixtureProxy.calls===1 && fixtureProxy.passwordOK && fixtureProxy.lastName==="fixture-two" && fixtureProxy.lastSession===1 && password.text==="", "mock login")
                     root.submitLogin(); checkMock(fixtureProxy.calls===1, "duplicate login blocked")
                     fixtureProxy.loginFailed(); checkMock(!root.busy && root.failure && root.statusMessage.length>0, "login failure status")

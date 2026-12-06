@@ -1,4 +1,4 @@
-# Pars Motion - Pars Glass - GRUB visual revision 3 (1024x768)
+# Pars Motion - Pars Glass - GRUB visual revision 4 (1024x768)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
@@ -6,16 +6,17 @@ desktop-image-scale-method: "stretch"
 desktop-color: "#071524"
 message-color: "#e9faff"
 message-bg-color: "#132f44"
-message-font: "Pars Menu Regular 17"
+message-font: "Terminus Regular 16"
+terminal-font: "Terminus Regular 14"
 
 + label {
   left = 13%
-  top = 17%
+  top = 13%
   width = 74%
-  height = 42
+  height = 72
   align = "center"
   text = "Pars"
-  font = "Pars Title Regular 32"
+  font = "Ashbury TR Regular 54"
   color = "#e9faff"
 }
 + label {
@@ -25,7 +26,7 @@ message-font: "Pars Menu Regular 17"
   height = 22
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Pars Caption Regular 13"
+  font = "Terminus Regular 14"
   color = "#bbd8e5"
 }
 + boot_menu {
@@ -33,8 +34,8 @@ message-font: "Pars Menu Regular 17"
   top = 35%
   width = 74%
   height = 28%
-  item_font = "Pars Menu Regular 17"
-  selected_item_font = "Pars Menu Regular 17"
+  item_font = "Terminus Regular 16"
+  selected_item_font = "Terminus Regular 16"
   item_color = "#e9faff"
   selected_item_color = "#e9faff"
   icon_width = 18
@@ -62,7 +63,7 @@ message-font: "Pars Menu Regular 17"
   width = 92%
   height = 22
   align = "center"
-  text = "↑ ↓ Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Pars Caption Regular 13"
+  text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
+  font = "Terminus Regular 14"
   color = "#bbd8e5"
 }

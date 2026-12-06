@@ -157,5 +157,217 @@
     "row": "#2c3949",
     "row_alpha": 25,
     "mode": "center"
+  },
+  "forest-mist": {
+    "name": "Forest Mist",
+    "desc": "Sisli zümrüt dağlar",
+    "bg": [
+      "#081c19",
+      "#11443d",
+      "#061512"
+    ],
+    "glows": [
+      [
+        "#4fd3b0",
+        0.12,
+        0.18,
+        0.32,
+        0.38
+      ],
+      [
+        "#7ad0c8",
+        0.86,
+        0.82,
+        0.42,
+        0.26
+      ]
+    ],
+    "waves": [
+      "#0d5d55",
+      "#0a3a35",
+      "#49b7a5"
+    ],
+    "ink": "#eefcf9",
+    "muted": "#badfd8",
+    "card": "#123932",
+    "card_alpha": 202,
+    "border": "#68cdbd",
+    "selection": "#14675d",
+    "sel_border": "#99efe2",
+    "row": "#2c564f",
+    "row_alpha": 42,
+    "mode": "center",
+    "wallpaper": "2_morning.jpg",
+    "wallpaper_shade": 0.14
+  },
+  "violet-haze": {
+    "name": "Violet Haze",
+    "desc": "Mor ve lacivert dağ silüetleri",
+    "bg": [
+      "#130d2e",
+      "#30205d",
+      "#0b0920"
+    ],
+    "glows": [
+      [
+        "#8d6dff",
+        0.14,
+        0.16,
+        0.3,
+        0.4
+      ],
+      [
+        "#4db2ff",
+        0.88,
+        0.86,
+        0.44,
+        0.28
+      ]
+    ],
+    "waves": [
+      "#5031ab",
+      "#241956",
+      "#8f7dff"
+    ],
+    "ink": "#f3f1ff",
+    "muted": "#c8c2eb",
+    "card": "#251a4d",
+    "card_alpha": 206,
+    "border": "#978ef0",
+    "selection": "#4a3aa2",
+    "sel_border": "#cdc9ff",
+    "row": "#433a6c",
+    "row_alpha": 44,
+    "mode": "center",
+    "wallpaper": "Alacakaranlıkta Karlı Dağlar-2.png",
+    "wallpaper_shade": 0.34
+  },
+  "amber-dawn": {
+    "name": "Amber Dawn",
+    "desc": "Altın şafak ve bakır tonlu dağlar",
+    "bg": [
+      "#2f1c12",
+      "#7e4623",
+      "#1b130f"
+    ],
+    "glows": [
+      [
+        "#ffb35c",
+        0.18,
+        0.15,
+        0.33,
+        0.46
+      ],
+      [
+        "#7ab6e6",
+        0.91,
+        0.86,
+        0.45,
+        0.2
+      ]
+    ],
+    "waves": [
+      "#cb7b34",
+      "#6b3b1a",
+      "#f0b55f"
+    ],
+    "ink": "#fff7ee",
+    "muted": "#ecd2b4",
+    "card": "#5a341e",
+    "card_alpha": 211,
+    "border": "#ffc57a",
+    "selection": "#9b5c2d",
+    "sel_border": "#ffe4b8",
+    "row": "#7a5232",
+    "row_alpha": 40,
+    "mode": "center",
+    "wallpaper": "Altın Işıkta Dağlarda Yürüyen Yaban Kedisi-7.png",
+    "wallpaper_shade": 0.36
+  },
+  "ember-night": {
+    "name": "Ember Night",
+    "desc": "Kömür ve bordo soyut ışık dalgaları",
+    "bg": [
+      "#170d10",
+      "#34141a",
+      "#090608"
+    ],
+    "glows": [
+      [
+        "#ff7864",
+        0.16,
+        0.14,
+        0.26,
+        0.3
+      ],
+      [
+        "#b54d71",
+        0.88,
+        0.84,
+        0.4,
+        0.22
+      ]
+    ],
+    "waves": [
+      "#682630",
+      "#301118",
+      "#d15f67"
+    ],
+    "ink": "#fff3f1",
+    "muted": "#e8c2c1",
+    "card": "#33171d",
+    "card_alpha": 169,
+    "border": "#df8c95",
+    "selection": "#6e2c38",
+    "sel_border": "#ffc1c6",
+    "row": "#53323a",
+    "row_alpha": 36,
+    "mode": "center"
+  },
+  "lunar-shore": {
+    "name": "Lunar Shore",
+    "desc": "Ay ışığında mavi kıyı",
+    "wallpaper": "a_body_of_water_with_a_bridge_and_trees.jpg",
+    "wallpaper_shade": 0.28,
+    "bg": [
+      "#061628",
+      "#102b4e",
+      "#07121e"
+    ],
+    "glows": [],
+    "waves": [],
+    "ink": "#eef7ff",
+    "muted": "#c4d8f2",
+    "card": "#102c49",
+    "card_alpha": 204,
+    "border": "#6599c8",
+    "selection": "#274e78",
+    "sel_border": "#b4dcff",
+    "row": "#102c49",
+    "row_alpha": 54,
+    "mode": "center"
+  },
+  "crystal-blue": {
+    "name": "Crystal Blue",
+    "desc": "Geometrik mavi kristal katmanları",
+    "wallpaper": "3840x2160 (1).png",
+    "wallpaper_shade": 0.28,
+    "bg": [
+      "#061830",
+      "#163761",
+      "#07152a"
+    ],
+    "glows": [],
+    "waves": [],
+    "ink": "#eef8ff",
+    "muted": "#cadff6",
+    "card": "#152f51",
+    "card_alpha": 204,
+    "border": "#719ed3",
+    "selection": "#2e5f96",
+    "sel_border": "#b5dcff",
+    "row": "#152f51",
+    "row_alpha": 54,
+    "mode": "left"
   }
 }

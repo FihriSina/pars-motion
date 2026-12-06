@@ -1,3 +1,16 @@
+## 0.1.86 — SDDM 1.0.9 icon-only hover
+
+- Nine themes: original-color bitmap opacity and hue-preserving glyph brightness, with unchanged icon-button backgrounds. Keyboard focus remains visible through a border.
+- Preserve the existing login status and authentication code, assets, layout, and GRUB V4. Versioned QML migration from 1.0.8 with local preflight and rollback. No new animation, shader, layer, or timer.
+
+## 0.1.85 — GRUB V4 / SDDM 1.0.8
+
+- Ten GRUB themes: retain four V3 designs, add Forest Mist, Violet Haze, Amber Dawn, Ember Night, Lunar Shore and Crystal Blue. Five new appearances use existing wallpapers and baked-in contrast; Ember Night uses abstract static artwork.
+- Reuse the exact local Bilge PF2 fonts (Terminus 16/14 and Ashbury TR 54); no bundled font files. Both 1024x768 and 1920x1080 assets; prefer existing Bilge resolution for comparable text size.
+- Appearance card adds explicit staging, guarded native activation and restore. Verify assets, native GRUB syntax, real nonvisual cfg content, and preserve existing boot entries. Automatic rollback journal and backups. No bootloader reinstall, EFI edits or automatic reboot.
+- All nine SDDM variants use one fixed centered status region and a stable login button, with a lightweight static busy badge. Versioned migration from the previous known QML checksums and local Qt native/mock preflight before writes. No new continuous timer or background effect.
+- Actual target GRUB V4 and SDDM runtime remain to be tested; no claim of pixel-free text or measured power savings.
+
 ## 0.1.84 — GRUB V3 Compact Glass
 
 - Slimmer regular-weight typography, tighter layouts and anti-aliased native-resolution static artwork for 1024x768 and 1920x1080. OLED Black is now Graphite Black (the existing `oled-black` identifier is retained).

@@ -1,12 +1,13 @@
-"""Build static GRUB V3 assets for two native resolutions.
+"""Build static GRUB V4 assets for two native resolutions.
 Optional developer tool (Pillow, NumPy); no runtime dependency or host changes.
 """
 from pathlib import Path
 import base64
+import hashlib
 import json
 import re
 import numpy as np
-from PIL import Image, ImageColor, ImageDraw
+from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'pars_motion/grub_preview'
@@ -25,12 +26,12 @@ P['pars-glass'].update(card_alpha=146, row_alpha=44, selection='#146b7c', sel_bo
 MODES = {
     'standard': dict(folder='themes', width=1024, height=768, panel_width=74, center=13, azure=9,
         menu_height=28, menu_edge=14, row_edge=8, item_height=26, spacing=22, pad=6,
-        icon=18, icon_gap=8, scrollbar=12, scroll_gap=5, menu_font=17, title_font=32, caption_font=13,
-        title_height=42, caption_height=22, line=.75),
+        icon=18, icon_gap=8, scrollbar=12, scroll_gap=5, menu_font=16, title_font=54, caption_font=14,
+        title_height=72, caption_height=22, line=.75),
     'fullhd': dict(folder='themes_hd', width=1920, height=1080, panel_width=62, center=19, azure=13,
         menu_height=24, menu_edge=18, row_edge=10, item_height=34, spacing=28, pad=8,
-        icon=24, icon_gap=10, scrollbar=14, scroll_gap=6, menu_font=22, title_font=44, caption_font=17,
-        title_height=54, caption_height=28, line=1.0),
+        icon=24, icon_gap=10, scrollbar=14, scroll_gap=6, menu_font=16, title_font=54, caption_font=14,
+        title_height=72, caption_height=28, line=1.0),
 }
 (BASE/'resolutions.json').write_text(json.dumps(MODES,indent=2)+'\n')
 
@@ -39,6 +40,13 @@ def mix(a,c,t): return a*(1-t[...,None])+rgb(c)*t[...,None]
 
 def backdrop(p,w,h,slug):
     x,y=np.meshgrid(np.linspace(0,1,w,dtype=np.float32),np.linspace(0,1,h,dtype=np.float32))
+    if 'wallpaper' in p:
+        img=ImageOps.fit(Image.open(ROOT/'wallpapers'/p['wallpaper']).convert('RGB'),(w,h),method=Image.Resampling.LANCZOS)
+        a=np.asarray(img,dtype=np.float32)
+        # Pre-bake the quiet contrast mask. No GPU blur or live image work at boot.
+        mask=np.clip(p['wallpaper_shade'] + .23*np.exp(-((y-.45)/.34)**2) + .12*np.exp(-((y-.83)/.12)**2),0,.72)
+        a=mix(a,p['bg'][2],mask)
+        return Image.fromarray(np.clip(a,0,255).astype('uint8'),'RGB')
     t=np.clip(.65*y+.35*x,0,1)
     a=rgb(p['bg'][0])*(1-t[...,None])+rgb(p['bg'][2])*t[...,None]
     a=mix(a,p['bg'][1],.38*np.exp(-((x-.50)**2+(y-.53)**2)/.23))
@@ -99,7 +107,7 @@ def icons(folder,ink,size):
 for mode,m in MODES.items():
     for slug,v in P.items():
         f=BASE/m['folder']/slug;f.mkdir(parents=True,exist_ok=True)
-        backdrop(v,m['width'],m['height'],slug).save(f/'background.png',optimize=True)
+        backdrop(v,m['width'],m['height'],slug).save(f/'background.png',compress_level=4)
         me,re_=m['menu_edge'],m['row_edge']; line=m['line']
         oled=slug=='oled-black'; ice=slug=='ice-glass'
         slices(f,'menu',box((112,112),me,v['card'],v['card_alpha'],v['border'],105 if not oled else 70,line,4),me)
@@ -108,8 +116,8 @@ for mode,m in MODES.items():
         slices(f,'scroll_frame',box((8,20),2,v['card'],90,v['border'],50,line),2)
         slices(f,'scroll_thumb',box((8,20),2,v['sel_border'],200,v['sel_border'],140,line),2)
         icons(f/'icons',v['ink'],m['icon'])
-        left=m['azure'] if slug=='azure-modern' else m['center']; width=m['panel_width']
-        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 3 ({m['width']}x{m['height']})
+        left=m['azure'] if v['mode']=='left' else m['center']; width=m['panel_width']
+        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 4 ({m['width']}x{m['height']})
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
@@ -117,16 +125,17 @@ desktop-image-scale-method: "stretch"
 desktop-color: "{v['bg'][0]}"
 message-color: "{v['ink']}"
 message-bg-color: "{v['card']}"
-message-font: "Pars Menu Regular {m['menu_font']}"
+message-font: "Terminus Regular 16"
+terminal-font: "Terminus Regular 14"
 
 + label {{
   left = {left}%
-  top = 17%
+  top = 13%
   width = {width}%
   height = {m['title_height']}
   align = "center"
   text = "Pars"
-  font = "Pars Title Regular {m['title_font']}"
+  font = "Ashbury TR Regular 54"
   color = "{v['ink']}"
 }}
 + label {{
@@ -136,7 +145,7 @@ message-font: "Pars Menu Regular {m['menu_font']}"
   height = {m['caption_height']}
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Pars Caption Regular {m['caption_font']}"
+  font = "Terminus Regular 14"
   color = "{v['muted']}"
 }}
 + boot_menu {{
@@ -144,8 +153,8 @@ message-font: "Pars Menu Regular {m['menu_font']}"
   top = 35%
   width = {width}%
   height = {m['menu_height']}%
-  item_font = "Pars Menu Regular {m['menu_font']}"
-  selected_item_font = "Pars Menu Regular {m['menu_font']}"
+  item_font = "Terminus Regular 16"
+  selected_item_font = "Terminus Regular 16"
   item_color = "{v['ink']}"
   selected_item_color = "{v['ink']}"
   icon_width = {m['icon']}
@@ -173,8 +182,8 @@ message-font: "Pars Menu Regular {m['menu_font']}"
   width = 92%
   height = {m['caption_height']}
   align = "center"
-  text = "↑ ↓ Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Pars Caption Regular {m['caption_font']}"
+  text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
+  font = "Terminus Regular 14"
   color = "{v['muted']}"
 }}
 ''',encoding='utf-8')
@@ -192,3 +201,6 @@ for slug,v in P.items():
 template=(ROOT/'tools/grub_preview_template.html').read_text()
 html=template.replace('__PROFILES__',json.dumps(profiles,ensure_ascii=False,separators=(',',':'))).replace('__MODES__',json.dumps(MODES,separators=(',',':')))
 (BASE/'index.html').write_text(html,encoding='utf-8')
+
+manifest={f.relative_to(BASE).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for m in MODES.values() for f in sorted((BASE/m["folder"]).rglob("*")) if f.is_file() and not f.name.endswith("_preview.png")}
+(BASE/"assets_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")

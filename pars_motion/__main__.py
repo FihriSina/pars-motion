@@ -29,6 +29,7 @@ def parser():
     sub=p.add_subparsers(dest='command')
     gui=sub.add_parser('gui',help='Launch the graphical manager');gui.add_argument('--lang',choices=i18n.MODES)
     sub.add_parser('grub-preview',help='Print the local read-only GRUB preview HTML path; no boot changes')
+    grub=sub.add_parser('grub-theme',help='Stage, explicitly select, or restore a Pardus GRUB theme');grub.add_argument('action',choices=['list','stage','activate','restore']);grub.add_argument('slug',nargs='?');grub.add_argument('--resolution',choices=['standard','fullhd'],default='standard');grub.add_argument('--yes',action='store_true')
     status=sub.add_parser('status',help='Read installed components and checksums');status.add_argument('--json',action='store_true')
     for name in ('plan','apply'):
         a=sub.add_parser(name,help='Preview source changes' if name=='plan' else 'Apply selected animations')
@@ -107,6 +108,17 @@ def main(argv=None):
         if not path.is_file():
             print('GRUB preview not found.',file=sys.stderr);return 1
         print(path);return 0
+    if args.command=='grub-theme':
+        from .grub_native import profiles, operation
+        try:
+            if args.action=='list':
+                for slug,p in profiles().items():print(slug+' — '+p['name'])
+                return 0
+            if confirm(args,'Perform only the requested GRUB theme action? No reboot or bootloader installation.'):
+                return operation(args.action,args.slug,args.resolution)
+            return 0
+        except (RuntimeError,ValueError,OSError) as e:
+            print('GRUB: '+str(e),file=sys.stderr);return 1
     engine=Engine()
     try:
         if args.command=='sddm-themes':

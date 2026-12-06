@@ -1,4 +1,4 @@
-"""Safety, geometry and bundle structure checks for offline GRUB V3."""
+"""Safety, geometry and bundle structure checks for offline GRUB V4."""
 from pathlib import Path
 from unittest.mock import patch
 from contextlib import redirect_stdout
@@ -20,15 +20,15 @@ class GrubPreviewTests(unittest.TestCase):
         for mode,m in self.modes.items():
             for slug in self.profiles:
                 yield mode,m,slug,self.root/m['folder']/slug
-    def test_four_brand_neutral_profiles(self):
-        self.assertEqual(set(self.profiles),{'ice-glass','azure-modern','pars-glass','oled-black'})
+    def test_ten_brand_neutral_profiles(self):
+        self.assertEqual(set(self.profiles),{'ice-glass','azure-modern','pars-glass','oled-black','forest-mist','violet-haze','amber-dawn','ember-night','lunar-shore','crystal-blue'})
         for p in self.profiles.values():self.assertNotRegex(p['name'],r'(?i)apple|windows|fluent')
         self.assertEqual(self.profiles['oled-black']['name'],'Graphite Black')
     def test_preview_cli_never_initializes_desktop_engine(self):
         with patch('pars_motion.__main__.Engine',side_effect=AssertionError('Engine must not be initialized')),redirect_stdout(io.StringIO()) as out:
             self.assertEqual(main(['grub-preview']),0)
         self.assertEqual(Path(out.getvalue().strip()),preview_path())
-    def test_no_grub_install_command(self):
+    def test_visual_assets_have_no_boot_commands(self):
         self.assertEqual(parser().parse_args(['grub-preview']).command,'grub-preview')
         for _,_,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
@@ -108,11 +108,11 @@ class GrubPreviewTests(unittest.TestCase):
     def test_explicit_fonts_and_no_bundled_font_binaries(self):
         for _,m,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
-            for role,key in (('Menu','menu_font'),('Title','title_font'),('Caption','caption_font')):
-                self.assertIn(f'"Pars {role} Regular {m[key]}"',text)
+            for name in ('Terminus Regular 16','Terminus Regular 14','Ashbury TR Regular 54'):
+                self.assertIn(f'"{name}"',text)
             self.assertNotIn(' Bold ',text)
         self.assertFalse(list(self.root.rglob('*.pf2')))
-    def test_v3_browser_preview_uses_same_native_images_and_modes(self):
+    def test_v4_browser_preview_uses_same_native_images_and_modes(self):
         text=preview_path().read_text()
         profiles=json.loads(text.split('const profiles=',1)[1].split(';\nconst modes=',1)[0])
         modes=json.loads(text.split('const modes=',1)[1].split(';\nconst sample=',1)[0])

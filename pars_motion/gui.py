@@ -421,8 +421,27 @@ class Window(QMainWindow):
         f,c=self.card(); c.addWidget(self.label(self.t('grub_preview_title'),16,True))
         c.addWidget(self.label(self.t('grub_preview_help'),small=True))
         c.addWidget(self.button('grub_preview_open',self.open_grub_preview,icon='document-preview'),0,Qt.AlignmentFlag.AlignLeft)
+        from .grub_native import profiles as grub_profiles
+        self.grubCard=f
+        self.grubThemeBox=QComboBox();self.grubThemeBox.setAccessibleName(self.t('grub_preview_title'))
+        for slug,profile in grub_profiles().items():self.grubThemeBox.addItem(profile['name'],slug)
+        self.grubThemeBox.setCurrentIndex(max(0,self.grubThemeBox.findData('pars-glass')))
+        self.grubModeBox=QComboBox();self.grubModeBox.setAccessibleName(self.t('grub_mode'))
+        self.grubModeBox.addItem(self.t('grub_standard'),'standard');self.grubModeBox.addItem('Full HD · 1920 × 1080','fullhd')
+        choice=QHBoxLayout();choice.addWidget(self.grubThemeBox,1);choice.addWidget(self.grubModeBox,1);c.addLayout(choice)
+        actions=QHBoxLayout();actions.addWidget(self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview'));actions.addWidget(self.button('grub_activate',lambda:self.grub_action('activate'),icon='dialog-ok-apply'));actions.addWidget(self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo'));actions.addStretch(1);c.addLayout(actions)
+        c.addWidget(self.label(self.t('grub_native_note'),small=True))
         v.addWidget(f)
         v.addStretch(1)
+
+    def grub_action(self,action):
+        if self.process is not None:return
+        slug=self.grubThemeBox.currentData();mode=self.grubModeBox.currentData()
+        prompt=self.t('grub_'+action+'_confirm')
+        if not self.ask(self.t('grub_'+action),prompt):return
+        argv=['grub-theme',action,'--yes']
+        if action!='restore':argv.extend([slug,'--resolution',mode])
+        self.launch(argv,preserve_draft=True)
 
     def open_grub_preview(self):
         from .grub_preview_path import preview_path
@@ -987,6 +1006,7 @@ class Window(QMainWindow):
         for row in self.rows.values():
             if row.get('artwork_button') is not None:row['artwork_button'].setEnabled(not busy and self.colorPage.artwork_ok)
         for page in (self.soundPage,self.colorPage,self.sddmPage,self.wallpaperPage):page.setEnabled(not busy)
+        if hasattr(self,"grubCard"):self.grubCard.setEnabled(not busy)
         if self.tabs.currentIndex()==3:
             sound_dirty=self.soundPage.dirty()
             self.applyButton.setText(self.t('panel_apply')); self.applyButton.setEnabled(not busy and sound_dirty)
@@ -1158,6 +1178,7 @@ class Window(QMainWindow):
                 for key,default in (('control_style',patches.CONTROL_DEFAULT),('terminal_style',patches.TERMINAL_DEFAULT)):
                     self.preserved_draft[key]=self.info.get(key,default)
             self.load_draft(self.preserved_draft)
+        if self.operation=='grub-theme' and code==0:self.dialog_text(self.t('grub_preview_title'),self.t('grub_result'),self.last_log or '')
         if self.operation=='all-effects' and code==0:self.dialog_text(self.t('quick_all'),self.t('quick_done'),self.last_log or '')
         if code!=0:
             if self.operation=='all-effects':self.dialog_text(self.t('quick_all'),self.t('quick_partial'),self.last_log or 'No operation result received.')

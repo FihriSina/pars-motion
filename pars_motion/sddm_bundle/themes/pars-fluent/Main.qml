@@ -13,6 +13,9 @@ Rectangle {
     property color muted: "#b0c4c9"
     property bool manualUser: userModel.count === 0 || !userModel.containsAllUsers
     property bool busy: false
+    // Icon-only hover: original bitmap color at full strength, dimmed at rest.
+    // No animated effect, offscreen layer, or background fill change.
+    function iconOpacity(control) { return control.enabled && control.hovered ? 1.0 : 0.76 }
     property bool revealed: false
     property string statusMessage: ""
     property bool failure: false
@@ -155,7 +158,7 @@ Rectangle {
         }
         function onLoginSucceeded() {
             root.busy = true; root.failure = false
-            root.statusMessage = qsTr("Oturum açıldı.")
+            root.statusMessage = qsTr("Oturum açılıyor…")
             password.clear(); root.revealed = false
         }
         function onInformationMessage(message) {
@@ -272,12 +275,13 @@ Rectangle {
                 model: 2
                 C.Button {
                     id: userArrow
+                    hoverEnabled: true
                     required property int index
                     x: index === 0 ? 142 : card.width - 186; y: avatar.y + avatar.height/2 - 22
                     width: 44; height: 44; visible: !root.manualUser && users.count > 1; enabled: !root.busy
                     text: index === 0 ? "‹" : "›"; Accessible.name: index === 0 ? qsTr("Önceki kullanıcı") : qsTr("Sonraki kullanıcı")
-                    background: Rectangle { radius: 9; color: userArrow.hovered || userArrow.activeFocus ? "#35535b" : "transparent" }
-                    contentItem: Text { text: userArrow.text; color: root.ink; font.pixelSize: 36; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { radius: 9; color: "transparent"; border.width: userArrow.visualFocus ? 1 : 0; border.color: root.accent }
+                    contentItem: Text { text: userArrow.text; color: root.ink; opacity: root.iconOpacity(userArrow); font.pixelSize: 36; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: users.choose((users.currentIndex + (index === 0 ? -1 : 1) + users.count) % users.count)
                 }
             }
@@ -315,6 +319,7 @@ Rectangle {
             }
             C.TextField {
                 id: password
+                hoverEnabled: true
                 x: 40; width: parent.width - 80; y: users.y + 75; height: 46
                 enabled: !root.busy
                 placeholderText: qsTr("Parola")
@@ -325,37 +330,48 @@ Rectangle {
                 focus: true
                 Accessible.name: qsTr("Parola")
                 background: Rectangle { radius: 13; color: "#142f38"; border.width: password.activeFocus ? 2 : 1; border.color: password.activeFocus ? root.accent : "#54757c" }
-                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/lock.png" }
+                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/lock.png"; opacity: root.iconOpacity(password) }
                 C.Button {
                     id: reveal
+                    hoverEnabled: true
                     anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42
                     enabled: !root.busy; Accessible.name: root.revealed ? qsTr("Parolayı gizle") : qsTr("Parolayı göster")
-                    background: Rectangle { radius: 9; color: reveal.hovered || reveal.activeFocus ? "#2e4950" : "transparent" }
-                    contentItem: Image { source: root.revealed ? "assets/eye-off.png" : "assets/eye.png"; fillMode: Image.PreserveAspectFit }
+                    background: Rectangle { radius: 9; color: "transparent"; border.width: reveal.visualFocus ? 1 : 0; border.color: root.accent }
+                    contentItem: Image { source: root.revealed ? "assets/eye-off.png" : "assets/eye.png"; opacity: root.iconOpacity(reveal); fillMode: Image.PreserveAspectFit }
                     padding: 10
                     onClicked: { root.revealed = !root.revealed; password.forceActiveFocus() }
                 }
                 onAccepted: root.submitLogin()
                 onTextChanged: { if (text.length) root.initialLayoutResolved=true; if (root.failure) { root.statusMessage = ""; root.failure = false } }
             }
+            Rectangle {
+                anchors.fill: statusLine; radius: 8
+                color: "#26152e3b"; border.color: "#45597683"; border.width: 1
+                visible: root.busy && statusLine.text.length > 0
+            }
             Text {
                 id: statusLine
-                x: 42; y: login.y + 53; width: card.width - 84; height: 26
+                x: 42; y: login.y + 53; width: card.width - 84; height: 36
                 text: root.statusMessage !== "" ? root.statusMessage : (keyboard.capsLock ? qsTr("Caps Lock açık") : "")
                 color: root.failure ? "#ffb4a7" : root.muted; font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
+                textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                clip: true
+                font.weight: root.busy ? Font.Medium : Font.Normal
                 Accessible.name: text
             }
-            // The minimalist and scenic designs put the primary action first.
+            // The action retains its original size and label during authentication.
             C.Button {
                 id: login
+                hoverEnabled: true
                 x: 40; width: card.width - 80; height: 46
                 y: sessions.y + 56
                 enabled: !root.busy && sessions.count > 0
-                text: root.busy ? qsTr("Oturum açılıyor…") : (qsTr("Oturum Aç"))
+                text: qsTr("Oturum Aç")
                 font.pixelSize: 19; font.weight: Font.Medium
                 background: Rectangle {
                     radius: 13; border.color: login.activeFocus ? "#e6fffd" : "#36e6d7"; border.width: login.activeFocus ? 2 : 1
-                    opacity: login.enabled ? 1 : 0.55
+                    opacity: root.busy ? 0.82 : (login.enabled ? 1 : 0.55)
                     gradient: Gradient { GradientStop { position: 0; color: login.down ? "#0da69d" : (login.hovered ? "#4bf1de" : "#13e0d2") } GradientStop { position: 1; color: "#0cbab1" } }
                 }
                 contentItem: Text { text: login.text; font: login.font; color: "#06252a"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
@@ -371,7 +387,7 @@ Rectangle {
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
                 background: Rectangle { radius: 9; color: "#1a343d"; border.color: sessions.activeFocus ? root.accent : "#4a656c"; border.width: sessions.activeFocus ? 2 : 1 }
                 contentItem: Text { text: (sessions.currentIndex >= 0 ? sessions.currentText : qsTr("Yok")); leftPadding: 42; rightPadding: 30; font: sessions.font; color: root.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/monitor.png" }
+                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/monitor.png"; opacity: root.iconOpacity(sessions) }
                 onActivated: password.forceActiveFocus()
             }
             ParsChoice {
@@ -386,7 +402,7 @@ Rectangle {
                 palette.text: root.ink; palette.buttonText: root.ink; palette.base: "#15343c"; palette.window: "#15343c"; palette.highlight: "#168f88"; palette.highlightedText: "#ffffff"
                 background: Rectangle { radius: 9; color: "#1a343d"; border.color: layouts.activeFocus ? root.accent : "#4a656c"; border.width: layouts.activeFocus ? 2 : 1 }
                 contentItem: Text { text: (root.actualLayout >= 0 ? root.layoutNames[root.actualLayout] : qsTr("Algılanıyor")); leftPadding: 42; rightPadding: 30; font: layouts.font; color: root.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/keyboard.png" }
+                Image { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; source: "assets/keyboard.png"; opacity: root.iconOpacity(layouts) }
                 onActivated: function(index) { root.chooseLayout(index) }
             }
             Rectangle { visible: !root.centeredClock; x: 40; width: card.width - 80; height: 1; y: card.height - 76; color: "#35575e" }
@@ -521,6 +537,7 @@ Rectangle {
     // The hidden ComboBox is only a model adapter; its popup is never used.
     component ParsChoice: C.Button {
         id: control
+        hoverEnabled: true
         property var model
         property string textRole: ""
         property string valueRole: ""
@@ -546,20 +563,21 @@ Rectangle {
         Text {
             anchors.right: parent.right; anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u2304"; font.pixelSize: 19; color: root.muted
+            text: "\u2304"; font.pixelSize: 19; color: control.enabled && control.hovered ? Qt.lighter(root.muted, 1.25) : root.muted
             visible: control.count > 1
         }
     }
     component PowerButton: C.Button {
         id: powerButton
+        hoverEnabled: true
         property string label: ""
         property string asset: "power"
         width: root.centeredClock ? 172 : 133; height: 66
         enabled: !root.busy; Accessible.name: label
-        background: Rectangle { radius: 9; color: powerButton.hovered || powerButton.activeFocus ? "#35535b" : "transparent"; border.color: powerButton.activeFocus ? root.accent : "transparent" }
+        background: Rectangle { radius: 9; color: "transparent"; border.width: powerButton.visualFocus ? 1 : 0; border.color: root.accent }
         contentItem: Column {
             spacing: 5
-            Image { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; source: "assets/" + powerButton.asset + ".png"; fillMode: Image.PreserveAspectFit }
+            Image { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; source: "assets/" + powerButton.asset + ".png"; opacity: root.iconOpacity(powerButton); fillMode: Image.PreserveAspectFit }
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: powerButton.label; font.pixelSize: 15; color: root.ink }
         }
     }

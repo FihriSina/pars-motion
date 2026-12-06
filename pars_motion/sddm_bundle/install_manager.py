@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit, narrowly scoped install/select/restore for the 1.0.6 collection.
+"""Explicit, narrowly scoped install/select/restore for the 1.0.9 collection.
 No daemon, login, PAM, keyboard, session or auto-login configuration is changed.
 """
 from pathlib import Path
@@ -102,7 +102,7 @@ def install(root=Path('/')):
         elif helper_previous is not None:atomic_write(helper,*helper_previous)
         raise
     finally: shutil.rmtree(stage)
-    print('Nine Pars SDDM themes (1.0.7 collection; Pure compact 1.0.7) installed or already current. Active theme unchanged.')
+    print('Nine Pars SDDM themes (1.0.9 collection; fixed authentication status and icon-only hover) installed or already current. Active theme unchanged.')
 
 
 def activate(slug, root=Path('/')):

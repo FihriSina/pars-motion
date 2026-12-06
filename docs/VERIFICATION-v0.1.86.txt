@@ -1,0 +1,11 @@
+Pars Motion 0.1.86 / SDDM 1.0.9
+Core verification: 435/435 passed, no failures/errors/skips.
+All nine SDDM QMLs checked for icon-only hover and versioned payload hashes.
+Exact 0.1.85 package migration on isolated filesystem fixture: install, repeated install,
+rollback of nine Main.qml files, and reinstall passed. Existing active theme,
+SDDM configuration, theme.conf.user and older backup were unchanged.
+Compared all previous release files: no missing files, GRUB byte-identical.
+No new assets, continuous animation, shader, timer or service.
+Actual Qt6 SDDM greeter/visual hover and power consumption are not verified here.
+Target installation retains existing native/mock greeter preflight and refuses
+installation if either fails. No automatic SDDM service restart.
