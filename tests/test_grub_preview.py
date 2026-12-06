@@ -1,4 +1,4 @@
-"""Safety, geometry and bundle structure checks for offline GRUB V5."""
+"""Safety, geometry and bundle structure checks for offline GRUB V6."""
 from pathlib import Path
 from unittest.mock import patch
 from contextlib import redirect_stdout
@@ -108,7 +108,7 @@ class GrubPreviewTests(unittest.TestCase):
     def test_explicit_fonts_and_no_bundled_font_binaries(self):
         for _,m,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
-            for name in (f"Pars V5 Menu Regular {m['menu_font']}", f"Pars V5 Caption Regular {m['caption_font']}", f"Pars V5 Title Regular {m['title_font']}", f"Pars V5 Terminal Regular {m['terminal_font']}"):
+            for name in (f"Pars V6 Menu Regular {m['menu_font']}", f"Pars V6 Caption Regular {m['caption_font']}", f"Pars V6 Title Regular {m['title_font']}", f"Pars V7 Terminal Regular {m['terminal_font']}"):
                 self.assertIn(f'"{name}"',text)
             self.assertNotIn(' Bold ',text)
         self.assertFalse(list(self.root.rglob('*.pf2')))

@@ -55,7 +55,7 @@ class SplashTests(unittest.TestCase):
     def fake_build(self,root,config,image,kernel):
         self.assertEqual(root,self.root);self.assertEqual(kernel,K);self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.image.read_bytes(),self.old_image)
         self.assertEqual(b.theme_value(config.read_bytes()),'spinner');image.write_bytes(b'new checked initramfs')
-    def members(self,k):return {'init','usr/lib/modules/'+k+'/kernel/fs/ext4/ext4.ko','scripts/local-top/cryptroot','usr/sbin/cryptsetup','usr/bin/plymouth','usr/sbin/plymouthd','scripts/init-premount/plymouth','etc/plymouth/plymouthd.conf'}
+    def members(self,k):return {'init','usr/lib/modules/'+k+'/kernel/fs/ext4/ext4.ko','scripts/local-top/cryptroot','usr/sbin/cryptsetup','usr/bin/plymouth','usr/sbin/plymouthd','scripts/init-premount/plymouth','etc/plymouth/plymouthd.conf','usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so'}
     def fake_native(self,name,*args,**kwargs):
         if name=='lsinitramfs':
             p=Path(args[0])
@@ -122,6 +122,20 @@ class SplashTests(unittest.TestCase):
         self.new_members=self.members(K)|{self.desc.relative_to(self.root).as_posix(),self.plugin.relative_to(self.root).as_posix()}
         with self.assertRaisesRegex(RuntimeError,'animation frames'):b.activate(self.root,K)
         self.unchanged()
+    def test_candidate_without_graphical_renderer_refuses(self):
+        self.new_members=(self.members(K)-{'usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so'})|{x.relative_to(self.root).as_posix() for x in [self.desc,self.plugin,*self.assets]}
+        with self.assertRaises(RuntimeError):b.activate(self.root,K)
+        self.unchanged()
+    def test_read_only_diagnose_distinguishes_missing_spinner(self):
+        report=b.diagnose(self.root,K)
+        self.assertEqual(report['activation_preflight'],'passed')
+        self.assertFalse(report['initramfs']['spinner_descriptor'])
+        self.assertEqual(report['managed_activation'],'not found')
+        self.assertEqual(report['visual_confirmation'],'not measured')
+        self.build_mock.assert_not_called();self.unchanged()
+    def test_diagnose_cli_never_requests_write_confirmation(self):
+        with patch('pars_motion.__main__.confirm',side_effect=AssertionError),patch.object(b,'operation',return_value=0) as op:
+            self.assertEqual(main(['boot-splash','diagnose']),0);op.assert_called_once_with('diagnose')
     def test_partial_commit_rolls_back(self):
         real_replace=b.os.replace
         def fail_once(src,dst):

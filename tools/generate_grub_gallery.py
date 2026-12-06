@@ -1,4 +1,4 @@
-"""Build small offline gallery mockups from the exact native GRUB V5 textures.
+"""Build small offline gallery mockups from the exact native GRUB V6 textures.
 Only a developer tool (Pillow). No fonts are bundled, and the preview menu is
 explicitly illustrative. Native GRUB continues to render its actual entries.
 """

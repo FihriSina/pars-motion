@@ -524,7 +524,7 @@ class GuiTests(unittest.TestCase):
             self.assertTrue(self.w.splashActivate.isEnabled())
             self.w.grubThemeBox.setCurrentIndex(self.w.grubThemeBox.findData('azure-modern'))
             with patch.object(self.w,'launch') as launch,patch.object(self.w,'ask',return_value=True):
-                self.w.splashActivate.click();launch.assert_called_once_with(['boot-splash','activate','--yes'],preserve_draft=True)
+                self.w.splashActivate.click();launch.assert_called_once_with(['boot-splash','progress','--yes'],preserve_draft=True)
                 launch.reset_mock();self.w.splashRestore.click();launch.assert_called_once_with(['boot-splash','restore','--yes'],preserve_draft=True)
                 launch.reset_mock();self.w.applyButton.click();self.assertEqual(launch.call_args.args[0][0],'grub-theme')
             self.assertTrue(self.w.grub_dirty())

@@ -1,4 +1,4 @@
-# Pars Motion - Forest Mist - GRUB visual revision 5 (1024x768)
+# Pars Motion - Forest Mist - GRUB visual revision 6 (1024x768)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
@@ -6,15 +6,15 @@ desktop-image-scale-method: "crop"
 desktop-color: "#081c19"
 message-color: "#eefcf9"
 message-bg-color: "#123932"
-message-font: "Pars V5 Menu Regular 18"
-terminal-font: "Pars V5 Terminal Regular 14"
+message-font: "Pars V6 Menu Regular 18"
+terminal-font: "Pars V7 Terminal Regular 14"
 # A full-screen diagnostic handoff, not a floating black window on the menu.
 # Keep all native loader/error messages and the command-line available.
 terminal-left: "0%"
 terminal-top: "0%"
 terminal-width: "100%"
 terminal-height: "100%"
-terminal-border: 24
+terminal-border: "24"
 
 + label {
   left = 10%
@@ -23,7 +23,7 @@ terminal-border: 24
   height = 48
   align = "center"
   text = "Pars"
-  font = "Pars V5 Title Regular 32"
+  font = "Pars V6 Title Regular 32"
   color = "#eefcf9"
 }
 + label {
@@ -33,7 +33,7 @@ terminal-border: 24
   height = 24
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Pars V5 Caption Regular 15"
+  font = "Pars V6 Caption Regular 15"
   color = "#badfd8"
 }
 + boot_menu {
@@ -41,8 +41,8 @@ terminal-border: 24
   top = 35%
   width = 80%
   height = 30%
-  item_font = "Pars V5 Menu Regular 18"
-  selected_item_font = "Pars V5 Menu Regular 18"
+  item_font = "Pars V6 Menu Regular 18"
+  selected_item_font = "Pars V6 Menu Regular 18"
   item_color = "#eefcf9"
   selected_item_color = "#eefcf9"
   icon_width = 18
@@ -71,6 +71,6 @@ terminal-border: 24
   height = 24
   align = "center"
   text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Pars V5 Caption Regular 15"
+  font = "Pars V6 Caption Regular 15"
   color = "#badfd8"
 }

@@ -30,7 +30,7 @@ def parser():
     gui=sub.add_parser('gui',help='Launch the graphical manager');gui.add_argument('--lang',choices=i18n.MODES)
     sub.add_parser('grub-preview',help='Print the local read-only GRUB preview HTML path; no boot changes')
     grub=sub.add_parser('grub-theme',help='Stage, explicitly select, or restore a Pardus GRUB theme');grub.add_argument('action',choices=['list','stage','activate','restore']);grub.add_argument('slug',nargs='?');grub.add_argument('--resolution',choices=['standard','fullhd'],default='standard');grub.add_argument('--yes',action='store_true')
-    splash=sub.add_parser('boot-splash',help='Check, explicitly enable or restore the native Plymouth spinner');splash.add_argument('action',choices=['status','activate','restore']);splash.add_argument('--yes',action='store_true')
+    splash=sub.add_parser('boot-splash',help='Check, enable Pars Progress or the native spinner, or restore Plymouth');splash.add_argument('action',choices=['status','activate','progress','restore','diagnose']);splash.add_argument('--yes',action='store_true')
     status=sub.add_parser('status',help='Read installed components and checksums');status.add_argument('--json',action='store_true')
     for name in ('plan','apply'):
         a=sub.add_parser(name,help='Preview source changes' if name=='plan' else 'Apply selected animations')
@@ -123,7 +123,7 @@ def main(argv=None):
     if args.command=='boot-splash':
         from .boot_splash import operation
         try:
-            if args.action=='status' or confirm(args,'Change Plymouth for the running kernel with a verified backup? No reboot, GRUB or EFI changes.'):
+            if args.action in ('status','diagnose') or confirm(args,('Enable Pars Progress and quiet compatibility arguments for normal GRUB Linux entries? Verified backup; no EFI changes or reboot.' if args.action=='progress' else 'Change or restore Plymouth with a verified backup? Restoration of Pars Progress removes its GRUB compatibility arguments. No reboot or EFI changes.')):
                 return operation(args.action)
             return 0
         except (RuntimeError,ValueError,OSError) as e:

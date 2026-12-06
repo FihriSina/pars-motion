@@ -1,4 +1,4 @@
-"""GRUB V5 fixture safety tests. No real host GRUB commands or writes."""
+"""GRUB V6 fixture safety tests. No real host GRUB commands or writes."""
 from pathlib import Path
 from unittest.mock import patch
 import io
@@ -6,17 +6,18 @@ import contextlib
 import tempfile
 import struct
 import unittest
+import zlib
 from pars_motion import grub_native as g
 from pars_motion.__main__ import main
 
 
 def fake_font(name,chars,ascent=14,descent=4):
     def section(tag,value):return tag+struct.pack('>I',len(value))+value
-    return section(b'FILE',b'PFF2')+section(b'NAME',name.encode()+b'\0')+section(b'ASCE',struct.pack('>H',ascent))+section(b'DESC',struct.pack('>H',descent))+section(b'CHIX',b''.join(struct.pack('>IBI',c,0,0) for c in sorted(set(map(ord,chars)))))+b'DATA'+struct.pack('>I',0)
+    return section(b'FILE',b'PFF2')+section(b'NAME',name.encode()+b'\0')+section(b'ASCE',struct.pack('>H',ascent))+section(b'DESC',struct.pack('>H',descent))+section(b'MAXH',struct.pack('>H',ascent+descent))+section(b'CHIX',b''.join(struct.pack('>IBI',c,0,0) for c in sorted(set(map(ord,chars)))))+b'DATA'+struct.pack('>I',0)
 
 
 def cfg(rel='bilge',mode='standard',kernel='6.12.118'):
-    fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if rel.startswith(g.TAG+'/') else g.LEGACY_FONT_NAMES))
+    fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if rel.startswith((g.TAG+'/',g.V6_TAG+'/',g.V5_TAG+'/')) else g.LEGACY_FONT_NAMES))
     return f'''# Automatically generated
 ### BEGIN /etc/grub.d/00_header ###
 set default="${{saved_entry}}"
@@ -74,6 +75,37 @@ class NativeGrubTests(unittest.TestCase):
     def test_all_20_runtime_assets_verified(self):
         for slug in g.profiles():
             for mode in g.MODES:self.assertEqual(len(g.asset_files(slug,mode)),58)
+    def test_v5_unquoted_global_property_is_rejected(self):
+        files=g.asset_files('azure-modern','fullhd')
+        data=files['theme.txt'].replace(b'terminal-border: "24"',b'terminal-border: 24')
+        self.assertNotEqual(data,files['theme.txt'])
+        with self.assertRaisesRegex(RuntimeError,'quoted GRUB global property'):g.validate_theme(data,'fullhd',files)
+    def test_indexed_and_truncated_pngs_are_rejected(self):
+        data=g.asset_files('azure-modern','fullhd')['background.png']
+        header=bytearray(data[:33]);header[24]=4;header[25]=3
+        header[29:33]=struct.pack('>I',zlib.crc32(header[12:29])&0xffffffff)
+        with self.assertRaisesRegex(RuntimeError,'8-bit RGB/RGBA'):g.validate_png(bytes(header)+data[33:],'indexed.png')
+        with self.assertRaises(RuntimeError):g.validate_png(data[:-8],'truncated.png')
+    def test_v5_to_v6_with_secondary_png_and_restore(self):
+        slug,mode='azure-modern','fullhd';old_rel=g.slug_path(slug,mode,g.V5_TAG);new_rel=g.slug_path(slug,mode)
+        def background(data,path):
+            block=f'### BEGIN /etc/grub.d/05_debian_theme ###\ninsmod png\nif background_image {path}; then\n  true\nelse\n  set menu_color_normal=cyan/blue\nfi\n### END /etc/grub.d/05_debian_theme ###\n'.encode()
+            return data.replace(b'### BEGIN /etc/grub.d/10_linux ###',block+b'### BEGIN /etc/grub.d/10_linux ###')
+        old=background(cfg(old_rel,mode),'/boot/grub/.background_cache.png');new=background(cfg(new_rel,mode),'/boot/grub/themes/'+new_rel+'/background.png')
+        p=g.drop_path(self.root);p.parent.mkdir();p.write_bytes(g.managed_drop(slug,mode,g.V5_TAG));self.live.write_bytes(old)
+        self.assertEqual(g.legacy_selection(self.root),(slug,mode))
+        with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
+        self.assertEqual(g.configured_selection(self.root),(slug,mode));self.assertEqual(self.live.read_bytes(),new)
+        self.assertIn(b'GRUB_BACKGROUND=',p.read_bytes())
+        with patch.object(g,'candidate',return_value=background(cfg(),'/boot/grub/.background_cache.png')):g.change('restore',root=self.root)
+        self.assertFalse(p.exists())
+    def test_secondary_background_guard_preserves_nonvisual_commands(self):
+        rel=g.slug_path('pars-glass','standard');old=cfg();new=cfg(rel)
+        def block(data,path,extra=''):
+            return data.replace(b'### BEGIN /etc/grub.d/10_linux ###',f'### BEGIN /etc/grub.d/05_debian_theme ###\nif background_image {path}; then\n  true\n{extra}else\n  set menu_color_normal=cyan/blue\nfi\n### END /etc/grub.d/05_debian_theme ###\n### BEGIN /etc/grub.d/10_linux ###'.encode())
+        old=block(old,'/boot/grub/old.png')
+        with self.assertRaisesRegex(RuntimeError,'secondary GRUB background'):g.validate_candidate(old,block(new,'/boot/grub/old.png'),rel,'standard')
+        with self.assertRaisesRegex(RuntimeError,'beyond permitted'):g.validate_candidate(old,block(new,'/boot/grub/themes/'+rel+'/background.png','  set timeout=30\n'),rel,'standard')
     def test_stage_is_idempotent_and_fonts_match_resolution(self):
         dest=self.stage();self.stage()
         for fn,(family,size) in g.font_specs('standard').items():g.validate_font((dest/fn).read_bytes(),family,size)
@@ -132,7 +164,7 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Unrecognized'):self.activate()
         self.assertEqual(p.read_text(),'# foreign');self.assertEqual(self.live.read_bytes(),cfg())
     def test_candidate_requires_font_loads(self):
-        self.stage();new=cfg(g.slug_path('pars-glass','standard')).replace(b'loadfont ($root)/boot/grub/themes/pars-motion-v5/pars-glass-standard/menu.pf2\n',b'')
+        self.stage();new=cfg(g.slug_path('pars-glass','standard')).replace(b'loadfont ($root)/boot/grub/themes/pars-motion-v7/pars-glass-standard/menu.pf2\n',b'')
         with patch.object(g,'candidate',return_value=new),self.assertRaisesRegex(RuntimeError,'did not load'):self.activate()
         self.assert_unchanged()
     def test_restore_refuses_to_overwrite_changed_entries(self):
@@ -161,7 +193,7 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Unrecognized interrupted'):g.recover_pending(self.root)
         self.assertEqual(self.live.read_bytes(),external);self.assertEqual(p.read_bytes(),desired);self.assertTrue((state/'pending.json').exists())
 
-    def test_v4_to_v5_same_theme_and_restore(self):
+    def test_v4_to_v6_same_theme_and_restore(self):
         oldrel=g.slug_path('azure-modern','fullhd',g.LEGACY_TAG);old=cfg(oldrel,'fullhd')
         drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop('azure-modern','fullhd',g.LEGACY_TAG));self.live.write_bytes(old)
         self.assertEqual(g.legacy_selection(self.root),('azure-modern','fullhd'));self.assertIsNone(g.configured_selection(self.root))
@@ -187,3 +219,23 @@ class NativeGrubTests(unittest.TestCase):
                 for key in ('terminal-width','terminal-height'):self.assertIn(key+': "100%"',text)
                 self.assertIn('desktop-image-scale-method: "crop"',text)
                 self.assertNotIn('menuentry',text)
+
+    def test_terminal_font_metrics_include_descender_padding(self):
+        family,size=g.font_specs('fullhd')['terminal.pf2'];name=f'{family} Regular {size}'
+        original=fake_font(name,g.REQUIRED,13,4)
+        padded=g.pad_terminal_font(original)
+        self.assertEqual(len(original),len(padded))
+        g.validate_font(padded,family,size)
+        with self.assertRaises(RuntimeError):g.validate_font(original,family,size)
+        self.assertEqual(g.pf2(original,name,g.REQUIRED),g.pf2(padded,name,g.REQUIRED))
+
+    def test_v6_to_v7_preserves_menu_fonts_and_native_background(self):
+        slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V6_TAG);old=cfg(oldrel,mode)
+        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V6_TAG));self.live.write_bytes(old)
+        self.assertIn(b'GRUB_BACKGROUND=',drop.read_bytes())
+        self.assertEqual(g.legacy_selection(self.root),(slug,mode));self.assertIsNone(g.configured_selection(self.root))
+        new=cfg(g.slug_path(slug,mode),mode)
+        with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
+        self.assertEqual(g.configured_selection(self.root),(slug,mode))
+        self.assertIn(b'Pars V6 Menu Regular 26',g.asset_files(slug,mode)['theme.txt'])
+        self.assertIn(b'Pars V7 Terminal Regular 16',g.asset_files(slug,mode)['theme.txt'])

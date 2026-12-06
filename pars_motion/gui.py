@@ -493,9 +493,13 @@ class Window(QMainWindow):
         c.addWidget(self.label(self.t('splash_title'),16,True))
         c.addWidget(self.label(self.t('splash_note'),small=True))
         self.splashStatus=self.label('',small=True);c.addWidget(self.splashStatus)
+        self.splashPreview=QLabel();self.splashPreview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        preview=QPixmap(str(Path(__file__).resolve().parent/'boot_progress_assets/preview.png'))
+        if not preview.isNull():self.splashPreview.setPixmap(preview.scaled(400,225,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+        c.addWidget(self.splashPreview)
         row=QHBoxLayout()
         self.splashCheck=self.button('splash_check',self.refresh_boot_splash,icon='view-refresh')
-        self.splashActivate=self.button('splash_activate',lambda:self.splash_action('activate'),icon='media-playback-start')
+        self.splashActivate=self.button('splash_activate',lambda:self.splash_action('progress'),icon='media-playback-start')
         self.splashRestore=self.button('splash_restore',lambda:self.splash_action('restore'),icon='edit-undo')
         row.addWidget(self.splashCheck);row.addWidget(self.splashActivate);row.addWidget(self.splashRestore);row.addStretch(1);c.addLayout(row)
         layout.addWidget(self.splashCard);self.refresh_boot_splash()
@@ -508,8 +512,9 @@ class Window(QMainWindow):
 
     def splash_action(self,action):
         if self.process is not None or self.wallpaperPage.busy:return
-        if action=='activate' and not self.splash_ready:return
-        if self.ask(self.t('splash_'+action),self.t('splash_'+action+'_confirm')):
+        if action in ('activate','progress') and not self.splash_ready:return
+        key='activate' if action=='progress' else action
+        if self.ask(self.t('splash_'+key),self.t('splash_'+key+'_confirm')):
             self.launch(['boot-splash',action,'--yes'],preserve_draft=True)
 
     def grub_selection(self):

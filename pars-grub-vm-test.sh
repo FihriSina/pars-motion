@@ -26,7 +26,7 @@ for cmd in grub-mkrescue qemu-system-x86_64 xorriso python3 mformat; do
 done
 font=/usr/share/grub/unicode.pf2
 [[ -r "$font" ]] || { echo 'GRUB unicode.pf2 bulunamadi; sistem degistirilmedi.' >&2; exit 1; }
-work=$(mktemp -d "${TMPDIR:-/tmp}/pars-grub-v5.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/pars-grub-v7.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/fonts"
 # Generate and verify the same local PF2 fonts as native staging.
@@ -69,6 +69,7 @@ loadfont /boot/grub/fonts/menu.pf2
 loadfont /boot/grub/fonts/title.pf2
 loadfont /boot/grub/fonts/caption.pf2
 loadfont /boot/grub/fonts/terminal.pf2
+set gfxterm_font="Pars V7 Terminal Regular $([[ "$resolution" == fullhd ]] && echo 16 || echo 14)"
 terminal_output gfxterm
 set theme="/boot/grub/themes/$profile/theme.txt"
 export theme
@@ -93,8 +94,8 @@ CFG
     cp -- "$vars" "$target/OVMF_VARS.fd"
     firmware=(-machine q35 -drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=$target/OVMF_VARS.fd")
   fi
-  printf 'Tema V5: %s | Sanal firmware: %s | Istenen cozunurluk: %s\n' "$profile" "$mode" "$gfxmode"
+  printf 'Tema V7: %s | Sanal firmware: %s | Istenen cozunurluk: %s\n' "$profile" "$mode" "$gfxmode"
   grub-mkrescue -o "$target/test.iso" "$root"
   printf 'QEMU aciliyor. Alt menuyu ve kaydirmayi da deneyebilirsiniz. Sonraki tema icin pencereyi kapatin.\n'
-  qemu-system-x86_64 -no-user-config "${firmware[@]}" -m 256 -vga std -nic none -no-reboot -boot order=d -cdrom "$target/test.iso"
+  qemu-system-x86_64 -no-user-config "${firmware[@]}" -m 512 -display gtk,gl=off -vga std -nic none -no-reboot -no-shutdown -boot order=d -cdrom "$target/test.iso"
 done

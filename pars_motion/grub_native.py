@@ -17,16 +17,22 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 BASE=Path(__file__).resolve().parent/'grub_preview'
 MODES={'standard':('themes','1024x768,800x600,640x480,auto'),
        'fullhd':('themes_hd','1920x1080,1024x768,800x600,640x480,auto')}
 LEGACY_FONT_NAMES=('terminus-16.pf2','terminus-14.pf2','ashbury_tr.pf2')
 FONT_NAMES=('menu.pf2','title.pf2','caption.pf2','terminal.pf2')
-TAG='pars-motion-v5'
-LEGACY_TAG='pars-motion-v4' 
+TAG='pars-motion-v7'
+V6_TAG='pars-motion-v6'
+LEGACY_TAG='pars-motion-v4'
+V5_TAG='pars-motion-v5'
+REVISIONS=(TAG,V6_TAG,V5_TAG,LEGACY_TAG)
 DROP='99-pars-motion-theme.cfg'
-MARK='# Pars Motion V5 managed visual settings only\n'
+MARK='# Pars Motion V7 managed visual settings only\n'
+V6_MARK='# Pars Motion V6 managed visual settings only\n'
+V5_MARK='# Pars Motion V5 managed visual settings only\n'
 LEGACY_MARK='# Pars Motion V4 managed visual settings only\n'
 SYSTEM_PATH='/usr/sbin:/usr/bin:/sbin:/bin'
 
@@ -36,7 +42,7 @@ def profiles():
 
 
 def slug_path(slug,mode,revision=TAG):
-    if slug not in profiles() or not re.fullmatch(r'[a-z0-9-]+',slug) or mode not in MODES or revision not in (TAG,LEGACY_TAG):
+    if slug not in profiles() or not re.fullmatch(r'[a-z0-9-]+',slug) or mode not in MODES or revision not in REVISIONS:
         raise RuntimeError('Unknown GRUB theme or resolution.')
     return f'{revision}/{slug}-{mode}'
 
@@ -92,12 +98,33 @@ def pf2(data,name,required):
 def font_specs(mode):
     if mode not in MODES:raise RuntimeError('Unknown font resolution.')
     sizes=(26,44,20,16) if mode=='fullhd' else (18,32,15,14)
-    return {filename:(f'Pars V5 {role}',size) for filename,role,size in zip(FONT_NAMES,('Menu','Title','Caption','Terminal'),sizes)}
+    return {filename:(f'Pars V{7 if role=="Terminal" else 6} {role}',size) for filename,role,size in zip(FONT_NAMES,('Menu','Title','Caption','Terminal'),sizes)}
 
 
 REQUIRED=''.join(map(chr,range(32,127)))+'ÇĞİÖŞÜçğıöşü'
 SANS_PATHS=('dejavu/DejaVuSans.ttf','liberation2/LiberationSans-Regular.ttf','liberation/LiberationSans-Regular.ttf','noto/NotoSans-Regular.ttf')
 MONO_PATHS=('dejavu/DejaVuSansMono.ttf','liberation2/LiberationMono-Regular.ttf','liberation/LiberationMono-Regular.ttf')
+
+
+def pad_terminal_font(data):
+    """Preserve glyphs and offsets; pad fixed-size PF2 cell metrics only."""
+    result=bytearray(data);pos=0;fields={}
+    while pos+8<=len(data):
+        tag=data[pos:pos+4];n=struct.unpack_from('>I',data,pos+4)[0];pos+=8
+        if tag==b'DATA':break
+        if n>len(data)-pos:raise RuntimeError('Invalid PF2 metrics')
+        if tag in (b'ASCE',b'DESC',b'MAXH'):
+            if n!=2 or tag in fields:raise RuntimeError('Invalid PF2 metric section')
+            fields[tag]=pos
+        pos+=n
+    if set(fields)!={b'ASCE',b'DESC',b'MAXH'}:raise RuntimeError('Missing PF2 terminal cell metrics')
+    a,d,h=(struct.unpack_from('>H',data,fields[k])[0] for k in (b'ASCE',b'DESC',b'MAXH'))
+    if not (0<a<=64 and 0<d<=32 and 0<h<=96):raise RuntimeError('Invalid PF2 terminal cell')
+    # The font generator already measures glyph extrema. Enlarge both sides,
+    # including the maximum height used by gfxterm, without shifting bitmaps.
+    a+=1;d+=3;h=max(h,a+d+2)
+    for k,v in ((b'ASCE',a),(b'DESC',d),(b'MAXH',h)):struct.pack_into('>H',result,fields[k],v)
+    return bytes(result)
 
 
 def validate_font(data,family,size):
@@ -114,6 +141,9 @@ def validate_font(data,family,size):
     # The row reserves 38/28 px for 26/18 px nominal fonts. Reject taller fonts.
     limit=(38 if size==26 else 28) if family.endswith('Menu') else size+12
     if not 0<ascent+descent<=limit:raise RuntimeError('PF2 exceeds layout height: '+family)
+    if family.endswith('Terminal'):
+        height=struct.unpack('>H',sections.get(b'MAXH',b'\0\0'))[0]
+        if descent<4 or height<ascent+descent+2:raise RuntimeError('Insufficient terminal cell height')
 
 
 def font_files(root,mode='standard'):
@@ -128,11 +158,90 @@ def font_files(root,mode='standard'):
                 try:
                     dest.unlink(missing_ok=True)
                     native('grub-mkfont','--no-bitmap','-n',family,'-s',size,'-r','0x20-0x024f,0x2000-0x206f','-o',dest,source,timeout=30)
-                    data=dest.read_bytes();validate_font(data,family,size)
+                    data=dest.read_bytes()
+                    if filename=='terminal.pf2':data=pad_terminal_font(data)
+                    validate_font(data,family,size)
                 except (OSError,RuntimeError,ValueError,subprocess.SubprocessError):continue
                 fonts[filename]=data;break
             if filename not in fonts:raise RuntimeError('No suitable local font for '+family+'; GRUB not modified.')
     return fonts
+
+
+def validate_png(data,name):
+    """Strict subset supported by GRUB's PNG reader, not just a file suffix."""
+    if len(data)<45 or data[:8]!=b'\x89PNG\r\n\x1a\n':
+        raise RuntimeError('Invalid GRUB PNG: '+name)
+    pos=8;header=None;seen_idat=False
+    while pos+12<=len(data):
+        n,tag=struct.unpack_from('>I4s',data,pos)
+        end=pos+12+n
+        if end>len(data):break
+        body=data[pos+8:end-4]
+        if zlib.crc32(tag+body)&0xffffffff!=struct.unpack_from('>I',data,end-4)[0]:
+            raise RuntimeError('GRUB PNG CRC mismatch: '+name)
+        if pos==8:
+            if tag!=b'IHDR' or n!=13:break
+            w,h,depth,color,compression,filtering,interlace=struct.unpack('>IIBBBBB',body)
+            if not (0<w<=1920 and 0<h<=1080 and depth==8 and color in (2,6) and (compression,filtering,interlace)==(0,0,0)):
+                raise RuntimeError('GRUB PNG must be non-interlaced 8-bit RGB/RGBA: '+name)
+            header=(w,h)
+        elif tag==b'IHDR':break
+        if tag==b'IDAT':seen_idat=True
+        if tag==b'IEND':
+            if n==0 and end==len(data) and header and seen_idat:return header
+            break
+        pos=end
+    raise RuntimeError('Incomplete GRUB PNG: '+name)
+
+
+def validate_theme(data,mode,files):
+    """Validate the exact static syntax subset emitted by our generator.
+
+    GRUB's global properties require quoted values, even numeric values;
+    component properties use a different grammar. grub-script-check cannot
+    parse theme.txt. Reject a broken theme before it ever reaches /boot.
+    """
+    global_keys={'title-text','desktop-image','desktop-image-scale-method','desktop-color',
+                 'message-color','message-bg-color','message-font','terminal-font',
+                 'terminal-left','terminal-top','terminal-width','terminal-height','terminal-border'}
+    component_keys={
+        'label':{'left','top','width','height','align','text','font','color'},
+        'boot_menu':{'left','top','width','height','item_font','selected_item_font','item_color',
+                     'selected_item_color','icon_width','icon_height','item_icon_space','item_height',
+                     'item_padding','item_spacing','menu_pixmap_style','item_pixmap_style',
+                     'selected_item_pixmap_style','scrollbar','scrollbar_width','scrollbar_slice',
+                     'scrollbar_left_pad','scrollbar_right_pad','scrollbar_top_pad','scrollbar_bottom_pad',
+                     'scrollbar_frame','scrollbar_thumb'}}
+    globals_={};blocks=[];kind=None;props={}
+    for number,line in enumerate(data.decode('utf-8').splitlines(),1):
+        line=line.strip()
+        if not line or line.startswith('#'):continue
+        if kind is None:
+            m=re.fullmatch(r'\+ (label|boot_menu) \{',line)
+            if m:kind=m[1];props={};continue
+            m=re.fullmatch(r'([a-z-]+):\s*"([^"\\]*)"',line)
+            if not m or m[1] not in global_keys or m[1] in globals_:
+                raise RuntimeError(f'Invalid quoted GRUB global property at theme.txt:{number}')
+            globals_[m[1]]=m[2]
+        elif line=='}':
+            if set(props)!=component_keys[kind]:raise RuntimeError('Incomplete GRUB component: '+kind)
+            blocks.append((kind,props));kind=None
+        else:
+            m=re.fullmatch(r'([a-z_]+)\s*=\s*("[^"\\]*"|[0-9]+%?|true|false)',line)
+            if not m or m[1] not in component_keys[kind] or m[1] in props:
+                raise RuntimeError(f'Invalid GRUB component property at theme.txt:{number}')
+            props[m[1]]=m[2].strip('"')
+    if kind is not None or set(globals_)!=global_keys or [k for k,_ in blocks]!=['label','label','boot_menu','label']:
+        raise RuntimeError('Unexpected GRUB theme structure.')
+    if (globals_['terminal-left'],globals_['terminal-top'],globals_['terminal-width'],globals_['terminal-height'],globals_['terminal-border'])!=('0%','0%','100%','100%','24'):
+        raise RuntimeError('Unexpected GRUB diagnostic terminal geometry.')
+    if globals_['desktop-image']!='background.png' or globals_['desktop-image-scale-method']!='crop':raise RuntimeError('Invalid GRUB background.')
+    names={f'{family} Regular {size}' for family,size in font_specs(mode).values()}
+    for key,value in [*globals_.items(),*(item for _,p in blocks for item in p.items())]:
+        if 'font' in key and value not in names:raise RuntimeError('Unknown GRUB font: '+value)
+        if value.endswith('.png'):
+            paths=[value.replace('*',s) for s in ('nw','n','ne','w','c','e','sw','s','se')] if '*' in value else [value]
+            if any(p not in files for p in paths):raise RuntimeError('Missing GRUB texture: '+value)
 
 
 def asset_files(slug,mode):
@@ -147,18 +256,24 @@ def asset_files(slug,mode):
         if not re.fullmatch(r'(?:icons/)?[a-zA-Z0-9_.-]+',rel) or '..' in rel:raise RuntimeError('Unsafe asset name.')
         path=folder/rel;safe(path,'file');data=path.read_bytes()
         if digest(data)!=h:raise RuntimeError('Modified GRUB theme asset: '+rel)
+        if rel.endswith('.png'):
+            size=validate_png(data,rel)
+            if rel=='background.png' and size!=((1920,1080) if mode=='fullhd' else (1024,768)):
+                raise RuntimeError('GRUB background has wrong native resolution.')
         files[rel]=data
+    validate_theme(files['theme.txt'],mode,files)
     return files
 
 
 def preview_text(slug,mode):
     rel=slug_path(slug,mode);p='$prefix/themes/'+rel
     fonts=' '.join(p+'/'+x for x in FONT_NAMES)
-    return f'''# Temporary Pars Motion V5 preview. No saved environment or boot entries.
+    return f'''# Temporary Pars Motion V7 preview. No saved environment or boot entries.
 if loadfont {fonts}; then
   set timeout=-1
   terminal_output console
   set gfxmode={MODES[mode][1]}
+  set gfxterm_font="Pars V7 Terminal Regular {font_specs(mode)['terminal.pf2'][1]}"
   if terminal_output gfxterm; then
     set theme={p}/theme.txt
     export theme
@@ -216,12 +331,17 @@ def stage(slug,mode,root=Path('/')):
 
 
 def managed_drop(slug,mode,revision=TAG):
-    mark=MARK if revision==TAG else LEGACY_MARK
-    return (mark+f'GRUB_THEME="/boot/grub/themes/{slug_path(slug,mode,revision)}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n').encode()
+    mark={TAG:MARK,V6_TAG:V6_MARK,V5_TAG:V5_MARK,LEGACY_TAG:LEGACY_MARK}[revision]
+    rel=slug_path(slug,mode,revision)
+    text=mark+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n'
+    # 05_debian_theme can independently load an old system PNG even when a
+    # theme is active. Give it the same, verified 8-bit RGB background.
+    if revision in (TAG,V6_TAG):text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
+    return text.encode()
 
 
 def parse_drop(data,with_revision=False):
-    for revision in (TAG,LEGACY_TAG):
+    for revision in REVISIONS:
         for slug in profiles():
             for mode in MODES:
                 if data==managed_drop(slug,mode,revision):return (slug,mode,revision) if with_revision else (slug,mode)
@@ -238,14 +358,14 @@ def configured_state(root=Path('/')):
 
 
 def configured_selection(root=Path('/')):
-    """V5 selection only: an older V4 remains active until explicit upgrade."""
+    """V7 selection only; previous revisions need explicit upgrade."""
     state=configured_state(root)
     return state[:2] if state and state[2]==TAG else None
 
 
 def legacy_selection(root=Path('/')):
     state=configured_state(root)
-    return state[:2] if state and state[2]==LEGACY_TAG else None
+    return state[:2] if state and state[2] in (LEGACY_TAG,V5_TAG,V6_TAG) else None
 
 
 def theme_lines(text):
@@ -258,25 +378,45 @@ def contains_theme(text,rel):
     return len(matches)==1 and bool(re.fullmatch(r'(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/'+re.escape(rel)+r'/theme\.txt', matches[0].strip(' \t"\'')))
 
 
-VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[45]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
+VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[4567]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
+BACKGROUND_PATH=r'(?:\([A-Za-z0-9$,_-]+\))?/[A-Za-z0-9_./+-]+\.(?i:png|jpe?g|tga)'
+BACKGROUND_ARG=rf'(?:"{BACKGROUND_PATH}"|\'{BACKGROUND_PATH}\'|{BACKGROUND_PATH})'
+BACKGROUND_IF=re.compile(rf'if background_image (?:-m (?:stretch|normal) )?({BACKGROUND_ARG}); then')
+BACKGROUND_COMMAND=re.compile(rf'background_image (?:-m (?:stretch|normal) )?({BACKGROUND_ARG})')
+VISUAL_COLOR=re.compile(r'set (?:menu_)?color_(?:normal|highlight)=[A-Za-z]+/[A-Za-z]+')
 
 def nonvisual(text):
     """Remove only known standalone appearance statements in visual sections.
     All boot/menu entries and unrelated shell/control lines remain byte-identical.
     """
-    result=[];section=''
-    for line in text.splitlines(keepends=True):
+    result=[];section='';lines=text.splitlines(keepends=True);i=0
+    while i<len(lines):
+        line=lines[i];i+=1
         s=line.strip()
         if s.startswith('### BEGIN /etc/grub.d/'):
             section=s.split('/')[-1].split(' ')[0]
         visual=section in ('00_header','05_debian_theme')
         if visual:
+            if section=='05_debian_theme' and BACKGROUND_IF.fullmatch(s):
+                # Only an exact, non-nested background conditional with purely
+                # visual assignments is equivalent to the fallback colors.
+                j=i;seen_else=False
+                while j<len(lines):
+                    part=lines[j].strip()
+                    if part=='fi':
+                        i=j+1;break
+                    if part=='else' and not seen_else:seen_else=True
+                    elif part!='true' and not VISUAL_COLOR.fullmatch(part):break
+                    j+=1
+                if i==j+1:continue
+            if section=='05_debian_theme' and VISUAL_COLOR.fullmatch(s):continue
+            if BACKGROUND_COMMAND.fullmatch(s):continue
             if re.fullmatch(r'set gfxmode=[0-9x,;auto]+',s):continue
             if re.fullmatch(r'insmod (?:png|jpeg|tga)',s):continue
             if re.fullmatch(r'export theme',s):continue
             if (s.startswith('set theme=') or s.startswith('loadfont ')) and VISUAL_PATH.search(s):
                 # Reject injected trailing commands, variables, pipes or semicolons.
-                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[45]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
+                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[4567]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
         result.append(line)
         if s.startswith('### END /etc/grub.d/'):section=''
     return ''.join(result)
@@ -297,6 +437,17 @@ def validate_candidate(old,new,rel,mode=None):
         for filename in FONT_NAMES:
             if not any('/grub/themes/'+rel+'/'+filename in line for line in new.splitlines() if line.strip().startswith('loadfont ')):
                 raise RuntimeError('Candidate did not load '+filename)
+        # The secondary GRUB terminal wallpaper must not refer to an old
+        # indexed PNG. Do not accept unknown background commands in headers.
+        section=''
+        for line in new.splitlines():
+            s=line.strip()
+            if s.startswith('### BEGIN /etc/grub.d/'):section=s.split('/')[-1].split(' ')[0]
+            if s.startswith('### END /etc/grub.d/'):section=''
+            if section in ('00_header','05_debian_theme') and re.match(r'^(?:if\s+)?background_image\b',s):
+                m=BACKGROUND_IF.fullmatch(s) or BACKGROUND_COMMAND.fullmatch(s)
+                if not m or not re.fullmatch(r'(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/'+re.escape(rel)+r'/background\.png',m[1].strip('\"\'')):
+                    raise RuntimeError('Unexpected secondary GRUB background; original cfg retained.')
     if nonvisual(old)!=nonvisual(new):raise RuntimeError('GRUB regeneration differs beyond permitted visual settings. No live cfg changes. Inspect system configuration before retrying.')
     if not re.search(r'(?m)^\s*menuentry\s+',new):raise RuntimeError('No real boot entry in candidate.')
 

@@ -1,0 +1,149 @@
+"""Progress theme migration and rollback fixtures; never touch live boot files."""
+from pathlib import Path
+from unittest.mock import patch
+import contextlib
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pars_motion import boot_splash as b
+from pars_motion.__main__ import main
+
+K='6.12.118+deb13-amd64'
+F='6.12.117+deb13-amd64'
+OLD=b'# local\n[Daemon]\nTheme=spinner\nShowDelay=0\nDeviceTimeout=8\n[Other]\nFlag=yes\n'
+CFG=f'''### BEGIN /etc/grub.d/00_header ###
+set default="${{saved_entry}}"
+set theme=($root)/boot/grub/themes/pars-motion-v7/azure-modern-fullhd/theme.txt
+set timeout=5
+### END /etc/grub.d/00_header ###
+### BEGIN /etc/grub.d/10_linux ###
+menuentry 'Pardus GNU/Linux' {{
+ linux /boot/vmlinuz-{K} root=UUID=test ro quiet splash
+ initrd /boot/intel-ucode.img /boot/initrd.img-{K}
+}}
+submenu 'Advanced options' {{
+ menuentry 'Pardus normal' {{
+  linux /boot/vmlinuz-{F} root=UUID=test ro quiet splash
+  initrd /boot/initrd.img-{F}
+ }}
+ menuentry 'Recovery' {{
+  linux /boot/vmlinuz-{F} root=UUID=test ro single recovery
+  initrd /boot/initrd.img-{F}
+ }}
+}}
+### END /etc/grub.d/10_linux ###
+### BEGIN /etc/grub.d/30_uefi-firmware ###
+menuentry 'UEFI Firmware Settings' {{ fwsetup }}
+### END /etc/grub.d/30_uefi-firmware ###
+'''.encode()
+NEW=CFG.replace(b'quiet splash\n',('quiet splash '+b.ARG_TEXT+'\n').encode())
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name)
+        self.conf=self.put(b.CONF,OLD);self.grub=self.put(b.GRUB,CFG)
+        self.defaults=self.put('etc/default/grub',b'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n')
+        self.put('proc/cmdline',b'quiet splash plymouth.ignore-udev plymouth.debug\n')
+        self.put('usr/share/initramfs-tools/hooks/plymouth',b'fixture');(self.root/'tmp').mkdir()
+        for k in (K,F):
+            (self.root/'usr/lib/modules'/k).mkdir(parents=True);v,i=b.kernel_path(self.root,k);v.write_bytes(('kernel '+k).encode());i.write_bytes(('old image '+k).encode())
+        self.v,self.image=b.kernel_path(self.root,K);self.fallback=b.kernel_path(self.root,F)[1];self.old_image=self.image.read_bytes();self.old_fallback=self.fallback.read_bytes()
+        self.desc=self.put(b.THEME+'/spinner.plymouth',b'[Plymouth Theme]\nName=Spinner\nModuleName=two-step\n[two-step]\nImageDir=/usr/share/plymouth/themes/spinner\nFont=Sans 12\n[updates]\nSuppressMessages=true\nTitle=Updating\n')
+        self.plugin=self.put('usr/lib/x86_64-linux-gnu/plymouth/two-step.so',b'fixture plugin')
+        self.assets=[self.put(b.THEME+'/'+name,b'dialog png '+name.encode()) for name in ('throbber-0001.png','throbber-0002.png','bullet.png','entry.png','lock.png','keyboard.png','watermark.png')]
+        self.state=self.root/b.PROGRESS_STATE;self.drop=self.root/b.PROGRESS_DROP
+        self.bad_asset=False;self.missing_member=False;self.generated=NEW;self.staged_conf=None
+        for name,kw in [('which',{'side_effect':lambda name,**kw:'/usr/bin/'+name})]:
+            pp=patch.object(b.shutil,name,**kw);pp.start();self.addCleanup(pp.stop)
+        for name,fn in [('build_candidate',self.build),('generate_progress_grub',self.generate),('native',self.native)]:
+            pp=patch.object(b,name,side_effect=fn);mock=pp.start();setattr(self,name+'_mock',mock);self.addCleanup(pp.stop)
+        self.stdout=io.StringIO();ctx=contextlib.redirect_stdout(self.stdout);ctx.__enter__();self.addCleanup(ctx.__exit__,None,None,None)
+    def put(self,rel,data):
+        p=self.root/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data);return p
+    def members(self,k):return {'init','usr/lib/modules/'+k+'/kernel/fs/ext4/ext4.ko','scripts/local-top/cryptroot','usr/sbin/cryptsetup','usr/bin/plymouth','usr/sbin/plymouthd','scripts/init-premount/plymouth','etc/plymouth/plymouthd.conf','usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so'}
+    def build(self,root,config,image,kernel):
+        self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),CFG);self.assertEqual(self.image.read_bytes(),self.old_image)
+        self.assertEqual(b.theme_value(config.read_bytes()),'pars-progress');self.staged_conf=config.read_bytes();image.write_bytes(b'new progress image')
+    def generate(self,root,work):
+        self.assertFalse(self.drop.exists());self.assertEqual(self.grub.read_bytes(),CFG);return self.generated
+    def native(self,name,*args,**kw):
+        if name=='lsinitramfs':
+            p=Path(args[0]);k=F if p==self.fallback else K;members=self.members(k)
+            if p.name=='initrd.next':
+                members|={x.relative_to(self.root).as_posix() for x in (self.root/b.PROGRESS_THEME).iterdir()};members.add(self.plugin.relative_to(self.root).as_posix())
+                if self.missing_member:members.remove('usr/sbin/cryptsetup')
+            else:members.add(b.THEME+'/spinner.plymouth')
+            return '\n'.join(sorted(members))
+        if name=='unmkinitramfs':
+            dst=Path(args[1])/'main';p=dst/b.CONF;p.parent.mkdir(parents=True);p.write_bytes(self.staged_conf)
+            target=dst/b.PROGRESS_THEME;target.mkdir(parents=True)
+            for src in (self.root/b.PROGRESS_THEME).iterdir():
+                (target/src.name).write_bytes(b'bad' if self.bad_asset and src.name=='progress-0030.png' else src.read_bytes())
+            return
+        if name=='grub-script-check':return
+        raise AssertionError('Unexpected command: '+name)
+    def unchanged(self):
+        self.assertEqual(self.image.read_bytes(),self.old_image);self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),CFG);self.assertFalse(self.drop.exists());self.assertFalse(self.state.exists())
+    def activate(self):b.activate_progress(self.root,K)
+    def test_payload_complete_and_frame_bytes_valid(self):
+        files=b.progress_payload();self.assertEqual(len(files),61);self.assertNotEqual(files['progress-0000.png'],files['progress-0060.png']);self.assertFalse(any('throbber' in name for name in files))
+    def test_native_dialog_and_update_modes_preserved(self):
+        desc,assets=b.stage_progress(self.root,self.desc,self.assets);p=b.parser_conf(desc.read_bytes());self.assertEqual(p['Plymouth Theme']['ModuleName'],'two-step');self.assertEqual(p['boot-up']['UseAnimation'],'true');self.assertEqual(p['boot-up']['UseEndAnimation'],'false');self.assertEqual(p['boot-up']['UseProgressBar'],'false');self.assertEqual(p['boot-up']['SuppressMessages'],'false');self.assertEqual(p['updates']['Title'],'Updating');self.assertEqual(p['updates']['UseProgressBar'],'true');self.assertEqual(p['two-step']['Font'],'Sans 12');self.assertTrue((desc.parent/'lock.png').is_file());self.assertFalse(list(desc.parent.glob('throbber*')));self.assertFalse((desc.parent/'watermark.png').exists());self.assertTrue((self.root/b.THEME/'watermark.png').exists());self.assertEqual(len(assets),65)
+    def test_config_and_grub_change_only_requested_settings(self):
+        self.assertEqual(b.theme_value(b.spinner_config(OLD,'pars-progress')),'pars-progress');self.assertIn(b'DeviceTimeout=8',b.spinner_config(OLD,'pars-progress'));self.assertIn(b'[Other]\nFlag=yes',b.spinner_config(OLD,'pars-progress'));b.check_progress_grub(CFG,NEW);self.assertEqual(b.grub_progress_lines(NEW,remove=True),(CFG,2))
+        for bad in (NEW.replace(b'set timeout=5',b'set timeout=0'),NEW.replace(b'root=UUID=test',b'root=UUID=other'),NEW.replace(b'ro single recovery',b'ro single recovery '+b.ARG_TEXT.encode()),NEW.replace(b'quiet splash '+b.ARG_TEXT.encode(),b'quiet splash',1)):
+            with self.assertRaises(RuntimeError):b.check_progress_grub(CFG,bad)
+    def test_migration_and_restore(self):
+        self.activate();self.assertEqual(b.theme_value(self.conf.read_bytes()),'pars-progress');self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES);self.assertEqual(self.grub.read_bytes(),NEW);self.assertEqual(self.image.read_bytes(),b'new progress image');self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual((self.state/'initrd.before').read_bytes(),self.old_image)
+        self.activate();self.assertEqual(self.build_candidate_mock.call_count,1);b.restore_progress(self.root,self.state,K);self.unchanged()
+    def test_existing_spinner_journal_survives_migration(self):
+        previous=self.root/b.STATE;previous.mkdir();orig=b'prior distro initrd';conf=b'[Daemon]\nTheme=bilge\n'
+        sha=lambda x:hashlib.sha256(x).hexdigest()
+        for name,data in [('initrd.before',orig),('config.before',conf),('config.after',OLD)]: (previous/name).write_bytes(data)
+        d={'version':1,'kernel':K,'kernel_sha':b.sha(self.v),'original_image':sha(orig),'new_image':sha(self.old_image),'original_config':sha(conf),'new_config':sha(OLD),'image_mode':0o644,'config_mode':0o644};(previous/'journal.json').write_text(json.dumps(d))
+        self.activate();b.restore_progress(self.root,self.state,K);self.unchanged();self.assertEqual((previous/'journal.json').read_text(),json.dumps(d));b.rollback(self.root,previous);self.assertEqual(self.image.read_bytes(),orig);self.assertEqual(self.conf.read_bytes(),conf)
+    def test_stale_spinner_journal_rejected(self):
+        previous=self.root/b.STATE;previous.mkdir();(previous/'journal.json').write_text('{}')
+        with self.assertRaises(RuntimeError):self.activate()
+        self.build_candidate_mock.assert_not_called();self.unchanged()
+    def test_compatibility_must_have_been_tested(self):
+        self.put('proc/cmdline',b'quiet splash plymouth/ignore-udev')
+        with self.assertRaisesRegex(RuntimeError,'First test'):self.activate()
+        self.build_candidate_mock.assert_not_called();self.unchanged()
+    def test_candidate_assets_verified_byte_for_byte(self):
+        self.bad_asset=True
+        with self.assertRaisesRegex(RuntimeError,'theme checksum mismatch'):self.activate()
+        self.unchanged();self.generate_progress_grub_mock.assert_not_called()
+    def test_candidate_nonvisual_member_cannot_disappear(self):
+        self.missing_member=True
+        with self.assertRaisesRegex(RuntimeError,'cryptsetup'):self.activate()
+        self.unchanged()
+    def test_grub_regeneration_difference_blocks_install(self):
+        self.generated=NEW.replace(b'set timeout=5',b'set timeout=0')
+        with self.assertRaisesRegex(RuntimeError,'beyond'):self.activate()
+        self.unchanged()
+    def test_failed_grub_publication_restores_initramfs_and_config(self):
+        original=b.copy_atomic
+        def fail(src,dest,mode):
+            if src.name=='grub.after':raise OSError('simulated write failure')
+            return original(src,dest,mode)
+        with patch.object(b,'copy_atomic',side_effect=fail),self.assertRaisesRegex(OSError,'simulated'):self.activate()
+        self.unchanged()
+    def test_rollback_preserves_later_grub_visual_change(self):
+        self.activate();changed=NEW.replace(b'azure-modern-fullhd',b'pars-glass-fullhd');self.grub.write_bytes(changed)
+        b.restore_progress(self.root,self.state,K);self.assertEqual(self.grub.read_bytes(),CFG.replace(b'azure-modern-fullhd',b'pars-glass-fullhd'));self.assertEqual(self.image.read_bytes(),self.old_image);self.assertFalse(self.state.exists());self.assertFalse(self.drop.exists())
+    def test_external_initramfs_is_never_replaced(self):
+        self.activate();self.image.write_bytes(b'updated by distro')
+        with self.assertRaisesRegex(RuntimeError,'changed externally'):b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.image.read_bytes(),b'updated by distro');self.assertTrue(self.state.exists());self.assertTrue(self.drop.exists())
+    def test_concurrent_drop_in_changes_block_publication(self):
+        def generate(root,work):self.put('etc/default/grub.d/external.cfg',b'GRUB_TIMEOUT=8\n');return NEW
+        self.generate_progress_grub_mock.side_effect=generate
+        with self.assertRaisesRegex(RuntimeError,'changed during'):self.activate()
+        self.unchanged()
+    def test_progress_action_dispatch(self):
+        with patch.object(b,'operation',return_value=0) as op:self.assertEqual(main(['boot-splash','progress','--yes']),0);op.assert_called_once_with('progress')
+
+if __name__=='__main__':unittest.main()

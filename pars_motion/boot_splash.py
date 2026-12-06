@@ -96,8 +96,9 @@ def theme_value(data):
     return parser_conf(data).get('Daemon','Theme',fallback='')
 
 
-def spinner_config(data):
+def spinner_config(data,theme='spinner'):
     """Change only [Daemon] Theme and ShowDelay; preserve unrelated config/comments."""
+    if theme not in ('spinner','pars-progress'):raise RuntimeError('Unsupported Plymouth theme')
     before=parser_conf(data)
     lines=data.decode('utf-8').splitlines(keepends=True)
     section='';insert=None;out=[]
@@ -112,13 +113,13 @@ def spinner_config(data):
         else:out.append(line)
     if insert is None:
         if out and not out[-1].endswith('\n'):out[-1]+='\n'
-        out.extend(['\n[Daemon]\n','Theme=spinner\n','ShowDelay=0\n'])
+        out.extend(['\n[Daemon]\n',f'Theme={theme}\n','ShowDelay=0\n'])
     else:
         if not out[insert-1].endswith('\n'):out[insert-1]+='\n'
-        out[insert:insert]=['Theme=spinner\n','ShowDelay=0\n']
+        out[insert:insert]=[f'Theme={theme}\n','ShowDelay=0\n']
     result=''.join(out).encode('utf-8');after=parser_conf(result)
     def unrelated(p):return {s:{k:v for k,v in p.items(s,raw=True) if s!='Daemon' or k not in ('Theme','ShowDelay')} for s in p.sections() if s!='Daemon' or any(k not in ('Theme','ShowDelay') for k in p[s])}
-    if unrelated(before)!=unrelated(after) or theme_value(result)!='spinner':raise RuntimeError('Unexpected Plymouth configuration change.')
+    if unrelated(before)!=unrelated(after) or theme_value(result)!=theme:raise RuntimeError('Unexpected Plymouth configuration change.')
     return result
 
 
@@ -175,9 +176,10 @@ def spinner_descriptor(root):
 def status(root=Path('/'),kernel=None):
     """Read-only cheap GUI/CLI status. No initrd scans or subprocesses."""
     kernel=kernel or running_kernel();missing=[name for name in TOOLS if not shutil.which(name,path=SYSTEM_PATH)]
-    info={'kernel':kernel,'theme':None,'ready':False,'reason':'','splash':False}
+    info={'kernel':kernel,'theme':None,'ready':False,'reason':'','splash':False,'compatibility_running':False}
     try:
         data=(root/'proc/cmdline').read_text().split()
+        info['compatibility_running']='plymouth.ignore-udev' in data
         info['splash']='splash' in data and not any(x in data for x in ('noplymouth','plymouth.enable=0','rd.plymouth=0','nomodeset'))
         if (root/CONF).is_file():info['theme']=theme_value((root/CONF).read_bytes()) or None
         if not info['theme']:
@@ -247,6 +249,50 @@ def compare_members(old,new,kernel,descriptor,plugin,frames):
     if not {'init','scripts/init-premount/plymouth','usr/bin/plymouth','usr/sbin/plymouthd',descriptor,plugin}<=new:
         raise RuntimeError('Candidate is missing Plymouth boot hooks or native spinner.')
     if not set(frames)<=new:raise RuntimeError('Candidate is missing native animation frames.')
+    if not renderer_members(new):raise RuntimeError('Candidate is missing graphical Plymouth renderers.')
+
+
+def renderer_members(members):
+    return sorted(p for p in members if re.fullmatch(r'(?:usr/)?lib/(?:[^/]+/)?plymouth/renderers/(?:drm|frame-buffer)\.so',p))
+
+
+def diagnose(root=Path('/'),kernel=None):
+    """Explicit administrator read-only checks; do not start a daemon or rebuild."""
+    kernel=kernel or running_kernel()
+    info=status(root,kernel)
+    report={'configuration':info,'initramfs':{},'managed_activation':'not found',
+            'activation_preflight':'not checked','visual_confirmation':'not measured'}
+    try:
+        preflight(root,kernel)
+        report['activation_preflight']='passed'
+    except (RuntimeError,OSError,ValueError,configparser.Error) as e:
+        report['activation_preflight']=str(e)
+    try:
+        _,image=kernel_path(root,kernel);safe(image)
+        members=listing(image)
+        report['initramfs']={'file':str(image),'spinner_descriptor':THEME+'/spinner.plymouth' in members,
+            'animation_frames':sum(bool(re.fullmatch(re.escape(THEME)+r'/(?:throbber|animation)-?\d+\.png',p)) for p in members),
+            'progress_descriptor':PROGRESS_THEME+'/pars-progress.plymouth' in members,
+            'progress_frames':sum(bool(re.fullmatch(re.escape(PROGRESS_THEME)+r'/progress-\d+\.png',p)) for p in members),
+            'renderers':renderer_members(members),
+            'plymouth_hook':'scripts/init-premount/plymouth' in members,
+            'graphics_modules':sorted(p.rsplit('/',1)[-1] for p in members if re.search(r'/(?:i915|xe|amdgpu|nouveau|nvidia_drm|simpledrm)\.ko(?:\.[a-z0-9]+)?$',p))}
+    except (RuntimeError,OSError,ValueError,subprocess.SubprocessError) as e:report['initramfs']={'error':str(e)}
+    try:
+        state=root/PROGRESS_STATE if (root/PROGRESS_STATE).exists() else root/STATE
+        if state.exists():
+            d=progress_journal(state) if state.name==Path(PROGRESS_STATE).name else journal(state);v,image=kernel_path(root,d['kernel'])
+            safe(v);safe(image);safe(root/CONF)
+            report['managed_activation']=('verified configured image (not a visual test)' if d['kernel']==kernel and sha(v)==d['kernel_sha'] and sha(image)==d['new_image'] and sha(root/CONF)==d['new_config'] else 'different kernel or modified files; inspect before changing')
+    except (RuntimeError,OSError,ValueError) as e:report['managed_activation']=str(e)
+    report['compatibility_running']='plymouth.ignore-udev' in (root/'proc/cmdline').read_text().split() if (root/'proc/cmdline').is_file() else False
+    report['progress_override']=(root/PROGRESS_DROP).is_file()
+    if root==Path('/'):
+        report['drm_devices']=sorted(p.name for p in Path('/sys/class/drm').glob('card[0-9]*') if re.fullmatch(r'card\d+',p.name))
+        for unit in ('plymouth-start.service','plymouth-quit.service','plymouth-quit-wait.service'):
+            try:report[unit]=native('systemctl','show','--property=LoadState,ActiveState,Result',unit,capture=True,timeout=10).strip()
+            except (RuntimeError,OSError,subprocess.SubprocessError):report[unit]='unavailable'
+    return report
 
 
 def build_candidate(root,config,image,kernel):
@@ -258,7 +304,7 @@ def build_candidate(root,config,image,kernel):
         'pars-plymouth',config,image,kernel)
 
 
-def verify_candidate(root,image,original,kernel,descriptor,plugin,frames,temp):
+def verify_candidate(root,image,original,kernel,descriptor,plugin,frames,temp,expected_theme='spinner',verify_assets=False):
     compare_members(listing(original),listing(image),kernel,descriptor.relative_to(root).as_posix(),plugin.relative_to(root).as_posix(),[p.relative_to(root).as_posix() for p in frames])
     dest=temp/'extracted';dest.mkdir(mode=0o700)
     try:
@@ -267,7 +313,12 @@ def verify_candidate(root,image,original,kernel,descriptor,plugin,frames,temp):
         found=[p for p in paths if p.is_file() and not p.is_symlink()]
         if len(found)!=1:raise RuntimeError('Candidate Plymouth config missing or ambiguous.')
         cfg=parser_conf(found[0].read_bytes())
-        if cfg.get('Daemon','Theme',fallback='')!='spinner' or cfg.get('Daemon','ShowDelay',fallback='')!='0':raise RuntimeError('Candidate does not select spinner immediately.')
+        if cfg.get('Daemon','Theme',fallback='')!=expected_theme or cfg.get('Daemon','ShowDelay',fallback='')!='0':raise RuntimeError('Candidate does not select '+expected_theme+' immediately.')
+        if verify_assets:
+            for src in (descriptor,*frames):
+                rel=src.relative_to(root)
+                matches=[p for p in (dest/rel,dest/'main'/rel) if p.is_file() and not p.is_symlink()]
+                if len(matches)!=1 or sha(matches[0])!=sha(src):raise RuntimeError('Candidate theme checksum mismatch: '+str(rel))
     finally:shutil.rmtree(dest)
 
 
@@ -347,6 +398,271 @@ def activate(root,kernel):
         if work.exists():shutil.rmtree(work)
 
 
+# V0.1.94: keep the previous spinner transaction and its original backup intact.
+# Progress is an independent, reversible layer over the currently installed splash.
+PROGRESS_THEME='usr/share/plymouth/themes/pars-progress'
+PROGRESS_STATE='boot/.pars-motion-progress'
+PROGRESS_DROP='etc/default/grub.d/98-pars-motion-plymouth.cfg'
+PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=4','systemd.show_status=error','rd.systemd.show_status=error')
+ARG_TEXT=' '.join(PROGRESS_ARGS)
+DROP_BYTES=('# Pars Motion: explicit quiet graphical Plymouth compatibility\n'
+    'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} '+ARG_TEXT+'"\n').encode()
+PROGRESS_ASSETS=Path(__file__).resolve().parent/'boot_progress_assets'
+
+
+def progress_payload():
+    """Validate all 61 small RGBA frames without a Python image dependency."""
+    import struct,zlib
+    manifest=json.loads((PROGRESS_ASSETS/'manifest.json').read_text())
+    expected={f'progress-{i:04d}.png' for i in range(61)}
+    if set(manifest)!=expected:raise RuntimeError('Incomplete progress artwork.')
+    result={}
+    for name,h in manifest.items():
+        p=PROGRESS_ASSETS/name;safe(p);data=p.read_bytes()
+        if not 45<=len(data)<=512*1024 or hashlib.sha256(data).hexdigest()!=h or data[:8]!=b'\x89PNG\r\n\x1a\n':raise RuntimeError('Progress artwork checksum mismatch: '+name)
+        if struct.unpack('>I4sIIBBBBB',data[8:29])!=(13,b'IHDR',392,296,8,6,0,0,0):raise RuntimeError('Unexpected progress artwork geometry: '+name)
+        pos=8;ended=False
+        while pos+12<=len(data):
+            n,tag=struct.unpack_from('>I4s',data,pos);end=pos+12+n
+            if end>len(data) or zlib.crc32(data[pos+4:end-4])&0xffffffff!=struct.unpack_from('>I',data,end-4)[0]:raise RuntimeError('Invalid progress PNG: '+name)
+            pos=end
+            if tag==b'IEND':ended=n==0 and pos==len(data);break
+        if not ended:raise RuntimeError('Truncated progress artwork: '+name)
+        result[name]=data
+    return result
+
+
+def progress_descriptor(spinner):
+    """Retain the native two-step dialog and update modes, replace boot artwork."""
+    import io
+    p=parser_conf(spinner)
+    if p.get('Plymouth Theme','ModuleName',fallback='')!='two-step':raise RuntimeError('Unsupported native Plymouth theme.')
+    for section in ('two-step','boot-up','shutdown','reboot','updates','system-upgrade','firmware-upgrade','system-reset'):
+        if not p.has_section(section):p.add_section(section)
+    p['Plymouth Theme']['Name']='Pars Progress'
+    p['Plymouth Theme']['Description']='White Parsu and fraction-linked progress on black'
+    general=p['two-step'];general.update({'ImageDir':'/'+PROGRESS_THEME,'HorizontalAlignment':'.5','VerticalAlignment':'.5',
+        'BackgroundStartColor':'0x000000','BackgroundEndColor':'0x000000','Transition':'none','TransitionDuration':'0.0',
+        'ProgressBarForegroundColor':'0xffffff','ProgressBarBackgroundColor':'0x303030','MessageBelowAnimation':'true',
+        'DialogClearsFirmwareBackground':'true','ProgressFunction':'linear'})
+    for mode in ('boot-up','shutdown','reboot'):
+        p[mode].update({'UseAnimation':'true','UseProgressBar':'false','UseEndAnimation':'false',
+            'UseFirmwareBackground':'false','SuppressMessages':'false','ProgressBarShowPercentComplete':'false'})
+    for mode in ('updates','system-upgrade','firmware-upgrade','system-reset'):
+        p[mode].update({'UseAnimation':'false','UseProgressBar':'true','UseEndAnimation':'false','UseFirmwareBackground':'false'})
+    out=io.StringIO();p.write(out,space_around_delimiters=False);return out.getvalue().encode()
+
+
+def stage_progress(root,descriptor,assets):
+    """A dedicated root-owned theme; never edit native spinner assets."""
+    files=progress_payload()
+    for path in assets:
+        name=path.name
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+\.png',name) or '..' in name:raise RuntimeError('Unexpected native theme asset name.')
+        if re.match(r'(?i)(?:progress|animation|throbber|startup|shutdown|reboot|watermark|background)',name):continue
+        safe(path)
+        if path.stat().st_size>8*1024*1024:raise RuntimeError('Native dialog asset too large.')
+        files[name]=path.read_bytes()
+    if not {'bullet.png','entry.png','lock.png'}<=set(files):raise RuntimeError('Native password dialog assets missing.')
+    files['pars-progress.plymouth']=progress_descriptor(descriptor.read_bytes())
+    target=root/PROGRESS_THEME;safe(target.parent,'dir');safe(target,'dir',missing=True)
+    if not target.exists():
+        work=Path(tempfile.mkdtemp(prefix='.pars-progress-',dir=target.parent))
+        try:
+            for name,data in files.items():write_atomic(work/name,data,0o644)
+            os.chmod(work,0o755);work.rename(target);sync_dir(target.parent)
+        finally:
+            if work.exists():shutil.rmtree(work)
+    if {p.name for p in target.iterdir()}!=set(files):raise RuntimeError('Existing progress theme differs; not overwritten.')
+    for name,data in files.items():
+        p=target/name;safe(p)
+        if p.read_bytes()!=data:raise RuntimeError('Existing progress theme differs: '+name)
+    desc=target/'pars-progress.plymouth'
+    return desc,[target/n for n in files if n.endswith('.png')]
+
+
+def grub_progress_lines(data,remove=False):
+    """Exact comparison helper. Never touch recovery, menu entries or EFI."""
+    lines=data.decode('utf-8').splitlines(keepends=True);section='';normal=0;out=[]
+    for line in lines:
+        s=line.strip()
+        if s.startswith('### BEGIN /etc/grub.d/'):section=s.split('/')[-1].split(' ')[0]
+        if section=='10_linux' and re.match(r'^(linux|linuxefi)\s',s):
+            tokens=shlex.split(s,comments=False)
+            if len(tokens)<3 or not tokens[1].rsplit('/',1)[-1].startswith('vmlinuz-'):raise RuntimeError('Unsupported Linux boot entry.')
+            args=tokens[2:]
+            is_recovery=any(x in args for x in ('recovery','single','rescue','emergency','systemd.unit=rescue.target','systemd.unit=emergency.target'))
+            if not is_recovery:
+                if not {'quiet','splash'}<=set(args):raise RuntimeError('Normal Linux entry does not have quiet splash.')
+                normal+=1
+                conflicts=[x for x in args if x.split('=',1)[0] in {a.split('=',1)[0] for a in PROGRESS_ARGS} or x.startswith('plymouth.debug')]
+                if remove:
+                    if conflicts!=list(PROGRESS_ARGS) or line.count(' '+ARG_TEXT)!=1:raise RuntimeError('Unexpected Plymouth command line; refusing to remove other settings.')
+                    line=line.replace(' '+ARG_TEXT,'',1)
+                elif conflicts:raise RuntimeError('Existing custom Plymouth or log parameters; not overwritten.')
+        out.append(line)
+        if s.startswith('### END /etc/grub.d/'):section=''
+    if normal<1:raise RuntimeError('No supported normal GRUB entry.')
+    return ''.join(out).encode(),normal
+
+
+def drop_snapshot(root):
+    folder=root/'etc/default/grub.d';safe(folder,'dir',missing=True)
+    if not folder.exists():return {}
+    result={}
+    for p in sorted(folder.glob('*.cfg')):
+        safe(p)
+        result[p.name]=sha(p)
+    return result
+
+
+def generate_progress_grub(root,work,add=True):
+    """Generate a native cfg with a private bind of the defaults directory."""
+    if root!=Path('/'):raise RuntimeError('Native GRUB generation only on actual system.')
+    drops=root/'etc/default/grub.d';safe(drops,'dir',missing=True);drops.mkdir(mode=0o755,exist_ok=True)
+    stage=work/'grub-defaults';shutil.copytree(drops,stage,symlinks=True)
+    override=stage/Path(PROGRESS_DROP).name
+    if add:
+        safe(override,missing=True)
+        if override.exists():raise RuntimeError('Existing Plymouth override; not overwritten.')
+        write_atomic(override,DROP_BYTES,0o644)
+    elif override.exists():
+        safe(override)
+        if override.read_bytes()!=DROP_BYTES:raise RuntimeError('Unexpected Plymouth override.')
+        override.unlink()
+    candidate=work/'grub.candidate'
+    native('unshare','--mount','--propagation','private','--','/bin/sh','-eu','-c',
+        '/usr/bin/mount --bind "$1" /etc/default/grub.d; exec /usr/sbin/grub-mkconfig -o "$2"',
+        'pars-progress-grub',stage,candidate,timeout=180)
+    safe(candidate);native('grub-script-check',candidate,timeout=30)
+    return candidate.read_bytes()
+
+
+def check_progress_grub(old,new):
+    clean,count=grub_progress_lines(old)
+    stripped,after_count=grub_progress_lines(new,remove=True)
+    if clean!=stripped or count!=after_count:raise RuntimeError('GRUB changed beyond the requested Plymouth parameters. Nothing activated.')
+
+
+@contextmanager
+def shared_grub_lock(root):
+    """Use the same flock as native GRUB visual operations."""
+    folder=root/'var/lib/pars-motion-grub';safe(folder,'dir',missing=True);folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if (folder/'pending.json').exists():raise RuntimeError('Finish the pending GRUB theme recovery before changing Plymouth.')
+    lock=folder/'operation.lock';safe(lock,missing=True)
+    fd=os.open(lock,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if (folder/'pending.json').exists():raise RuntimeError('Pending GRUB operation.')
+        yield
+    finally:os.close(fd)
+
+
+def progress_journal(state):
+    d=journal(state)
+    for name,key in (('grub.before','grub_before'),('grub.after','grub_after')):
+        p=state/name;safe(p)
+        if not re.fullmatch(r'[0-9a-f]{64}',d.get(key,'')) or sha(p)!=d[key]:raise RuntimeError('GRUB progress backup checksum mismatch.')
+    if not isinstance(d.get('grub_mode'),int) or not 0<=d['grub_mode']<=0o777:raise RuntimeError('Invalid GRUB backup mode.')
+    check_progress_grub((state/'grub.before').read_bytes(),(state/'grub.after').read_bytes())
+    return d
+
+
+def restore_progress(root,state,kernel,*,strict=False):
+    """Restore exactly this layer; preserve later theme changes if possible."""
+    d=progress_journal(state)
+    if d['kernel']!=kernel:raise RuntimeError('Boot the originally modified kernel before restoring progress.')
+    v,image=kernel_path(root,kernel);conf=root/CONF;cfg=root/GRUB;drop=root/PROGRESS_DROP
+    for p in (v,image,conf,cfg):safe(p)
+    safe(drop,missing=True)
+    if sha(v)!=d['kernel_sha'] or sha(image) not in (d['original_image'],d['new_image']) or sha(conf) not in (d['original_config'],d['new_config']):raise RuntimeError('Kernel, initramfs or config changed externally. Progress backup retained.')
+    if drop.exists() and drop.read_bytes()!=DROP_BYTES:raise RuntimeError('Plymouth GRUB override changed externally.')
+    current=cfg.read_bytes();now_hash=hashlib.sha256(current).hexdigest()
+    if strict and now_hash not in (d['grub_before'],d['grub_after']):raise RuntimeError('Concurrent GRUB configuration change; progress backup retained.')
+    marker=state/'restore.json';safe(marker,missing=True)
+    if now_hash==d['grub_before']:
+        desired=current
+    elif marker.exists() and now_hash==json.loads(marker.read_text()).get('clean_sha'):
+        # Resume an interrupted restoration after cfg publication.
+        grub_progress_lines(current);desired=current
+    else:
+        desired,_=grub_progress_lines(current,remove=True)
+        check_progress_grub(desired,current)
+    # Native check before the first live write, even when the theme changed later.
+    with tempfile.TemporaryDirectory(prefix='.pars-progress-restore-',dir=cfg.parent) as tmp:
+        p=Path(tmp)/'grub.cfg';write_atomic(p,desired,0o600);native('grub-script-check',p,timeout=30)
+    if cfg.read_bytes()!=current or (drop.exists() and drop.read_bytes()!=DROP_BYTES):raise RuntimeError('Concurrent GRUB change; restoration cancelled.')
+    write_atomic(marker,(json.dumps({'clean_sha':hashlib.sha256(desired).hexdigest()})+'\n').encode(),0o600)
+    if current!=desired:write_atomic(cfg,desired,file_mode(cfg))
+    if drop.exists():drop.unlink();sync_dir(drop.parent)
+    if sha(image)!=d['original_image']:copy_atomic(state/'initrd.before',image,d['image_mode'])
+    if sha(conf)!=d['original_config']:copy_atomic(state/'config.before',conf,d['config_mode'])
+    if sha(image)!=d['original_image'] or sha(conf)!=d['original_config'] or cfg.read_bytes()!=desired or drop.exists():raise RuntimeError('Progress rollback readback failed; backup retained.')
+    shutil.rmtree(state);sync_dir(state.parent)
+    print('Previous Plymouth animation and its boot arguments restored. Other GRUB themes preserved. No reboot.')
+
+
+def activate_progress(root,kernel):
+    state=root/PROGRESS_STATE;safe(state,'dir',missing=True)
+    if state.exists():
+        d=progress_journal(state);v,image=kernel_path(root,d['kernel']);drop=root/PROGRESS_DROP
+        if d['kernel']==kernel and sha(v)==d['kernel_sha'] and sha(image)==d['new_image'] and sha(root/CONF)==d['new_config'] and drop.is_file() and drop.read_bytes()==DROP_BYTES:
+            grub_progress_lines((root/GRUB).read_bytes(),remove=True)
+            print('Pars Progress already configured. No changes.');return
+        raise RuntimeError('Existing or interrupted progress operation. Restore before activating again.')
+    v,image,fallback,spinner,plugin,assets=preflight(root,kernel)
+    previous=root/STATE;safe(previous,'dir',missing=True)
+    if previous.exists():
+        old_state=journal(previous)
+        if old_state['kernel']!=kernel or sha(v)!=old_state['kernel_sha'] or sha(image)!=old_state['new_image'] or sha(root/CONF)!=old_state['new_config']:
+            raise RuntimeError('Previous Plymouth transaction is not in its verified active state; restore or inspect it first.')
+    # Compatibility is a known workaround, not a universal driver setting.
+    if 'plymouth.ignore-udev' not in (root/'proc/cmdline').read_text().split():raise RuntimeError('First test plymouth.ignore-udev once at GRUB and confirm the graphical splash, then enable Pars Progress.')
+    fallback_image=kernel_path(root,fallback[0])[1]
+    if not any(re.match(r'(?:usr/)?lib/modules/'+re.escape(fallback[0])+r'/',p) for p in listing(fallback_image)):raise RuntimeError('Fallback image is invalid.')
+    drop=root/PROGRESS_DROP;safe(drop,missing=True)
+    if drop.exists():raise RuntimeError('Existing Plymouth GRUB override; not overwritten.')
+    conf=root/CONF;cfg=root/GRUB;defaults=root/'etc/default/grub';safe(defaults)
+    old=conf.read_bytes();new=spinner_config(old,'pars-progress');old_grub=cfg.read_bytes();grub_progress_lines(old_grub)
+    original_drops=drop_snapshot(root)
+    guards={p:sha(p) for p in (v,image,conf,cfg,defaults,fallback_image)}
+    if hashlib.sha256(old).hexdigest()!=guards[conf] or hashlib.sha256(old_grub).hexdigest()!=guards[cfg]:raise RuntimeError('Boot configuration changed during preparation.')
+    # Stage only a separate asset directory; no system settings are changed yet.
+    descriptor,frames=stage_progress(root,spinner,assets)
+    work=Path(tempfile.mkdtemp(prefix='.pars-progress-stage-',dir=root/'boot'))
+    try:
+        write_atomic(work/'config.before',old,0o600);write_atomic(work/'config.after',new,0o600)
+        copy_atomic(image,work/'initrd.before',0o600)
+        if sha(work/'initrd.before')!=guards[image]:raise RuntimeError('Original initramfs changed during backup.')
+        print('Preparing a separate progress initramfs for '+kernel,flush=True)
+        next_image=work/'initrd.next';build_candidate(root,work/'config.after',next_image,kernel)
+        safe(next_image);os.chmod(next_image,file_mode(image))
+        with next_image.open('rb') as f:os.fsync(f.fileno())
+        verify_candidate(root,next_image,image,kernel,descriptor,plugin,frames,work,'pars-progress',True)
+        next_grub=generate_progress_grub(root,work);check_progress_grub(old_grub,next_grub)
+        write_atomic(work/'grub.before',old_grub,0o600);write_atomic(work/'grub.after',next_grub,0o600)
+        d={'version':1,'kernel':kernel,'kernel_sha':guards[v],'original_image':guards[image],'new_image':sha(next_image),
+           'original_config':guards[conf],'new_config':sha(work/'config.after'),'image_mode':file_mode(image),'config_mode':file_mode(conf),
+           'grub_before':guards[cfg],'grub_after':sha(work/'grub.after'),'grub_mode':file_mode(cfg)}
+        write_atomic(work/'journal.json',(json.dumps(d,indent=2)+'\n').encode(),0o600);progress_journal(work)
+        if any(sha(p)!=digest for p,digest in guards.items()) or state.exists() or drop.exists() or drop_snapshot(root)!=original_drops:raise RuntimeError('Boot files changed during preparation. Nothing activated.')
+        safe(drop.parent,'dir',missing=True);drop.parent.mkdir(mode=0o755,exist_ok=True)
+        work.rename(state);sync_dir(state.parent)
+        try:
+            copy_atomic(state/'config.after',conf,d['config_mode'])
+            os.replace(state/'initrd.next',image);sync_dir(image.parent);sync_dir(state)
+            write_atomic(drop,DROP_BYTES,0o644);copy_atomic(state/'grub.after',cfg,d['grub_mode'])
+            if sha(image)!=d['new_image'] or sha(conf)!=d['new_config'] or sha(cfg)!=d['grub_after'] or drop.read_bytes()!=DROP_BYTES or any(sha(p)!=guards[p] for p in (v,defaults,fallback_image)):raise RuntimeError('Progress activation readback failed.')
+            native('grub-script-check',cfg,timeout=30)
+        except BaseException:
+            restore_progress(root,state,kernel,strict=True);raise
+        print('Pars Progress configured; previous animation and initramfs backed up.')
+        print('Quiet graphical compatibility applies to normal GRUB Linux entries; recovery entries and fallback images unchanged.')
+        print('No GPU driver or EFI changes. No reboot. Visual confirmation still required.')
+    finally:
+        if work.exists():shutil.rmtree(work)
+
+
 @contextmanager
 def system_locks(root):
     """Serialize this operation and refuse active apt/dpkg transactions."""
@@ -365,18 +681,25 @@ def system_locks(root):
 
 def operation(action):
     if action=='status':print(json.dumps(status(),ensure_ascii=False,indent=2));return 0
-    if action not in ('activate','restore'):raise ValueError('Unknown Plymouth action.')
+    if action not in ('activate','restore','diagnose','progress'):raise ValueError('Unknown Plymouth action.')
     if os.geteuid()==0:raise RuntimeError('Run Pars Motion as the normal desktop user.')
     args=['sudo','-A'] if os.environ.get('PARS_MOTION_GUI_AUTH')=='1' else ['sudo']
     return subprocess.run([*args,'--','/usr/bin/python3','-I',str(Path(__file__).resolve()),action],check=False).returncode
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=('activate','restore'));a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=('activate','restore','diagnose','progress'));a=p.parse_args()
     if os.geteuid()!=0:raise RuntimeError('Administrator authorization required.')
     root=Path('/')
-    with system_locks(root):
-        if a.action=='activate':activate(root,running_kernel())
+    if a.action=='diagnose':
+        print(json.dumps(diagnose(root),ensure_ascii=False,indent=2));return
+    with system_locks(root),shared_grub_lock(root):
+        progress=root/PROGRESS_STATE;safe(progress,'dir',missing=True)
+        if a.action=='progress':activate_progress(root,running_kernel())
+        elif a.action=='activate':
+            if progress.exists():raise RuntimeError('Restore Pars Progress before selecting the previous spinner.')
+            activate(root,running_kernel())
+        elif progress.exists():restore_progress(root,progress,running_kernel())
         else:
             state=root/STATE;safe(state,'dir',missing=True)
             if not state.exists():print('No managed Plymouth change to restore.');return

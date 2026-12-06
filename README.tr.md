@@ -1,3 +1,19 @@
+# Pars Motion 0.1.94 — Parsu ilerleme ekranı ve GRUB V7
+
+Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum kendi başına açılış ayarlarını değiştirmez. Pars Motion'u yeniden açın; GRUB Temaları bölümünde istediğiniz temayı ve Full HD çözünürlüğü seçip V7'yi açıkça uygulayın. İsteğe bağlı sanal GRUB testi: `bash pars-grub-vm-test.sh azure-modern fullhd` (GTK, OpenGL kapalı). `c` ve `e` ekranlarında özellikle g, p, q, y, j harflerinin altını kontrol edin. V6 menü tasarımı korunur, ayrı terminal PF2 dosyasının satır metriklerine ek boşluk bırakılır.
+
+GRUB Temaları → Açılış Animasyonu → Pars ilerleme ekranını etkinleştir. Siyah zeminde beyaz Parsu, dolan çizgi ve ilerlemeyle artan parlama Plymouth'un tahminî açılış ilerlemesini kullanır. Zorunlu bekleme veya dönen simge eklenmez. İlk etkinleştirmede `/proc/cmdline` içinde başarıyla geçici denenen `plymouth.ignore-udev` bulunmalıdır. Yoksa önce GRUB'da geçici deneme gerekir; `plymouth.debug` kalıcı ayara eklenmez. Uyumluluk ve sessiz açılış parametreleri eski çekirdekler dahil normal GRUB Linux girdilerine eklenir; kurtarma girdileri ve diğer initramfs dosyaları korunur. Kritik hatalar ve parola istemleri gizlenmez. Çekirdekten önceki GRUB/firmware mesajları veya gerçek hatalar kısa süreli görünebilir.
+
+Önceki doğrulanmış spinner yedeği silinmez; Progress ayrı bir geri alma katmanıdır. Önceki animasyona dön seçeneği önceki initramfs ve yapılandırmayı geri getirir, yalnızca Progress'in eklediği GRUB parametrelerini kaldırır. Dosyalar haricen değişmişse eski yedek zorla yazılmaz. İki işlem de başarıyla tamamlanmadan yeniden başlatmayın. Tanılama: `~/.local/bin/pars-motion boot-splash diagnose`. 511 çekirdek testi geçti; gerçek Plymouth/GRUB görüntüsü, harflerin kesilmemesi ve Qt arayüzü hedef bilgisayarda doğrulanmalıdır. Önizleme temsilîdir. SDDM ve diğer masaüstü özellikleri değişmedi.
+
+# Pars Motion 0.1.93 — GRUB V6 ve Plymouth tanılama
+
+Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum açılış yapılandırmasını otomatik değiştirmez. V5'teki `terminal-border: 24` sözdizimi tüm 20 varyantta düzeltildi. Tema dosyası ve 8 bit RGB/RGBA PNG'ler hazırlama sırasında kontrol edilir. V6 aynı doğrulanmış arka planı ikincil GRUB arka planı olarak seçer. Eski V4/V5 dosyaları silinmez; çekirdek girdileri ve EFI değiştirilmez.
+
+Kalıcı uygulama öncesi `bash pars-grub-vm-test.sh azure-modern fullhd` ile bağımsız sanal makinede menüyü kontrol edin. Bu komut gerçek GRUB veya diskleri değiştirmez. Başarılı olursa uygulamadaki GRUB Temaları sayfasında temayı yeniden seçip uygulayın. Gerekirse Bilge'ye dönün.
+
+Plymouth için `~/.local/bin/pars-motion boot-splash diagnose` komutu yönetici onayıyla mevcut durumu okur; hiçbir initramfs veya GRUB dosyasını değiştirmez. Çıktı çalışan çekirdekteki animasyon dosyalarını, grafik işleyicilerini, açılış parametrelerini ve etkinleştirme ön kontrollerini gösterir. Plymouth animasyonu çekirdek başladıktan sonra çalışır; görünürlük donanım ve açılış süresine bağlıdır. Doğrudan çekirdek/ekran sürücüsü değişikliği yapılmadı. 494 çekirdek testi başarılı; gerçek GRUB ve Plymouth görüntüsü bu ortamda doğrulanamadı.
+
 # Pars Motion 0.1.92 — Akıcı panel animasyonları
 
 Normal kullanıcı olarak `bash verify.sh --panel-qml` çalıştırın. Başarılıysa `bash install.sh` ve `~/.local/bin/pars-motion refresh-icons --yes` (veya uygulamada **Simgeleri güncelle**) ile mevcut yönetilen panel kaynaklarını güncelleyin. Plasma kısa süreli yeniden başlar; önce açık işlerinizi kaydedin. Panel düzeni, etkin efektler, renk ve simge seçimleri korunur.

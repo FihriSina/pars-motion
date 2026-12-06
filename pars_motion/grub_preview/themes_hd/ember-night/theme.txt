@@ -1,4 +1,4 @@
-# Pars Motion - Ember Night - GRUB visual revision 5 (1920x1080)
+# Pars Motion - Ember Night - GRUB visual revision 6 (1920x1080)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
@@ -6,15 +6,15 @@ desktop-image-scale-method: "crop"
 desktop-color: "#170d10"
 message-color: "#fff3f1"
 message-bg-color: "#33171d"
-message-font: "Pars V5 Menu Regular 26"
-terminal-font: "Pars V5 Terminal Regular 16"
+message-font: "Pars V6 Menu Regular 26"
+terminal-font: "Pars V7 Terminal Regular 16"
 # A full-screen diagnostic handoff, not a floating black window on the menu.
 # Keep all native loader/error messages and the command-line available.
 terminal-left: "0%"
 terminal-top: "0%"
 terminal-width: "100%"
 terminal-height: "100%"
-terminal-border: 24
+terminal-border: "24"
 
 + label {
   left = 16%
@@ -23,7 +23,7 @@ terminal-border: 24
   height = 60
   align = "center"
   text = "Pars"
-  font = "Pars V5 Title Regular 44"
+  font = "Pars V6 Title Regular 44"
   color = "#fff3f1"
 }
 + label {
@@ -33,7 +33,7 @@ terminal-border: 24
   height = 30
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Pars V5 Caption Regular 20"
+  font = "Pars V6 Caption Regular 20"
   color = "#e8c2c1"
 }
 + boot_menu {
@@ -41,8 +41,8 @@ terminal-border: 24
   top = 35%
   width = 68%
   height = 26%
-  item_font = "Pars V5 Menu Regular 26"
-  selected_item_font = "Pars V5 Menu Regular 26"
+  item_font = "Pars V6 Menu Regular 26"
+  selected_item_font = "Pars V6 Menu Regular 26"
   item_color = "#fff3f1"
   selected_item_color = "#fff3f1"
   icon_width = 24
@@ -71,6 +71,6 @@ terminal-border: 24
   height = 30
   align = "center"
   text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Pars V5 Caption Regular 20"
+  font = "Pars V6 Caption Regular 20"
   color = "#e8c2c1"
 }

@@ -1,3 +1,17 @@
+# Pars Motion 0.1.94 — Parsu progress and GRUB V7
+
+Install with `bash install.sh` as the normal user. Installation itself does not activate boot changes. Reopen Pars Motion, choose your GRUB theme and Full HD, and explicitly apply V7 (a separate staged path). For an offline native GRUB check, run `bash pars-grub-vm-test.sh azure-modern fullhd`; its GTK backend uses `gl=off`. Inspect `c`/`e`, especially `g`, `p`, `q`, `y`, `j`. V7 keeps V6 menu artwork and adds padding to terminal PF2 metrics.
+
+In GRUB Themes → Boot animation → Enable Pars Progress, activate the black progress theme with the white Parsu and increasing glow. It uses Plymouth's estimated boot fraction and native two-step module, not an exact percentage or added boot delay. First activation requires the successful temporary `plymouth.ignore-udev` argument in `/proc/cmdline`. If it is absent, test the option temporarily in the normal GRUB entry before activating; do not include `plymouth.debug` in persistent arguments. Activation adds the tested compatibility argument and quiet error-only status parameters to normal Linux entries, including older normal kernels; recovery entries and fallback kernel images remain untouched. Critical errors, pre-kernel messages, and password prompts are not intentionally hidden. The original spinner option remains available via CLI after restoring Progress. An existing verified spinner journal is retained, with Progress as a separate reversible layer. Restore previous removes the managed parameters and restores the previous configuration and running-kernel image; if the kernel/image has changed externally, restoration refuses rather than writing stale files. Review any error before rebooting.
+
+CLI: `pars-motion boot-splash progress --yes`, `pars-motion boot-splash diagnose`, `pars-motion boot-splash restore --yes`. 511 core tests passed, including simulated rollback and exact candidate comparisons. Native boot visuals and Qt GUI have not been tested in the build environment. The preview is illustrative. The installer, GRUB and Plymouth actions are separate; SDDM and desktop components are unchanged.
+
+# Pars Motion 0.1.93 — GRUB V6 and Plymouth diagnostics
+
+Install as a normal user with `bash install.sh`. The installer does not alter boot configuration. All 20 V6 themes quote global literal values and validate theme grammar and 8-bit RGB/RGBA PNG files before staging. The secondary GRUB background is explicitly set to the verified theme background. Existing V4/V5 files, boot entries, EFI and rollback mechanisms are retained. Run `bash pars-grub-vm-test.sh azure-modern fullhd` on a host with the GRUB/QEMU tools before persistent selection in the app.
+
+Run `~/.local/bin/pars-motion boot-splash diagnose` for administrator-authorized read-only checks of the current initramfs, spinner assets, renderers, preflight and managed image state. Plymouth display/timing remains dependent on early graphics and hardware. 494 core tests passed; actual native GRUB and Plymouth rendering were not run in the build environment.
+
 # Pars Motion 0.1.92 — Fluid panel motion
 
 Before applying on Pardus, run `bash verify.sh --panel-qml`. If it passes, run `bash install.sh` and `~/.local/bin/pars-motion refresh-icons --yes` (or Update icons in the manager). Save your work before this brief Plasma restart. The update preserves settings, artwork, panel layout and boot/login components.

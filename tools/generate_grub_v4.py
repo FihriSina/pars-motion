@@ -1,4 +1,4 @@
-"""Build static GRUB V5 assets for two native resolutions.
+"""Build static GRUB V6 assets for two native resolutions.
 Optional developer tool (Pillow, NumPy); no runtime dependency or host changes.
 """
 from pathlib import Path
@@ -119,7 +119,7 @@ for mode,m in MODES.items():
         slices(f,'scroll_thumb',box((8,20),2,v['sel_border'],200,v['sel_border'],140,line),2)
         icons(f/'icons',v['ink'],m['icon'])
         left=m['azure'] if v['mode']=='left' else m['center']; width=m['panel_width']
-        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 5 ({m['width']}x{m['height']})
+        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 6 ({m['width']}x{m['height']})
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
@@ -127,15 +127,15 @@ desktop-image-scale-method: "crop"
 desktop-color: "{v['bg'][0]}"
 message-color: "{v['ink']}"
 message-bg-color: "{v['card']}"
-message-font: "Pars V5 Menu Regular {m['menu_font']}"
-terminal-font: "Pars V5 Terminal Regular {m['terminal_font']}"
+message-font: "Pars V6 Menu Regular {m['menu_font']}"
+terminal-font: "Pars V7 Terminal Regular {m['terminal_font']}"
 # A full-screen diagnostic handoff, not a floating black window on the menu.
 # Keep all native loader/error messages and the command-line available.
 terminal-left: "0%"
 terminal-top: "0%"
 terminal-width: "100%"
 terminal-height: "100%"
-terminal-border: 24
+terminal-border: "24"
 
 + label {{
   left = {left}%
@@ -144,7 +144,7 @@ terminal-border: 24
   height = {m['title_height']}
   align = "center"
   text = "Pars"
-  font = "Pars V5 Title Regular {m['title_font']}"
+  font = "Pars V6 Title Regular {m['title_font']}"
   color = "{v['ink']}"
 }}
 + label {{
@@ -154,7 +154,7 @@ terminal-border: 24
   height = {m['caption_height']}
   align = "center"
   text = "Önyükleme menüsü"
-  font = "Pars V5 Caption Regular {m['caption_font']}"
+  font = "Pars V6 Caption Regular {m['caption_font']}"
   color = "{v['muted']}"
 }}
 + boot_menu {{
@@ -162,8 +162,8 @@ terminal-border: 24
   top = 35%
   width = {width}%
   height = {m['menu_height']}%
-  item_font = "Pars V5 Menu Regular {m['menu_font']}"
-  selected_item_font = "Pars V5 Menu Regular {m['menu_font']}"
+  item_font = "Pars V6 Menu Regular {m['menu_font']}"
+  selected_item_font = "Pars V6 Menu Regular {m['menu_font']}"
   item_color = "{v['ink']}"
   selected_item_color = "{v['ink']}"
   icon_width = {m['icon']}
@@ -192,7 +192,7 @@ terminal-border: 24
   height = {m['caption_height']}
   align = "center"
   text = "Yön tuşları: Seçim     Enter Başlat     e Düzenle     c Komut satırı"
-  font = "Pars V5 Caption Regular {m['caption_font']}"
+  font = "Pars V6 Caption Regular {m['caption_font']}"
   color = "{v['muted']}"
 }}
 ''',encoding='utf-8')
