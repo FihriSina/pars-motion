@@ -666,7 +666,14 @@ class Engine:
             yield
     def write_target(self,key,data,staged):
         target=self.target(key)
-        if not target.parent.is_dir():raise MotionError('Target directory missing: '+str(target.parent))
+        if not target.parent.is_dir():
+            # V17 introduces its own one-level QML module directory. All other
+            # targets retain the existing strict parent-directory requirement.
+            if key in control_glass.ROUNDED_KEYS and target.parent.name=='ParsRoundedFrame' and target.parent.parent.is_dir():
+                if data is None:return  # already absent during rollback
+                target.parent.mkdir(mode=0o755,exist_ok=True)
+                target=self.target(key)  # repeat package/symlink guard
+            else:raise MotionError('Target directory missing: '+str(target.parent))
         if key.startswith('system/'):
             if data is None:run(['sudo','-n','rm','-f','--',target],capture=False)
             else:

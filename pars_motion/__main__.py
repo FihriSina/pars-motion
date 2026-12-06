@@ -7,6 +7,7 @@ from . import __version__
 from . import patches, i18n
 from .engine import Engine,MotionError
 from .theme_manager import ThemeManager,ThemeError
+from .dolphin_sidebar import SidebarController, PROFILES as SIDEBAR_PROFILES, THEMES as SIDEBAR_THEMES, ACCENTS as SIDEBAR_ACCENTS
 from .scroll_cursor import enable_persistent, CapsuleController
 from .fast_shake import FastShakeController
 from .bulk import all_effects, recommended_effects
@@ -49,6 +50,17 @@ def parser():
         a=sub.add_parser(name,help={'restore':'Restore all managed QML files','recover':'Recover an interrupted transaction','undo':'Undo the latest transaction'}[name]);a.add_argument('--yes',action='store_true')
         if name!='restore':a.add_argument('--restore-panel',action='store_true',help='Explicitly allow restoring the complete saved panel layout')
     refresh=sub.add_parser('refresh-icons',help='Update the managed icon artworks without changing preferences');refresh.add_argument('--yes',action='store_true')
+    sidebar=sub.add_parser('dolphin-sidebar',help='Select a native Dolphin Places panel appearance; no global theme changes')
+    sidebar_actions=sidebar.add_subparsers(dest='sidebar_action',required=True)
+    sidebar_actions.add_parser('status',help='Read the saved choice (not a live render probe)')
+    sidebar_actions.add_parser('list',help='List all six themes and accent choices')
+    sidebar_set=sidebar_actions.add_parser('set',help='Save a theme for subsequent Pars Motion Dolphin launches')
+    sidebar_set.add_argument('profile',choices=SIDEBAR_PROFILES)
+    sidebar_set.add_argument('--accent',choices=SIDEBAR_ACCENTS)
+    sidebar_actions.add_parser('off',help='Restore system appearance for subsequent launches')
+    sidebar_launch=sidebar_actions.add_parser('launch',help='Open native Dolphin with the saved sidebar profile')
+    sidebar_launch.add_argument('urls',nargs='*')
+
     glass=sub.add_parser('control-glass',help='Apply or restore the Control Station popup glass skin');glass.add_argument('action',choices=['on','off','status']);glass.add_argument('--yes',action='store_true');glass.add_argument('--profile',choices=['cupertino','native','v10','modular','rounded'],default='native',help='Rounded Glass V17 (local native helper), Modular Glass V16 (Control Station 2.11.0), Cupertino Glass V12, Native Glass V11 (default) or legacy V10 optical glass')
     refract=sub.add_parser('glass-refraction',help='Opt-in experimental KWin glass rim refraction; not included in bulk updates');refract.add_argument('action',choices=['status','install','on','off','startup-on','startup-off']);refract.add_argument('--yes',action='store_true')
     wave=sub.add_parser('dock-wave',help='Enable or disable persistent Dock Wave without changing other effects');wave.add_argument('action',choices=['on','off','status']);wave.add_argument('--yes',action='store_true')
@@ -102,7 +114,16 @@ def main(argv=None):
         return gui_main(getattr(args,'lang',None))
     engine=Engine()
     try:
-        if args.command=='sddm-themes':
+        if args.command=='dolphin-sidebar':
+            controller=SidebarController(engine.config_dir)
+            if args.sidebar_action=='launch':controller.launch(args.urls)
+            elif args.sidebar_action=='list':
+                print(json.dumps({'profiles':{'system':'System',**{k:v.name for k,v in SIDEBAR_THEMES.items()}},'accents':SIDEBAR_ACCENTS},indent=2))
+            else:
+                if args.sidebar_action=='set':controller.save(args.profile,args.accent)
+                elif args.sidebar_action=='off':controller.save('system')
+                print(json.dumps(controller.status(),indent=2))
+        elif args.command=='sddm-themes':
             from .sddm import SddmManager
             if confirm(args,'Change only the requested SDDM theme setting? No service restart.'):SddmManager().operation(args.action,args.slug)
         elif args.command=='all-effects':

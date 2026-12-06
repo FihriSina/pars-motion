@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.79 - Dolphin Sidebar V1 (validation candidate)
+
+Appearance > Dolphin sidebar: choose one of six themes and 16 independent selection colors, save and open Dolphin. The Dolphin - Pars Sidebar menu entry uses the saved profile. The original Dolphin and its icon/settings choices remain unchanged. Restore with `pars-motion dolphin-sidebar off`. No extra GPU effect or compiled module. Live appearance and power require target validation; see [sidebar details](docs/dolphin-sidebar.md). V17 installation now creates its own missing module directory safely.
+
 ## v0.1.78 - Rounded Glass V17 (target validation candidate)
 
 Per-popup 34 logical px rounded frame and matching KDE native shadow for Control Station 2.11.0, preserving the V16 modular cards and layout. Run `bash upgrade.sh`, accept the Rounded Glass V17 prompt. The local Qt6 Quick/QML and KF6WindowSystem development dependencies are required. The helper and KSvg mask are checked before any live file update; incompatible runtime ownership/geometry falls back to the theme-owned frame. No new KWin effect or polling. Restore V16: `pars-motion control-glass on --profile modular --yes`. Actual KDE rendering and power have not been measured.

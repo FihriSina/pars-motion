@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.79 - Dolphin Sol Panel V1 (doğrulama adayı)
+
+Görünüm > Dolphin sol paneli: altı cam/akrilik tema ve 16 ek Apple/Fluent/Pars seçim rengi. Paneli kaydet ve Dolphin'i aç. Uygulama menüsündeki Dolphin — Pars Sidebar da aynı kaydı kullanır. Özgün Dolphin menüsü, yer işaretleri, simgeler, geri/ileri/görünüm düğmeleri ve diğer efektler korunur. Yalnız yeni Pars Motion Dolphin penceresinde yerel Qt stil kuralları uygulanır; mevcut pencerelere dokunulmaz. `pars-motion dolphin-sidebar off` ile sonraki açılışlarda sistem görünümüne dön. Ek GPU efekti/servis/derleme yok. Canlı görünüm ve enerji henüz doğrulanmadı; özel çizilmiş simgeler veya birebir macOS kırılması bu sürümde yok. V17 kurulumundaki eksik özel modül klasörü de düzeltilmiştir. Ayrıntılar: [Dolphin sol paneli](docs/dolphin-sidebar.md).
+
 ## v0.1.78 - Rounded Glass V17 (dogrulama adayi)
 
 Yalniz Control Station 2.11.0 icin 34 mantiksal piksel kose maskesi ve uyumlu native KDE golgesi. V16 kartlari, yerlesimi, kontrolleri ve diger profiller korunur. `bash upgrade.sh` ile Rounded Glass V17 sorusuna e. Qt6 Quick/QML ve KF6WindowSystem gelistirme dosyalari gerekir. Kurulumdan once yerel derleme ve KSvg/modul on kontrolu zorunludur; canli sahiplik/geometri uyumsuzlugunda tema cercevesi kullanilir. Yeni KWin efekti veya timer yok. Geri donus: `pars-motion control-glass on --profile modular --yes`. Gercek KDE goruntusu ve enerji henuz dogrulanmadi.

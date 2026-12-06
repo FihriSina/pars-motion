@@ -16,6 +16,16 @@ home=Path.home();data=Path(os.environ.get('XDG_DATA_HOME',str(home/'.local/share
 app=data/'pars-motion/app';bin_dir=home/'.local/bin';desktop=data/'applications';icons=data/'icons/hicolor/scalable/apps'
 for directory in (app.parent,bin_dir,desktop,icons):directory.mkdir(parents=True,exist_ok=True)
 if app.is_symlink():raise SystemExit('Refusing a symlinked app installation path.')
+# The new launcher is independently owned; reject a conflicting local entry.
+sidebar_entry='pars-motion-dolphin-sidebar.desktop'
+sidebar_target=desktop/sidebar_entry
+wrapper=bin_dir/'pars-motion'
+def desktop_quote(path):
+    s=str(path).replace('\\','\\\\').replace('"','\\"').replace('$','\\$').replace('`','\\`').replace('%','%%')
+    return '"'+s+'"'
+sidebar_text=(root/'assets'/sidebar_entry).read_text(encoding='utf-8').replace('Exec=pars-motion dolphin-sidebar launch','Exec='+desktop_quote(wrapper)+' dolphin-sidebar launch')
+if sidebar_target.is_symlink() or (sidebar_target.exists() and (not sidebar_target.is_file() or sidebar_target.read_text(encoding='utf-8')!=sidebar_text)):
+    raise SystemExit('Refusing an unknown or symlinked Dolphin sidebar launcher: '+str(sidebar_target))
 from pars_motion import __version__
 backup=app.parent/('app.before-'+__version__)
 if backup.is_symlink() or (backup.exists() and not backup.is_dir()):
@@ -28,6 +38,7 @@ if sys.argv[1:]==['--rollback']:
         current=Path(tmp)/'current';app.rename(current)
         try:backup.rename(app)
         except BaseException:current.rename(app);raise
+    if not (app/'assets'/sidebar_entry).is_file() and sidebar_target.is_file():sidebar_target.unlink()
     print('Previous application restored; user settings untouched.');raise SystemExit(0)
 if sys.argv[1:]:raise SystemExit('Unknown installer arguments.')
 with tempfile.TemporaryDirectory(dir=app.parent,prefix='install-') as tmp:
@@ -57,11 +68,18 @@ for size in (16,22,24,32,48,64,128,256):
         target=data/'icons/hicolor'/f'{size}x{size}/apps/pars-motion.png'
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(source,target)
-def desktop_quote(path):
-    s=str(path).replace('\\','\\\\').replace('"','\\"').replace('$','\\$').replace('`','\\`').replace('%','%%')
-    return '"'+s+'"'
 desktop_text=(root/'assets/pars-motion.desktop').read_text(encoding='utf-8')
 (desktop/'pars-motion.desktop').write_text(desktop_text.replace('Exec=pars-motion gui','Exec='+desktop_quote(wrapper)+' gui'),encoding='utf-8')
+# Independent opt-in launcher; never replace org.kde.dolphin.desktop.
+if not sidebar_target.exists():
+    with tempfile.NamedTemporaryFile(dir=desktop,prefix='.pars-sidebar-',delete=False) as f:
+        tmp_sidebar=Path(f.name)
+        try:
+            f.write(sidebar_text.encode('utf-8'));f.flush();os.fsync(f.fileno())
+            os.chmod(tmp_sidebar,0o644)
+            # Hard-link only into a previously empty slot; never clobber drift.
+            os.link(tmp_sidebar,sidebar_target)
+        finally:tmp_sidebar.unlink(missing_ok=True)
 for command in (['gtk-update-icon-cache','-f','-t',str(data/'icons/hicolor')], ['update-desktop-database','-q',str(desktop)], ['kbuildsycoca6','--noincremental']):
     if shutil.which(command[0]):
         try:__import__('subprocess').run(command,stdout=__import__('subprocess').DEVNULL,stderr=__import__('subprocess').DEVNULL,timeout=15,check=False)

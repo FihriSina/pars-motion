@@ -53,6 +53,42 @@ class GuiTests(unittest.TestCase):
             with patch.object(self.w,"ask",return_value=True):self.assertTrue(self.w.close())
             self.app.processEvents()
         finally:self.tmp.cleanup()
+    def test_dolphin_sidebar_profiles_save_and_launch(self):
+        from pars_motion.dolphin_sidebar import THEMES, ACCENTS
+        w=self.w; self.assertEqual(w.sidebarProfileBox.count(),7); self.assertEqual(w.sidebarAccentBox.count(),len(ACCENTS))
+        self.assertFalse(w.sidebar_manager.root.exists())
+        for slug in THEMES:
+            w.sidebarProfileBox.setCurrentIndex(w.sidebarProfileBox.findData(slug))
+            self.assertFalse(w.sidebar_manager.root.exists())
+            self.assertIn('qlineargradient',w.sidebarSwatch.styleSheet())
+        w.sidebarAccentBox.setCurrentIndex(w.sidebarAccentBox.findData('apple-purple'))
+        w.sidebarSaveButton.click(); self.assertEqual(w.sidebar_manager.load().profile,'hybrid-glass'); self.assertEqual(w.sidebar_manager.load().accent,'apple-purple')
+        with patch.object(w.sidebar_manager,'launch_args',return_value=['/usr/bin/dolphin','--new-window']),patch('pars_motion.gui.QProcess.startDetached',return_value=(True,123)) as start:
+            w.sidebarOpenButton.click(); start.assert_called_once_with('/usr/bin/dolphin',['--new-window'])
+        w.sidebarProfileBox.setCurrentIndex(w.sidebarProfileBox.findData('system'));w.sidebarSaveButton.click();self.assertEqual(w.sidebar_manager.load().profile,'system')
+        self.assertFalse(w.sidebarAccentBox.isEnabled())
+
+    def test_dolphin_sidebar_qt_stylesheet_scope(self):
+        # Real Qt rendering of a native QListWidget fixture, not KIO/Dolphin.
+        from PyQt6.QtWidgets import QWidget, QListWidget, QHBoxLayout
+        from PyQt6.QtGui import QPalette
+        from pars_motion.dolphin_sidebar import THEMES, stylesheet, selection_color
+        class PlacesPanel(QListWidget):pass
+        root=QWidget(); layout=QHBoxLayout(root)
+        panel=PlacesPanel(); peer=QListWidget();layout.addWidget(panel);layout.addWidget(peer)
+        for widget in (panel,peer):widget.addItems(['Home','Downloads','Devices']);widget.setCurrentRow(1)
+        root.resize(650,350);root.show();self.app.processEvents()
+        peer_palette=peer.palette().color(QPalette.ColorRole.Text)
+        try:
+            for slug,theme in THEMES.items():
+                root.setStyleSheet(stylesheet(slug));self.app.processEvents()
+                self.assertEqual(panel.palette().color(QPalette.ColorRole.Text).name().upper(),theme.text)
+                self.assertEqual(panel.palette().color(QPalette.ColorRole.Highlight).name().upper(),selection_color(theme))
+                self.assertEqual(peer.palette().color(QPalette.ColorRole.Text),peer_palette)
+                self.assertEqual(panel.currentRow(),1);self.assertEqual(peer.currentRow(),1)
+                self.assertFalse(panel.grab().isNull())
+        finally:root.close();root.deleteLater();self.app.processEvents()
+
     def test_sound_page_preview_and_individual_assignment(self):
         import zipfile
         from PyQt6.QtCore import Qt

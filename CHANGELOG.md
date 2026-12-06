@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.79 - Dolphin Sidebar V1 (target validation candidate)
+
+- Six selectable native PlacesPanel styles: Apple Light Pastel, Apple Dark Graphite, Fluent Light Acrylic, Fluent Dark Acrylic, Apple Aqua Colorful, Hybrid Modern Glass. System default, 16 independent selection accents, Appearance card, CLI and separate Dolphin launcher. Native icons and model, toolbar and stock launcher are retained. No new compositor pass or resident process. Actual Qt/KDE rendering and power require target validation.
+- Fix missing owned ParsRoundedFrame directory during V17 installation; V17 rendering and other QML/native assets are unchanged.
+
 ## 0.1.78 - Rounded Glass V17 (target validation candidate)
 
 - Opt-in, per-Control-Station 2.11.0 rounded frame and matching native shadow (34 logical px). A small local Qt/QML helper validates Plasma Wayland popup ownership, mask and shadow. V16 modular cards, layout, controls and other profiles are preserved.

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Dolphin — Pars Sidebar
+GenericName=File Manager
+GenericName[tr]=Dosya Yöneticisi
+GenericName[de]=Dateimanager
+GenericName[fr]=Gestionnaire de fichiers
+GenericName[es]=Gestor de archivos
+Comment=Open Dolphin with the saved Pars Motion sidebar appearance
+Comment[tr]=Dolphin’i kaydedilmiş Pars Motion sol panel görünümüyle aç
+Exec=pars-motion dolphin-sidebar launch %U
+Icon=org.kde.dolphin
+Terminal=false
+Categories=Qt;KDE;System;FileTools;FileManager;
+StartupNotify=true
+DBusActivatable=false

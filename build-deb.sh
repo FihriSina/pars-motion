@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-VERSION=0.1.78
+VERSION=0.1.79
 OUT=${1:-"$DIR/dist"}
 MAINTAINER=${PARS_MAINTAINER:-'Pars Motion contributors <maintainer@example.invalid>'}
 if [ -z "${PARS_MAINTAINER:-}" ]; then
@@ -15,7 +15,7 @@ cp -a "$DIR/pars_motion" "$DIR/assets" "$DIR/launch.py" "$DIR/tests" "$DIR/verif
 chmod 755 "$ROOT/usr/lib/pars-motion/pars_motion/askpass"
 find "$ROOT/usr/lib/pars-motion" -type d -name __pycache__ -exec rm -rf {} +
 find "$ROOT/usr/lib/pars-motion" -type f -name '*.pyc' -delete
-cp "$DIR/assets/pars-motion.desktop" "$ROOT/usr/share/applications/"
+cp "$DIR/assets/pars-motion.desktop" "$DIR/assets/pars-motion-dolphin-sidebar.desktop" "$ROOT/usr/share/applications/"
 cp "$DIR/assets/pars-motion.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/pars-motion.svg"
 for size in 16 22 24 32 48 64 128 256; do
     install -D -m 0644 "$DIR/assets/icons/pars-motion-$size.png" "$ROOT/usr/share/icons/hicolor/${size}x${size}/apps/pars-motion.png"
