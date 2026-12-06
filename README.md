@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.69 - Native Rounded Glass (validation candidate)
+
+V9 adds a widget-local KSvg rounded frame with a 36 logical-pixel radius and 16-pixel padding, verified by a real KSvg mask probe on the target before publishing. V4 opacity and existing five layouts remain. The optional qsb tool bakes an analytical GPU bevel shader; when absent, the static Canvas path remains. The shader does not perform actual backdrop refraction: that requires compositor-level integration. The existing KWin blur is preserved. Native shadows and other widgets are not changed.
+
 ## v0.1.68 - Optical Glass (validation candidate)
 
 Glass V8 introduces directional optical edge artwork drawn into bounded static Canvas textures, separate connectivity headings (unless the native icon-only choice hides them), and a round native media play/pause background. Sliders are thinner and filled cards retain softer specular highlights. The existing V4 popup bindings, layouts, user colors, transparency endpoints, actions, and rollback remain. Geometry changes repaint the rim; hover/transparency change opacity. The outer decoration has two corner highlights, not a second closed frame. It does not change the actual native window mask or perform optical backdrop refraction. Actual installed QML/KWin rendering needs target validation.
@@ -82,7 +86,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.68 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.69 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

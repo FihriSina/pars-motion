@@ -3,9 +3,9 @@
 The widget's models, layout, actions and page navigation remain upstream code.
 Only known visual anchors are changed; unknown source shapes fail before writes.
 Plasma's existing popup frame supplies compositor blur when the theme enables it.
-V8 retains the proven V4 popup ownership, native frame and opacity bindings.
-It adds bounded, cached directional edge highlights, real connectivity headings,
-and media/slider styling without replacing the native actions or lifecycle.
+V9 retains the proven V4 popup ownership, native frame and opacity bindings.
+Adds a widget-local nine-slice mask and an optional GPU bevel shader with
+static Canvas fallback. Actual desktop refraction is not provided.
 """
 from __future__ import annotations
 import os
@@ -21,14 +21,119 @@ from .patches import CONTROL, PatchError
 FILES = ('FullRepresentation.qml', 'lib/Card.qml', 'lib/CardButton.qml',
          'lib/Icon.qml', 'lib/Slider.qml', 'components/CommandRun.qml',
          'components/NetworkBtn.qml', 'components/BluetoothBtn.qml', 'components/MediaPlayer.qml')
-KEYS = tuple('user/' + CONTROL + name for name in FILES)
-LEGACY_KEYS = KEYS[:5]
-PREVIOUS_KEYS = KEYS[:6]
+SOURCE_KEYS = tuple('user/' + CONTROL + name for name in FILES)
+FRAME_FILE = 'lib/ParsGlassWindowV9.svg'
+SHADER_FILE = 'lib/ParsGlassRimV9.frag.qsb'
+FRAME_KEY = 'user/' + CONTROL + FRAME_FILE
+SHADER_KEY = 'user/' + CONTROL + SHADER_FILE
+KEYS = SOURCE_KEYS + (FRAME_KEY, SHADER_KEY)
+LEGACY_KEYS = SOURCE_KEYS[:5]
+PREVIOUS_KEYS = SOURCE_KEYS[:6]
+V8_KEYS = SOURCE_KEYS
 LAYOUT_NAMES = ('Default', 'ControlCenter', 'Flat', 'Tahoe', 'Custom')
 LAYOUT_FILES = tuple('layouts/' + name + '.qml' for name in LAYOUT_NAMES)
-MARKER = 'PARS_MOTION_CONTROL_GLASS_V8'
+MARKER = 'PARS_MOTION_CONTROL_GLASS_V9'
 MARKER_PREFIX = 'PARS_MOTION_CONTROL_GLASS_V'
-REVISION = 'V8'
+REVISION = 'V9'
+
+
+# Native KSvg nine-slice frame. 36 logical-pixel outer corners, 16-pixel
+# content padding; independent opaque mask pieces keep the blur region even
+# when the wrapper's visual opacity is zero. The real KSvg mask is tested by
+# the target Qt preflight before any transaction can publish this asset.
+FRAME_RADIUS = 36
+FRAME_PADDING = 16
+
+
+def rounded_frame_svg():
+    r = FRAME_RADIUS
+    d = 2*r + 8
+    # Each element is an independent nine-slice with exact native bounds.
+    # Isolate the mask pieces spatially; they are not painted as normal parts.
+    def pieces(prefix, y, fill):
+        def rect(name,x,yy,w,h):
+            return f'<rect id="{prefix}{name}" x="{x}" y="{yy+y}" width="{w}" height="{h}" {fill}/>'
+        corners = [
+            ('topleft',0,0,f'M 0,{r} A {r},{r} 0 0 1 {r},0 L {r},{r} Z'),
+            ('topright',r+8,0,f'M 0,0 A {r},{r} 0 0 1 {r},{r} L 0,{r} Z'),
+            ('bottomleft',0,r+8,f'M 0,0 L {r},0 L {r},{r} A {r},{r} 0 0 1 0,0 Z'),
+            ('bottomright',r+8,r+8,f'M 0,0 L {r},0 A {r},{r} 0 0 1 0,{r} Z'),
+        ]
+        result=[rect('center',r,r,8,8),rect('top',r,0,8,r),rect('bottom',r,r+8,8,r),rect('left',0,r,r,8),rect('right',r+8,r,r,8)]
+        for name,x,yy,path in corners:
+            result.append(f'<path id="{prefix}{name}" transform="translate({x},{yy+y})" d="{path}" {fill}/>')
+        return result
+    parts=['<?xml version="1.0" encoding="UTF-8"?>', f'<svg xmlns="http://www.w3.org/2000/svg" width="{d+32}" height="{2*d+32}" viewBox="0 0 {d+32} {2*d+32}">',
+           '<!-- PARS_MOTION_CONTROL_GLASS_V9 original Pars Motion frame -->',
+           '<style id="current-color-scheme" type="text/css">.ColorScheme-Background { color: #29333b; }</style>']
+    parts+=pieces('',0,'class="ColorScheme-Background" fill="currentColor"')
+    parts+=pieces('mask-',d+8,'fill="#ffffff"')
+    for prefix,y in (('',0),('mask-',d+8)):
+        for i,side in enumerate(('top','bottom','left','right')):
+            w,h=(1,FRAME_PADDING) if side in ('top','bottom') else (FRAME_PADDING,1)
+            parts.append(f'<rect id="{prefix}hint-{side}-margin" x="{d+2+i*2}" y="{y+i*4}" width="{w}" height="{h}" fill="#000000"/>')
+        parts.append(f'<rect id="{prefix}hint-stretch-borders" x="{d+1}" y="{y+28}" width="1" height="1" fill="#000000"/>')
+    parts.append('</svg>')
+    return ('\n'.join(parts)+'\n').encode('utf-8')
+
+
+# Optional GPU material: analytic signed-distance bevel. It deliberately has
+# no backdrop sampler: Qt Quick cannot access the composited desktop. Native
+# KWin supplies live blur, and the GPU draws only the reflective edge.
+# A shader baked by the installed Qt tool is optional, never a requirement.
+RIM_FRAGMENT = r"""#version 440
+layout(location=0) in vec2 qt_TexCoord0;
+layout(location=0) out vec4 fragColor;
+layout(std140,binding=0) uniform buf {
+    mat4 qt_Matrix;
+    float qt_Opacity;
+    vec2 itemSize;
+    float cornerSize;
+    float outerRim;
+} ubuf;
+float roundedDistance(vec2 p, vec2 b, float r) {
+    vec2 q=abs(p)-b+vec2(r);
+    return length(max(q,vec2(0.0)))+min(max(q.x,q.y),0.0)-r;
+}
+void main() {
+    vec2 size=max(ubuf.itemSize,vec2(1.0));
+    vec2 halfSize=max(size*0.5-vec2(0.8),vec2(0.0));
+    float radius=clamp(ubuf.cornerSize-0.8,0.0,min(halfSize.x,halfSize.y));
+    vec2 p=qt_TexCoord0*size-size*0.5;
+    float d=roundedDistance(p,halfSize,radius);
+    float aa=max(fwidth(d),0.65);
+    float coverage=1.0-smoothstep(-aa,aa,d);
+    float depth=max(0.0,-d);
+    // Smooth analytical bevel normal, directional light and Fresnel term.
+    vec2 q=abs(p)-halfSize+vec2(radius);
+    vec2 n=q.x>0.0 || q.y>0.0 ? normalize(max(q,vec2(0.0))+vec2(0.0001))*sign(p)
+          : (q.x>q.y ? vec2(sign(p.x),0.0) : vec2(0.0,sign(p.y)));
+    float light=abs(dot(n,normalize(vec2(-0.72,-0.69))));
+    float rim=exp(-depth*depth/1.8)*(0.22+0.68*pow(light,3.0));
+    float bevel=exp(-depth/2.8)*(0.05+0.20*pow(light,2.0));
+    float endFocus=pow(abs((qt_TexCoord0.x+qt_TexCoord0.y)-1.0),1.5);
+    float a=coverage*clamp(rim+bevel,0.0,0.92)*mix(1.0,endFocus,ubuf.outerRim)*ubuf.qt_Opacity;
+    fragColor=vec4(vec3(a),a);
+}
+"""
+
+
+def bake_rim_shader():
+    # Use only a trusted installed Qt tool. Never download or auto-install
+    # dependencies; a missing/broken tool leaves the working Canvas fallback.
+    candidates=('/usr/lib/qt6/bin/qsb','/usr/lib/qt6/libexec/qsb','/usr/bin/qsb')
+    executable=next((x for x in candidates if os.path.isfile(x) and os.access(x,os.X_OK)),None)
+    if not executable:return None
+    try:
+        with tempfile.TemporaryDirectory(prefix='pars-glass-shader-') as d:
+            src=Path(d)/'rim.frag';out=Path(d)/'rim.qsb'
+            src.write_text(RIM_FRAGMENT,encoding='utf-8')
+            result=subprocess.run([executable,'--glsl','150,300 es,330','--hlsl','50','--msl','12','-o',str(out),str(src)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=20,check=False)
+            if result.returncode or not out.is_file() or not 0<out.stat().st_size<=512*1024:
+                print('Control Station GPU material unavailable; using static rim.',flush=True);return None
+            return out.read_bytes()
+    except (OSError,subprocess.TimeoutExpired):
+        return None
 
 
 def _once(text, pattern, replacement, name):
@@ -76,14 +181,24 @@ FRAME_SELECTOR = r'''
         return type === name || type.indexOf(name + "_QML_") === 0 ||
                type.indexOf(name + "_QMLTYPE_") === 0;
     }
-    function parsGlassThemeSvg(item) {
+    function parsGlassThemeSvg(item, roundedPath) {
         if (!item) return false;
         var path = item.imagePath;
-        return (path === "dialogs/background" || path === "solid/dialogs/background") &&
+        return (path === "dialogs/background" || path === "solid/dialogs/background" ||
+                (!!roundedPath && path === roundedPath)) &&
                item.fixedMargins !== undefined && item.fixedMargins !== null &&
                item.enabledBorders !== undefined;
     }
-    function parsGlassProbeFrame(win, item, owner) {
+    function parsGlassMaskSvg(frame, roundedPath) {
+        if (parsGlassThemeSvg(frame, roundedPath) && parsGlassIsType(frame, "FrameSvgItem")) return frame;
+        if (frame && frame.children && frame.children.length === 1) {
+            var item = frame.children[0];
+            if (item && item.parent === frame && parsGlassThemeSvg(item, roundedPath) &&
+                (parsGlassIsType(item, "FrameSvgItem") || parsGlassIsType(item, "DialogBackground"))) return item;
+        }
+        return null;
+    }
+    function parsGlassProbeFrame(win, item, owner, roundedPath) {
         var result = {frame: null, reason: "no-window", mode: "none", windowType: parsGlassType(win),
                       children: "none"};
         if (!win) return result;
@@ -113,10 +228,10 @@ FRAME_SELECTOR = r'''
             var childMode = "none";
             if (parsGlassIsType(child, "DialogBackground")) {
                 childMode = "native-wrapper";
-            } else if (parsGlassThemeSvg(child)) {
+            } else if (parsGlassThemeSvg(child, roundedPath)) {
                 childMode = "theme-svg";
             } else if (child.children && child.children.length === 1 &&
-                       child.children[0] && child.children[0].parent === child && parsGlassThemeSvg(child.children[0])) {
+                       child.children[0] && child.children[0].parent === child && parsGlassThemeSvg(child.children[0], roundedPath)) {
                 // A native DialogBackground may be exposed as its QQuickItem base.
                 childMode = "wrapped-theme-svg";
             }
@@ -135,12 +250,12 @@ FRAME_SELECTOR = r'''
 # Optical rim artwork, not backdrop refraction. The static canvas is regenerated
 # only when its logical geometry changes, never on the animation tick or hover.
 # Opacity is a scene-graph property; no framebuffer capture or extra blur pass.
-def _optical_rim(ident, radius, enabled, alpha, outer=False):
+def _optical_rim(ident, radius, enabled, alpha, outer=False, gpu=False):
     body = r'''Canvas {
     id: @ID@
     anchors.fill: parent
     z: @Z@
-    visible: (@ENABLED@) && width <= 1200 && height <= 1400 && width * height <= 900000
+    visible: (@ENABLED@) && width >= 8 && height >= 8 && width <= 1200 && height <= 1400 && width * height <= 900000
     opacity: @ALPHA@
     enabled: false
     renderTarget: Canvas.Image
@@ -175,7 +290,7 @@ def _optical_rim(ident, radius, enabled, alpha, outer=False):
         if (w < 8 || h < 8) return;
         var r = Math.min(cornerSize, w / 2, h / 2);
         var inset = Math.max(0.8, Math.min(2.0, Math.min(w,h) * 0.025));
-        var inner = Math.min(3.5, Math.min(w,h) * 0.085);
+        var inner = Math.min(2.4, Math.min(w,h) * 0.065);
         ctx.save();
         parsRound(ctx, 0, 0, w, h, r); ctx.clip();
         // A diagonal light field is strongest at the upper-left and lower-right.
@@ -191,7 +306,7 @@ def _optical_rim(ident, radius, enabled, alpha, outer=False):
         for (var i = 3; i >= 1; --i) {
             var pad = inset + i * inner / 3;
             if (w <= 2*pad || h <= 2*pad) continue;
-            ctx.globalAlpha = (4-i)*0.065;
+            ctx.globalAlpha = (4-i)*0.045;
             ctx.lineWidth = Math.max(0.7, inner / 2);
             parsEdge(ctx, pad, pad, w-2*pad, h-2*pad, r-pad);
             ctx.stroke();
@@ -203,18 +318,51 @@ def _optical_rim(ident, radius, enabled, alpha, outer=False):
         ctx.restore();
     }
 }'''
-    return (body.replace('@ID@', ident).replace('@RADIUS@', radius)
+    canvas = (body.replace('@ID@', ident).replace('@RADIUS@', radius)
             .replace('@ENABLED@', enabled).replace('@ALPHA@', alpha)
-            .replace('@Z@', '-1' if outer else '1').replace('@STROKE@', '0.42' if outer else '0.82')
+            .replace('@Z@', '-1' if outer else '1').replace('@STROKE@', '0.65' if outer else '0.96')
             .replace('@EDGE@', '''// Only two corner highlights, not a duplicate closed outer rim.
         r = Math.max(0, Math.min(r, w/2, h/2));
         ctx.beginPath();
         ctx.moveTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
         ctx.moveTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);''' if outer else 'parsRound(ctx, x, y, w, h, r);'))
+    if outer and gpu:
+        canvas=canvas.replace('anchors.fill: parent', 'anchors.fill: parent\n    anchors.margins: -fullRep.parsGlassOuterExpansion',1)
+    if not gpu:
+        return canvas
+    # The fallback remains visible until a shader is actually compiled. Both
+    # are noninteractive. No ShaderEffectSource, screen capture or extra blur.
+    shader_id=ident+'Gpu'
+    url='lib/ParsGlassRimV9.frag.qsb' if outer else 'ParsGlassRimV9.frag.qsb'
+    canvas=canvas.replace('visible: (','visible: '+shader_id+'.status !== ShaderEffect.Compiled && (',1)
+    shader=r'''ShaderEffect {
+    id: @ID@
+    anchors.fill: parent
+    z: @Z@
+    enabled: false
+    readonly property bool parsGlassGpuConfigured: /* PARS_GLASS_GPU_AVAILABLE */ false
+    visible: parsGlassGpuConfigured && GraphicsInfo.api !== GraphicsInfo.Software && (@ENABLED@) && width >= 8 && height >= 8 && width <= 1200 && height <= 1400 && width * height <= 900000
+    opacity: status === ShaderEffect.Error ? 0 : @ALPHA@
+    property vector2d itemSize: Qt.vector2d(width,height)
+    property real cornerSize: @RADIUS@
+    property real outerRim: @OUTER@
+    fragmentShader: parsGlassGpuConfigured ? Qt.resolvedUrl("@URL@") : ""
+    onStatusChanged: if (parsGlassGpuConfigured && status === ShaderEffect.Error) console.info("PARS_MOTION_CONTROL_GLASS_SHADER_FALLBACK V9", log)
+    // The outer shader is a representative readiness readback, not a FPS claim.
+    onVisibleChanged: if (visible && outerRim > 0 && status === ShaderEffect.Compiled) console.info("PARS_MOTION_CONTROL_GLASS_SHADER V9 compiled")
+}'''
+    if outer:
+        shader=shader.replace('anchors.fill: parent', 'anchors.fill: parent\n    anchors.margins: -fullRep.parsGlassOuterExpansion',1)
+    shader=(shader.replace('@ID@',shader_id).replace('@Z@','-1' if outer else '1').replace('@ENABLED@',enabled)
+        .replace('@ALPHA@',alpha).replace('@RADIUS@',radius).replace('@OUTER@','1' if outer else '0').replace('@URL@',url))
+    # When the shader is hidden, it must never suppress Canvas (some backends
+    # report Compiled for a default/empty shader).
+    canvas=canvas.replace('visible: '+shader_id+'.status !== ShaderEffect.Compiled && (', 'visible: (!'+shader_id+'.visible || '+shader_id+'.status !== ShaderEffect.Compiled) && (',1)
+    return canvas+'\n'+shader
 
 
 def _full(text):
-    # The native mask, margins, focus, placement and shadows remain intact.
+    # Native placement, focus and shadows remain intact; only the owned SVG is changed.
     # The frame's class is private in libplasma; fail closed if it differs.
     # No visibility toggles, window opacity changes, capture or global theme edits.
     root_id = re.search(r'^([ \t]*)id:\s*fullRep[ \t]*$', text, re.M)
@@ -224,17 +372,33 @@ def _full(text):
         raise PatchError('Control Station glass: existing root visual transform.')
     if 'ParsGlassKirigami' in text:
         raise PatchError('Control Station glass: conflicting import alias.')
-    text = 'import org.kde.kirigami as ParsGlassKirigami\n' + text
+    text = 'import org.kde.kirigami as ParsGlassKirigami\nimport org.kde.ksvg as ParsGlassSvg\n' + text
     if not re.search(r'^import QtQuick\.Window(?:[ \t]|$)', text, re.M):
         text = 'import QtQuick.Window 2.15\n' + text
     if not re.search(r'^import QtQml(?:[ \t]|$)', text, re.M):
         text = 'import QtQml 2.15\n' + text
     return _once(text, r'^([ \t]*)id:\s*fullRep[ \t]*$', lambda m: m[0] + '''
 
-    // PARS_MOTION_CONTROL_GLASS_V8: reveal the native compositor-blurred backdrop.
+    // PARS_MOTION_CONTROL_GLASS_V9: reveal the native compositor-blurred backdrop.
     // Only the matched popup background responds to transparency; content is opaque at rest.
 ''' + FRAME_SELECTOR + '''
     readonly property var parsGlassPopup: fullRep.Window.window
+    readonly property string parsGlassRoundedPath: {
+        var url = Qt.resolvedUrl("lib/ParsGlassWindowV9.svg").toString();
+        return url.indexOf("file:///") === 0 ? decodeURIComponent(url.slice(7)) : "";
+    }
+    // A standalone probe validates the asset; it is not a backdrop or a second
+    // visible frame. It uses the same KSvg type as the native DialogBackground.
+    ParsGlassSvg.FrameSvgItem {
+        id: parsGlassMaskAsset
+        visible: false
+        width: 96; height: 96
+        imagePath: fullRep.parsGlassRoundedPath
+    }
+    readonly property bool parsGlassAssetValid: !!parsGlassRoundedPath &&
+        parsGlassMaskAsset.minimumDrawingWidth === 72 && parsGlassMaskAsset.minimumDrawingHeight === 72 &&
+        parsGlassMaskAsset.hasElementPrefix("mask")
+
     readonly property bool parsGlassOpen: !!parsGlassPopup && parsGlassPopup.visible && fullRep.expanded
     property int parsGlassProbeRevision: 0
     readonly property var parsGlassProbe: {
@@ -242,7 +406,7 @@ def _full(text):
         // A coalesced event-loop retry covers initial native popup attachment.
         var revision = parsGlassProbeRevision;
         if (!parsGlassOpen) return {frame: null, reason: "closed", mode: "none", windowType: "none", children: "none"};
-        return parsGlassProbeFrame(parsGlassPopup, fullRep, root);
+        return parsGlassProbeFrame(parsGlassPopup, fullRep, root, parsGlassRoundedPath);
     }
     readonly property Item parsGlassNativeFrame: parsGlassProbe ? parsGlassProbe.frame : null
     readonly property real parsGlassOpacity: Math.max(0, Math.min(1, root.transparencyLevel / 100))
@@ -267,17 +431,62 @@ def _full(text):
         when: fullRep.parsGlassHintWindow !== null && root.enableTransparency && fullRep.parsGlassOpacity < 1
         restoreMode: Binding.RestoreBindingOrValue
     }
+    readonly property Item parsGlassMaskTarget: parsGlassMaskSvg(parsGlassNativeFrame, parsGlassRoundedPath)
+    readonly property bool parsGlassMaskAllowed: parsGlassAssetValid && parsGlassMaskTarget !== null &&
+        root.enableTransparency && parsGlassOpacity < 1 &&
+        parsGlassMaskTarget.enabledBorders === 15 && parsGlassPopup.width >= 100 && parsGlassPopup.height >= 100
+    // Change only a recognized native SVG child after V4's hint has settled.
+    // The native maskChanged connection updates the compositor's blur region.
+    // If Plasma already changed its own path, never overwrite that update on
+    // release. This avoids ordering conflicts between two restoring bindings.
+    property var parsGlassAppliedSvg: null
+    property string parsGlassOriginalPath: ""
+    readonly property bool parsGlassMaskApplied: !!parsGlassAppliedSvg &&
+        parsGlassAppliedSvg.imagePath === parsGlassRoundedPath
+    readonly property real parsGlassOuterExpansion: parsGlassMaskApplied && parsGlassPopup &&
+        parsGlassPopup.mainItem && Math.abs(width - parsGlassPopup.mainItem.width) < 1 &&
+        Math.abs(height - parsGlassPopup.mainItem.height) < 1 ? 16 : 0
+    function parsGlassReleaseMask() {
+        var item = parsGlassAppliedSvg;
+        var original = parsGlassOriginalPath;
+        parsGlassAppliedSvg = null; parsGlassOriginalPath = "";
+        if (item && item.imagePath === parsGlassRoundedPath && original)
+            item.imagePath = original;
+    }
+    function parsGlassSyncMask() {
+        var item = parsGlassMaskTarget;
+        if (!parsGlassMaskAllowed || !item || !parsGlassOpen) {
+            parsGlassReleaseMask(); return;
+        }
+        if (parsGlassAppliedSvg && parsGlassAppliedSvg !== item) parsGlassReleaseMask();
+        if (item.imagePath === parsGlassRoundedPath) return;
+        // StandardBackground is selected by V4 before the new path is set.
+        if (parsGlassPopup.backgroundHints !== 0 || item.imagePath !== "dialogs/background") return;
+        parsGlassAppliedSvg = item;
+        parsGlassOriginalPath = item.imagePath;
+        item.imagePath = parsGlassRoundedPath;
+    }
+    onParsGlassMaskAllowedChanged: Qt.callLater(parsGlassSyncMask)
+    onParsGlassMaskTargetChanged: Qt.callLater(parsGlassSyncMask)
+    Connections {
+        target: fullRep.parsGlassMaskTarget
+        function onImagePathChanged() { Qt.callLater(fullRep.parsGlassSyncMask); }
+    }
     function parsGlassRetry() {
         if (!parsGlassOpen) return;
         parsGlassProbeRevision += 1;
+        parsGlassSyncMask();
         var probe = parsGlassProbe;
-        if (probe.frame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V8", "mode", probe.mode,
+        if (probe.frame !== null) {
+            console.info("PARS_MOTION_CONTROL_GLASS_MASK V9", "mode",
+                         parsGlassMaskApplied ? "rounded-svg" : "native-fallback",
+                         "asset", parsGlassAssetValid, "borders", parsGlassMaskTarget ? parsGlassMaskTarget.enabledBorders : -1);
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V9", "mode", probe.mode,
                          "opacity", probe.frame.opacity, "target", parsGlassLayerOpacity,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency,
                          "backgroundHints", parsGlassPopup.backgroundHints);
-        else
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V8", "reason", probe.reason,
+        } else
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V9", "reason", probe.reason,
                          "window", probe.windowType, "children", probe.children);
     }
     // Native popup owns its close, focus, placement and blur mask. Animate only
@@ -307,24 +516,26 @@ def _full(text):
                 parsGlassEntrance.start();
             }
             Qt.callLater(parsGlassRetry);
+        } else {
+            parsGlassReleaseMask();
         }
     }
-    // Native outer frame plus two decorative corner highlights. The actual
-    // blur region and physical popup silhouette remain the Plasma theme's responsibility.
+    // Native outer frame and two decorative corner highlights. Unsupported
+    // popup shapes retain the original theme silhouette.
     readonly property string parsGlassFrameState: parsGlassProbe ? parsGlassProbe.reason + ":" + parsGlassProbe.mode : "initial"
     onParsGlassFrameStateChanged: {
         if (parsGlassNativeFrame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V8", "mode", parsGlassProbe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V9", "mode", parsGlassProbe.mode,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency)
         else if (parsGlassOpen && parsGlassProbe)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V8", "reason", parsGlassProbe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V9", "reason", parsGlassProbe.reason,
                          "window", parsGlassProbe.windowType, "children", parsGlassProbe.children);
     }
-    // Native frame geometry and blur mask remain untouched.
+    // V9 changes the owned SVG mask only; native placement and shadows remain.
 ''' + '\n' + '\n'.join('    ' + line for line in _optical_rim(
-        'parsGlassOuterOptics', 'Math.min(38 * root.scale, width * 0.12, height * 0.12)',
+        'parsGlassOuterOptics', 'fullRep.parsGlassMaskApplied ? 36 : Math.min(38 * root.scale, width * 0.12, height * 0.12)',
         'fullRep.parsGlassOpen && fullRep.parsGlassNativeFrame !== null && root.enableTransparency && root.showBorders && fullRep.parsGlassLayerOpacity > 0',
-        'Math.min(0.65, 1.5 * Math.sqrt(fullRep.parsGlassLayerOpacity))', outer=True).splitlines()) + '\n', 'full representation')
+        'Math.min(0.85, 1.75 * Math.sqrt(fullRep.parsGlassLayerOpacity))', outer=True, gpu=True).splitlines()) + '\n', 'full representation')
 
 
 def _card(text):
@@ -339,12 +550,12 @@ def _card(text):
         block = _binding(block, 'color', 'border.color',
             'rectangle.parsGlassNormalColor', 'card fill')
         block = _line(block, 'border.color',
-            'parsGlassCardOptics.available && parsGlassCardOptics.visible ? "transparent" : Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.30 : 0.14) + 0.22 * Math.sqrt(rectangle.parsGlassAlpha))', 'card rim')
+            '(parsGlassCardOptics.available && parsGlassCardOptics.visible || parsGlassCardOpticsGpu.visible && parsGlassCardOpticsGpu.status === ShaderEffect.Compiled) ? "transparent" : Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.30 : 0.14) + 0.22 * Math.sqrt(rectangle.parsGlassAlpha))', 'card rim')
         block = _line(block, 'radius',
             'Math.max(0, Math.min(width, height) * ((rectangle.roundedWidget && rectangle.noMargins) || width >= 2.15 * height ? 0.50 : rectangle.roundedWidget ? 0.46 : 0.39))', 'card radius')
         # A single inexpensive rounded gradient: no layer, shader, capture or blur.
         end = block.rfind('\n') + 1
-        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V8: lit curved glass without extra blur.
+        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V9: lit curved glass without extra blur.
         // Leave the status-color override of CommandRun unobscured. The
         // highlight fades to zero with the same transparency preference.
         Rectangle {
@@ -355,23 +566,23 @@ def _card(text):
             opacity: Math.sqrt(rectangle.parsGlassAlpha)
             antialiasing: true
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.42 : 0.46) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.29 : 0.32) }
                 GradientStop { position: 0.20; color: Qt.rgba(1, 1, 1, 0.18) }
                 GradientStop { position: 0.52; color: Qt.rgba(1, 1, 1, 0.035) }
                 GradientStop { position: 0.84; color: Qt.rgba(1, 1, 1, 0.13) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.34) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.22) }
             }
         }
 ''' + '\n'.join('        ' + line for line in _optical_rim(
             'parsGlassCardOptics', 'cardBg.radius',
             'rectangle.filled && cardBg.border.width > 0 && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)',
-            'Math.min(0.92, (rectangle.hovered ? 1.55 : 1.25) * Math.sqrt(rectangle.parsGlassAlpha))').splitlines()) + '\n' + block[end:]
+            'Math.min(0.98, (rectangle.hovered ? 1.70 : 1.55) * Math.sqrt(rectangle.parsGlassAlpha))', gpu=True).splitlines()) + '\n' + block[end:]
     text = _object(text, 'Rectangle', 'cardBg', bg)
     def shadow(block):
         # Keep the geometry reference; remove expensive per-card FBO and shadow
         # rendering. Plasma still draws the single native window shadow.
         block = _once(block, r'^([ \t]*)visible:\s*shadow\s*$',
-                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V8', 'shadow visibility')
+                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V9', 'shadow visibility')
         return _once(block, r'^([ \t]*)layer\.enabled:\s*true\s*$',
                      lambda m: m[1] + 'layer.enabled: false', 'shadow layer')
     text = _object(text, 'Item', 'shadowContainer', shadow)
@@ -390,7 +601,7 @@ def _contrast_label(block):
     if re.search(r'^\s*(?:style|styleColor)\s*:', block, re.M):
         raise PatchError('Control Station glass: existing label style.')
     return _once(block, r'^([ \t]*)id:\s*\w+[ \t]*$', lambda m: m[0] + '\n' + m[1] +
-        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V8', 'label style')
+        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V9', 'label style')
 
 
 def _button(text):
@@ -450,7 +661,7 @@ def _icon(text):
         if re.search(r'^'+re.escape(indent)+r'(?:border\.|Behavior on color)', block, re.M):
             raise PatchError('Control Station glass: unknown toggle surface styling.')
         return _once(block, r'^' + re.escape(indent) + r'anchors\.fill:\s*parent[ \t]*$', lambda m: m[0] + '''
-        // PARS_MOTION_CONTROL_GLASS_V8: preserve selected/custom color.
+        // PARS_MOTION_CONTROL_GLASS_V9: preserve selected/custom color.
         border.width: root.showBorders ? 1 : 0
         border.color: Qt.rgba(1, 1, 1, (icon.selected ? 0.46 : 0.16) * rect.color.a)
         // Do not recolor custom icons or change selected/inactive state.
@@ -461,9 +672,9 @@ def _icon(text):
             visible: rect.color.a > 0
             opacity: rect.color.a
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, icon.selected ? 0.58 : 0.22) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, icon.selected ? 0.34 : 0.16) }
                 GradientStop { position: 0.48; color: Qt.rgba(1, 1, 1, 0.025) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, icon.selected ? 0.32 : 0.16) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, icon.selected ? 0.20 : 0.10) }
             }
         }
         Behavior on color {
@@ -478,7 +689,7 @@ def _slider(text):
     # their existing sourceComponent selection is untouched. No input changes.
     size = 'thinSlider ? 4 : mediumSizeSlider ? 6 : 9' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 9'
     text = _once(text, r'(^[ \t]*)implicitHeight:[ \t]*[^\n]*thinSlider[^\n]*\n(?=\1width:\s*slider\.availableWidth)',
-                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V8\n', 'slider track implicit height')
+                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V9\n', 'slider track implicit height')
     # Match track width/height and border together so the handle or level cannot be accidentally changed.
     text = _once(text, r'(^[ \t]*)width:\s*slider\.availableWidth\s*\n\1height:\s*parent\.height\s*\n\1radius:\s*height\s*/\s*2\s*$',
                  lambda m: m[1] + 'width: slider.availableWidth\n' + m[1] + 'height: Math.max(1, Math.min(slider.availableHeight, Math.max(3, Math.round((' + size + ') * root.scale))))\n' + m[1] + 'radius: height / 2', 'slider track')
@@ -514,7 +725,7 @@ def _command(text):
     # the live binding after a command ran. Keep its actual command, timer,
     # success/error feedback and model untouched; restore a binding instead.
     return _once(text, r'^([ \t]*)cmdRunButton\.customBgColor\s*=\s*normalBgColor\s*;?[ \t]*$',
-                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V8', 'command status reset')
+                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V9', 'command status reset')
 
 
 def _network(text):
@@ -535,7 +746,7 @@ def _media(text):
         if re.search(r'^\s*background\s*:', block, re.M):
             raise PatchError('Control Station glass: existing media button background.')
         return _once(block, r'^([ \t]*)id:\s*playPauseButton[ \t]*$', lambda m: m[0] + r'''
-                // PARS_MOTION_CONTROL_GLASS_V8: round glass play/pause surface.
+                // PARS_MOTION_CONTROL_GLASS_V9: round glass play/pause surface.
                 background: Rectangle {
                     radius: Math.min(width, height) / 2
                     color: Qt.rgba(1, 1, 1, playPauseButton.down ? 0.26 : playPauseButton.hovered ? 0.18 : 0.10)
@@ -620,6 +831,33 @@ def compile_file(path):
         app.processEvents(); time.sleep(.02)
     return obj.isReady(), obj.isError(), [(Path(e.url().toLocalFile()).name, e.description()) for e in obj.errors()]
 
+# Validate the new local SVG before any native runtime write. The actual
+# mask is produced by KSvg, not inferred from the source artwork alone.
+asset = Path(sys.argv[2]) / 'lib/ParsGlassWindowV9.svg'
+if asset.is_file():
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QRegion
+    import json
+    for w,h in ((160,180),(320,520),(520,300)):
+        c=QQmlComponent(engine)
+        code='import QtQuick\nimport org.kde.ksvg\nFrameSvgItem { width: %d; height: %d; imagePath: %s }' % (w,h,json.dumps(str(asset)))
+        c.setData(code.encode(),QUrl.fromLocalFile(str(asset.parent/'mask-probe.qml')))
+        deadline=time.monotonic()+5
+        while c.isLoading() and time.monotonic()<deadline:
+            app.processEvents();time.sleep(.02)
+        if not c.isReady():
+            raise RuntimeError('KSvg rounded-mask preflight: '+str([e.description() for e in c.errors()]))
+        item=c.create()
+        if item is None:raise RuntimeError('KSvg rounded-mask item creation failed')
+        for _ in range(4):app.processEvents()
+        mask=item.property('mask')
+        if not isinstance(mask,QRegion) or mask.isEmpty() or not all(mask.contains(QPoint(x,y)) for x,y in ((w//2,h//2),(w//2,1),(1,h//2),(w-2,h//2),(w//2,h-2))) or any(mask.contains(QPoint(x,y)) for x,y in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))):
+            raise RuntimeError('KSvg rounded-mask preflight: invalid silhouette at %dx%d' % (w,h))
+        for prop in ('minimumDrawingWidth','minimumDrawingHeight'):
+            if item.property(prop)!=72:raise RuntimeError('KSvg frame geometry mismatch: '+prop)
+        item.deleteLater();app.processEvents()
+    print('KSvg rounded-mask: three native sizes verified',flush=True)
+
 expected = 'module "org.kde.plasma.plasmoid" is not installed'
 for name in sys.argv[3:]:
     base = compile_file(Path(sys.argv[1]) / name)
@@ -654,7 +892,12 @@ def preflight(ui, desired):
         shutil.copytree(package, staged)
         target_ui = staged / ui.relative_to(package)
         for name, content in desired.items():
-            (target_ui / name).write_bytes(content)
+            target = target_ui / name
+            if content is None:
+                target.unlink(missing_ok=True)
+            else:
+                target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_bytes(content)
         env = os.environ.copy()
         env.update(QT_QPA_PLATFORM='offscreen', QML_DISABLE_DISK_CACHE='1')
         # Keep the offscreen Qt engine away from user configuration and caches.

@@ -362,7 +362,7 @@ class Engine:
         data=self.load() if data is None else data
         managed=set(data['files']) & set(control_glass.KEYS)
         try:
-            available=all(self.target(key).is_file() for key in control_glass.KEYS)
+            available=all(self.target(key).is_file() for key in control_glass.SOURCE_KEYS)
             ui=self.target(control_glass.KEYS[0]).parent
             available=available and all((ui/name).is_file() and not (ui/name).is_symlink() and not (ui/name).parent.is_symlink() for name in control_glass.LAYOUT_FILES)
             package=self.target(control_glass.KEYS[0]).parent.parent.parent
@@ -377,13 +377,16 @@ class Engine:
             available=False;widget_version=None  # An optional unmanaged widget cannot block other effects.
         current={key:self.read_target(key) for key in managed}
         drift=[key for key in sorted(managed) if sha(current[key])!=data['files'][key]['installed_sha']]
-        state='drift' if drift else 'on' if managed in (set(control_glass.KEYS),set(control_glass.LEGACY_KEYS),set(control_glass.PREVIOUS_KEYS)) else 'partial' if managed else 'off'
-        outdated=state=='on' and (managed!=set(control_glass.KEYS) or any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed))
+        required=set(control_glass.KEYS)-{control_glass.SHADER_KEY}
+        supported=(set(control_glass.KEYS),required,set(control_glass.LEGACY_KEYS),set(control_glass.PREVIOUS_KEYS),set(control_glass.V8_KEYS))
+        state='drift' if drift else 'on' if managed in supported else 'partial' if managed else 'off'
+        outdated=state=='on' and (not required.issubset(managed) or any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed if key!=control_glass.SHADER_KEY))
         return {'state':state,'available':available,'managed':len(managed),'drift':drift,'widget_version':widget_version,
                 'revision':('legacy' if outdated else control_glass.REVISION) if state=='on' else None,
                 'update_available':outdated,
                 'layouts':list(control_glass.LAYOUT_NAMES),
-                'blur':'native Plasma/KWin; V8 preserves the V4 frame bindings and adds static optical edge artwork, live heading and media styling. Physical mask and actual blur depend on theme/compositor. No global settings changed.'}
+                'gpu_material': 'baked-shader-on-disk' if control_glass.SHADER_KEY in managed and control_glass.SHADER_KEY not in drift else 'static-canvas-fallback',
+                'blur':'native Plasma/KWin; V9 requests a local rounded KSvg mask on the owned popup; unknown shapes retain native fallback. Optional GPU bevel does not sample the desktop. Check the MASK V9 log for live status. No global settings changed.'}
 
 
     def set_control_glass(self, enabled):
@@ -419,8 +422,32 @@ class Engine:
                             before[key]=bases[key]=current
                         if bases[key] is None:raise MotionError('Missing Control Station original: '+name)
                         desired[key]=control_glass.transform(name,bases[key].decode('utf-8')).encode('utf-8')
+                    # New assets are managed in the same rollback transaction.
+                    # Never adopt a foreign file even if its filename matches.
+                    extra={}
+                    if control_glass.FRAME_KEY in control_glass.KEYS:
+                        extra[control_glass.FRAME_KEY]=control_glass.rounded_frame_svg()
+                    if control_glass.SHADER_KEY in control_glass.KEYS:
+                        shader=control_glass.bake_rim_shader()
+                        if shader is None and control_glass.SHADER_KEY in data['files']:
+                            # Preserve a previously validated shader if the optional tool was removed.
+                            shader=before[control_glass.SHADER_KEY]
+                        extra[control_glass.SHADER_KEY]=shader
+                    for key,content in extra.items():
+                        if key not in before:
+                            current=self.read_target(key)
+                            if current is not None:raise MotionError('Unmanaged Control Station asset: '+key)
+                            before[key]=bases[key]=None
+                        elif bases[key] is not None:raise MotionError('Unexpected original Control Station asset: '+key)
+                        desired[key]=content
+                    if extra.get(control_glass.SHADER_KEY):
+                        for key in control_glass.SOURCE_KEYS:
+                            if key in desired and desired[key] is not None:
+                                desired[key]=desired[key].replace(b'/* PARS_GLASS_GPU_AVAILABLE */ false',b'/* PARS_GLASS_GPU_AVAILABLE */ true')
                     if any(desired[k]!=before[k] for k in control_glass.KEYS):
-                        control_glass.preflight(ui,{name:desired[key] for key,name in zip(control_glass.KEYS,control_glass.FILES)})
+                        staged={name:desired[key] for key,name in zip(control_glass.KEYS,control_glass.FILES)}
+                        staged.update({key[len('user/'+patches.CONTROL):]:content for key,content in extra.items()})
+                        control_glass.preflight(ui,staged)
                 except (patches.PatchError,UnicodeError,ValueError,AttributeError) as e:raise MotionError(str(e)) from e
             else:
                 for key in control_glass.KEYS:

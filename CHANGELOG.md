@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.69 — Native Rounded Glass (validation candidate)
+
+- Scoped KSvg nine-slice popup mask and mandatory native mask preflight; V4 opacity preserved.
+- Optional GPU bevel shader, static fallback, no desktop capture or global compositor changes.
+- Transactional asset install, drift checks, rollback and legacy migration.
+- Real optical backdrop refraction not implemented. Live Plasma verification remains required.
+
 ## 0.1.68 - Optical Glass V8 (validation candidate)
 
 - Directional rounded glass edge highlights, thinner sliders, stronger material sheen.

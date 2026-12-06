@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.69 — Native Rounded Glass (doğrulama adayı)
+
+V9 yalnızca Control Station için 36 mantıksal piksel köşeli ve 16 piksel içerik boşluklu KSvg çerçevesi ekler. Hedefte gerçek KSvg maskesi kurulmadan önce test edilir. V4 saydamlık ve beş düzen korunur. İsteğe bağlı qsb aracı analitik GPU kenar gölgelendiricisini derler; yoksa statik Canvas kullanılır. Shader gerçek masaüstü kırılması yapmaz; bunun için compositor düzeyinde entegrasyon gerekir. Mevcut KWin bulanıklığı ve diğer araç takımları korunur.
+
 ## v0.1.68 — Optical Glass (doğrulama adayı)
 
 Glass V8, sınırlı boyutlu statik Canvas dokularıyla yönlü kenar yansımaları, yalnız simge tercihini koruyan ağ/Bluetooth başlıkları ve yuvarlak medya oynat/duraklat zemini ekler. Sürgüler inceltilir. V4 pencere bağları, beş düzen, kişisel renkler, saydamlık uç değerleri, işlevler ve geri alma korunur. Kenar çizimi geometri değişince veya görünür hale gelince yenilenir; saydamlık/fare için yalnızca opaklık değişir. Dış dekorasyon iki köşe parıltısıdır, ikinci kapalı çerçeve değildir. Gerçek native pencere maskesini değiştirmez ve arka planı fiziksel olarak kırmaz. Hedef sistemde QML/KWin doğrulaması gereklidir.
@@ -85,7 +89,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.68 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.69 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 
