@@ -61,6 +61,6 @@ The Default layout adaptation and original test fixture excerpts are derived fro
 
 Uses Qt Quick FrameAnimation (Qt 6.4+) for active imperative panel motion, and existing Kirigami.Icon source properties for the optional direct native-icon mirror. References: https://doc.qt.io/qt-6/qml-qtquick-frameanimation.html and https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html . No new third-party artwork or runtime service is bundled.
 
-## Pars Progress (0.1.94)
+## Pars Progress (0.1.95)
 
-Original pre-rendered progress artwork derives from the existing bundled Pars mascot SVG. The optional generator uses Pillow and CairoSVG at build time only. Native Plymouth two-step and its dialog artwork are used from the locally installed distribution packages; they are not redistributed in this archive. The GUI still is illustrative. The independent progress theme does not copy the Apple logo.
+Three bundled Parsu artwork variants are based on images supplied for this project. A user-selected custom image is copied to the user configuration directory, converted to RGBA PNG by Qt, and processed locally. The 61 progress frames are generated with the Python standard library; no Pillow or CairoSVG runtime dependency is introduced. Native Plymouth two-step and its dialog artwork are used from the locally installed distribution packages; they are not redistributed in this archive. The preview is illustrative; verify the final theme on the target machine before persistent activation.

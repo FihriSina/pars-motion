@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pars_motion import boot_splash as b
 from pars_motion.__main__ import main
+from pars_motion.boot_artwork import MASCOTS, generate_frames
 
 K='6.12.118+deb13-amd64'
 F='6.12.117+deb13-amd64'
@@ -65,21 +66,21 @@ class ProgressTests(unittest.TestCase):
     def members(self,k):return {'init','usr/lib/modules/'+k+'/kernel/fs/ext4/ext4.ko','scripts/local-top/cryptroot','usr/sbin/cryptsetup','usr/bin/plymouth','usr/sbin/plymouthd','scripts/init-premount/plymouth','etc/plymouth/plymouthd.conf','usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so'}
     def build(self,root,config,image,kernel):
         self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),CFG);self.assertEqual(self.image.read_bytes(),self.old_image)
-        self.assertEqual(b.theme_value(config.read_bytes()),'pars-progress');self.staged_conf=config.read_bytes();image.write_bytes(b'new progress image')
+        self.assertRegex(b.theme_value(config.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.staged_conf=config.read_bytes();image.write_bytes(b'new progress image')
     def generate(self,root,work):
         self.assertFalse(self.drop.exists());self.assertEqual(self.grub.read_bytes(),CFG);return self.generated
     def native(self,name,*args,**kw):
         if name=='lsinitramfs':
             p=Path(args[0]);k=F if p==self.fallback else K;members=self.members(k)
             if p.name=='initrd.next':
-                members|={x.relative_to(self.root).as_posix() for x in (self.root/b.PROGRESS_THEME).iterdir()};members.add(self.plugin.relative_to(self.root).as_posix())
+                theme_name=b.theme_value(self.staged_conf);theme=self.root/(b.PROGRESS_THEME+'-'+theme_name.removeprefix('pars-progress-'));members|={x.relative_to(self.root).as_posix() for x in theme.iterdir()};members.add(self.plugin.relative_to(self.root).as_posix())
                 if self.missing_member:members.remove('usr/sbin/cryptsetup')
             else:members.add(b.THEME+'/spinner.plymouth')
             return '\n'.join(sorted(members))
         if name=='unmkinitramfs':
             dst=Path(args[1])/'main';p=dst/b.CONF;p.parent.mkdir(parents=True);p.write_bytes(self.staged_conf)
-            target=dst/b.PROGRESS_THEME;target.mkdir(parents=True)
-            for src in (self.root/b.PROGRESS_THEME).iterdir():
+            theme_name=b.theme_value(self.staged_conf);theme=self.root/(b.PROGRESS_THEME+'-'+theme_name.removeprefix('pars-progress-'));target=dst/theme.relative_to(self.root);target.mkdir(parents=True)
+            for src in theme.iterdir():
                 (target/src.name).write_bytes(b'bad' if self.bad_asset and src.name=='progress-0030.png' else src.read_bytes())
             return
         if name=='grub-script-check':return
@@ -89,15 +90,46 @@ class ProgressTests(unittest.TestCase):
     def activate(self):b.activate_progress(self.root,K)
     def test_payload_complete_and_frame_bytes_valid(self):
         files=b.progress_payload();self.assertEqual(len(files),61);self.assertNotEqual(files['progress-0000.png'],files['progress-0060.png']);self.assertFalse(any('throbber' in name for name in files))
+    def test_selected_mascot_frames_are_staged_without_changing_native_assets(self):
+        with tempfile.TemporaryDirectory(prefix='pars-custom-art-') as folder:
+            generate_frames(MASCOTS['golden'],folder)
+            desc,assets=b.stage_progress(self.root,self.desc,self.assets,folder)
+            self.assertEqual((desc.parent/'progress-0060.png').read_bytes(),(Path(folder)/'progress-0060.png').read_bytes())
+            self.assertEqual(len(assets),65)
+            self.assertEqual(self.desc.read_bytes(),b'[Plymouth Theme]\nName=Spinner\nModuleName=two-step\n[two-step]\nImageDir=/usr/share/plymouth/themes/spinner\nFont=Sans 12\n[updates]\nSuppressMessages=true\nTitle=Updating\n')
+            self.assertTrue((desc.parent/'lock.png').is_file())
+
+    def test_artwork_directory_must_be_absolute_and_complete(self):
+        with self.assertRaisesRegex(RuntimeError,'absolute path'):
+            b.progress_payload('relative-artwork')
+        with tempfile.TemporaryDirectory(prefix='pars-art-link-') as folder:
+            link=Path(folder)/'link';link.symlink_to(Path(folder),target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError,'symbolic link'):
+                b.progress_payload(link)
+
     def test_native_dialog_and_update_modes_preserved(self):
-        desc,assets=b.stage_progress(self.root,self.desc,self.assets);p=b.parser_conf(desc.read_bytes());self.assertEqual(p['Plymouth Theme']['ModuleName'],'two-step');self.assertEqual(p['boot-up']['UseAnimation'],'true');self.assertEqual(p['boot-up']['UseEndAnimation'],'false');self.assertEqual(p['boot-up']['UseProgressBar'],'false');self.assertEqual(p['boot-up']['SuppressMessages'],'false');self.assertEqual(p['updates']['Title'],'Updating');self.assertEqual(p['updates']['UseProgressBar'],'true');self.assertEqual(p['two-step']['Font'],'Sans 12');self.assertTrue((desc.parent/'lock.png').is_file());self.assertFalse(list(desc.parent.glob('throbber*')));self.assertFalse((desc.parent/'watermark.png').exists());self.assertTrue((self.root/b.THEME/'watermark.png').exists());self.assertEqual(len(assets),65)
+        desc,assets=b.stage_progress(self.root,self.desc,self.assets);p=b.parser_conf(desc.read_bytes());self.assertEqual(p['Plymouth Theme']['ModuleName'],'two-step');self.assertEqual(p['boot-up']['UseAnimation'],'true');self.assertEqual(p['boot-up']['UseEndAnimation'],'false');self.assertEqual(p['boot-up']['UseProgressBar'],'false');self.assertEqual(p['boot-up']['SuppressMessages'],'true');self.assertEqual(p['two-step']['MessageBelowAnimation'],'false');self.assertEqual(p['updates']['Title'],'Updating');self.assertEqual(p['updates']['UseProgressBar'],'true');self.assertEqual(p['two-step']['Font'],'Sans 12');self.assertTrue((desc.parent/'lock.png').is_file());self.assertFalse(list(desc.parent.glob('throbber*')));self.assertFalse((desc.parent/'watermark.png').exists());self.assertTrue((self.root/b.THEME/'watermark.png').exists());self.assertEqual(len(assets),65)
     def test_config_and_grub_change_only_requested_settings(self):
         self.assertEqual(b.theme_value(b.spinner_config(OLD,'pars-progress')),'pars-progress');self.assertIn(b'DeviceTimeout=8',b.spinner_config(OLD,'pars-progress'));self.assertIn(b'[Other]\nFlag=yes',b.spinner_config(OLD,'pars-progress'));b.check_progress_grub(CFG,NEW);self.assertEqual(b.grub_progress_lines(NEW,remove=True),(CFG,2))
         for bad in (NEW.replace(b'set timeout=5',b'set timeout=0'),NEW.replace(b'root=UUID=test',b'root=UUID=other'),NEW.replace(b'ro single recovery',b'ro single recovery '+b.ARG_TEXT.encode()),NEW.replace(b'quiet splash '+b.ARG_TEXT.encode(),b'quiet splash',1)):
             with self.assertRaises(RuntimeError):b.check_progress_grub(CFG,bad)
     def test_migration_and_restore(self):
-        self.activate();self.assertEqual(b.theme_value(self.conf.read_bytes()),'pars-progress');self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES);self.assertEqual(self.grub.read_bytes(),NEW);self.assertEqual(self.image.read_bytes(),b'new progress image');self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual((self.state/'initrd.before').read_bytes(),self.old_image)
+        self.activate();self.assertRegex(b.theme_value(self.conf.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES);self.assertEqual(self.grub.read_bytes(),NEW);self.assertEqual(self.image.read_bytes(),b'new progress image');self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual((self.state/'initrd.before').read_bytes(),self.old_image)
         self.activate();self.assertEqual(self.build_candidate_mock.call_count,1);b.restore_progress(self.root,self.state,K);self.unchanged()
+    def test_changing_mascot_restores_and_rebuilds_the_managed_theme(self):
+        self.activate()
+        original_theme=b.theme_value(self.conf.read_bytes())
+        with tempfile.TemporaryDirectory(prefix='pars-new-mascot-') as folder:
+            generate_frames(MASCOTS['golden'],folder)
+            b.activate_progress(self.root,K,folder)
+            new_theme=b.theme_value(self.conf.read_bytes())
+            self.assertNotEqual(original_theme,new_theme)
+            self.assertRegex(new_theme,r'^pars-progress-[0-9a-f]{12}$')
+            self.assertEqual(self.build_candidate_mock.call_count,2)
+            self.assertEqual((self.root/b.PROGRESS_STATE/'journal.json').is_file(),True)
+            b.restore_progress(self.root,self.state,K)
+            self.unchanged()
+
     def test_existing_spinner_journal_survives_migration(self):
         previous=self.root/b.STATE;previous.mkdir();orig=b'prior distro initrd';conf=b'[Daemon]\nTheme=bilge\n'
         sha=lambda x:hashlib.sha256(x).hexdigest()
@@ -145,5 +177,19 @@ class ProgressTests(unittest.TestCase):
         self.unchanged()
     def test_progress_action_dispatch(self):
         with patch.object(b,'operation',return_value=0) as op:self.assertEqual(main(['boot-splash','progress','--yes']),0);op.assert_called_once_with('progress')
+
+    def test_progress_dispatch_passes_custom_artwork_directory(self):
+        with tempfile.TemporaryDirectory(prefix='pars-art-cli-') as folder:
+            with patch.object(b,'operation',return_value=0) as op:
+                self.assertEqual(main(['boot-splash','progress','--yes','--artwork-dir',folder]),0)
+                op.assert_called_once_with('progress',artwork_dir=folder)
+
+    def test_privileged_helper_receives_only_explicit_artwork_path(self):
+        with tempfile.TemporaryDirectory(prefix='pars-art-sudo-') as folder:
+            with patch.object(b.os,'geteuid',return_value=1000),patch.dict(b.os.environ,{'PARS_MOTION_GUI_AUTH':'1'}),patch.object(b.subprocess,'run',return_value=type('Result',(),{'returncode':0})()) as run:
+                self.assertEqual(b.operation('progress',folder),0)
+            command=run.call_args.args[0]
+            self.assertIn('--artwork-dir',command)
+            self.assertEqual(command[command.index('--artwork-dir')+1],folder)
 
 if __name__=='__main__':unittest.main()

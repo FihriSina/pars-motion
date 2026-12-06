@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent, QSize
-from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QKeySequence, QShortcut
+from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QImage, QImageReader, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QStyleFactory
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QLabel, QCheckBox, QColorDialog,
@@ -38,12 +38,17 @@ from .customization_page import ColorPage, SddmPage
 from .wallpapers import WallpaperManager
 from .wallpaper_page import WallpaperPage
 from .grub_gallery import GrubGallery
+from .boot_artwork import MASCOTS as BOOT_MASCOTS, PIPELINE_VERSION as BOOT_ARTWORK_PIPELINE_VERSION, render_preview as render_boot_preview, generate_frames as generate_boot_frames, color_hex as boot_color_hex
 
 
 class Window(QMainWindow):
     def __init__(self, language=None, engine=None, language_path=None, capsule_controller=None, shake_controller=None, wind_controller=None):
         super().__init__()
         self.engine=engine or Engine()
+        self.splash_settings_path=self.engine.config_dir/'pars-motion-boot-splash.json'
+        self.splash_custom_image_path=self.engine.config_dir/'pars-motion-boot-splash-custom.png'
+        self.splash_mascot=self.load_splash_preferences()
+        self.splash_cache_root=self.engine.config_dir/'pars-motion'/'boot-splash-artwork'
         self.color_manager=IconColors(self.engine.config_dir)
         self.artwork_manager=IconArtwork(self.engine.config_dir)
         self.sddm_manager=SddmManager()
@@ -488,15 +493,134 @@ class Window(QMainWindow):
         self.refresh_grub_choices(reset=True)
         self.grubThemeBox.currentIndexChanged.connect(self.grub_selection_changed);self.grubModeBox.currentIndexChanged.connect(self.grub_selection_changed)
 
+    def load_splash_preferences(self):
+        try:
+            data=json.loads(self.splash_settings_path.read_text(encoding='utf-8'))
+            choice=data.get('mascot','white-line')
+        except (OSError,ValueError,TypeError):
+            choice='white-line'
+        if choice=='custom' and not self.splash_custom_image_path.is_file():
+            choice='white-line'
+        return choice if choice in (*BOOT_MASCOTS.keys(),'custom') else 'white-line'
+
+    def save_splash_preferences(self):
+        self.splash_settings_path.parent.mkdir(parents=True,exist_ok=True)
+        payload=json.dumps({'version':1,'mascot':self.splash_mascot},ensure_ascii=False,indent=2)+'\n'
+        fd,name=tempfile.mkstemp(prefix='.pars-motion-splash-',dir=self.splash_settings_path.parent)
+        try:
+            with os.fdopen(fd,'w',encoding='utf-8') as stream:
+                stream.write(payload);stream.flush();os.fsync(stream.fileno())
+            os.replace(name,self.splash_settings_path)
+        finally:
+            Path(name).unlink(missing_ok=True)
+
+    def splash_image_path(self):
+        if self.splash_mascot=='custom':
+            if self.splash_custom_image_path.is_file():return self.splash_custom_image_path
+            self.splash_mascot='white-line'
+            self.save_splash_preferences()
+        return BOOT_MASCOTS.get(self.splash_mascot,BOOT_MASCOTS['white-line'])
+
+    def populate_splash_mascots(self):
+        if not hasattr(self,'splashMascotBox'):return
+        box=self.splashMascotBox;previous=box.blockSignals(True)
+        try:
+            box.clear()
+            names={'white-line':'splash_mascot_white','golden':'splash_mascot_gold','cream':'splash_mascot_cream'}
+            for key,path in BOOT_MASCOTS.items():
+                pix=QPixmap(str(path))
+                if not pix.isNull():pix=pix.scaled(42,42,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+                box.addItem(QIcon(pix),self.t(names[key]),key)
+            if self.splash_custom_image_path.is_file():
+                pix=QPixmap(str(self.splash_custom_image_path))
+                if not pix.isNull():pix=pix.scaled(42,42,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+                box.addItem(QIcon(pix),self.t('splash_mascot_custom'),'custom')
+            index=box.findData(self.splash_mascot)
+            box.setCurrentIndex(max(0,index))
+        finally:box.blockSignals(previous)
+
+    def splash_preview_update(self,*_):
+        try:
+            data,color=render_boot_preview(self.splash_image_path())
+            pix=QPixmap()
+            if not pix.loadFromData(data,'PNG'):raise RuntimeError('Could not decode the generated Plymouth preview.')
+            self.splashPreview.setPixmap(pix.scaled(400,225,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+            self.splashAccentLabel.setText(self.t('splash_accent_color',color=boot_color_hex(color)))
+        except (OSError,ValueError,RuntimeError) as exc:
+            self.splashPreview.clear()
+            self.splashAccentLabel.setText(self.t('splash_preview_error',reason=str(exc)))
+
+    def splash_mascot_changed(self,*_):
+        if not hasattr(self,'splashMascotBox'):return
+        choice=self.splashMascotBox.currentData()
+        if choice not in (*BOOT_MASCOTS.keys(),'custom'):return
+        if choice=='custom' and not self.splash_custom_image_path.is_file():return
+        self.splash_mascot=choice
+        try:self.save_splash_preferences()
+        except OSError as exc:self.error(exc)
+        self.splash_preview_update()
+
+    def choose_splash_custom_image(self):
+        path,_=QFileDialog.getOpenFileName(self,self.t('splash_custom_dialog'),str(Path.home()),self.t('splash_custom_filter'))
+        if not path:return
+        reader=QImageReader(path);reader.setAutoTransform(True);dimensions=reader.size()
+        if dimensions.isValid() and (dimensions.width()>12000 or dimensions.height()>12000 or dimensions.width()*dimensions.height()>24000000):
+            self.error(self.t('splash_custom_too_large'));return
+        image=reader.read()
+        if image.isNull():
+            self.error(self.t('splash_custom_invalid'));return
+        if image.width()>12000 or image.height()>12000 or image.width()*image.height()>24000000:
+            self.error(self.t('splash_custom_too_large'));return
+        if image.width()>1024 or image.height()>1024:
+            image=image.scaled(1024,1024,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+        image=image.convertToFormat(QImage.Format.Format_RGBA8888)
+        temp=self.splash_custom_image_path.with_name(self.splash_custom_image_path.name+'.tmp.png')
+        try:
+            self.splash_custom_image_path.parent.mkdir(parents=True,exist_ok=True)
+            if not image.save(str(temp),'PNG'):
+                temp.unlink(missing_ok=True);self.error(self.t('splash_custom_invalid'));return
+            os.replace(temp,self.splash_custom_image_path);os.chmod(self.splash_custom_image_path,0o600)
+            self.splash_mascot='custom'
+            try:self.save_splash_preferences()
+            except OSError as exc:
+                self.populate_splash_mascots();self.splash_preview_update();self.error(exc);return
+            self.populate_splash_mascots();self.splash_preview_update()
+        except OSError as exc:
+            temp.unlink(missing_ok=True);self.error(exc)
+
+    def prepare_splash_artwork(self):
+        image_path=self.splash_image_path()
+        digest=__import__('hashlib').sha256(('pars-motion-boot-artwork-'+BOOT_ARTWORK_PIPELINE_VERSION+'\0').encode()+image_path.read_bytes()).hexdigest()
+        target=self.splash_cache_root/digest
+        from .boot_splash import progress_payload
+        try:
+            progress_payload(target)
+        except (OSError,ValueError,RuntimeError,TypeError):
+            for part in (target,*target.parents):
+                if part.is_symlink():raise RuntimeError('Unsafe symbolic link in the boot artwork cache.')
+            if target.exists():
+                if target.is_dir():shutil.rmtree(target)
+                else:target.unlink()
+            target.mkdir(parents=True,exist_ok=True,mode=0o700)
+            os.chmod(target,0o700)
+            generate_boot_frames(image_path,target)
+            progress_payload(target)
+        return target
+
     def build_boot_splash(self,layout):
         self.splashCard,c=self.card()
         c.addWidget(self.label(self.t('splash_title'),16,True))
         c.addWidget(self.label(self.t('splash_note'),small=True))
+        chooser=QHBoxLayout()
+        self.splashMascotBox=QComboBox();self.splashMascotBox.setAccessibleName(self.t('splash_mascot_label'))
+        self.splashMascotBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);self.splashMascotBox.setMinimumContentsLength(16)
+        self.populate_splash_mascots();self.splashMascotBox.currentIndexChanged.connect(self.splash_mascot_changed)
+        self.splashCustomButton=self.button('splash_custom_image',self.choose_splash_custom_image,icon='image-x-generic')
+        chooser.addWidget(self.splashMascotBox,1);chooser.addWidget(self.splashCustomButton);c.addLayout(chooser)
+        self.splashAccentLabel=self.label('',small=True);c.addWidget(self.splashAccentLabel)
         self.splashStatus=self.label('',small=True);c.addWidget(self.splashStatus)
         self.splashPreview=QLabel();self.splashPreview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        preview=QPixmap(str(Path(__file__).resolve().parent/'boot_progress_assets/preview.png'))
-        if not preview.isNull():self.splashPreview.setPixmap(preview.scaled(400,225,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
-        c.addWidget(self.splashPreview)
+        c.addWidget(self.splashPreview);self.splash_preview_update()
         row=QHBoxLayout()
         self.splashCheck=self.button('splash_check',self.refresh_boot_splash,icon='view-refresh')
         self.splashActivate=self.button('splash_activate',lambda:self.splash_action('progress'),icon='media-playback-start')
@@ -514,7 +638,13 @@ class Window(QMainWindow):
         if self.process is not None or self.wallpaperPage.busy:return
         if action in ('activate','progress') and not self.splash_ready:return
         key='activate' if action=='progress' else action
-        if self.ask(self.t('splash_'+key),self.t('splash_'+key+'_confirm')):
+        if not self.ask(self.t('splash_'+key),self.t('splash_'+key+'_confirm')):return
+        if action=='progress':
+            try:
+                artwork_dir=self.prepare_splash_artwork()
+                self.launch(['boot-splash','progress','--yes','--artwork-dir',str(artwork_dir)],preserve_draft=True)
+            except (OSError,ValueError,RuntimeError) as exc:self.error(exc)
+        else:
             self.launch(['boot-splash',action,'--yes'],preserve_draft=True)
 
     def grub_selection(self):

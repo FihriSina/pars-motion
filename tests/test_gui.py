@@ -1,12 +1,14 @@
 """Mandatory offscreen Qt interaction tests; never modify a real Plasma session."""
 import os
+import json
 import faulthandler
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QSlider, QSpinBox, QPushButton
+from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QSlider, QSpinBox, QPushButton, QFileDialog
+from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtCore import QTimer
 from PyQt6.QtTest import QTest
 from pars_motion.gui import Window
@@ -53,6 +55,27 @@ class GuiTests(unittest.TestCase):
             with patch.object(self.w,"ask",return_value=True):self.assertTrue(self.w.close())
             self.app.processEvents()
         finally:self.tmp.cleanup()
+    def test_boot_mascot_picker_updates_preview_and_remembers_selection(self):
+        self.assertEqual([self.w.splashMascotBox.itemData(i) for i in range(self.w.splashMascotBox.count())],['white-line','golden','cream'])
+        self.w.splashMascotBox.setCurrentIndex(self.w.splashMascotBox.findData('golden'));self.app.processEvents()
+        self.assertEqual(self.w.splash_mascot,'golden')
+        self.assertIn('#f9c812',self.w.splashAccentLabel.text())
+        self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'],'golden')
+
+    def test_custom_boot_mascot_upload_is_saved_and_selected(self):
+        source=Path(self.tmp.name)/'custom-logo.png'
+        image=QImage(80,80,QImage.Format.Format_RGBA8888);image.fill(QColor(0,0,0,0))
+        for y in range(16,64):
+            for x in range(16,64):image.setPixelColor(x,y,QColor(30,190,100,255))
+        self.assertTrue(image.save(str(source),'PNG'))
+        with patch.object(QFileDialog,'getOpenFileName',return_value=(str(source),'PNG')):self.w.choose_splash_custom_image()
+        self.assertEqual(self.w.splash_mascot,'custom')
+        self.assertTrue(self.w.splash_custom_image_path.is_file())
+        self.assertEqual(self.w.splashMascotBox.currentData(),'custom')
+        self.assertIn('custom',self.w.splash_settings_path.read_text())
+        self.assertEqual(self.w.load_splash_preferences(),'custom')
+        self.assertIn('Algılanan parlama rengi',self.w.splashAccentLabel.text())
+
     def test_sound_page_preview_and_individual_assignment(self):
         import zipfile
         from PyQt6.QtCore import Qt

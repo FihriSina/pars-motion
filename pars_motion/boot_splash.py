@@ -98,7 +98,7 @@ def theme_value(data):
 
 def spinner_config(data,theme='spinner'):
     """Change only [Daemon] Theme and ShowDelay; preserve unrelated config/comments."""
-    if theme not in ('spinner','pars-progress'):raise RuntimeError('Unsupported Plymouth theme')
+    if theme not in ('spinner','pars-progress') and not re.fullmatch(r'pars-progress-[0-9a-f]{12}',theme):raise RuntimeError('Unsupported Plymouth theme')
     before=parser_conf(data)
     lines=data.decode('utf-8').splitlines(keepends=True)
     section='';insert=None;out=[]
@@ -272,8 +272,8 @@ def diagnose(root=Path('/'),kernel=None):
         members=listing(image)
         report['initramfs']={'file':str(image),'spinner_descriptor':THEME+'/spinner.plymouth' in members,
             'animation_frames':sum(bool(re.fullmatch(re.escape(THEME)+r'/(?:throbber|animation)-?\d+\.png',p)) for p in members),
-            'progress_descriptor':PROGRESS_THEME+'/pars-progress.plymouth' in members,
-            'progress_frames':sum(bool(re.fullmatch(re.escape(PROGRESS_THEME)+r'/progress-\d+\.png',p)) for p in members),
+            'progress_descriptor':any(re.fullmatch(re.escape(PROGRESS_THEME)+r'-[0-9a-f]{12}/pars-progress-[0-9a-f]{12}\.plymouth',p) for p in members) or PROGRESS_THEME+'/pars-progress.plymouth' in members,
+            'progress_frames':sum(bool(re.fullmatch(re.escape(PROGRESS_THEME)+r'(?:-[0-9a-f]{12})?/progress-\d+\.png',p)) for p in members),
             'renderers':renderer_members(members),
             'plymouth_hook':'scripts/init-premount/plymouth' in members,
             'graphics_modules':sorted(p.rsplit('/',1)[-1] for p in members if re.search(r'/(?:i915|xe|amdgpu|nouveau|nvidia_drm|simpledrm)\.ko(?:\.[a-z0-9]+)?$',p))}
@@ -328,6 +328,7 @@ def file_mode(path):return stat.S_IMODE(path.stat().st_mode)
 def journal(state):
     safe(state,'dir');safe(state/'journal.json');data=json.loads((state/'journal.json').read_text())
     if data.get('version')!=1:raise RuntimeError('Unknown Plymouth rollback journal.')
+    if 'theme' in data and not re.fullmatch(r'pars-progress-[0-9a-f]{12}',data.get('theme','')):raise RuntimeError('Invalid selected Plymouth artwork theme.')
     for key in ('original_image','new_image','original_config','new_config','kernel_sha'):
         if not re.fullmatch(r'[0-9a-f]{64}',data.get(key,'')):raise RuntimeError('Invalid rollback checksum.')
     for name,key in (('initrd.before','original_image'),('config.before','original_config'),('config.after','new_config')):
@@ -410,15 +411,21 @@ DROP_BYTES=('# Pars Motion: explicit quiet graphical Plymouth compatibility\n'
 PROGRESS_ASSETS=Path(__file__).resolve().parent/'boot_progress_assets'
 
 
-def progress_payload():
-    """Validate all 61 small RGBA frames without a Python image dependency."""
+def progress_payload(artwork_dir=None):
+    """Validate all 61 RGBA frames without a Python image dependency."""
     import struct,zlib
-    manifest=json.loads((PROGRESS_ASSETS/'manifest.json').read_text())
+    source=Path(artwork_dir) if artwork_dir is not None else PROGRESS_ASSETS
+    if not source.is_absolute():raise RuntimeError('Progress artwork directory must be an absolute path.')
+    safe(source,'dir')
+    manifest_path=source/'manifest.json';safe(manifest_path)
+    manifest=json.loads(manifest_path.read_text())
     expected={f'progress-{i:04d}.png' for i in range(61)}
     if set(manifest)!=expected:raise RuntimeError('Incomplete progress artwork.')
     result={}
     for name,h in manifest.items():
-        p=PROGRESS_ASSETS/name;safe(p);data=p.read_bytes()
+        p=source/name;safe(p)
+        if not 45<=p.stat().st_size<=512*1024:raise RuntimeError('Progress artwork size is invalid: '+name)
+        data=p.read_bytes()
         if not 45<=len(data)<=512*1024 or hashlib.sha256(data).hexdigest()!=h or data[:8]!=b'\x89PNG\r\n\x1a\n':raise RuntimeError('Progress artwork checksum mismatch: '+name)
         if struct.unpack('>I4sIIBBBBB',data[8:29])!=(13,b'IHDR',392,296,8,6,0,0,0):raise RuntimeError('Unexpected progress artwork geometry: '+name)
         pos=8;ended=False
@@ -432,7 +439,7 @@ def progress_payload():
     return result
 
 
-def progress_descriptor(spinner):
+def progress_descriptor(spinner,theme_path=PROGRESS_THEME):
     """Retain the native two-step dialog and update modes, replace boot artwork."""
     import io
     p=parser_conf(spinner)
@@ -440,22 +447,31 @@ def progress_descriptor(spinner):
     for section in ('two-step','boot-up','shutdown','reboot','updates','system-upgrade','firmware-upgrade','system-reset'):
         if not p.has_section(section):p.add_section(section)
     p['Plymouth Theme']['Name']='Pars Progress'
-    p['Plymouth Theme']['Description']='White Parsu and fraction-linked progress on black'
-    general=p['two-step'];general.update({'ImageDir':'/'+PROGRESS_THEME,'HorizontalAlignment':'.5','VerticalAlignment':'.5',
+    p['Plymouth Theme']['Description']='Selectable mascot, image-matched glow and fraction-linked progress on black'
+    general=p['two-step'];general.update({'ImageDir':'/'+theme_path,'HorizontalAlignment':'.5','VerticalAlignment':'.5',
         'BackgroundStartColor':'0x000000','BackgroundEndColor':'0x000000','Transition':'none','TransitionDuration':'0.0',
-        'ProgressBarForegroundColor':'0xffffff','ProgressBarBackgroundColor':'0x303030','MessageBelowAnimation':'true',
+        'ProgressBarForegroundColor':'0xffffff','ProgressBarBackgroundColor':'0x303030','MessageBelowAnimation':'false',
         'DialogClearsFirmwareBackground':'true','ProgressFunction':'linear'})
     for mode in ('boot-up','shutdown','reboot'):
         p[mode].update({'UseAnimation':'true','UseProgressBar':'false','UseEndAnimation':'false',
-            'UseFirmwareBackground':'false','SuppressMessages':'false','ProgressBarShowPercentComplete':'false'})
+            'UseFirmwareBackground':'false','SuppressMessages':'true','ProgressBarShowPercentComplete':'false'})
     for mode in ('updates','system-upgrade','firmware-upgrade','system-reset'):
         p[mode].update({'UseAnimation':'false','UseProgressBar':'true','UseEndAnimation':'false','UseFirmwareBackground':'false'})
     out=io.StringIO();p.write(out,space_around_delimiters=False);return out.getvalue().encode()
 
 
-def stage_progress(root,descriptor,assets):
-    """A dedicated root-owned theme; never edit native spinner assets."""
-    files=progress_payload()
+def progress_theme_name(artwork_dir=None):
+    source=Path(artwork_dir) if artwork_dir is not None else PROGRESS_ASSETS
+    safe(source,'dir');manifest=source/'manifest.json';safe(manifest)
+    digest=hashlib.sha256(manifest.read_bytes()).hexdigest()[:12]
+    return 'pars-progress-'+digest
+
+
+def stage_progress(root,descriptor,assets,artwork_dir=None):
+    """Stage an immutable, content-addressed theme; never edit native spinner assets."""
+    files=progress_payload(artwork_dir)
+    theme_name=progress_theme_name(artwork_dir)
+    theme_path=PROGRESS_THEME+'-'+theme_name.removeprefix('pars-progress-')
     for path in assets:
         name=path.name
         if not re.fullmatch(r'[A-Za-z0-9_.-]+\.png',name) or '..' in name:raise RuntimeError('Unexpected native theme asset name.')
@@ -464,8 +480,8 @@ def stage_progress(root,descriptor,assets):
         if path.stat().st_size>8*1024*1024:raise RuntimeError('Native dialog asset too large.')
         files[name]=path.read_bytes()
     if not {'bullet.png','entry.png','lock.png'}<=set(files):raise RuntimeError('Native password dialog assets missing.')
-    files['pars-progress.plymouth']=progress_descriptor(descriptor.read_bytes())
-    target=root/PROGRESS_THEME;safe(target.parent,'dir');safe(target,'dir',missing=True)
+    files[theme_name+'.plymouth']=progress_descriptor(descriptor.read_bytes(),theme_path)
+    target=root/theme_path;safe(target.parent,'dir');safe(target,'dir',missing=True)
     if not target.exists():
         work=Path(tempfile.mkdtemp(prefix='.pars-progress-',dir=target.parent))
         try:
@@ -477,7 +493,7 @@ def stage_progress(root,descriptor,assets):
     for name,data in files.items():
         p=target/name;safe(p)
         if p.read_bytes()!=data:raise RuntimeError('Existing progress theme differs: '+name)
-    desc=target/'pars-progress.plymouth'
+    desc=target/(theme_name+'.plymouth')
     return desc,[target/n for n in files if n.endswith('.png')]
 
 
@@ -602,14 +618,20 @@ def restore_progress(root,state,kernel,*,strict=False):
     print('Previous Plymouth animation and its boot arguments restored. Other GRUB themes preserved. No reboot.')
 
 
-def activate_progress(root,kernel):
+def activate_progress(root,kernel,artwork_dir=None):
+    # Validate the selected frame set before touching an already-active setup.
+    progress_payload(artwork_dir)
+    theme_name=progress_theme_name(artwork_dir)
     state=root/PROGRESS_STATE;safe(state,'dir',missing=True)
     if state.exists():
         d=progress_journal(state);v,image=kernel_path(root,d['kernel']);drop=root/PROGRESS_DROP
-        if d['kernel']==kernel and sha(v)==d['kernel_sha'] and sha(image)==d['new_image'] and sha(root/CONF)==d['new_config'] and drop.is_file() and drop.read_bytes()==DROP_BYTES:
+        if d['kernel']!=kernel or sha(v)!=d['kernel_sha'] or sha(image)!=d['new_image'] or sha(root/CONF)!=d['new_config'] or not drop.is_file() or drop.read_bytes()!=DROP_BYTES:
+            raise RuntimeError('Existing or interrupted progress operation. Restore before activating again.')
+        if d.get('theme')==theme_name:
             grub_progress_lines((root/GRUB).read_bytes(),remove=True)
-            print('Pars Progress already configured. No changes.');return
-        raise RuntimeError('Existing or interrupted progress operation. Restore before activating again.')
+            print('Pars Progress already configured with the selected mascot. No changes.');return
+        print('Updating the selected boot mascot; restoring the verified previous initramfs first.',flush=True)
+        restore_progress(root,state,kernel)
     v,image,fallback,spinner,plugin,assets=preflight(root,kernel)
     previous=root/STATE;safe(previous,'dir',missing=True)
     if previous.exists():
@@ -623,12 +645,12 @@ def activate_progress(root,kernel):
     drop=root/PROGRESS_DROP;safe(drop,missing=True)
     if drop.exists():raise RuntimeError('Existing Plymouth GRUB override; not overwritten.')
     conf=root/CONF;cfg=root/GRUB;defaults=root/'etc/default/grub';safe(defaults)
-    old=conf.read_bytes();new=spinner_config(old,'pars-progress');old_grub=cfg.read_bytes();grub_progress_lines(old_grub)
+    old=conf.read_bytes();new=spinner_config(old,theme_name);old_grub=cfg.read_bytes();grub_progress_lines(old_grub)
     original_drops=drop_snapshot(root)
     guards={p:sha(p) for p in (v,image,conf,cfg,defaults,fallback_image)}
     if hashlib.sha256(old).hexdigest()!=guards[conf] or hashlib.sha256(old_grub).hexdigest()!=guards[cfg]:raise RuntimeError('Boot configuration changed during preparation.')
     # Stage only a separate asset directory; no system settings are changed yet.
-    descriptor,frames=stage_progress(root,spinner,assets)
+    descriptor,frames=stage_progress(root,spinner,assets,artwork_dir)
     work=Path(tempfile.mkdtemp(prefix='.pars-progress-stage-',dir=root/'boot'))
     try:
         write_atomic(work/'config.before',old,0o600);write_atomic(work/'config.after',new,0o600)
@@ -638,12 +660,12 @@ def activate_progress(root,kernel):
         next_image=work/'initrd.next';build_candidate(root,work/'config.after',next_image,kernel)
         safe(next_image);os.chmod(next_image,file_mode(image))
         with next_image.open('rb') as f:os.fsync(f.fileno())
-        verify_candidate(root,next_image,image,kernel,descriptor,plugin,frames,work,'pars-progress',True)
+        verify_candidate(root,next_image,image,kernel,descriptor,plugin,frames,work,theme_name,True)
         next_grub=generate_progress_grub(root,work);check_progress_grub(old_grub,next_grub)
         write_atomic(work/'grub.before',old_grub,0o600);write_atomic(work/'grub.after',next_grub,0o600)
         d={'version':1,'kernel':kernel,'kernel_sha':guards[v],'original_image':guards[image],'new_image':sha(next_image),
            'original_config':guards[conf],'new_config':sha(work/'config.after'),'image_mode':file_mode(image),'config_mode':file_mode(conf),
-           'grub_before':guards[cfg],'grub_after':sha(work/'grub.after'),'grub_mode':file_mode(cfg)}
+           'grub_before':guards[cfg],'grub_after':sha(work/'grub.after'),'grub_mode':file_mode(cfg),'theme':theme_name}
         write_atomic(work/'journal.json',(json.dumps(d,indent=2)+'\n').encode(),0o600);progress_journal(work)
         if any(sha(p)!=digest for p,digest in guards.items()) or state.exists() or drop.exists() or drop_snapshot(root)!=original_drops:raise RuntimeError('Boot files changed during preparation. Nothing activated.')
         safe(drop.parent,'dir',missing=True);drop.parent.mkdir(mode=0o755,exist_ok=True)
@@ -679,23 +701,30 @@ def system_locks(root):
         for fd in reversed(descriptors):os.close(fd)
 
 
-def operation(action):
+def operation(action,artwork_dir=None):
     if action=='status':print(json.dumps(status(),ensure_ascii=False,indent=2));return 0
     if action not in ('activate','restore','diagnose','progress'):raise ValueError('Unknown Plymouth action.')
+    if artwork_dir is not None and action!='progress':raise ValueError('Custom artwork is only valid for Pars Progress.')
     if os.geteuid()==0:raise RuntimeError('Run Pars Motion as the normal desktop user.')
     args=['sudo','-A'] if os.environ.get('PARS_MOTION_GUI_AUTH')=='1' else ['sudo']
-    return subprocess.run([*args,'--','/usr/bin/python3','-I',str(Path(__file__).resolve()),action],check=False).returncode
+    command=[*args,'--','/usr/bin/python3','-I',str(Path(__file__).resolve()),action]
+    if artwork_dir is not None:
+        path=Path(artwork_dir)
+        if not path.is_absolute():raise ValueError('Progress artwork directory must be absolute.')
+        command.extend(['--artwork-dir',str(path)])
+    return subprocess.run(command,check=False).returncode
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=('activate','restore','diagnose','progress'));a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=('activate','restore','diagnose','progress'));p.add_argument('--artwork-dir');a=p.parse_args()
+    if a.artwork_dir is not None and a.action!='progress':raise RuntimeError('Custom artwork is only valid for Pars Progress.')
     if os.geteuid()!=0:raise RuntimeError('Administrator authorization required.')
     root=Path('/')
     if a.action=='diagnose':
         print(json.dumps(diagnose(root),ensure_ascii=False,indent=2));return
     with system_locks(root),shared_grub_lock(root):
         progress=root/PROGRESS_STATE;safe(progress,'dir',missing=True)
-        if a.action=='progress':activate_progress(root,running_kernel())
+        if a.action=='progress':activate_progress(root,running_kernel(),a.artwork_dir)
         elif a.action=='activate':
             if progress.exists():raise RuntimeError('Restore Pars Progress before selecting the previous spinner.')
             activate(root,running_kernel())

@@ -1,0 +1,94 @@
+"""Selectable mascot artwork, edge cleanup, dominant glow and frame generation."""
+from pathlib import Path
+import tempfile
+import unittest
+
+from pars_motion.boot_artwork import (
+    MASCOTS, MASCOT_SIZE, WIDTH, HEIGHT, color_hex, generate_frames,
+    prepare_mascot, read_rgba_png, render_preview, write_rgba_png,
+)
+from pars_motion.boot_splash import progress_payload
+
+
+class BootArtworkTests(unittest.TestCase):
+    def test_bundled_mascots_detect_their_own_colors(self):
+        expected = {
+            'white-line': (255, 255, 255),
+            'golden': (249, 200, 18),
+            'cream': (243, 237, 198),
+        }
+        for name, path in MASCOTS.items():
+            with self.subTest(name=name):
+                mascot, color = prepare_mascot(path)
+                self.assertEqual(len(mascot), MASCOT_SIZE * MASCOT_SIZE * 4)
+                self.assertEqual(color, expected[name])
+                self.assertGreater(sum(mascot[i + 3] > 0 for i in range(0, len(mascot), 4)), 5000)
+
+    def test_preview_is_full_hd_ratio_and_uses_detected_glow(self):
+        for name, path in MASCOTS.items():
+            with self.subTest(name=name):
+                data, color = render_preview(path)
+                with tempfile.NamedTemporaryFile(suffix='.png') as handle:
+                    handle.write(data); handle.flush()
+                    width, height, pixels = read_rgba_png(handle.name)
+                self.assertEqual((width, height), (960, 540))
+                self.assertEqual(len(pixels), width * height * 4)
+                self.assertEqual(color_hex(color), {'white-line': '#ffffff', 'golden': '#f9c812', 'cream': '#f3edc6'}[name])
+
+    def test_custom_flat_background_is_removed_and_color_is_sampled(self):
+        width, height = 120, 90
+        pixels = bytearray(width * height * 4)
+        for i in range(0, len(pixels), 4):
+            pixels[i:i + 4] = bytes((255, 255, 255, 255))
+        for y in range(18, 72):
+            for x in range(34, 86):
+                i = (y * width + x) * 4
+                pixels[i:i + 4] = bytes((30, 190, 100, 255))
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'custom.png'
+            write_rgba_png(width, height, pixels, source)
+            mascot, color = prepare_mascot(source)
+        self.assertGreater(color[1], color[0] * 2)
+        self.assertGreater(color[1], color[2])
+        self.assertEqual(mascot[3], 0)
+        self.assertEqual(mascot[(MASCOT_SIZE // 2 * MASCOT_SIZE + MASCOT_SIZE // 2) * 4 + 3], 255)
+
+    def test_dark_custom_color_is_brightened_without_changing_its_hue(self):
+        width, height = 80, 80
+        pixels = bytearray(width * height * 4)
+        for i in range(0, len(pixels), 4):
+            pixels[i:i + 4] = bytes((0, 0, 0, 0))
+        for y in range(12, 68):
+            for x in range(12, 68):
+                i = (y * width + x) * 4
+                pixels[i:i + 4] = bytes((18, 35, 82, 255))
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'dark-blue.png'
+            write_rgba_png(width, height, pixels, source)
+            _, color = prepare_mascot(source)
+        self.assertGreater(color[2], color[0] * 2)
+        self.assertGreater(max(color), 200)
+
+    def test_generated_frame_set_is_complete_and_validated_for_root_staging(self):
+        with tempfile.TemporaryDirectory() as folder:
+            color = generate_frames(MASCOTS['golden'], folder)
+            payload = progress_payload(folder)
+            self.assertEqual(color, (249, 200, 18))
+            self.assertEqual(len(payload), 61)
+            self.assertNotEqual(payload['progress-0000.png'], payload['progress-0060.png'])
+            with tempfile.NamedTemporaryFile(suffix='.png') as handle:
+                handle.write(payload['progress-0060.png']); handle.flush()
+                width, height, rgba = read_rgba_png(handle.name)
+            self.assertEqual((width, height), (WIDTH, HEIGHT))
+            self.assertEqual(len(rgba), WIDTH * HEIGHT * 4)
+
+    def test_corrupt_or_incomplete_generated_set_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            generate_frames(MASCOTS['white-line'], folder)
+            (Path(folder) / 'progress-0012.png').write_bytes(b'not a png')
+            with self.assertRaises(RuntimeError):
+                progress_payload(folder)
+
+
+if __name__ == '__main__':
+    unittest.main()

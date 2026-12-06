@@ -122,7 +122,7 @@ def pad_terminal_font(data):
     if not (0<a<=64 and 0<d<=32 and 0<h<=96):raise RuntimeError('Invalid PF2 terminal cell')
     # The font generator already measures glyph extrema. Enlarge both sides,
     # including the maximum height used by gfxterm, without shifting bitmaps.
-    a+=1;d+=3;h=max(h,a+d+2)
+    a+=1;d+=5;h=max(h,a+d+5)
     for k,v in ((b'ASCE',a),(b'DESC',d),(b'MAXH',h)):struct.pack_into('>H',result,fields[k],v)
     return bytes(result)
 
@@ -143,7 +143,7 @@ def validate_font(data,family,size):
     if not 0<ascent+descent<=limit:raise RuntimeError('PF2 exceeds layout height: '+family)
     if family.endswith('Terminal'):
         height=struct.unpack('>H',sections.get(b'MAXH',b'\0\0'))[0]
-        if descent<4 or height<ascent+descent+2:raise RuntimeError('Insufficient terminal cell height')
+        if descent<6 or height<ascent+descent+5:raise RuntimeError('Insufficient terminal cell height')
 
 
 def font_files(root,mode='standard'):

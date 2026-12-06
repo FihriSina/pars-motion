@@ -226,6 +226,14 @@ class NativeGrubTests(unittest.TestCase):
         padded=g.pad_terminal_font(original)
         self.assertEqual(len(original),len(padded))
         g.validate_font(padded,family,size)
+        sections={};pos=0
+        while pos+8<=len(padded):
+            tag=padded[pos:pos+4];n=struct.unpack_from('>I',padded,pos+4)[0];pos+=8
+            if tag==b'DATA':break
+            sections[tag]=padded[pos:pos+n];pos+=n
+        ascent=struct.unpack('>H',sections[b'ASCE'])[0];descent=struct.unpack('>H',sections[b'DESC'])[0];height=struct.unpack('>H',sections[b'MAXH'])[0]
+        self.assertEqual(descent,9)
+        self.assertGreaterEqual(height,ascent+descent+5)
         with self.assertRaises(RuntimeError):g.validate_font(original,family,size)
         self.assertEqual(g.pf2(original,name,g.REQUIRED),g.pf2(padded,name,g.REQUIRED))
 
