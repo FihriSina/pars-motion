@@ -1,3 +1,7 @@
+## GRUB görsel testi V2 (0.1.83)
+
+Paket klasöründe `bash pars-grub-vm-test.sh pars-glass` veya `bash pars-grub-vm-test.sh all` çalıştırın. QEMU yalnızca geçici ISO ve sanal firmware kopyası kullanır. GRUB yazı tipleri yerel sistemde geçici PF2 dosyalarına dönüştürülür. Gerçek GRUB, EFI, disk ve açılış girdileri değiştirilmez. 1024×768 hedeflenmiştir; diğer çözünürlükler ve canlı açılış doğrulanmamıştır.
+
 ## GRUB tema önizlemesi (0.1.82)
 
 Görünüm → GRUB temaları (yalnızca önizleme) veya kurulum yapmadan `pars_motion/grub_preview/index.html` dosyasını tarayıcıda aç. Dört tema çevrimdışıdır. `themes/*/theme.txt` dosyaları gerçek GRUB için aday temalardır; Pars Motion bunları hiçbir şekilde etkinleştirmez. Gerçek GRUB, mevcut menüsündeki girdileri gösterir. Tema kurulu işletim sistemlerini bağımsız olarak algılamaz ve eski menü girdilerini temizlemez. Örnek liste temsili, isteğe bağlı yerel yapılandırma dosyası okuma ise statik aday başlıklarla sınırlıdır; koşullar ve alt menüler doğrulanmaz. Dosyalar gönderilmez, komutlar çalıştırılmaz. Gerçek GRUB ve Qt doğrulaması yapılmadı. Sanal makine testi ve denenmiş kurtarma planı olmadan gerçek bilgisayarda etkinleştirme yapılmamalıdır.

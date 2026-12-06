@@ -1,3 +1,7 @@
+## 0.1.83 — GRUB preview geometry V2
+
+Fix GRUB 2.12 row overlap, equalize slice padding, validate scroll track width, increase font sizes using locally generated PF2 files, and align offline preview with 1024x768. Isolated VM tester includes all four themes. No live GRUB activation.
+
 ## 0.1.82 — GRUB preview lab (not installed or activated)
 
 - Four offline, neutral-name theme candidates: Ice Glass, Azure Modern, Pars Glass and OLED Black.

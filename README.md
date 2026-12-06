@@ -1,3 +1,7 @@
+## GRUB visual test V2 (0.1.83)
+
+Run `bash pars-grub-vm-test.sh pars-glass` or `bash pars-grub-vm-test.sh all` from the extracted package. Fonts are built locally into the disposable VM ISO. No host disks or boot configuration are modified. Targets 1024x768; live GRUB and fallback resolutions are unverified.
+
 ## GRUB preview (0.1.82)
 
 Open Appearance → GRUB themes (preview only), or open `pars_motion/grub_preview/index.html` directly in a browser without installing Pars Motion. The preview is fully offline. The four `themes/*/theme.txt` candidates are **not activated** by the app or its installer. Real GRUB will display only entries in its existing menu; the theme cannot identify installed operating systems independently or remove stale entries. Sample menu entries are illustrative. Optional local configuration import lists static candidate titles, including nested and conditional entries; it never executes them or sends them anywhere. No real bootloader testing was performed. Do not activate on a real computer without VM validation and a tested recovery plan.

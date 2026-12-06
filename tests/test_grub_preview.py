@@ -51,3 +51,52 @@ class GrubPreviewTests(unittest.TestCase):
         self.assertNotIn('Windows Boot Manager',text)
     def test_no_executable_or_font_assets(self):
         self.assertTrue(all(f.suffix in ('.png','.txt','.html','.json','.md') for f in self.root.rglob('*') if f.is_file()))
+
+    @staticmethod
+    def _png_size(path):
+        return struct.unpack('>II',path.read_bytes()[16:24])
+
+    def test_grub_212_native_rows_do_not_overlap(self):
+        # GRUB advances by item_height + item_spacing, but paints content plus
+        # the two pixmap border pads. Both selection states need identical pads.
+        for slug in self.profiles:
+            with self.subTest(theme=slug):
+                folder=self.root/'themes'/slug
+                text=(folder/'theme.txt').read_text()
+                props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(\d+)\s*$',text))
+                spacing=int(props['item_spacing']); height=int(props['item_height']); pad=int(props['item_padding'])
+                sizes=[]
+                for prefix in ('row','selected'):
+                    top=self._png_size(folder/f'{prefix}_n.png')[1]
+                    bottom=self._png_size(folder/f'{prefix}_s.png')[1]
+                    self.assertGreaterEqual(spacing-top-bottom,8)
+                    sizes.append((top,bottom))
+                self.assertEqual(sizes[0],sizes[1]); self.assertGreaterEqual(height,24)
+                menu_edges=sum(self._png_size(folder/f'menu_{edge}.png')[1] for edge in ('n','s'))
+                for pixels,minimum in ((480,2),(600,3),(768,4),(1080,5)):
+                    visible=(pixels*44//100+spacing-2*pad-sum(sizes[0])-menu_edges)//(height+spacing)
+                    self.assertGreaterEqual(visible,minimum)
+
+    def test_native_scrollbar_has_positive_content_width(self):
+        for slug in self.profiles:
+            folder=self.root/'themes'/slug
+            text=(folder/'theme.txt').read_text()
+            width=int(re.search(r'scrollbar_width\s*=\s*(\d+)',text)[1])
+            sides=sum(self._png_size(folder/f'{prefix}_{side}.png')[0] for prefix in ('scroll_frame','scroll_thumb') for side in ('w','e'))
+            self.assertGreater(width,sides)
+
+    def test_explicit_fonts_and_no_bundled_font_binaries(self):
+        for slug in self.profiles:
+            text=(self.root/'themes'/slug/'theme.txt').read_text()
+            for name in ('Pars Menu Regular 20','Pars Title Bold 42','Pars Caption Regular 16'):
+                self.assertIn('"'+name+'"',text)
+        self.assertFalse(list(self.root.rglob('*.pf2')))
+
+    def test_v2_browser_preview_uses_same_sliced_images(self):
+        import base64
+        text=preview_path().read_text()
+        profiles=json.loads(text.split('const profiles=',1)[1].split(';\nconst sample=',1)[0])
+        self.assertIn('aspect-ratio:4/3',text)
+        for slug,profile in profiles.items():
+            for name,value in profile['images'].items():
+                self.assertEqual(base64.b64decode(value.split(',',1)[1]),(self.root/'themes'/slug/(name+'.png')).read_bytes())
