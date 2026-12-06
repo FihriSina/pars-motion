@@ -44,6 +44,8 @@ Item {
 Rectangle {
     id: rectangle
     property bool filled: !flat
+    property bool roundedWidget: false
+    property bool noMargins: false
     property bool hovered: false
     property alias customBgColor: cardBg.color
     Item {
@@ -52,6 +54,7 @@ Rectangle {
         layer.enabled: true
         Rectangle {
             id: shadowWidget
+            anchors.margins: 6
             radius: cornerRadius
         }
         DropShadow {
@@ -80,18 +83,60 @@ Rectangle {
     }
 }
 ''',
-'lib/CardButton.qml':'''Card {
+'lib/CardButton.qml':'''import QtQuick
+import QtQuick.Layouts
+Card {
     id: cardButton
+    default property alias content: icon.data
     property alias title: title.text
-    PlasmaComponents.Label {
-        id: heading
-        font.weight: Font.Bold
-        visible: !parent.small && text
-    }
-    PlasmaComponents.Label {
-        id: title
-        font.weight: parent.small ? Font.Bold : Font.Normal
-        visible: text && showTitle
+    property alias heading: heading.text
+    property bool isLongButton: false
+    property bool shouldStickIconSize: false
+    property bool fullSizeIcon: grid.small && !showTitle && !shouldStickIconSize
+    property bool showTitle: true
+    GridLayout {
+        id: grid
+        anchors.fill: parent
+        property bool small: width < root.fullRepWidth/3
+        anchors.margins: root.smallSpacing
+        rows: 2
+        columns: small ? 1 : 2
+        columnSpacing: 2
+        rowSpacing: 0
+        Item {
+            id: icon
+            Layout.preferredHeight: parent.small ? parent.height / 1.5 :
+                parent.height - 4
+            Layout.preferredWidth: Layout.preferredHeight
+            Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+            Layout.rowSpan: 2
+        }
+        PlasmaComponents.Label {
+            id: heading
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            font.pixelSize: root.mediumFontSize
+            font.weight: Font.Bold
+            elide: Text.ElideRight
+            visible: !parent.small && text
+            Layout.rowSpan: (isLongButton && !showTitle) ? 2 : 1
+            horizontalAlignment: Qt.AlignLeft
+            verticalAlignment: showTitle ? Qt.AlignBottom : Qt.AlignVCenter
+        }
+        PlasmaComponents.Label {
+            id: title
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.margins: parent.small ? 5 : 1
+            Layout.rowSpan: heading.visible ? 1 : 2
+            font.pixelSize: parent.small ? root.smallFontSize : root.mediumFontSize
+            font.weight: parent.small ? Font.Bold : Font.Normal
+            horizontalAlignment: parent.small ? Qt.AlignHCenter : Qt.AlignLeft
+            verticalAlignment: !heading.visible ? Qt.AlignVCenter : Qt.AlignTop
+            wrapMode: Text.WordWrap
+            elide: Text.ElideRight
+            visible: text && showTitle
+        }
     }
 }
 ''',
@@ -205,31 +250,31 @@ class GlassTransforms(unittest.TestCase):
         self.assertIn('onClicked: quickActionTriggered()',out['lib/Icon.qml'])
         self.assertIn('root.usePlasmaSliders ? plasmaSlider : customSlider',out['lib/Slider.qml'])
         self.assertIn('onWheel: wheel => slider.increase()',out['lib/Slider.qml'])
-        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 8 : 12',out['lib/Slider.qml'])
+        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 8 : 14',out['lib/Slider.qml'])
         self.assertIn('slider.position * Math.max(0, parent.width - handle.width)',out['lib/Slider.qml'])
         self.assertIn('slider.mirrored ? parent.right',out['lib/Slider.qml'])
         self.assertIn('Kirigami.Units.veryShortDuration',out['lib/Icon.qml'])
-    def test_v6_retains_native_popup_background_opacity(self):
+    def test_v7_retains_native_popup_background_opacity(self):
         out=glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'])
         self.assertIn('fullRep.Window.window',out)
         self.assertIn('target: fullRep.parsGlassNativeFrame',out)
         self.assertIn('property: "opacity"',out)
         self.assertIn('fullRep.expanded',out)
         self.assertIn('Binding.RestoreBindingOrValue',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V6',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V6',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V7',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V7',out)
         self.assertIn('when: fullRep.parsGlassNativeFrame !== null && root.enableTransparency',out)
         self.assertIn('parsGlassPopup.visible && fullRep.expanded',out)
         self.assertIn('parsGlassProbeFrame(parsGlassPopup, fullRep, root)',out)
         self.assertIn('Qt.callLater(parsGlassRetry)',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V6',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V7',out)
         self.assertIn('property: "backgroundHints"',out)
         self.assertIn('fullRep.parsGlassOpacity < 1',out)
         self.assertNotIn('parsGlassSurface',out)
         self.assertNotIn('window.opacity',out)
         self.assertNotIn('backgroundHints:',out)
         card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
-        self.assertIn('Math.min(width, height) * 0.50',card)
+        self.assertIn('rectangle.roundedWidget ? 0.43 : 0.35',card)
         self.assertIn('root.transparencyLevel / 100',card)
         self.assertIn('!filled ? "transparent"',card)
         self.assertIn('opacity: Math.sqrt(rectangle.parsGlassAlpha)',card)
@@ -269,7 +314,7 @@ root.transparencyLevel=-20;assert((EXPR)===0);root.transparencyLevel=150;assert(
 '''.replace('EXPR',expr).replace('LAYER',layer).replace('BASE',base_expr).replace('CARD',card_expr)
             subprocess.run(['node','-e',script],check=True,timeout=10)
 
-    def test_v6_motion_is_single_event_driven_and_respects_user_preferences(self):
+    def test_v7_motion_is_single_event_driven_and_respects_user_preferences(self):
         full=glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'])
         self.assertIn('root.animations && ParsGlassKirigami.Units.veryShortDuration > 0',full)
         self.assertIn('duration: Math.min(220, 2 * ParsGlassKirigami.Units.veryShortDuration)',full)
@@ -289,7 +334,7 @@ root.transparencyLevel=-20;assert((EXPR)===0);root.transparencyLevel=150;assert(
         with self.assertRaisesRegex(patches.PatchError,'existing root visual transform'):
             glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'].replace('id: fullRep','id: fullRep\n    scale: 0.9'))
 
-    def test_v6_readability_and_slider_visuals_preserve_models(self):
+    def test_v7_readability_and_slider_visuals_preserve_models(self):
         button=glass.transform('lib/CardButton.qml',SOURCES['lib/CardButton.qml'])
         slider=glass.transform('lib/Slider.qml',SOURCES['lib/Slider.qml'])
         for out in (button,slider):
@@ -314,7 +359,7 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
 '''.replace('EXPR',expr)
             subprocess.run(['node','-e',js],check=True,timeout=10)
 
-    def test_v6_glass_material_keeps_status_colors_and_flat_behavior(self):
+    def test_v7_glass_material_keeps_status_colors_and_flat_behavior(self):
         card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
         icon=glass.transform('lib/Icon.qml',SOURCES['lib/Icon.qml'])
         slider=glass.transform('lib/Slider.qml',SOURCES['lib/Slider.qml'])
@@ -326,12 +371,58 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
         self.assertIn('color: icon.selected ? highlightColor : root.disabledBgColor',icon)
         self.assertIn('visible: rect.color.a > 0',icon)
         self.assertIn('opacity: rect.color.a',icon)
-        self.assertIn('Qt.lighter(highlightColor, 1.25)',slider)
+        self.assertIn('Qt.lighter(highlightColor, 1.38)',slider)
         self.assertIn('color: highlightColor',slider)
         self.assertNotIn('layer.enabled: true',card)
         for output in (card,icon,slider):
             self.assertNotIn('ShaderEffect',output)
             self.assertNotIn('Timer {',output)
+
+    def test_adaptive_button_cells_and_card_radii(self):
+        import re
+        button=glass.transform('lib/CardButton.qml',SOURCES['lib/CardButton.qml'])
+        card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
+        self.assertIn('rows: small ? 3 : 2',button)
+        self.assertIn('default property alias content: icon.data',button)
+        self.assertIn('Layout.minimumWidth: 0',button)
+        self.assertIn('maximumLineCount:',button)
+        self.assertIn('width: shadowWidget.width',card)
+        self.assertIn('anchors.margins: Math.max(2, Math.min(6, Math.round(4 * root.scale)))',card)
+        if not shutil.which('node'): return
+        def expr(src,prop): return re.search(r'^\s*'+re.escape(prop)+r': ([^\n]+)',src,re.M)[1]
+        blocks={}
+        for kind,ident in [('Item','icon'),('PlasmaComponents.Label','heading'),('PlasmaComponents.Label','title')]:
+            glass._object(button,kind,ident,lambda b,i=ident: blocks.setdefault(i,b))
+        code='const assert=require("assert");\n'
+        code+='const compact=(cardButton,root)=>'+expr(button,'property bool small')+';\n'
+        code+='const radius=(width,height,rectangle)=>'+re.search(r'radius: (Math.max\(0, Math.min\(width, height\)[^\n]+)',card)[1]+';\n'
+        for name,block in blocks.items():
+            for prop in ('Layout.row','Layout.column','Layout.rowSpan')+ (('Layout.columnSpan','Layout.preferredHeight') if name=='icon' else ()):
+                code+='const '+name+prop.split('.')[-1]+'=(parent,heading,title,fullSizeIcon,shouldStickIconSize)=>'+expr(block,prop)+';\n'
+        code+=r'''
+let cases=0;
+for(const scale of [.5,.75,1,1.25,1.5,2,3])for(const w of [24,48,72,95,110,145,200,330])for(const h of [24,44,56,72,95,140]) {
+ const root={scale},cardButton={width:w*scale,height:h*scale},small=compact(cardButton,root);
+ const parent={small,width:cardButton.width,height:cardButton.height};
+ for(const hv of [false,true])for(const tv of [false,true])for(const fs of [false,true]) {
+  const heading={visible:hv,font:{pixelSize:11*scale}}, title={visible:tv,font:{pixelSize:11*scale},maximumLineCount:hv||h<56?1:2};
+  const args=[parent,heading,title,fs,false];const cells=new Set();
+  function occupy(r,c,rs,cs){assert(r>=0&&c>=0&&rs>0&&cs>0);assert(r+rs<=(small?3:2)&&c+cs<=(small?1:2));for(let i=r;i<r+rs;i++)for(let j=c;j<c+cs;j++){let key=i+':'+j;assert(!cells.has(key));cells.add(key)}}
+  occupy(iconrow(...args),iconcolumn(...args),iconrowSpan(...args),iconcolumnSpan(...args));
+  if(hv)occupy(headingrow(...args),headingcolumn(...args),headingrowSpan(...args),1);
+  if(tv)occupy(titlerow(...args),titlecolumn(...args),titlerowSpan(...args),1);
+  const size=iconpreferredHeight(...args);assert(size>=0&&size<=Math.min(parent.width,parent.height));
+  if(small){const text=(hv?heading.font.pixelSize*1.3:0)+(tv?title.font.pixelSize*(title.maximumLineCount===2?2.35:1.3):0);assert(size<=Math.max(0,parent.height-text)+1e-9)}
+  cases++;
+ }
+ for(const roundedWidget of [false,true])for(const noMargins of [false,true]){let r=radius(w,h,{roundedWidget,noMargins});assert(r>=0&&r<=Math.min(w,h)/2);}
+}
+assert(radius(80,80,{roundedWidget:false,noMargins:false})===28);
+assert(radius(80,80,{roundedWidget:true,noMargins:true})===40);
+assert(radius(220,50,{roundedWidget:false,noMargins:false})===25);
+console.log(cases+' adaptive button geometry cases passed');
+'''
+        subprocess.run(['node','-e',code],check=True,timeout=15)
 
     def test_all_layouts_validated_and_command_color_reset(self):
         cmd=glass.transform('components/CommandRun.qml',SOURCES['components/CommandRun.qml'])
@@ -414,7 +505,7 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
         with self.assertRaises(patches.PatchError):glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml']+'\n    id: fullRep\n')
     def test_old_two_way_slider(self):
         src=SOURCES['lib/Slider.qml'].replace('    property bool mediumSizeSlider: false\n','').replace('thinSlider ? 7 : mediumSizeSlider ? 11 : 22','thinSlider ? 7 : 22')
-        self.assertIn('thinSlider ? 4 : 12',glass.transform('lib/Slider.qml',src))
+        self.assertIn('thinSlider ? 4 : 14',glass.transform('lib/Slider.qml',src))
     def test_cli_and_allowlist(self):
         self.assertEqual(parser().parse_args(['control-glass','on','--yes']).action,'on')
         self.assertTrue(set(glass.KEYS)<=patches.allowed_keys())

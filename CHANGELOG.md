@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.67 — Control Station Adaptive Liquid Glass (validation candidate)
+
+- Redesign the actual shared card radii, insets and adaptive button grid; reserve text space and show compact headings/status where height permits. Preserve original five layout files and user model, icons, color options, native slider selection and actions.
+- Refine neutral translucent glass, state icon highlights and custom slider proportions while retaining the full transparency range, Flat/unfilled semantics and command-state colors.
+- Keep the V4 native popup selector, reversible opacity/backgroundHints and entry lifecycle unchanged apart from revision labels. No additional blur, global theme changes or native mask changes.
+- Add production-expression geometry checks and keep existing fail-closed preflight, migration and rollback. Actual Qt/KWin acceptance remains required.
+
 ## 0.1.66 — Control Station Radiant Glass (validation candidate)
 
 - Keep the verified V4/V5 native popup selector, reversible frame opacity and background hints, native blur mask, opening motion and dismissal unchanged. Remove the duplicate inner rim, retain native outer frame and physical silhouette.

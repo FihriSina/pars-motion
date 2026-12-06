@@ -383,7 +383,7 @@ class Engine:
                 'revision':('legacy' if outdated else control_glass.REVISION) if state=='on' else None,
                 'update_available':outdated,
                 'layouts':list(control_glass.LAYOUT_NAMES),
-                'blur':'native Plasma/KWin; V6 retains V4 popup ownership and the full transparency range, adds lit rounded cards without a duplicate outer rim and preserves the motion-aware entrance, and logs match/readback or a specific failure reason. Actual blur depends on theme and compositor. No global settings changed.'}
+                'blur':'native Plasma/KWin; V7 retains V4 popup ownership and the full transparency range, redesigns card geometry and adaptive button content without a duplicate outer rim, and preserves the motion-aware entrance, and logs match/readback or a specific failure reason. Actual blur depends on theme and compositor. No global settings changed.'}
 
 
     def set_control_glass(self, enabled):
