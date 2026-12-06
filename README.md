@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.68 - Optical Glass (validation candidate)
+
+Glass V8 introduces directional optical edge artwork drawn into bounded static Canvas textures, separate connectivity headings (unless the native icon-only choice hides them), and a round native media play/pause background. Sliders are thinner and filled cards retain softer specular highlights. The existing V4 popup bindings, layouts, user colors, transparency endpoints, actions, and rollback remain. Geometry changes repaint the rim; hover/transparency change opacity. The outer decoration has two corner highlights, not a second closed frame. It does not change the actual native window mask or perform optical backdrop refraction. Actual installed QML/KWin rendering needs target validation.
+
 ## v0.1.67 — Adaptive Liquid Glass (validation candidate)
 
 Glass V7 changes actual shared card and button geometry, not just tint. Compact cards use 35% corner radii, explicitly rounded cards 43%, and long capsules/rounded icon-only controls 50% of the short edge. The shared button grid uses explicit compact/long cells, reserves space for text, exposes a heading plus status when the compact height permits, and wraps suitable compact labels to two lines. The underlying five native layouts, scale, custom order, actions, user color choices and optional native slider mode remain. Filled cards have a softly lit neutral glass material and a slightly smaller visual inset; Flat/unfilled cards and command status overrides retain their semantics. The exact V4 native frame selector, backgroundHints and opacity bindings and V6 entry animation are preserved (only log revision labels change). Displayed 100% transparency still removes the normal fill and reflection. No extra blur passes, render layers, recurring timers or global theme edits. The physical popup shape/blur mask is still owned by Plasma; V7 does not guarantee the appearance of the design mockup. Upgrade via `bash upgrade.sh`, consent to the glass update, and verify V7 and all five layouts on the real desktop. Use 75–85% transparency to see the glass material. Actual installed QML and KWin rendering require target validation.
@@ -78,7 +82,7 @@ SDDM collection 1.0.6 adds Pardus Flow Pure Slim while keeping original Pure 1.0
 Run `bash upgrade-cursor-scroll.sh` from this source folder to explicitly rebuild the existing user-local Fast Shake and optional Capsule Scroll native plugins, without reinstalling the application or touching panel QML, themes, or startup settings. Log out and back in after successful replacement. Both required builds must pass before either library is replaced. KWin 6.3.6 Wayland and matching development packages are required. The normal application update remains `bash upgrade.sh`.
 
 
-**One control centre for KDE panel, pointer effects and system sounds** · v0.1.67 · Alpha · Plasma **6.3.6**
+**One control centre for KDE panel, pointer effects and system sounds** · v0.1.68 · Alpha · Plasma **6.3.6**
 
 [![Python checks](https://img.shields.io/badge/Python-3.10%2B-blue)](pyproject.toml) [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)](LICENSE)
 

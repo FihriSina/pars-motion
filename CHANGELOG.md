@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.68 - Optical Glass V8 (validation candidate)
+
+- Directional rounded glass edge highlights, thinner sliders, stronger material sheen.
+- Real native Network/Bluetooth headings and media play/pause material; preserve original actions and icon-only choices.
+- Extend reversible allowlist from six to nine original widget files; recognize five- and six-file legacy receipts.
+- Keep V4 native frame/mask and full transparency endpoint. No backdrop capture or physical refraction; live target verification required.
+
 ## 0.1.67 — Control Station Adaptive Liquid Glass (validation candidate)
 
 - Redesign the actual shared card radii, insets and adaptive button grid; reserve text space and show compact headings/status where height permits. Preserve original five layout files and user model, icons, color options, native slider selection and actions.

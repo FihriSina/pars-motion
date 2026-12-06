@@ -228,6 +228,12 @@ Card {
 
 LAYOUT_SOURCES={name: 'import QtQuick\nItem { property string layoutName: "'+name+'" }\n' for name in glass.LAYOUT_FILES}
 
+SOURCES.update({
+    'components/NetworkBtn.qml': 'import QtQuick\nLib.CardButton {\n    heading: isLongButton ? (isWifi ? i18n("Wi-Fi") : isAirplane ? i18n("Airplane mode") : i18n("Network")) : ""\n    title: Funcs.getNetworkConnectionName()\n    onClicked: fullRep.togglePage(fullRep.defaultInitialWidth, 400, networkPage);\n}\n',
+    'components/BluetoothBtn.qml': 'import QtQuick\nLib.CardButton {\n    heading: isLongButton ? "Bluetooth" : ""\n    title: Funcs.getBtDevice().message\n    onClicked: fullRep.togglePage(fullRep.defaultInitialWidth, 400, bluetoothPage);\n}\n',
+    'components/MediaPlayer.qml': 'import QtQuick\nLib.Card {\n    RowLayout {\n        PlasmaComponents.ToolButton { // Pause/Play\n            id: playPauseButton\n            enabled: mediaPlayerPage.isPlaying ? mediaPlayerPage.canPause : mediaPlayerPage.canPlay\n            icon.name: mediaPlayerPage.isPlaying ? "media-playback-pause" : "media-playback-start"\n            onClicked: mediaPlayerPage.togglePlaying()\n        }\n    }\n}\n',
+})
+
 class GlassTransforms(unittest.TestCase):
     def test_all_five_anchors_and_input_preservation(self):
         glass.check_root(ROOT)
@@ -250,31 +256,31 @@ class GlassTransforms(unittest.TestCase):
         self.assertIn('onClicked: quickActionTriggered()',out['lib/Icon.qml'])
         self.assertIn('root.usePlasmaSliders ? plasmaSlider : customSlider',out['lib/Slider.qml'])
         self.assertIn('onWheel: wheel => slider.increase()',out['lib/Slider.qml'])
-        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 8 : 14',out['lib/Slider.qml'])
+        self.assertIn('thinSlider ? 4 : mediumSizeSlider ? 6 : 9',out['lib/Slider.qml'])
         self.assertIn('slider.position * Math.max(0, parent.width - handle.width)',out['lib/Slider.qml'])
         self.assertIn('slider.mirrored ? parent.right',out['lib/Slider.qml'])
         self.assertIn('Kirigami.Units.veryShortDuration',out['lib/Icon.qml'])
-    def test_v7_retains_native_popup_background_opacity(self):
+    def test_v8_retains_native_popup_background_opacity(self):
         out=glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'])
         self.assertIn('fullRep.Window.window',out)
         self.assertIn('target: fullRep.parsGlassNativeFrame',out)
         self.assertIn('property: "opacity"',out)
         self.assertIn('fullRep.expanded',out)
         self.assertIn('Binding.RestoreBindingOrValue',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V7',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V7',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V8',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V8',out)
         self.assertIn('when: fullRep.parsGlassNativeFrame !== null && root.enableTransparency',out)
         self.assertIn('parsGlassPopup.visible && fullRep.expanded',out)
         self.assertIn('parsGlassProbeFrame(parsGlassPopup, fullRep, root)',out)
         self.assertIn('Qt.callLater(parsGlassRetry)',out)
-        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V7',out)
+        self.assertIn('PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V8',out)
         self.assertIn('property: "backgroundHints"',out)
         self.assertIn('fullRep.parsGlassOpacity < 1',out)
         self.assertNotIn('parsGlassSurface',out)
         self.assertNotIn('window.opacity',out)
         self.assertNotIn('backgroundHints:',out)
         card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
-        self.assertIn('rectangle.roundedWidget ? 0.43 : 0.35',card)
+        self.assertIn('rectangle.roundedWidget ? 0.46 : 0.39',card)
         self.assertIn('root.transparencyLevel / 100',card)
         self.assertIn('!filled ? "transparent"',card)
         self.assertIn('opacity: Math.sqrt(rectangle.parsGlassAlpha)',card)
@@ -314,7 +320,7 @@ root.transparencyLevel=-20;assert((EXPR)===0);root.transparencyLevel=150;assert(
 '''.replace('EXPR',expr).replace('LAYER',layer).replace('BASE',base_expr).replace('CARD',card_expr)
             subprocess.run(['node','-e',script],check=True,timeout=10)
 
-    def test_v7_motion_is_single_event_driven_and_respects_user_preferences(self):
+    def test_v8_motion_is_single_event_driven_and_respects_user_preferences(self):
         full=glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'])
         self.assertIn('root.animations && ParsGlassKirigami.Units.veryShortDuration > 0',full)
         self.assertIn('duration: Math.min(220, 2 * ParsGlassKirigami.Units.veryShortDuration)',full)
@@ -329,12 +335,12 @@ root.transparencyLevel=-20;assert((EXPR)===0);root.transparencyLevel=150;assert(
         self.assertNotIn('window.opacity',full)
         self.assertNotIn('win.hide(',full)
         self.assertNotIn('window.mask',full)
-        self.assertNotIn('parsGlassRim',full)
+        self.assertIn('id: parsGlassOuterOptics',full)
         self.assertNotIn('Rectangle {',full)
         with self.assertRaisesRegex(patches.PatchError,'existing root visual transform'):
             glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml'].replace('id: fullRep','id: fullRep\n    scale: 0.9'))
 
-    def test_v7_readability_and_slider_visuals_preserve_models(self):
+    def test_v8_readability_and_slider_visuals_preserve_models(self):
         button=glass.transform('lib/CardButton.qml',SOURCES['lib/CardButton.qml'])
         slider=glass.transform('lib/Slider.qml',SOURCES['lib/Slider.qml'])
         for out in (button,slider):
@@ -359,7 +365,7 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
 '''.replace('EXPR',expr)
             subprocess.run(['node','-e',js],check=True,timeout=10)
 
-    def test_v7_glass_material_keeps_status_colors_and_flat_behavior(self):
+    def test_v8_glass_material_keeps_status_colors_and_flat_behavior(self):
         card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
         icon=glass.transform('lib/Icon.qml',SOURCES['lib/Icon.qml'])
         slider=glass.transform('lib/Slider.qml',SOURCES['lib/Slider.qml'])
@@ -371,7 +377,7 @@ for (const w of [0,1,12,17,60,100,255,1000]) for (const h of [14,17,25]) {
         self.assertIn('color: icon.selected ? highlightColor : root.disabledBgColor',icon)
         self.assertIn('visible: rect.color.a > 0',icon)
         self.assertIn('opacity: rect.color.a',icon)
-        self.assertIn('Qt.lighter(highlightColor, 1.38)',slider)
+        self.assertIn('Qt.lighter(highlightColor, 1.65)',slider)
         self.assertIn('color: highlightColor',slider)
         self.assertNotIn('layer.enabled: true',card)
         for output in (card,icon,slider):
@@ -417,12 +423,64 @@ for(const scale of [.5,.75,1,1.25,1.5,2,3])for(const w of [24,48,72,95,110,145,2
  }
  for(const roundedWidget of [false,true])for(const noMargins of [false,true]){let r=radius(w,h,{roundedWidget,noMargins});assert(r>=0&&r<=Math.min(w,h)/2);}
 }
-assert(radius(80,80,{roundedWidget:false,noMargins:false})===28);
+assert(Math.abs(radius(80,80,{roundedWidget:false,noMargins:false})-31.2)<1e-9);
 assert(radius(80,80,{roundedWidget:true,noMargins:true})===40);
 assert(radius(220,50,{roundedWidget:false,noMargins:false})===25);
 console.log(cases+' adaptive button geometry cases passed');
 '''
         subprocess.run(['node','-e',code],check=True,timeout=15)
+
+    def test_optical_rim_is_static_noninteractive_and_scoped(self):
+        for name, ident in [('FullRepresentation.qml','parsGlassOuterOptics'),('lib/Card.qml','parsGlassCardOptics')]:
+            out=glass.transform(name,SOURCES[name]);self.assertIn('id: '+ident,out)
+            self.assertEqual(out.count('Canvas {'),1)
+            self.assertIn('renderTarget: Canvas.Image',out)
+            self.assertIn('ctx.createLinearGradient(0, 0, w, h)',out)
+            self.assertIn('ctx.clip()',out)
+            self.assertIn('enabled: false',out)
+            self.assertNotIn('requestAnimationFrame',out)
+            self.assertNotIn('ShaderEffectSource',out)
+            self.assertNotIn('grabToImage',out)
+            self.assertIn('root.showBorders' if name.startswith('Full') else 'cardBg.border.width > 0',out)
+            self.assertIn('width * height <= 900000',out)
+        card=glass.transform('lib/Card.qml',SOURCES['lib/Card.qml'])
+        self.assertIn('parsGlassCardOptics.available && parsGlassCardOptics.visible',card)
+        self.assertIn('rectangle.parsGlassAlpha > 0',card)
+
+    def test_optical_canvas_paths_are_bounded(self):
+        if not shutil.which('node'):
+            self.skipTest('node unavailable')
+        scripts=[]
+        for outer in (False,True):
+            canvas=glass._optical_rim('rim','32','true','1',outer=outer)
+            functions=canvas[canvas.index('function parsRound'):canvas.index('function parsRepaint')]
+            paint=canvas[canvas.index('onPaint: {')+len('onPaint: {'):canvas.rfind('\n    }')]
+            scripts.append('function run'+str(int(outer))+'(width,height,cornerSize,ctx){\n'+functions+'\nfunction getContext(){return ctx;}\n'+paint+'\n}\n')
+        script='\n'.join(scripts)+r"""
+const assert=require('assert');let cases=0;
+for(const fn of [run0,run1]) for(const w of [1,8,9,24,45,85,160,320,1200]) for(const h of [1,8,24,55,160,400,1400]) for(const radius of [0,5,32,2000]) {
+ let strokes=0, saved=0;
+ const check=(...args)=>{for(let i=0;i<args.length;i+=2){assert(Number.isFinite(args[i])&&Number.isFinite(args[i+1]));assert(args[i]>=-1e-8&&args[i]<=w+1e-8);assert(args[i+1]>=-1e-8&&args[i+1]<=h+1e-8)}};
+ const ctx={clearRect(){},beginPath(){},closePath(){},moveTo:check,lineTo:check,quadraticCurveTo:check,clip(){},save(){saved++},restore(){saved--},stroke(){strokes++;assert(this.globalAlpha>=0&&this.globalAlpha<=1);assert(this.lineWidth>0)},createLinearGradient(...p){check(...p);return {addColorStop(p){assert(p>=0&&p<=1)}}}};
+ fn(w,h,radius,ctx);assert(saved===0);assert(strokes<=4);cases++;
+}
+console.log(cases+' bounded optical paint cases passed');
+"""
+        subprocess.run(['node','-e',script],check=True,timeout=10)
+
+    def test_connectivity_and_media_keep_native_actions(self):
+        for name, action, status in [
+            ('NetworkBtn','networkPage','Funcs.getNetworkConnectionName()'),
+            ('BluetoothBtn','bluetoothPage','Funcs.getBtDevice().message')]:
+            path='components/'+name+'.qml';out=glass.transform(path,SOURCES[path])
+            self.assertIn('heading: (isLongButton || showTitle)',out)
+            self.assertIn('title: '+status,out)
+            self.assertIn('onClicked: fullRep.togglePage(fullRep.defaultInitialWidth, 400, '+action+');',out)
+        out=glass.transform('components/MediaPlayer.qml',SOURCES['components/MediaPlayer.qml'])
+        self.assertIn('background: Rectangle',out)
+        self.assertIn('onClicked: mediaPlayerPage.togglePlaying()',out)
+        self.assertIn('enabled: mediaPlayerPage.isPlaying ? mediaPlayerPage.canPause : mediaPlayerPage.canPlay',out)
+        self.assertIn('playPauseButton.activeFocus',out)
 
     def test_all_layouts_validated_and_command_color_reset(self):
         cmd=glass.transform('components/CommandRun.qml',SOURCES['components/CommandRun.qml'])
@@ -505,7 +563,7 @@ console.log(cases+' adaptive button geometry cases passed');
         with self.assertRaises(patches.PatchError):glass.transform('FullRepresentation.qml',SOURCES['FullRepresentation.qml']+'\n    id: fullRep\n')
     def test_old_two_way_slider(self):
         src=SOURCES['lib/Slider.qml'].replace('    property bool mediumSizeSlider: false\n','').replace('thinSlider ? 7 : mediumSizeSlider ? 11 : 22','thinSlider ? 7 : 22')
-        self.assertIn('thinSlider ? 4 : 14',glass.transform('lib/Slider.qml',src))
+        self.assertIn('thinSlider ? 4 : 9',glass.transform('lib/Slider.qml',src))
     def test_cli_and_allowlist(self):
         self.assertEqual(parser().parse_args(['control-glass','on','--yes']).action,'on')
         self.assertTrue(set(glass.KEYS)<=patches.allowed_keys())
@@ -577,7 +635,7 @@ class GlassTransactions(unittest.TestCase):
     def test_real_five_file_legacy_shape_upgrade_and_restore(self):
         # Model old manifest with exactly five managed files; a sixth is new in V3.
         base=self.snapshot();layouts={n:(self.ui/n).read_bytes() for n in glass.LAYOUT_FILES}
-        with patch('pars_motion.control_glass.KEYS',glass.LEGACY_KEYS), patch('pars_motion.control_glass.FILES',glass.FILES[:-1]):
+        with patch('pars_motion.control_glass.KEYS',glass.LEGACY_KEYS), patch('pars_motion.control_glass.FILES',glass.FILES[:5]):
             transform=glass.transform
             with patch('pars_motion.control_glass.transform',side_effect=lambda name,src:transform(name,src).replace(glass.MARKER,'PARS_MOTION_CONTROL_GLASS_V2')):
                 self.e.set_control_glass(True)
@@ -586,7 +644,7 @@ class GlassTransactions(unittest.TestCase):
         self.assertEqual(self.e.control_glass_status()['managed'],5)
         self.assertTrue(self.e.control_glass_status()['update_available'])
         self.e.set_control_glass(True)
-        self.assertEqual(self.e.control_glass_status()['managed'],6)
+        self.assertEqual(self.e.control_glass_status()['managed'],len(glass.KEYS))
         self.assertEqual(self.e.control_glass_status()['revision'],glass.REVISION)
         self.assertEqual({n:(self.ui/n).read_bytes() for n in glass.LAYOUT_FILES},layouts)
         self.e.undo();self.assertEqual(self.snapshot(),legacy)
@@ -596,9 +654,9 @@ class GlassTransactions(unittest.TestCase):
 
     def test_v3_six_file_upgrade_is_detected_and_reversible(self):
         base=self.snapshot();transform=glass.transform
-        with patch('pars_motion.control_glass.transform',side_effect=lambda name,src:transform(name,src).replace(glass.MARKER,'PARS_MOTION_CONTROL_GLASS_V3')):
+        with patch('pars_motion.control_glass.KEYS',glass.PREVIOUS_KEYS), patch('pars_motion.control_glass.FILES',glass.FILES[:6]), patch('pars_motion.control_glass.transform',side_effect=lambda name,src:transform(name,src).replace(glass.MARKER,'PARS_MOTION_CONTROL_GLASS_V3')):
             self.e.set_control_glass(True)
-        old=self.snapshot();self.assertTrue(self.e.control_glass_status()['update_available'])
+        old=self.snapshot();self.assertEqual(self.e.control_glass_status()['managed'],6);self.assertTrue(self.e.control_glass_status()['update_available'])
         self.e.set_control_glass(True);self.assertEqual(self.e.control_glass_status()['revision'],glass.REVISION)
         self.assertFalse(self.e.control_glass_status()['update_available']);self.e.undo();self.assertEqual(self.snapshot(),old)
         self.e.set_control_glass(True);self.e.set_control_glass(False);self.assertEqual(self.snapshot(),base)

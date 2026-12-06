@@ -1,5 +1,9 @@
 # Pars Motion
 
+## v0.1.68 — Optical Glass (doğrulama adayı)
+
+Glass V8, sınırlı boyutlu statik Canvas dokularıyla yönlü kenar yansımaları, yalnız simge tercihini koruyan ağ/Bluetooth başlıkları ve yuvarlak medya oynat/duraklat zemini ekler. Sürgüler inceltilir. V4 pencere bağları, beş düzen, kişisel renkler, saydamlık uç değerleri, işlevler ve geri alma korunur. Kenar çizimi geometri değişince veya görünür hale gelince yenilenir; saydamlık/fare için yalnızca opaklık değişir. Dış dekorasyon iki köşe parıltısıdır, ikinci kapalı çerçeve değildir. Gerçek native pencere maskesini değiştirmez ve arka planı fiziksel olarak kırmaz. Hedef sistemde QML/KWin doğrulaması gereklidir.
+
 ## v0.1.67 — Adaptive Liquid Glass (doğrulama adayı)
 
 Glass V7 yalnızca renkleri değil, ortak kart ve düğme geometrisini de değiştirir. Kompakt kartlarda kısa kenarın %35'i, özel yuvarlak kartlarda %43'ü, uzun kapsüllerde ve yuvarlak simge kontrollerinde %50'si köşe yarıçapıdır. Düğmelerin kompakt ve yatay yerleşim hücreleri belirlenir; simge için ayrılan alan metin satırlarından bağımsız kalır. Yeterli yükseklikte başlık ile durum satırı birlikte görünür, uygun kısa kart etiketleri iki satıra bölünebilir. Beş özgün layout, ölçek, kişisel Custom sıralaması, işlevler, renkler ve native sürgü seçeneği korunur. Normal dolgulu kartlarda daha yumuşak, nötr cam yüzey ve daha küçük görsel iç boşluk kullanılır; Flat/dolgusuz kartlar ve komut durum renkleri korunur. V4'te çalışan pencere tanıma, backgroundHints ve opaklık bağları ile V6 açılış hareketi değişmez (yalnızca log sürümü V7 olur). %100 saydamlıkta normal dolgu ve yansıma sıfırdır. Ek blur katmanı, render katmanı, sürekli zamanlayıcı veya genel tema değişikliği yoktur. Dış pencerenin fiziksel köşesi ve blur maskesi hâlâ Plasma'ya aittir; konsept görselle birebir eşleşme garanti değildir. `bash upgrade.sh` ile cam güncellemesini onaylayıp V7 ve beş layout'u gerçek masaüstünde kontrol edin. Cam dokusu için %75–85 önerilir. Hedef sistemin QML ve KWin doğrulaması gereklidir.
@@ -81,7 +85,7 @@ Fast Shake ile buyutulmus imlec, kaydirma sirasinda guncel boyutunu ve canli iml
 Mevcut kurulum icin kaynak klasorunde `bash upgrade-cursor-scroll.sh` calistirin ve onay verin. Betik kurulu kullanici-yerel Fast Shake ve Capsule Scroll eklentilerini derler, her iki derleme tamamlanmadan dosyalari degistirmez, yedekleri kaydeder. Uygulama, panel, tema veya acilis ayarlari degismez. Eklentilerin yeni surumu icin oturumu kapatip yeniden acin. KWin 6.3.6 Wayland ve eslesen kwin-dev gereklidir. Uygulamanin surumunu da guncellemek icin ayrica `bash upgrade.sh` kullanin.
 
 
-**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.67 · Deneysel ön sürüm · Plasma **6.3.6**
+**KDE paneli, imleç efektleri ve sistem sesleri için tek kontrol merkezi** · v0.1.68 · Deneysel ön sürüm · Plasma **6.3.6**
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](docs/QUICKSTART.md#deutsch) · [Français](docs/QUICKSTART.md#français) · [Español](docs/QUICKSTART.md#español)
 

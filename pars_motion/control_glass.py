@@ -3,9 +3,9 @@
 The widget's models, layout, actions and page navigation remain upstream code.
 Only known visual anchors are changed; unknown source shapes fail before writes.
 Plasma's existing popup frame supplies compositor blur when the theme enables it.
-V7 retains the proven V4 popup ownership, native frame and opacity bindings.
-It redesigns the shared card proportions and button content grid, keeps
-full transparency at the endpoint and preserves the native popup lifecycle.
+V8 retains the proven V4 popup ownership, native frame and opacity bindings.
+It adds bounded, cached directional edge highlights, real connectivity headings,
+and media/slider styling without replacing the native actions or lifecycle.
 """
 from __future__ import annotations
 import os
@@ -19,14 +19,16 @@ import tempfile
 from .patches import CONTROL, PatchError
 
 FILES = ('FullRepresentation.qml', 'lib/Card.qml', 'lib/CardButton.qml',
-         'lib/Icon.qml', 'lib/Slider.qml', 'components/CommandRun.qml')
+         'lib/Icon.qml', 'lib/Slider.qml', 'components/CommandRun.qml',
+         'components/NetworkBtn.qml', 'components/BluetoothBtn.qml', 'components/MediaPlayer.qml')
 KEYS = tuple('user/' + CONTROL + name for name in FILES)
-LEGACY_KEYS = KEYS[:-1]
+LEGACY_KEYS = KEYS[:5]
+PREVIOUS_KEYS = KEYS[:6]
 LAYOUT_NAMES = ('Default', 'ControlCenter', 'Flat', 'Tahoe', 'Custom')
 LAYOUT_FILES = tuple('layouts/' + name + '.qml' for name in LAYOUT_NAMES)
-MARKER = 'PARS_MOTION_CONTROL_GLASS_V7'
+MARKER = 'PARS_MOTION_CONTROL_GLASS_V8'
 MARKER_PREFIX = 'PARS_MOTION_CONTROL_GLASS_V'
-REVISION = 'V7'
+REVISION = 'V8'
 
 
 def _once(text, pattern, replacement, name):
@@ -130,6 +132,87 @@ FRAME_SELECTOR = r'''
 '''
 
 
+# Optical rim artwork, not backdrop refraction. The static canvas is regenerated
+# only when its logical geometry changes, never on the animation tick or hover.
+# Opacity is a scene-graph property; no framebuffer capture or extra blur pass.
+def _optical_rim(ident, radius, enabled, alpha, outer=False):
+    body = r'''Canvas {
+    id: @ID@
+    anchors.fill: parent
+    z: @Z@
+    visible: (@ENABLED@) && width <= 1200 && height <= 1400 && width * height <= 900000
+    opacity: @ALPHA@
+    enabled: false
+    renderTarget: Canvas.Image
+    antialiasing: true
+    readonly property real cornerSize: @RADIUS@
+    function parsRound(ctx, x, y, w, h, r) {
+        r = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+    }
+    function parsEdge(ctx, x, y, w, h, r) {
+        @EDGE@
+    }
+    function parsRepaint() { if (available && visible) requestPaint(); }
+    onWidthChanged: parsRepaint()
+    onHeightChanged: parsRepaint()
+    onCornerSizeChanged: parsRepaint()
+    onVisibleChanged: parsRepaint()
+    onAvailableChanged: parsRepaint()
+    onPaint: {
+        var ctx = getContext("2d");
+        if (!ctx) return;
+        var w = width, h = height;
+        ctx.clearRect(0, 0, w, h);
+        if (w < 8 || h < 8) return;
+        var r = Math.min(cornerSize, w / 2, h / 2);
+        var inset = Math.max(0.8, Math.min(2.0, Math.min(w,h) * 0.025));
+        var inner = Math.min(3.5, Math.min(w,h) * 0.085);
+        ctx.save();
+        parsRound(ctx, 0, 0, w, h, r); ctx.clip();
+        // A diagonal light field is strongest at the upper-left and lower-right.
+        var rim = ctx.createLinearGradient(0, 0, w, h);
+        rim.addColorStop(0, "rgba(255,255,255,0.94)");
+        rim.addColorStop(0.18, "rgba(255,255,255,0.66)");
+        rim.addColorStop(0.43, "rgba(255,255,255,0.10)");
+        rim.addColorStop(0.65, "rgba(255,255,255,0.07)");
+        rim.addColorStop(0.84, "rgba(255,255,255,0.45)");
+        rim.addColorStop(1, "rgba(255,255,255,0.86)");
+        // Narrow feathered inset highlights simulate a curved glass bevel.
+        ctx.strokeStyle = rim;
+        for (var i = 3; i >= 1; --i) {
+            var pad = inset + i * inner / 3;
+            if (w <= 2*pad || h <= 2*pad) continue;
+            ctx.globalAlpha = (4-i)*0.065;
+            ctx.lineWidth = Math.max(0.7, inner / 2);
+            parsEdge(ctx, pad, pad, w-2*pad, h-2*pad, r-pad);
+            ctx.stroke();
+        }
+        ctx.globalAlpha = @STROKE@;
+        ctx.lineWidth = Math.max(0.8, Math.min(1.4, inset));
+        parsEdge(ctx, inset, inset, w-2*inset, h-2*inset, r-inset);
+        ctx.stroke();
+        ctx.restore();
+    }
+}'''
+    return (body.replace('@ID@', ident).replace('@RADIUS@', radius)
+            .replace('@ENABLED@', enabled).replace('@ALPHA@', alpha)
+            .replace('@Z@', '-1' if outer else '1').replace('@STROKE@', '0.42' if outer else '0.82')
+            .replace('@EDGE@', '''// Only two corner highlights, not a duplicate closed outer rim.
+        r = Math.max(0, Math.min(r, w/2, h/2));
+        ctx.beginPath();
+        ctx.moveTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.moveTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);''' if outer else 'parsRound(ctx, x, y, w, h, r);'))
+
+
 def _full(text):
     # The native mask, margins, focus, placement and shadows remain intact.
     # The frame's class is private in libplasma; fail closed if it differs.
@@ -148,7 +231,7 @@ def _full(text):
         text = 'import QtQml 2.15\n' + text
     return _once(text, r'^([ \t]*)id:\s*fullRep[ \t]*$', lambda m: m[0] + '''
 
-    // PARS_MOTION_CONTROL_GLASS_V7: reveal the native compositor-blurred backdrop.
+    // PARS_MOTION_CONTROL_GLASS_V8: reveal the native compositor-blurred backdrop.
     // Only the matched popup background responds to transparency; content is opaque at rest.
 ''' + FRAME_SELECTOR + '''
     readonly property var parsGlassPopup: fullRep.Window.window
@@ -189,12 +272,12 @@ def _full(text):
         parsGlassProbeRevision += 1;
         var probe = parsGlassProbe;
         if (probe.frame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V7", "mode", probe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_READBACK V8", "mode", probe.mode,
                          "opacity", probe.frame.opacity, "target", parsGlassLayerOpacity,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency,
                          "backgroundHints", parsGlassPopup.backgroundHints);
         else
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V7", "reason", probe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V8", "reason", probe.reason,
                          "window", probe.windowType, "children", probe.children);
     }
     // Native popup owns its close, focus, placement and blur mask. Animate only
@@ -226,19 +309,22 @@ def _full(text):
             Qt.callLater(parsGlassRetry);
         }
     }
-    // One native outer frame only: no second visible rim. The native blur
-    // region and physical popup silhouette remain the Plasma theme's responsibility.
+    // Native outer frame plus two decorative corner highlights. The actual
+    // blur region and physical popup silhouette remain the Plasma theme's responsibility.
     readonly property string parsGlassFrameState: parsGlassProbe ? parsGlassProbe.reason + ":" + parsGlassProbe.mode : "initial"
     onParsGlassFrameStateChanged: {
         if (parsGlassNativeFrame !== null)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V7", "mode", parsGlassProbe.mode,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_MATCH V8", "mode", parsGlassProbe.mode,
                          "transparency", 100 - root.transparencyLevel, "enabled", root.enableTransparency)
         else if (parsGlassOpen && parsGlassProbe)
-            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V7", "reason", parsGlassProbe.reason,
+            console.info("PARS_MOTION_CONTROL_GLASS_FRAME_UNMATCHED V8", "reason", parsGlassProbe.reason,
                          "window", parsGlassProbe.windowType, "children", parsGlassProbe.children);
     }
     // Native frame geometry and blur mask remain untouched.
-''', 'full representation')
+''' + '\n' + '\n'.join('    ' + line for line in _optical_rim(
+        'parsGlassOuterOptics', 'Math.min(38 * root.scale, width * 0.12, height * 0.12)',
+        'fullRep.parsGlassOpen && fullRep.parsGlassNativeFrame !== null && root.enableTransparency && root.showBorders && fullRep.parsGlassLayerOpacity > 0',
+        'Math.min(0.65, 1.5 * Math.sqrt(fullRep.parsGlassLayerOpacity))', outer=True).splitlines()) + '\n', 'full representation')
 
 
 def _card(text):
@@ -248,17 +334,17 @@ def _card(text):
         raise PatchError('Control Station glass: incompatible source card properties.')
     # Keep the original public color alias. A command's success/error color
     # remains readable at 100% transparency; its reset restores the live binding.
-    text = _once(text, r'^([ \t]*)property alias customBgColor:\s*cardBg\.color[ \t]*$', lambda m: m[0] + '\n' + m[1] + 'readonly property real parsGlassBaseAlpha: root.enableTransparency ? 1 - Math.sqrt(1 - Math.max(0, Math.min(1, root.transparencyLevel / 100))) : 1\n' + m[1] + 'readonly property real parsGlassAlpha: parsGlassBaseAlpha + 1.15 * parsGlassBaseAlpha * (1 - parsGlassBaseAlpha) * (1 - parsGlassBaseAlpha)\n' + m[1] + 'readonly property real parsGlassTint: root.enableTransparency ? 0.18 * (1 - parsGlassBaseAlpha) : 0\n' + m[1] + 'readonly property color parsGlassNormalColor: !filled ? "transparent" : Qt.rgba(root.themeBgColor.r + (1 - root.themeBgColor.r) * parsGlassTint, root.themeBgColor.g + (1 - root.themeBgColor.g) * parsGlassTint, root.themeBgColor.b + (1 - root.themeBgColor.b) * parsGlassTint, parsGlassAlpha)', 'card transparency API')
+    text = _once(text, r'^([ \t]*)property alias customBgColor:\s*cardBg\.color[ \t]*$', lambda m: m[0] + '\n' + m[1] + 'readonly property real parsGlassBaseAlpha: root.enableTransparency ? 1 - Math.sqrt(1 - Math.max(0, Math.min(1, root.transparencyLevel / 100))) : 1\n' + m[1] + 'readonly property real parsGlassAlpha: parsGlassBaseAlpha + 1.15 * parsGlassBaseAlpha * (1 - parsGlassBaseAlpha) * (1 - parsGlassBaseAlpha)\n' + m[1] + 'readonly property real parsGlassTint: root.enableTransparency ? 0.28 * (1 - parsGlassBaseAlpha) : 0\n' + m[1] + 'readonly property color parsGlassNormalColor: !filled ? "transparent" : Qt.rgba(root.themeBgColor.r + (1 - root.themeBgColor.r) * parsGlassTint, root.themeBgColor.g + (1 - root.themeBgColor.g) * parsGlassTint, root.themeBgColor.b + (1 - root.themeBgColor.b) * parsGlassTint, parsGlassAlpha)', 'card transparency API')
     def bg(block):
         block = _binding(block, 'color', 'border.color',
             'rectangle.parsGlassNormalColor', 'card fill')
         block = _line(block, 'border.color',
-            'root.isDarkTheme ? Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.30 : 0.14) + 0.22 * Math.sqrt(rectangle.parsGlassAlpha)) : Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.36 : 0.19) + 0.22 * Math.sqrt(rectangle.parsGlassAlpha))', 'card rim')
+            'parsGlassCardOptics.available && parsGlassCardOptics.visible ? "transparent" : Qt.rgba(1, 1, 1, (rectangle.hovered ? 0.30 : 0.14) + 0.22 * Math.sqrt(rectangle.parsGlassAlpha))', 'card rim')
         block = _line(block, 'radius',
-            'Math.max(0, Math.min(width, height) * ((rectangle.roundedWidget && rectangle.noMargins) || width >= 2.15 * height ? 0.50 : rectangle.roundedWidget ? 0.43 : 0.35))', 'card radius')
+            'Math.max(0, Math.min(width, height) * ((rectangle.roundedWidget && rectangle.noMargins) || width >= 2.15 * height ? 0.50 : rectangle.roundedWidget ? 0.46 : 0.39))', 'card radius')
         # A single inexpensive rounded gradient: no layer, shader, capture or blur.
         end = block.rfind('\n') + 1
-        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V7: lit curved glass without extra blur.
+        return block[:end] + '''        // PARS_MOTION_CONTROL_GLASS_V8: lit curved glass without extra blur.
         // Leave the status-color override of CommandRun unobscured. The
         // highlight fades to zero with the same transparency preference.
         Rectangle {
@@ -269,20 +355,23 @@ def _card(text):
             opacity: Math.sqrt(rectangle.parsGlassAlpha)
             antialiasing: true
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.30 : 0.36) }
-                GradientStop { position: 0.25; color: Qt.rgba(1, 1, 1, 0.16) }
-                GradientStop { position: 0.58; color: Qt.rgba(1, 1, 1, 0.065) }
-                GradientStop { position: 0.84; color: Qt.rgba(1, 1, 1, 0.12) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.23) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, root.isDarkTheme ? 0.42 : 0.46) }
+                GradientStop { position: 0.20; color: Qt.rgba(1, 1, 1, 0.18) }
+                GradientStop { position: 0.52; color: Qt.rgba(1, 1, 1, 0.035) }
+                GradientStop { position: 0.84; color: Qt.rgba(1, 1, 1, 0.13) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.34) }
             }
         }
-''' + block[end:]
+''' + '\n'.join('        ' + line for line in _optical_rim(
+            'parsGlassCardOptics', 'cardBg.radius',
+            'rectangle.filled && cardBg.border.width > 0 && rectangle.parsGlassAlpha > 0 && Qt.colorEqual(cardBg.color, rectangle.parsGlassNormalColor)',
+            'Math.min(0.92, (rectangle.hovered ? 1.55 : 1.25) * Math.sqrt(rectangle.parsGlassAlpha))').splitlines()) + '\n' + block[end:]
     text = _object(text, 'Rectangle', 'cardBg', bg)
     def shadow(block):
         # Keep the geometry reference; remove expensive per-card FBO and shadow
         # rendering. Plasma still draws the single native window shadow.
         block = _once(block, r'^([ \t]*)visible:\s*shadow\s*$',
-                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V7', 'shadow visibility')
+                      lambda m: m[1] + 'visible: false // PARS_MOTION_CONTROL_GLASS_V8', 'shadow visibility')
         return _once(block, r'^([ \t]*)layer\.enabled:\s*true\s*$',
                      lambda m: m[1] + 'layer.enabled: false', 'shadow layer')
     text = _object(text, 'Item', 'shadowContainer', shadow)
@@ -301,7 +390,7 @@ def _contrast_label(block):
     if re.search(r'^\s*(?:style|styleColor)\s*:', block, re.M):
         raise PatchError('Control Station glass: existing label style.')
     return _once(block, r'^([ \t]*)id:\s*\w+[ \t]*$', lambda m: m[0] + '\n' + m[1] +
-        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V7', 'label style')
+        'style: Text.Normal // PARS_MOTION_CONTROL_GLASS_V8', 'label style')
 
 
 def _button(text):
@@ -361,7 +450,7 @@ def _icon(text):
         if re.search(r'^'+re.escape(indent)+r'(?:border\.|Behavior on color)', block, re.M):
             raise PatchError('Control Station glass: unknown toggle surface styling.')
         return _once(block, r'^' + re.escape(indent) + r'anchors\.fill:\s*parent[ \t]*$', lambda m: m[0] + '''
-        // PARS_MOTION_CONTROL_GLASS_V7: preserve selected/custom color.
+        // PARS_MOTION_CONTROL_GLASS_V8: preserve selected/custom color.
         border.width: root.showBorders ? 1 : 0
         border.color: Qt.rgba(1, 1, 1, (icon.selected ? 0.46 : 0.16) * rect.color.a)
         // Do not recolor custom icons or change selected/inactive state.
@@ -372,9 +461,9 @@ def _icon(text):
             visible: rect.color.a > 0
             opacity: rect.color.a
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, icon.selected ? 0.34 : 0.18) }
-                GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.055) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.19) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, icon.selected ? 0.58 : 0.22) }
+                GradientStop { position: 0.48; color: Qt.rgba(1, 1, 1, 0.025) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, icon.selected ? 0.32 : 0.16) }
             }
         }
         Behavior on color {
@@ -387,9 +476,9 @@ def _icon(text):
 def _slider(text):
     # Modify only the custom slider visuals. If the user selected Plasma sliders,
     # their existing sourceComponent selection is untouched. No input changes.
-    size = 'thinSlider ? 4 : mediumSizeSlider ? 8 : 14' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 14'
+    size = 'thinSlider ? 4 : mediumSizeSlider ? 6 : 9' if re.search(r'property\s+bool\s+mediumSizeSlider\b', text) else 'thinSlider ? 4 : 9'
     text = _once(text, r'(^[ \t]*)implicitHeight:[ \t]*[^\n]*thinSlider[^\n]*\n(?=\1width:\s*slider\.availableWidth)',
-                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V7\n', 'slider track implicit height')
+                 lambda m: m[1] + 'implicitHeight: Math.max(18, Math.round(22 * root.scale)) // PARS_MOTION_CONTROL_GLASS_V8\n', 'slider track implicit height')
     # Match track width/height and border together so the handle or level cannot be accidentally changed.
     text = _once(text, r'(^[ \t]*)width:\s*slider\.availableWidth\s*\n\1height:\s*parent\.height\s*\n\1radius:\s*height\s*/\s*2\s*$',
                  lambda m: m[1] + 'width: slider.availableWidth\n' + m[1] + 'height: Math.max(1, Math.min(slider.availableHeight, Math.max(3, Math.round((' + size + ') * root.scale))))\n' + m[1] + 'radius: height / 2', 'slider track')
@@ -400,7 +489,7 @@ def _slider(text):
     def fill(block):
         block = _line(block, 'width', 'Math.max(0, Math.min(parent.width, slider.position * Math.max(0, parent.width - handle.width) + handle.width / 2))', 'slider fill width')
         block = _line(block, 'height', 'parent.height', 'slider fill height')
-        block = _once(block, r'^([ \t]*)color:\s*highlightColor\s*$', lambda m: m[0] + '\n' + m[1] + 'gradient: Gradient {\n' + m[1] + '    GradientStop { position: 0; color: Qt.lighter(highlightColor, 1.38) }\n' + m[1] + '    GradientStop { position: 1; color: highlightColor }\n' + m[1] + '}', 'slider fill sheen')
+        block = _once(block, r'^([ \t]*)color:\s*highlightColor\s*$', lambda m: m[0] + '\n' + m[1] + 'gradient: Gradient {\n' + m[1] + '    GradientStop { position: 0; color: Qt.lighter(highlightColor, 1.65) }\n' + m[1] + '    GradientStop { position: 1; color: highlightColor }\n' + m[1] + '}', 'slider fill sheen')
         return _once(block, r'^([ \t]*)anchors\.verticalCenter:\s*parent\.verticalCenter\s*$', lambda m:m[0] + '\n' + m[1] + 'anchors.left: slider.mirrored ? undefined : parent.left\n' + m[1] + 'anchors.right: slider.mirrored ? parent.right : undefined', 'slider RTL')
     text = _object(text, 'Rectangle', 'levelIndicator', fill)
     # handle: Rectangle differs from standalone Rectangle, use a strict prefix.
@@ -425,10 +514,52 @@ def _command(text):
     # the live binding after a command ran. Keep its actual command, timer,
     # success/error feedback and model untouched; restore a binding instead.
     return _once(text, r'^([ \t]*)cmdRunButton\.customBgColor\s*=\s*normalBgColor\s*;?[ \t]*$',
-                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V7', 'command status reset')
+                 lambda m: m[1] + 'cmdRunButton.customBgColor = Qt.binding(function() { return cmdRunButton.parsGlassNormalColor; }); // PARS_MOTION_CONTROL_GLASS_V8', 'command status reset')
 
 
-TRANSFORMS = dict(zip(FILES, (_full, _card, _button, _icon, _slider, _command)))
+def _network(text):
+    return _once(text, r'^([ \t]*)heading:\s*isLongButton\s*\?\s*(\(isWifi[^\n]+?\))\s*:\s*""[ \t]*$',
+                 lambda m: m[1] + 'heading: (isLongButton || showTitle) ? ' + m[2] + ' : "" // ' + MARKER,
+                 'network heading')
+
+
+def _bluetooth(text):
+    return _once(text, r'^([ \t]*)heading:\s*isLongButton\s*\?\s*("Bluetooth"|i18n\("Bluetooth"\))\s*:\s*""[ \t]*$',
+                 lambda m: m[1] + 'heading: (isLongButton || showTitle) ? ' + m[2] + ' : "" // ' + MARKER,
+                 'bluetooth heading')
+
+
+def _media(text):
+    # Keep native MPRIS controls, hit box, focus, enabled state and action.
+    def button(block):
+        if re.search(r'^\s*background\s*:', block, re.M):
+            raise PatchError('Control Station glass: existing media button background.')
+        return _once(block, r'^([ \t]*)id:\s*playPauseButton[ \t]*$', lambda m: m[0] + r'''
+                // PARS_MOTION_CONTROL_GLASS_V8: round glass play/pause surface.
+                background: Rectangle {
+                    radius: Math.min(width, height) / 2
+                    color: Qt.rgba(1, 1, 1, playPauseButton.down ? 0.26 : playPauseButton.hovered ? 0.18 : 0.10)
+                    border.width: root.showBorders || playPauseButton.activeFocus ? 1 : 0
+                    border.color: Qt.rgba(1, 1, 1, playPauseButton.activeFocus ? 0.86 : 0.40)
+                    antialiasing: true
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        radius: Math.max(0, parent.radius - 1)
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.rgba(1,1,1,0.28) }
+                            GradientStop { position: 0.55; color: "transparent" }
+                            GradientStop { position: 1; color: Qt.rgba(1,1,1,0.16) }
+                        }
+                    }
+                }
+''', 'media play/pause material')
+    # Upstream has a trailing comment on the ToolButton opener.
+    text = _once(text, r'^([ \t]*PlasmaComponents\.ToolButton\s*\{)[ \t]*//[^\n]*\n(?=[ \t]*id:\s*playPauseButton)', lambda m: m[1]+'\n', 'media play button opener') if re.search(r'PlasmaComponents\.ToolButton\s*\{[^\n]*//[^\n]*\n[ \t]*id:\s*playPauseButton',text) else text
+    return _object(text, 'PlasmaComponents.ToolButton', 'playPauseButton', button)
+
+
+TRANSFORMS = dict(zip(FILES, (_full, _card, _button, _icon, _slider, _command, _network, _bluetooth, _media)))
 
 
 def check_layouts(ui, source):

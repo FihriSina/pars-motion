@@ -377,13 +377,13 @@ class Engine:
             available=False;widget_version=None  # An optional unmanaged widget cannot block other effects.
         current={key:self.read_target(key) for key in managed}
         drift=[key for key in sorted(managed) if sha(current[key])!=data['files'][key]['installed_sha']]
-        state='drift' if drift else 'on' if managed in (set(control_glass.KEYS),set(control_glass.LEGACY_KEYS)) else 'partial' if managed else 'off'
+        state='drift' if drift else 'on' if managed in (set(control_glass.KEYS),set(control_glass.LEGACY_KEYS),set(control_glass.PREVIOUS_KEYS)) else 'partial' if managed else 'off'
         outdated=state=='on' and (managed!=set(control_glass.KEYS) or any(control_glass.MARKER.encode() not in (current[key] or b'') for key in managed))
         return {'state':state,'available':available,'managed':len(managed),'drift':drift,'widget_version':widget_version,
                 'revision':('legacy' if outdated else control_glass.REVISION) if state=='on' else None,
                 'update_available':outdated,
                 'layouts':list(control_glass.LAYOUT_NAMES),
-                'blur':'native Plasma/KWin; V7 retains V4 popup ownership and the full transparency range, redesigns card geometry and adaptive button content without a duplicate outer rim, and preserves the motion-aware entrance, and logs match/readback or a specific failure reason. Actual blur depends on theme and compositor. No global settings changed.'}
+                'blur':'native Plasma/KWin; V8 preserves the V4 frame bindings and adds static optical edge artwork, live heading and media styling. Physical mask and actual blur depend on theme/compositor. No global settings changed.'}
 
 
     def set_control_glass(self, enabled):
