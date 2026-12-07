@@ -1,4 +1,24 @@
-# Pars Motion 0.1.95 — Seçilebilir, renk uyumlu Plymouth simgesi ve GRUB V7
+# Pars Motion 0.1.98 — Daha kolay GRUB kullanımı
+
+Uygulamayı normal kullanıcı hesabınla `bash install.sh` komutuyla kur veya güncelle. Kurulum tek başına GRUB, Plymouth, initramfs ya da EFI ayarlarını değiştirmez.
+
+## Açılış menüsü (GRUB)
+
+**Açılış menüsü (GRUB)** bölümünde beğendiğin tasarım kartına tıkla. Kartın altındaki **Büyük önizleme** yalnızca büyük örneği açar; sistem ayarlarını değiştirmez. Seçtiğin kartta **Seçildi** işareti görünür. Ekranın altındaki **Seçili tasarımı uygula** düğmesi mevcut ayarları önce yedekler ve tasarımı bir sonraki açılış için kaydeder. Bilgisayar kendiliğinden yeniden başlamaz. Seçimi iptal etmek için **Seçimi temizle** düğmesini kullan.
+
+**Diğer seçenekler** bölümünde ekran çözünürlüğü, kalıcı ayarı değiştirmeyen tek seferlik deneme ve önceki GRUB görünümüne dönme bulunur. Emin değilsen önerilen Standart çözünürlük ayarını değiştirme. Tek seferlik deneme hazırlanınca bilgisayarı yeniden başlat, GRUB menüsünde `c` tuşuna bas, gösterilen `source` komutunu girip Enter'a bas. Menüye dönmek için Esc tuşunu kullan. Sonuç penceresinde komutu kopyalama düğmesi de bulunur.
+
+## Açılış animasyonu
+
+Beyaz çizgi, altın veya krem Parsu simgesini seçebilir ya da kendi PNG/JPG/WebP/BMP görselini yükleyebilirsin. Önizleme, görselden algılanan parlama rengini gösterir. Bu renkteki parlama, 61 karelik açılış ilerlemesi boyunca güçlenir. **Açılış ekranını etkinleştir** (etkinse **Seçili simgeyi güncelle**) düğmesi animasyonu hazırlar ve doğrular. Yeni ekran bilgisayarın bir sonraki açılışında görünür; otomatik yeniden başlatma yapılmaz. Yönetilen bir yedek varsa **Önceki açılış ekranına dön** düğmesi gösterilir.
+
+Temel uyumluluk otomatik kontrol edilir. İsteğe bağlı durum yenileme ve tema/çekirdek bilgileri **Gelişmiş bilgiler ve işlemler** bölümündedir. Sistem dosyaları değiştirilmeden önce tam güvenlik denetimi yine otomatik yapılır. Kurtarma girdileri, yedek çekirdekler, doğrulanmış geri alma kaydı, yerel Plymouth iletişim pencereleri ve GRUB/Plymouth güvenlik kontrolleri korunur. Hiçbir özellik kaldırılmadı; seyrek kullanılan işlemler Gelişmiş bölümlerde toplandı.
+
+Galeri önizlemeleri temsilîdir; gerçek açılış ekranı görüntüsü değildir. Qt arayüz etkileşimi ve gerçek GRUB/Plymouth görüntüsü hedef bilgisayarda doğrulanmalıdır.
+
+---
+
+# Pars Motion 0.1.96 — Seçilebilir, renk uyumlu Plymouth simgesi ve GRUB V7
 
 Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum kendi başına açılış ayarlarını değiştirmez. Pars Motion'u yeniden açın; GRUB Temaları bölümünde istediğiniz temayı ve Full HD çözünürlüğü seçip V7'yi açıkça uygulayın. İsteğe bağlı sanal GRUB testi: `bash pars-grub-vm-test.sh azure-modern fullhd` (GTK, OpenGL kapalı). `c` ve `e` ekranlarında özellikle g, p, q, y, j harflerinin altını kontrol edin. V6 menü tasarımı korunur, ayrı terminal PF2 dosyasının alt satır payı ve hücre yüksekliği artırılır.
 

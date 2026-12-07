@@ -148,6 +148,25 @@ class ProgressTests(unittest.TestCase):
         self.bad_asset=True
         with self.assertRaisesRegex(RuntimeError,'theme checksum mismatch'):self.activate()
         self.unchanged();self.generate_progress_grub_mock.assert_not_called()
+    def test_rebuildable_fontconfig_cache_members_may_be_omitted(self):
+        cache_members={
+            'var/cache/fontconfig/573ec803664ed168555e0e8b6d0f0c7f-le64.cache-9',
+            'var/cache/fontconfig/62f91419b9ebdb69757e7e41ab641235-le64.cache-9',
+        }
+        theme_members={self.desc.relative_to(self.root).as_posix(),self.plugin.relative_to(self.root).as_posix()}
+        theme_members.update(p.relative_to(self.root).as_posix() for p in self.assets[:2])
+        old=self.members(K)|theme_members|cache_members
+        new=self.members(K)|theme_members
+        b.compare_members(old,new,K,self.desc.relative_to(self.root).as_posix(),self.plugin.relative_to(self.root).as_posix(),[p.relative_to(self.root).as_posix() for p in self.assets[:2]])
+
+    def test_unrecognized_fontconfig_member_still_blocks_candidate(self):
+        theme_members={self.desc.relative_to(self.root).as_posix(),self.plugin.relative_to(self.root).as_posix()}
+        theme_members.update(p.relative_to(self.root).as_posix() for p in self.assets[:2])
+        old=self.members(K)|theme_members|{'var/cache/fontconfig/custom.conf'}
+        new=self.members(K)|theme_members
+        with self.assertRaisesRegex(RuntimeError,'custom.conf'):
+            b.compare_members(old,new,K,self.desc.relative_to(self.root).as_posix(),self.plugin.relative_to(self.root).as_posix(),[p.relative_to(self.root).as_posix() for p in self.assets[:2]])
+
     def test_candidate_nonvisual_member_cannot_disappear(self):
         self.missing_member=True
         with self.assertRaisesRegex(RuntimeError,'cryptsetup'):self.activate()

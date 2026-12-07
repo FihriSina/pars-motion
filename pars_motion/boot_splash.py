@@ -242,8 +242,16 @@ def visual_member(name):
     return (name.startswith(('usr/share/plymouth/themes/','usr/share/fonts/','etc/plymouth/')) or name in ('etc/plymouth','usr/share/plymouth/themes','usr/share/fonts') or bool(re.fullmatch(r'(?:usr/)?lib/(?:[^/]+/)?plymouth/[^/]+\.so',name)))
 
 
+def rebuildable_cache_member(name):
+    """Fontconfig cache blobs are derived data and may be regenerated at boot."""
+    return bool(re.fullmatch(r'var/cache/fontconfig/[0-9a-f]{32}-le64\.cache-[0-9]+',name))
+
+
 def compare_members(old,new,kernel,descriptor,plugin,frames):
-    lost=sorted(p for p in old-new if not visual_member(p))
+    # mkinitramfs may omit stale, generated fontconfig cache blobs that were
+    # present in an older image. Allow only this exact disposable cache shape;
+    # every other non-theme member must remain in the candidate archive.
+    lost=sorted(p for p in old-new if not visual_member(p) and not rebuildable_cache_member(p))
     if lost:raise RuntimeError('Candidate would remove non-theme archive members: '+', '.join(lost[:8]))
     if not any(re.match(r'(?:usr/)?lib/modules/'+re.escape(kernel)+r'/',p) for p in new):raise RuntimeError('Candidate is missing running-kernel modules.')
     if not {'init','scripts/init-premount/plymouth','usr/bin/plymouth','usr/sbin/plymouthd',descriptor,plugin}<=new:

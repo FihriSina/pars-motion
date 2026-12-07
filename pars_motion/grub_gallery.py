@@ -31,17 +31,21 @@ class GrubGallery(QWidget):
         super().__init__(window)
         self.viewport=viewport;self.cards=[];self.columns=0
         self.w=window; self.loaded_mode=None; self.tiles={};self.previews={}
-        self.catalog=profiles()
+        self.catalog=profiles();self.selected_badges={}
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(8)
         layout.addWidget(window.label(window.t('grub_gallery_hint'),small=True))
         self.grid=QGridLayout();self.grid.setContentsMargins(0,0,0,0);self.grid.setSpacing(10);layout.addLayout(self.grid)
         for idx,(slug,profile) in enumerate(self.catalog.items()):
             card,col=window.card();col.setContentsMargins(8,8,8,8)
             tile=QToolButton();tile.setText(profile['name']);tile.setObjectName('grubTile');tile.setAccessibleName(profile['name']);tile.setCheckable(True)
-            tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon);tile.setIconSize(QSize(224,126));tile.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
+            tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon);tile.setIconSize(QSize(224,126));tile.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred);tile.setToolTip(window.t('grub_gallery_tile_help'))
             tile.setCursor(Qt.CursorShape.PointingHandCursor);tile.clicked.connect(lambda _checked=False,s=slug:self.choose(s));col.addWidget(tile)
-            b=window.button('grub_card_preview',lambda _checked=False,s=slug:self.preview(s),icon='document-preview');b.setAccessibleName(window.t('grub_card_preview')+' — '+profile['name']);col.addWidget(b)
-            self.tiles[slug]=tile;self.previews[slug]=b;self.cards.append(card)
+            selected=window.label(window.t('grub_selected_badge'),small=True,bold=True)
+            selected.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            selected.setProperty('active',True)
+            selected.hide();col.addWidget(selected)
+            b=window.button('grub_card_preview',lambda _checked=False,s=slug:self.preview(s),icon='document-preview');b.setAccessibleName(window.t('grub_card_preview')+' — '+profile['name']);b.setToolTip(window.t('grub_card_preview_help'));col.addWidget(b)
+            self.tiles[slug]=tile;self.previews[slug]=b;self.selected_badges[slug]=selected;self.cards.append(card)
         self.viewport.installEventFilter(self)
         self.reflow()
     def eventFilter(self,watched,event):
@@ -61,7 +65,10 @@ class GrubGallery(QWidget):
         self.sync()
     def sync(self,load=True):
         mode=self.w.grubModeBox.currentData();slug=self.w.grubThemeBox.currentData()
-        for name,tile in self.tiles.items():tile.setChecked(name==slug)
+        for name,tile in self.tiles.items():
+            selected=(name==slug)
+            tile.setChecked(selected)
+            self.selected_badges[name].setVisible(selected)
         if not load or self.loaded_mode==mode:return
         if mode not in MODES:return
         for name,tile in self.tiles.items():

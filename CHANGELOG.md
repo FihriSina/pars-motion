@@ -1,3 +1,21 @@
+## 0.1.98 - GRUB workflow simplification
+- Remove the duplicate theme selector; the visual gallery is now the only visible way to choose a design. Keep the existing selection model and all ten themes.
+- Move the primary apply action to the persistent footer so it remains visible while browsing the gallery. Show an explicit selected marker on the chosen card and clarify that the larger preview never changes settings.
+- Move resolution, one-time testing and restore actions into a clearly described collapsed options area. Keep every operation and the existing safety/rollback flow.
+- Replace legacy revision jargon and technical footer instructions with concise status messages. Hide the unrelated effects counter outside the effects page.
+- Update the GUI interaction tests for the single-selection flow and fixed apply action.
+
+## 0.1.97 — Simplified boot settings
+- Reorganize the GRUB page into a clear choose → preview → apply flow. Rename the permanent action, show the current/selected state in plain language, and remove the duplicate generic footer apply button from this page while retaining the selection-cancel action and Ctrl+S shortcut.
+- Move the optional one-time GRUB test into a collapsed Advanced options section. Explain that it does not change the permanent theme; after staging, show the reboot/GRUB-console steps and the exact `source` command with a copy control. Keep the local per-theme preview and all ten designs.
+- Simplify the boot-animation page: logo choice, detected glow color, preview, readiness message, and one clear Enable/Update action. Show Restore only when a managed backup exists. Move status refresh and raw theme/kernel diagnostics into collapsed Advanced information; the quick status check remains automatic and the full safety check still runs before any write.
+- Replace successful raw-log dialogs with plain-language outcomes and collapsible technical details. Add tooltips and translations for the new guidance. No boot capability, safety check, rollback, theme, image option, or action was removed; advanced operations remain available.
+- 106 focused non-GUI tests passed (Plymouth, artwork, GRUB, preview and localization). The full non-GUI suite exceeded the five-minute execution window; Qt GUI interaction tests could not run because PyQt6 is unavailable in this build environment. Target-device GUI and native boot rendering remain to be verified.
+
+## 0.1.96 — Fontconfig cache compatibility
+- Allow only the exact generated Fontconfig cache blobs (`var/cache/fontconfig/*-le64.cache-N`) to be absent when rebuilding a candidate initramfs; these derived cache files can be regenerated. All other non-theme archive members remain protected by the existing strict comparison.
+- Add regression tests for the observed Pardus cache entries and ensure unrecognized files and critical members such as cryptsetup still block activation.
+
 ## 0.1.95 — Selectable, color-aware Plymouth mascot
 - Replace the fixed white Parsu in Pars Progress with three bundled artwork choices: white line-art, golden Parsu and cream Parsu. Add a custom-image picker; persist the selection per user and preview it before activation.
 - Remove a flat, edge-connected image background, fit the subject to the Plymouth frame, detect its dominant foreground color and render a soft matching glow whose intensity rises across all 61 fraction-linked frames. The progress bar continues to follow Plymouth's estimated boot fraction.

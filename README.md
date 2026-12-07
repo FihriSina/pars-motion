@@ -1,4 +1,24 @@
-# Pars Motion 0.1.95 — Selectable Plymouth mascot and GRUB V7
+# Pars Motion 0.1.98 — Simpler GRUB workflow
+
+Install or update as your normal desktop user with `bash install.sh`. Installing the application does not change GRUB, Plymouth, initramfs or EFI settings.
+
+## Boot menu (GRUB)
+
+Open **Boot menu (GRUB)** and click the card for the design you like. **Larger preview** opens a bigger sample only; it does not change system settings. The selected card shows a **Selected** marker. Use the fixed **Apply selected design** button at the bottom to back up the current settings and save the design for the next startup. Pars Motion does not restart the computer automatically. Use **Clear selection** to cancel a pending choice.
+
+**More options** contains screen resolution, a one-time test that does not change the permanent theme, and restore to the previous GRUB appearance. Keep the recommended Standard resolution if unsure. After preparing the one-time test, restart, press `c` in the GRUB menu, enter the displayed `source` command and press Enter; use Esc to return. The result dialog includes a copy control for the command.
+
+## Boot animation
+
+Choose the white line-art, golden or cream Parsu, or upload your own PNG/JPG/WebP/BMP image. The preview shows its detected glow color. The matching glow strengthens across the 61 progress-linked frames. Select **Enable boot screen** (or **Update selected logo** when already active) to prepare and verify the boot animation. The new screen appears at the next startup; no automatic restart occurs. **Return to previous boot screen** is shown when a managed backup is available.
+
+Basic compatibility is checked automatically. **Advanced information and actions** contains the optional status refresh and technical theme/kernel details. A complete safety check still runs before any system file is changed. Recovery entries, fallback kernels, the verified rollback journal, the native Plymouth dialogs and all previous GRUB/Plymouth safeguards remain in place. No feature was removed; infrequently used operations are simply grouped under Advanced options.
+
+The gallery previews are illustrative, not screenshots of a live boot. Native GRUB/Plymouth rendering and Qt interaction still require verification on the target computer.
+
+---
+
+# Pars Motion 0.1.96 — Selectable Plymouth mascot and GRUB V7
 
 Install with `bash install.sh` as the normal user. Installation itself does not activate boot changes. Reopen Pars Motion, choose your GRUB theme and Full HD, and explicitly apply V7 (a separate staged path). For an offline native GRUB check, run `bash pars-grub-vm-test.sh azure-modern fullhd`; its GTK backend uses `gl=off`. Inspect `c`/`e`, especially `g`, `p`, `q`, `y`, `j`. V7 keeps V6 menu artwork and adds padding to terminal PF2 metrics.
 

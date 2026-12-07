@@ -6,6 +6,7 @@ transactions; preview controls never interact with the desktop.
 from __future__ import annotations
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -155,6 +156,9 @@ class Window(QMainWindow):
         self.footerHint=self.label('',small=True); self.footerHint.hide()
         self.discardButton=self.button('discard',self.discard_current_page); fl.addWidget(self.discardButton)
         self.reviewButton=self.button('review',self.review,icon='document-preview'); fl.addWidget(self.reviewButton)
+        self.grubApplyButton.setParent(footer)
+        self.grubApplyButton.setVisible(False)
+        fl.addWidget(self.grubApplyButton)
         self.applyButton=self.button('panel_setup',self.apply_current_page,primary=True,icon='dialog-ok-apply'); fl.addWidget(self.applyButton); outer.addWidget(footer)
         self.saveShortcut=QShortcut(QKeySequence('Ctrl+S'),root); self.saveShortcut.activated.connect(self.save_current_page)
         self.findShortcut=QShortcut(QKeySequence('Ctrl+F'),root); self.findShortcut.activated.connect(self.focus_search)
@@ -192,7 +196,8 @@ class Window(QMainWindow):
         else:self.tabs.setCurrentIndex(0); self.searchBox.setFocus(); self.searchBox.selectAll()
 
     def save_current_page(self):
-        self.applyButton.click()
+        if self.tabs.currentIndex()==7:self.grubApplyButton.click()
+        else:self.applyButton.click()
 
     def apply_current_page(self):
         # The footer is page-scoped; do not silently activate system-wide
@@ -286,6 +291,7 @@ class Window(QMainWindow):
 
     def tab_changed(self,index):
         self.quickBar.setVisible(index==0); self.pageTitle.setText(self.tabs.tabText(index)); self.navButtons[index].setChecked(True)
+        self.activeCount.setVisible(index==0)
         if not self._refreshing:
             if index==0:self.refresh_cursors()
             if index in (0,1,4):self.refresh_color_display()
@@ -470,28 +476,65 @@ class Window(QMainWindow):
 
     def build_grub(self):
         grubScroll,v=self.page('grub_preview_title','computer')
-        f,c=self.card(); c.addWidget(self.label(self.t('grub_preview_title'),16,True))
-        c.addWidget(self.label(self.t('grub_preview_help'),small=True))
-        c.addWidget(self.button('grub_preview_open',self.open_grub_preview,icon='document-preview'),0,Qt.AlignmentFlag.AlignLeft)
+        self.grubCard,c=self.card()
+        c.addWidget(self.label(self.t('grub_intro'),small=True))
+        c.addWidget(self.label(self.t('grub_step_choose'),13,True))
         from .grub_native import profiles as grub_profiles
-        self.grubCard=f
-        self.grubThemeBox=QComboBox();self.grubThemeBox.setAccessibleName(self.t('grub_preview_title'))
+        # Keep the selection model for migration and transaction logic, but
+        # let the visual gallery be the only visible theme selector.
+        self.grubThemeBox=QComboBox(self.grubCard)
         self.grubThemeBox.addItem(self.t('grub_keep'),None)
-        for slug,profile in grub_profiles().items():self.grubThemeBox.addItem(profile['name'],slug)
-        self.grubModeBox=QComboBox();self.grubModeBox.setAccessibleName(self.t('grub_mode'))
-        self.grubModeBox.addItem(self.t('grub_standard'),'standard');self.grubModeBox.addItem('Full HD · 1920 × 1080','fullhd')
-        choice=QHBoxLayout()
-        for combo in (self.grubThemeBox,self.grubModeBox):
-            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);combo.setMinimumContentsLength(12);choice.addWidget(combo,1)
-        c.addLayout(choice)
-        actions=QHBoxLayout();self.grubStageButton=self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview');actions.addWidget(self.grubStageButton);self.grubApplyButton=self.button('grub_activate',lambda:self.grub_action('activate'),icon='dialog-ok-apply');actions.addWidget(self.grubApplyButton);self.grubRestoreButton=self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo');actions.addStretch(1);c.addLayout(actions);c.addWidget(self.grubRestoreButton,0,Qt.AlignmentFlag.AlignLeft)
-        self.grubSaved=None;self.grubStatus=self.label('',small=True);c.addWidget(self.grubStatus)
-        c.addWidget(self.label(self.t('grub_native_note'),small=True))
-        v.addWidget(f)
+        for slug,profile in grub_profiles().items():
+            self.grubThemeBox.addItem(profile['name'],slug)
+        self.grubThemeBox.hide()
+        self.grubModeBox=QComboBox(self.grubCard)
+        self.grubModeBox.setAccessibleName(self.t('grub_resolution_label'))
+        self.grubModeBox.setToolTip(self.t('grub_resolution_help'))
+        self.grubModeBox.addItem(self.t('grub_standard'),'standard')
+        self.grubModeBox.addItem(self.t('grub_fullhd'),'fullhd')
+        self.grubModeBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.grubModeBox.setMinimumContentsLength(18)
+        self.grubStatus=self.label('',small=True)
+        self.grubStatus.setObjectName('grubStatus')
+        c.addWidget(self.grubStatus)
+        self.grubGallery=GrubGallery(self,grubScroll.viewport())
+        c.addWidget(self.grubGallery)
+        self.grubApplyButton=self.button('grub_activate',lambda:self.grub_action('activate'),primary=True,icon='dialog-ok-apply')
+        self.grubApplyButton.setToolTip(self.t('grub_apply_help'))
+        self.grubRestoreButton=self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo')
+        self.grubRestoreButton.setToolTip(self.t('grub_restore_help'))
+        self.grubRestoreHelp=self.label(self.t('grub_restore_help'),small=True)
+        self.grubAdvancedToggle=QToolButton()
+        self.grubAdvancedToggle.setText(self.t('grub_advanced'))
+        self.grubAdvancedToggle.setCheckable(True)
+        self.grubAdvancedToggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.grubAdvancedToggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.grubAdvancedSummary=self.label(self.t('grub_advanced_summary'),small=True)
+        self.grubAdvancedPanel=QFrame()
+        advanced=QVBoxLayout(self.grubAdvancedPanel)
+        advanced.setContentsMargins(10,4,10,4)
+        advanced.setSpacing(7)
+        advanced.addWidget(self.label(self.t('grub_resolution_help'),small=True))
+        resolutionRow=QHBoxLayout()
+        resolutionRow.addWidget(self.label(self.t('grub_resolution_label'),small=True))
+        resolutionRow.addWidget(self.grubModeBox,1)
+        advanced.addLayout(resolutionRow)
+        advanced.addWidget(self.label(self.t('grub_stage_help'),small=True))
+        self.grubStageButton=self.button('grub_stage',lambda:self.grub_action('stage'),icon='document-preview')
+        self.grubStageButton.setToolTip(self.t('grub_stage_help'))
+        advanced.addWidget(self.grubStageButton,0,Qt.AlignmentFlag.AlignLeft)
+        advanced.addWidget(self.grubRestoreButton,0,Qt.AlignmentFlag.AlignLeft)
+        advanced.addWidget(self.grubRestoreHelp)
+        self.grubAdvancedPanel.hide()
+        self.grubAdvancedToggle.toggled.connect(lambda checked:(self.grubAdvancedPanel.setVisible(checked),self.grubAdvancedToggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)))
+        c.addWidget(self.grubAdvancedToggle)
+        c.addWidget(self.grubAdvancedSummary)
+        c.addWidget(self.grubAdvancedPanel)
+        v.addWidget(self.grubCard)
         self.build_boot_splash(v)
-        self.grubGallery=GrubGallery(self,grubScroll.viewport());v.addWidget(self.grubGallery);v.addStretch(1)
         self.refresh_grub_choices(reset=True)
-        self.grubThemeBox.currentIndexChanged.connect(self.grub_selection_changed);self.grubModeBox.currentIndexChanged.connect(self.grub_selection_changed)
+        self.grubThemeBox.currentIndexChanged.connect(self.grub_selection_changed)
+        self.grubModeBox.currentIndexChanged.connect(self.grub_selection_changed)
 
     def load_splash_preferences(self):
         try:
@@ -610,33 +653,69 @@ class Window(QMainWindow):
     def build_boot_splash(self,layout):
         self.splashCard,c=self.card()
         c.addWidget(self.label(self.t('splash_title'),16,True))
-        c.addWidget(self.label(self.t('splash_note'),small=True))
+        c.addWidget(self.label(self.t('splash_intro'),small=True))
+        c.addWidget(self.label(self.t('splash_step_choose'),13,True))
         chooser=QHBoxLayout()
         self.splashMascotBox=QComboBox();self.splashMascotBox.setAccessibleName(self.t('splash_mascot_label'))
         self.splashMascotBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);self.splashMascotBox.setMinimumContentsLength(16)
         self.populate_splash_mascots();self.splashMascotBox.currentIndexChanged.connect(self.splash_mascot_changed)
         self.splashCustomButton=self.button('splash_custom_image',self.choose_splash_custom_image,icon='image-x-generic')
+        self.splashCustomButton.setToolTip(self.t('splash_custom_image'))
         chooser.addWidget(self.splashMascotBox,1);chooser.addWidget(self.splashCustomButton);c.addLayout(chooser)
         self.splashAccentLabel=self.label('',small=True);c.addWidget(self.splashAccentLabel)
-        self.splashStatus=self.label('',small=True);c.addWidget(self.splashStatus)
+        c.addWidget(self.label(self.t('splash_step_preview'),13,True))
         self.splashPreview=QLabel();self.splashPreview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        c.addWidget(self.splashPreview);self.splash_preview_update()
+        self.splashPreview.setMinimumHeight(150);self.splashPreview.setMaximumHeight(230)
+        c.addWidget(self.splashPreview)
+        self.splashStatus=self.label('',12,True);self.splashStatus.setObjectName('splashStatus');c.addWidget(self.splashStatus)
+        c.addWidget(self.label(self.t('splash_apply_help'),small=True))
         row=QHBoxLayout()
-        self.splashCheck=self.button('splash_check',self.refresh_boot_splash,icon='view-refresh')
-        self.splashActivate=self.button('splash_activate',lambda:self.splash_action('progress'),icon='media-playback-start')
+        self.splashActivate=self.button('splash_activate',lambda:self.splash_action('progress'),primary=True,icon='media-playback-start');self.splashActivate.setToolTip(self.t('splash_apply_help'))
         self.splashRestore=self.button('splash_restore',lambda:self.splash_action('restore'),icon='edit-undo')
-        row.addWidget(self.splashCheck);row.addWidget(self.splashActivate);row.addWidget(self.splashRestore);row.addStretch(1);c.addLayout(row)
-        layout.addWidget(self.splashCard);self.refresh_boot_splash()
+        self.splashRestore.setToolTip(self.t('splash_restore_help'))
+        row.addWidget(self.splashActivate);row.addWidget(self.splashRestore);row.addStretch(1);c.addLayout(row)
+        self.splashAdvancedToggle=QToolButton();self.splashAdvancedToggle.setText(self.t('splash_advanced'))
+        self.splashAdvancedToggle.setCheckable(True);self.splashAdvancedToggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.splashAdvancedToggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.splashAdvancedPanel=QFrame();advanced=QVBoxLayout(self.splashAdvancedPanel)
+        advanced.setContentsMargins(10,4,10,4);advanced.setSpacing(7)
+        advanced.addWidget(self.label(self.t('splash_advanced_help'),small=True))
+        self.splashTechnicalLabel=self.label('',small=True);self.splashTechnicalLabel.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        advanced.addWidget(self.splashTechnicalLabel)
+        self.splashCheck=self.button('splash_check',self.refresh_boot_splash,icon='view-refresh')
+        self.splashCheck.setToolTip(self.t('splash_advanced_help'));advanced.addWidget(self.splashCheck,0,Qt.AlignmentFlag.AlignLeft)
+        self.splashAdvancedPanel.hide()
+        self.splashAdvancedToggle.toggled.connect(lambda checked:(self.splashAdvancedPanel.setVisible(checked),self.splashAdvancedToggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)))
+        c.addWidget(self.splashAdvancedToggle);c.addWidget(self.splashAdvancedPanel)
+        layout.addWidget(self.splashCard);self.splash_preview_update();self.refresh_boot_splash()
 
     def refresh_boot_splash(self,*_):
-        from .boot_splash import status
-        info=status();self.splash_ready=info['ready']
-        self.splashStatus.setText(self.t('splash_status',theme=info['theme'] or '—',kernel=info['kernel'])+'\n'+(self.t('splash_ready') if info['ready'] else self.t('splash_blocked',reason=info['reason'])))
-        self.splashActivate.setEnabled(self.process is None and self.splash_ready)
+        from .boot_splash import PROGRESS_STATE,status
+        info=status();self.splash_status_info=info;self.splash_ready=bool(info.get('ready'))
+        theme=str(info.get('theme') or '')
+        state_dir=Path('/')/PROGRESS_STATE
+        self.splash_active=bool(state_dir.is_dir())
+        self.splash_configured=bool(self.splash_active and theme.startswith('pars-progress'))
+        if self.splash_configured:message=self.t('splash_active_status')
+        elif self.splash_active:message=self.t('splash_recovery_status')
+        elif self.splash_ready:message=self.t('splash_ready_status')
+        else:message=self.t('splash_blocked_status')
+        self.splashStatus.setText(message)
+        technical=self.t('splash_status',theme=theme or '—',kernel=info.get('kernel','—'))
+        if not self.splash_ready:technical+='\n'+self.t('splash_blocked',reason=info.get('reason') or 'Unknown reason')
+        else:technical+='\n'+self.t('splash_ready')
+        self.splashTechnicalLabel.setText(technical)
+        self.splashActivate.setText(self.t('splash_update' if self.splash_configured else 'splash_activate'))
+        self.splashRestore.setVisible(self.splash_active)
+        busy=self.process is not None
+        self.splashActivate.setEnabled(not busy and self.splash_ready and (not self.splash_active or self.splash_configured))
+        self.splashRestore.setEnabled(not busy and self.splash_active)
+        self.splashCheck.setEnabled(not busy)
 
     def splash_action(self,action):
         if self.process is not None or self.wallpaperPage.busy:return
         if action in ('activate','progress') and not self.splash_ready:return
+        if action=='restore' and not self.splash_active:return
         key='activate' if action=='progress' else action
         if not self.ask(self.t('splash_'+key),self.t('splash_'+key+'_confirm')):return
         if action=='progress':
@@ -657,7 +736,28 @@ class Window(QMainWindow):
 
     def grub_selection_changed(self,*_):
         self.grubGallery.sync(load=self.tabs.currentIndex()==7)
+        self.update_grub_status()
         self.selection_changed()
+
+    def update_grub_status(self):
+        if not hasattr(self,'grubStatus'):return
+        selection=self.grub_selection()
+        if self.grub_dirty() and selection:
+            slug,mode=selection
+            name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+            mode_name=self.grubModeBox.itemText(self.grubModeBox.findData(mode))
+            text=self.t('grub_status_selected',name=name,mode=mode_name)
+        elif self.grubSaved:
+            slug,mode=self.grubSaved
+            name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+            mode_name=self.grubModeBox.itemText(self.grubModeBox.findData(mode))
+            text=self.t('grub_status_active',name=name,mode=mode_name)
+        elif self.grubLegacy:
+            slug,mode=self.grubLegacy
+            name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+            text=self.t('grub_legacy',name=name)
+        else:text=self.t('grub_status_default')
+        self.grubStatus.setText(text)
 
     def set_grub_selection(self,selection,mode_if_empty='standard'):
         slug,mode=selection if selection else (None,mode_if_empty)
@@ -670,27 +770,19 @@ class Window(QMainWindow):
     def refresh_grub_choices(self,reset=False):
         from .grub_native import configured_selection, legacy_selection
         old=self.grub_selection();old_mode=self.grubModeBox.currentData();pending=self.grub_dirty() if hasattr(self,'grubSaved') else False
-        self.grubSaved=configured_selection()
-        self.set_grub_selection(old if pending and not reset else self.grubSaved,mode_if_empty=old_mode if not reset else 'standard')
-        if self.grubSaved:
-            slug,mode=self.grubSaved
-            name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
-            mode_name=self.grubModeBox.itemText(self.grubModeBox.findData(mode))
-            self.grubStatus.setText(self.t('grub_configured',name=name,mode=mode_name))
-        else:
-            legacy=legacy_selection()
-            if legacy:
-                slug,mode=legacy
-                name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
-                self.grubStatus.setText(self.t('grub_legacy',name=name))
-                if reset:self.set_grub_selection(None,mode_if_empty=mode)
-            else:self.grubStatus.setText(self.t('grub_no_override'))
+        self.grubSaved=configured_selection();self.grubLegacy=legacy_selection()
+        self.grub_restore_available=bool(self.grubSaved or self.grubLegacy)
+        self.set_grub_selection(old if pending and not reset else self.grubSaved,mode_if_empty=old_mode if not reset else (self.grubLegacy[1] if self.grubLegacy else 'standard'))
+        if not self.grubSaved and self.grubLegacy and reset:self.set_grub_selection(None,mode_if_empty=self.grubLegacy[1])
+        self.update_grub_status()
+        self.grubRestoreButton.setVisible(self.grub_restore_available);self.grubRestoreHelp.setVisible(self.grub_restore_available)
         if not self._refreshing and hasattr(self,'applyButton'):self.update_controls()
 
     def grub_action(self,action):
         if self.process is not None or self.wallpaperPage.busy:return
         selection=self.grub_selection()
         if action!='restore' and selection is None:return
+        if action=='restore' and not getattr(self,'grub_restore_available',False):return
         prompt=self.t('grub_'+action+'_confirm')
         if not self.ask(self.t('grub_'+action),prompt):return
         argv=['grub-theme',action,'--yes']
@@ -1216,6 +1308,10 @@ class Window(QMainWindow):
 
     def update_controls(self):
         busy=self.process is not None or self.wallpaperPage.busy; info=self.info; draft=self.draft(); chosen=draft['selected']
+        grub_page=self.tabs.currentIndex()==7
+        self.applyButton.setVisible(not grub_page);self.reviewButton.setVisible(not grub_page)
+        self.grubApplyButton.setVisible(grub_page)
+        self.discardButton.setVisible(not grub_page);self.discardButton.setText(self.t('discard'))
         statuses={'unavailable':'unavailable','installed':'enabled','remove':'will_disable','selected':'will_enable','off':'disabled','legacy_selected':'legacy_selected','legacy':'legacy'}
         for key,b in self.checks.items():
             state=ui_model.feature_status(key,info,chosen); status=self.rows[key]['status']
@@ -1274,13 +1370,17 @@ class Window(QMainWindow):
         if hasattr(self,"grubCard"):
             self.grubCard.setEnabled(not busy)
             selected=self.grub_selection() is not None
-            self.grubModeBox.setEnabled(not busy)
+            self.grubModeBox.setEnabled(not busy);self.grubThemeBox.setEnabled(not busy)
             self.grubGallery.setEnabled(not busy)
             self.grubStageButton.setEnabled(not busy and selected)
             self.grubApplyButton.setEnabled(not busy and self.grub_dirty())
-            self.grubRestoreButton.setEnabled(not busy)
+            self.grubApplyButton.setToolTip(self.t('grub_apply_help'))
+            self.grubRestoreButton.setEnabled(not busy and self.grub_restore_available)
+            self.grubAdvancedToggle.setEnabled(not busy)
             self.splashCard.setEnabled(not busy)
-            self.splashActivate.setEnabled(not busy and self.splash_ready)
+            self.splashActivate.setEnabled(not busy and self.splash_ready and (not self.splash_active or self.splash_configured))
+            self.splashRestore.setEnabled(not busy and self.splash_active)
+            self.splashCheck.setEnabled(not busy);self.splashAdvancedToggle.setEnabled(not busy)
         if self.tabs.currentIndex()==3:
             sound_dirty=self.soundPage.dirty()
             self.applyButton.setText(self.t('panel_apply')); self.applyButton.setEnabled(not busy and sound_dirty)
@@ -1297,9 +1397,22 @@ class Window(QMainWindow):
             page=self.wallpaperPage;dirty=page.dirty();self.applyButton.setText(self.t('panel_apply'));self.applyButton.setEnabled(not busy and page.can_apply());self.discardButton.setEnabled(not busy and dirty);self.reviewButton.hide();self.footerText.setText(self.t('changes_count',count=1) if dirty else self.t('no_changes'));self.footerText.setToolTip(self.t('wallpaper_intro'))
 
         if self.tabs.currentIndex()==7:
-            dirty=self.grub_dirty();self.applyButton.setText(self.t('panel_apply'));self.applyButton.setEnabled(not busy and dirty)
-            self.discardButton.setEnabled(not busy and dirty);self.reviewButton.hide()
-            self.footerText.setText(self.t('changes_count',count=1) if dirty else self.t('no_changes'));self.footerText.setToolTip(self.t('grub_native_note'))
+            dirty=self.grub_dirty();self.applyButton.hide();self.grubApplyButton.show();self.reviewButton.hide()
+            self.grubApplyButton.setText(self.t('grub_activate'))
+            self.grubApplyButton.setToolTip(self.t('grub_apply_help'))
+            self.grubApplyButton.setEnabled(not busy and dirty)
+            self.discardButton.setText(self.t('grub_discard_selection'));self.discardButton.setVisible(dirty);self.discardButton.setEnabled(not busy and dirty)
+            if dirty:
+                slug,_=self.grub_selection();name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+                footer_text=self.t('grub_footer_selected',name=name)
+            elif self.grubSaved:
+                slug,_=self.grubSaved;name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+                footer_text=self.t('grub_footer_active',name=name)
+            elif self.grubLegacy:
+                slug,_=self.grubLegacy;name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
+                footer_text=self.t('grub_footer_legacy',name=name)
+            else:footer_text=self.t('grub_footer_empty')
+            self.footerText.setText(footer_text);self.footerText.setToolTip(self.t('grub_apply_help'))
 
     def update_banner(self):
         info=self.info; version=info.get('version','?')
@@ -1381,6 +1494,20 @@ class Window(QMainWindow):
     def dialog_text(self,title,summary,details):
         d=QDialog(self); d.setWindowTitle(title); d.resize(710,460); v=QVBoxLayout(d); v.addWidget(self.label(summary)); edit=QPlainTextEdit(details); edit.setReadOnly(True); v.addWidget(edit,1); buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Close); buttons.button(QDialogButtonBox.StandardButton.Close).setText(self.t('close')); buttons.rejected.connect(d.reject); v.addWidget(buttons); d.exec()
 
+    def operation_result_dialog(self,title,summary,details,command=None):
+        d=QDialog(self);d.setWindowTitle(title);d.resize(680,440);v=QVBoxLayout(d);v.setSpacing(10)
+        message=self.label(summary,13,True);message.setWordWrap(True);v.addWidget(message)
+        if command:
+            v.addWidget(self.label(self.t('grub_command_label'),small=True))
+            row=QHBoxLayout();line=QLineEdit(command);line.setReadOnly(True);line.setCursorPosition(0);row.addWidget(line,1)
+            copy=self.button('splash_copy_command',lambda:QApplication.clipboard().setText(command),icon='edit-copy');row.addWidget(copy);v.addLayout(row)
+        toggle=QToolButton();toggle.setText(self.t('details'));toggle.setCheckable(True);toggle.setArrowType(Qt.ArrowType.RightArrow)
+        toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon);v.addWidget(toggle)
+        edit=QPlainTextEdit(details);edit.setReadOnly(True);edit.setMinimumHeight(130);edit.setVisible(False);v.addWidget(edit,1)
+        toggle.toggled.connect(lambda checked:(edit.setVisible(checked),toggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)))
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Close);buttons.button(QDialogButtonBox.StandardButton.Close).setText(self.t('close'));buttons.rejected.connect(d.reject);v.addWidget(buttons)
+        d.exec()
+
     def ask(self,title,text,details=None):
         box=QMessageBox(QMessageBox.Icon.Question,title,text,parent=self); box.setTextFormat(Qt.TextFormat.PlainText); box.setStandardButtons(QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No); box.setDefaultButton(QMessageBox.StandardButton.No)
         box.button(QMessageBox.StandardButton.Yes).setText(self.t('continue')); box.button(QMessageBox.StandardButton.No).setText(self.t('cancel'))
@@ -1461,13 +1588,26 @@ class Window(QMainWindow):
             self.load_draft(self.preserved_draft)
         if self.operation=='boot-splash':
             self.refresh_boot_splash()
-            if code==0:self.dialog_text(self.t('splash_title'),self.t('splash_result'),self.last_log or '')
-        if self.operation=='grub-theme' and code==0:
-            self.refresh_grub_choices(reset=self.operation_args[1] in ('activate','restore'))
-            self.dialog_text(self.t('grub_preview_title'),self.t('grub_result'),self.last_log or '')
+            if code==0:
+                action=self.operation_args[1]
+                summary=self.t('splash_result_restored' if action=='restore' else 'splash_result_active')
+                self.operation_result_dialog(self.t('splash_title'),summary,self.last_log or '')
+        if self.operation=='grub-theme':
+            action=self.operation_args[1]
+            self.refresh_grub_choices(reset=(code==0 and action in ('activate','restore')))
+            if code==0:
+                if action=='stage':
+                    match=re.search(r'(?m)^\s*(source \$prefix/themes/[^\s]+/preview\.cfg)\s*$',self.last_log)
+                    command=match.group(1) if match else None
+                    summary=self.t('grub_stage_result' if command else 'grub_stage_result_no_command')
+                elif action=='restore':summary=self.t('grub_restore_result');command=None
+                else:summary=self.t('grub_activate_result');command=None
+                self.operation_result_dialog(self.t('grub_preview_title'),summary,self.last_log or '',command)
         if self.operation=='all-effects' and code==0:self.dialog_text(self.t('quick_all'),self.t('quick_done'),self.last_log or '')
         if code!=0:
             if self.operation=='all-effects':self.dialog_text(self.t('quick_all'),self.t('quick_partial'),self.last_log or 'No operation result received.')
+            elif self.operation in ('boot-splash','grub-theme'):
+                self.operation_result_dialog(self.t('boot_change_error_title'),self.t('boot_change_error'),self.last_log or 'No operation result received.')
             else:self.error(self.last_log or 'No operation result received.')
         if code==0 and self.operation=='upgrade-shake':
             QMessageBox.information(self,self.t('shake_upgrade'),self.t('shake_upgrade_login'))
