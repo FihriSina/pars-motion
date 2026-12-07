@@ -200,6 +200,14 @@ Item {
         lastReport=msg; lastReportAt=now
         console.info("PARS_MOTION_PANEL_WAVE_"+code, detail)
     }
+    function diagnosticError(error) {
+        // Preserve the QML exception and a short stack for target-only failures.
+        // Bound the log payload; never inspect applet text or user content.
+        try {
+            var detail=error && error.stack ? String(error.stack).split("\n").slice(0,4).join(" <- ") : String(error)
+            return detail.length>800 ? detail.slice(0,800) : detail
+        } catch(ignored) { return "QML exception details unavailable" }
+    }
     function trayTargets() {
         var out=[], children=panelLayout ? panelLayout.children : []
         for (var i=0;i<children.length;++i) {
@@ -255,7 +263,7 @@ Item {
             var item=targets[i], existing=trayObservers.find(function(o){return o.item===item})
             if (!existing) {
                 var handler=null
-                try { handler=trayHoverComponent.createObject(item) } catch(e) { report("TRAY_OBSERVER_FALLBACK","native mouse tracking") }
+                try { handler=trayHoverComponent.createObject(item) } catch(e) { report("TRAY_OBSERVER_FALLBACK","native mouse tracking: "+diagnosticError(e)) }
                 existing={item:item,handler:handler,bridges:[],effect:null,areas:[]}
             }
             // The real Plasma delegate's MouseArea has its own signal path,
@@ -264,7 +272,7 @@ Item {
             var bridges=[]
             for (var a=0;a<areas.length;++a) {
                 var area=areas[a], bridge=existing.bridges.find(function(b){return b && b.mouseSource===area})
-                if (!bridge) try { bridge=trayMouseBridgeComponent.createObject(wave,{delegateItem:item,mouseSource:area}) } catch(e) { report("TRAY_OBSERVER_FALLBACK","mouse signal bridge unavailable") }
+                if (!bridge) try { bridge=trayMouseBridgeComponent.createObject(wave,{delegateItem:item,mouseSource:area}) } catch(e) { report("TRAY_OBSERVER_FALLBACK","mouse signal bridge unavailable: "+diagnosticError(e)) }
                 if (bridge) bridges.push(bridge)
             }
             for (var b=0;b<existing.bridges.length;++b) {
@@ -1071,6 +1079,7 @@ Item {
         if (!gap) return true
         if (gap>=300) {
             slowFrames=true; retryAfter=now+3000; lateFrames=0; healthyFrames=0
+            report("FRAME_DELAY","gap_ms="+Math.round(gap)+" action=native_restore")
             suspendTaskFallback(group)
             stop("major frame delay; native panel restored"); return false
         }
@@ -1081,14 +1090,16 @@ Item {
         }
         if (!slowFrames && lateFrames>=3) {
             slowFrames=true; lateFrames=0; healthyFrames=0
-            report("PERFORMANCE","adaptive discovery and capture; full motion cadence and resolution")
+            report("FRAME_HEALTH","slow=true gap_ms="+Math.round(gap)+" late_frames="+lateFrames)
         } else if (slowFrames && lateFrames>=4) {
+            report("FRAME_HEALTH","sustained_delay gap_ms="+Math.round(gap)+" action=native_restore")
             retryAfter=now+3000; lateFrames=0; healthyFrames=0
             suspendTaskFallback(group)
             stop("sustained frame delay; native panel restored")
             return false
         } else if (slowFrames && healthyFrames>=120) {
             // Recover after a sustained healthy period, without changing motion cadence.
+            report("FRAME_HEALTH","recovered after 120 healthy frames")
             slowFrames=false; lateFrames=0; healthyFrames=0
         }
         return true
@@ -1334,7 +1345,7 @@ Item {
     Timer {
         interval: wave.observerPollDelay(wave.waveBusy)
         repeat: true; running: wave.safe; triggeredOnStart: true
-        onTriggered: { try { wave.refreshTrayObservers(false) } catch(e) { wave.report("TRAY_OBSERVER_FALLBACK","observer sync failed") } }
+        onTriggered: { try { wave.refreshTrayObservers(false) } catch(e) { wave.report("TRAY_OBSERVER_FALLBACK",wave.diagnosticError(e)) } }
     }
     Component {
         id: trayHoverComponent

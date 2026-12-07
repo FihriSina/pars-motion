@@ -1,3 +1,7 @@
+## v0.1.121 — panel diagnostics and frame-health reporting
+
+The panel observer fallback now logs the actual bounded QML exception stack. Active Dock Wave reports measured frame gaps when the existing frame-health guard enters adaptive mode, restores the native panel after a severe/sustained delay, or recovers after 120 healthy frames. This adds no timer, background service, or idle polling. `docs/diagnose-panel.sh` is a read-only target report: it samples Plasma/KWin process CPU/RSS for six seconds, records display/DRM/GPU and compositor details when available, and collects filtered recent user/kernel journal diagnostics. It writes only the requested report file and does not change panel preferences, GRUB, Plymouth, SDDM, KWin rules, or window layout.
+
 ## v0.1.117 — exclude the Pars Motion window from snapshots
 
 - The Pars Motion GUI is excluded from captured windows, preventing it from appearing as an extra saved application when users save from the Window Layout page.

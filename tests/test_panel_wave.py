@@ -76,6 +76,14 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('if (!p && !group)',q)
         self.assertIn('interval: wave.observerPollDelay(wave.waveBusy)',q)
 
+    def test_tray_observer_failures_report_qml_exception_details(self):
+        q=patches.qml('ParsMotionPanelWave.qml').decode()
+        self.assertIn('function diagnosticError(error)',q)
+        self.assertIn('String(error.stack).split("\\n").slice(0,4)',q)
+        self.assertIn('wave.report("TRAY_OBSERVER_FALLBACK",wave.diagnosticError(e))',q)
+        self.assertIn('native mouse tracking: "+diagnosticError(e)',q)
+        self.assertIn('mouse signal bridge unavailable: "+diagnosticError(e)',q)
+
     def test_tray_native_transform_without_capture_or_hide(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('visualTarget.transform.push(liveScale)', 'visualTarget.transform.push(liveShift)',

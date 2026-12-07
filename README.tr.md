@@ -1,3 +1,12 @@
+# Pars Motion 0.1.121 — Panel tanılama ve kare sağlığı
+
+- Tepsi gözlemcisi hataları artık genel mesaj yerine sınırlı QML hata yığınıyla kaydedilir.
+- Dock Wave yalnızca hareket sırasında ölçülen kare aralıklarını ve ciddi gecikmede yerel panele geri dönüşü günlüğe yazar. Yeni zamanlayıcı veya sürekli boşta tarama eklenmedi.
+- Gerçek Plasma hedefinde panel, GPU/sürücü, ekran modu, kısa CPU/RSS örneklemesi ve filtrelenmiş günlükleri tek raporda toplayan salt okunur tanılama betiği eklendi.
+- Betik panel tercihlerini, GRUB, Plymouth, SDDM, KWin kurallarını veya pencere yerleşimini değiştirmez.
+
+Kurulu paketten rapor almak için açık çalışmalarınızı kaydedin; panel QML kaynağı güncellendikten sonra `bash /usr/share/doc/pars-motion/docs/diagnose-panel.sh` komutunu çalıştırın. Rapor dosyası ana dizine kaydedilir; dosyayı inceleyip paylaşabilirsiniz.
+
 # Pencere Yerleşimi — oturum bazlı geri yükleme (0.1.115)
 
 Pars Motion pencere yerleşimi kaydı, uygulama açılışlarında çalışan kalıcı KWin kuralları oluşturmaz. Kaydedilen düzen, KDE önceki oturumdaki uygulamaları yeniden açtıktan sonra KDE başlangıç aşaması 2'de yalnızca bir kez uygulanır. Böylece Dolphin daha sonra elle açıldığında kayıtlı eski konumuna zorlanmaz.

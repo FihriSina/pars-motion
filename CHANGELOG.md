@@ -1,3 +1,10 @@
+# Pars Motion 0.1.121 — panel diagnostics and frame-health reporting
+
+- Panel tray-observer failures now include the bounded QML exception stack instead of the generic "observer sync failed" message.
+- Active Dock Wave frame-delay reports include measured frame gaps and the native-fallback decision; recovery is reported after a sustained healthy interval. No extra timer or continuous polling was added.
+- Added a read-only target diagnostic report for Plasma/KWin, display modes, DRM/GPU driver details, short process CPU/RSS sampling, and filtered recent panel/kernel journal entries.
+- No GRUB, Plymouth, SDDM, panel layout, animation preference, or window-layout setting is changed by the diagnostic script.
+
 # Pars Motion 0.1.120 — GUI, GRUB and window restoration refinements
 
 - Fixed GRUB terminal color helper theme selection.

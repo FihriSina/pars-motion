@@ -3,6 +3,7 @@ import re
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 from pars_motion import patches
 
 PANEL=patches.qml('ParsMotionPanelWave.qml').decode()
@@ -40,6 +41,44 @@ assert.equal(launcherPollDelay(false,false,.5,true),50);
 assert.equal(launcherPollDelay(true,false,0,true),50);
 assert.equal(launcherPollDelay(false,false,0,false),1000);
 ''')
+    def test_qml_observer_error_diagnostic_is_bounded_and_keeps_stack(self):
+        self.js(PANEL,['diagnosticError'],r'''const stack="TypeError: observer failed\n at syncTrayObservers (ParsMotionPanelWave.qml:280)\n at refreshTrayObservers (ParsMotionPanelWave.qml:250)\n at Timer.onTriggered (ParsMotionPanelWave.qml:1340)\nextra";
+const detail=diagnosticError({stack});
+assert.ok(detail.includes("TypeError: observer failed"));
+assert.ok(detail.includes("ParsMotionPanelWave.qml:280"));
+assert.ok(detail.length<=800);
+assert.equal(diagnosticError("plain failure"),"plain failure");
+''')
+
+    def test_frame_health_diagnostics_report_measured_gaps(self):
+        self.assertIn('report("FRAME_DELAY","gap_ms="+Math.round(gap)+" action=native_restore")',PANEL)
+        self.assertIn('report("FRAME_HEALTH","slow=true gap_ms="+Math.round(gap)+" late_frames="+lateFrames)',PANEL)
+        self.assertIn('report("FRAME_HEALTH","sustained_delay gap_ms="+Math.round(gap)+" action=native_restore")',PANEL)
+        self.js(PANEL,['observeFrame'],r'''let lastFrameAt=1000,slowFrames=false,retryAfter=0,lateFrames=0,healthyFrames=0,frameInterval=16,group=null;
+let reports=[],stopped=[],suspended=[];
+function report(code,detail){reports.push([code,detail])}
+function suspendTaskFallback(value){suspended.push(value)}
+function stop(reason){stopped.push(reason)}
+assert.equal(observeFrame(1050),true);
+assert.equal(observeFrame(1100),true);
+assert.equal(observeFrame(1150),true);
+assert.equal(slowFrames,true);
+assert.ok(reports.some(x=>x[0]==="FRAME_HEALTH" && x[1].includes("gap_ms=50")));
+assert.equal(observeFrame(1450),false);
+assert.ok(reports.some(x=>x[0]==="FRAME_DELAY" && x[1].includes("gap_ms=300")));
+assert.equal(stopped.length,1);
+''')
+
+    def test_read_only_target_diagnostic_script_is_included(self):
+        script=Path(__file__).resolve().parent.parent/'docs'/'diagnose-panel.sh'
+        self.assertTrue(script.is_file())
+        text=script.read_text()
+        for marker in ('kscreen-doctor -o','/sys/class/drm','journalctl --user','journalctl -k','SIX-SECOND PROCESS CPU/RSS SAMPLE','Report saved to:'):
+            self.assertIn(marker,text)
+        self.assertNotRegex(text,r'(?m)^\s*sudo\b')
+        self.assertNotIn('kwriteconfig',text)
+        self.assertNotIn('systemctl restart',text)
+
     def test_wake_burst_coalesced(self):
         self.js(PANEL,['wake'],'''
 let now=1000;Date.now=()=>now;
