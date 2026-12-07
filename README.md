@@ -1,3 +1,29 @@
+# Window layout — two restoration modes (0.1.116)
+
+The Window Layout page offers two mutually exclusive methods. **Session-based restoration is the default and recommended option**: capture the current layout, let KDE reopen the previous session, then Pars Motion applies the saved geometry once in KDE autostart phase 2. Later manual launches are not repositioned.
+
+**Persistent application rules** remain available as an explicit alternative. This mode writes reversible KWin `Remember` rules for the captured application classes; matching windows reuse the remembered position, size, virtual desktop and screen. KWin may also remember changes you make before closing a window. It is not the recommended mode when the user wants to move windows freely between launches.
+
+- Save using session mode: `pars-motion window-layout save --mode session` (default).
+- Save persistent application rules: `pars-motion window-layout save --mode rules`.
+- Apply the saved snapshot once to windows already open: `pars-motion window-layout apply`.
+- Inspect the active method: `pars-motion window-layout status`.
+- Disable either method and remove only Pars Motion-managed state: `pars-motion window-layout restore`.
+
+The two methods are mutually exclusive. Switching modes removes only the previous Pars Motion-owned autostart entry or KWin rules, preserving unrelated user configuration and external edits. Legacy v0.1.114 rules and v0.1.115 session snapshots are migrated safely. Flameshot, Spectacle and similar screen-capture utilities are excluded.
+
+Session mode saves a snapshot when the user clicks **Save** in Pars Motion; if the user later changes the layout, they should save the new layout again before the next login. KDE remains responsible for reopening applications.
+
+# Historical 0.1.115 behavior — session-scoped restoration only
+
+Saving a Pars Motion window layout does not create persistent per-application KWin rules. The snapshot is applied once in KDE autostart phase 2, after KSMServer has restored the previous session. Manually launching Dolphin or another app later will not reposition it.
+
+- Save: capture normal application windows, geometry, monitor and virtual desktop; enable one-shot restoration after KDE session restore.
+- Apply now: apply the snapshot once to matching windows currently open.
+- Disable automatic restore: remove the autostart entry and saved layout.
+- Flameshot, Spectacle and similar screen-capture utilities are excluded.
+- On the next save, v0.1.114 Remember rules are migrated away; unrelated KWin rules are preserved.
+
 # Pars Motion 0.1.114 — Wayland window layout
 
 Save and restore application window position, size, virtual desktop and output on KDE Plasma 6.3.6 Wayland. The feature uses KWin's scripting API to capture current normal windows and reversible KWin Remember rules to place them when the matching applications open. It does not launch or close applications and does not change KDE's session restore policy.

@@ -550,6 +550,18 @@ class Window(QMainWindow):
         card, body=self.card()
         body.addWidget(self.label(self.t('window_layout_intro'),small=True))
         body.addWidget(self.label(self.t('window_layout_wayland_note'),small=True))
+        body.addWidget(self.label(self.t('window_layout_mode_title'),bold=True))
+        self.windowLayoutModeGroup=QButtonGroup(self)
+        self.windowLayoutSessionMode=QRadioButton(self.t('window_layout_mode_session'))
+        self.windowLayoutRulesMode=QRadioButton(self.t('window_layout_mode_rules'))
+        self.windowLayoutModeGroup.setExclusive(True)
+        self.windowLayoutModeGroup.addButton(self.windowLayoutSessionMode)
+        self.windowLayoutModeGroup.addButton(self.windowLayoutRulesMode)
+        self.windowLayoutSessionMode.setChecked(True)
+        body.addWidget(self.windowLayoutSessionMode)
+        body.addWidget(self.label(self.t('window_layout_mode_session_note'),small=True))
+        body.addWidget(self.windowLayoutRulesMode)
+        body.addWidget(self.label(self.t('window_layout_mode_rules_note'),small=True))
         actions=QGridLayout();actions.setHorizontalSpacing(8);actions.setVerticalSpacing(8)
         self.windowLayoutSaveButton=self.button('window_layout_save',self.window_layout_save,primary=True,icon='document-save')
         self.windowLayoutApplyButton=self.button('window_layout_apply',self.window_layout_apply,icon='view-refresh')
@@ -583,6 +595,12 @@ class Window(QMainWindow):
         if hasattr(self,'windowLayoutApplyButton'):
             busy=self.process is not None
             managed=bool(self.window_layout_last_status.get('managed'))
+            if managed:
+                mode=self.window_layout_last_status.get('mode','session')
+                self.windowLayoutSessionMode.setChecked(mode!='rules')
+                self.windowLayoutRulesMode.setChecked(mode=='rules')
+            self.windowLayoutSessionMode.setEnabled(not busy)
+            self.windowLayoutRulesMode.setEnabled(not busy)
             self.windowLayoutApplyButton.setEnabled(not busy and managed)
             self.windowLayoutRestoreButton.setEnabled(not busy and managed)
             self.windowLayoutStatusButton.setEnabled(not busy)
@@ -590,8 +608,10 @@ class Window(QMainWindow):
 
     def window_layout_save(self):
         if self.process is not None:return
-        if self.ask(self.t('window_layout_title'),self.t('window_layout_save_confirm')):
-            self.launch(['window-layout','save','--yes'])
+        mode='rules' if self.windowLayoutRulesMode.isChecked() else 'session'
+        key='window_layout_save_rules_confirm' if mode=='rules' else 'window_layout_save_confirm'
+        if self.ask(self.t('window_layout_title'),self.t(key)):
+            self.launch(['window-layout','save','--mode',mode,'--yes'])
 
     def window_layout_apply(self):
         if self.process is not None:return
@@ -1337,7 +1357,7 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData(),control_style=self.controlStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData(),'window_layout_mode':'rules' if self.windowLayoutRulesMode.isChecked() else 'session'}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -1360,6 +1380,9 @@ class Window(QMainWindow):
         self.wallpaperPage.restore_snapshot(draft.get('wallpapers'))
         if 'grub' in draft:self.set_grub_selection(draft['grub'],mode_if_empty=draft.get('grub_preview_mode','standard'))
         if 'glass_profile' in draft:self.controlGlassProfileBox.setCurrentIndex(max(0,self.controlGlassProfileBox.findData(draft['glass_profile'])))
+        layout_mode=draft.get('window_layout_mode','session')
+        self.windowLayoutRulesMode.setChecked(layout_mode=='rules')
+        self.windowLayoutSessionMode.setChecked(layout_mode!='rules')
         self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
@@ -1382,6 +1405,8 @@ class Window(QMainWindow):
         self.grubApplyButton.setVisible(grub_page)
         if layout_page:
             self.windowLayoutSaveButton.setEnabled(not busy)
+            self.windowLayoutSessionMode.setEnabled(not busy)
+            self.windowLayoutRulesMode.setEnabled(not busy)
             self.windowLayoutApplyButton.setEnabled(not busy and bool(self.window_layout_last_status.get('managed')))
             self.windowLayoutRestoreButton.setEnabled(not busy and bool(self.window_layout_last_status.get('managed')))
             self.windowLayoutStatusButton.setEnabled(not busy)

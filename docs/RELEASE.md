@@ -1,3 +1,22 @@
+## v0.1.116 — selectable window-layout modes
+
+- Session-based one-shot restore is the default and recommended method. It captures the current arrangement on Save and applies the snapshot once after KDE restores the previous session. Later manual launches are untouched.
+- Persistent application rules remain available as an explicit alternative. KWin Remember rules apply saved geometry to each later matching window until disabled.
+- Switching modes is transactional and removes only Pars Motion-owned autostart or KWin rule state; unrelated user configuration is preserved.
+- State schema 3 migrates v0.1.114 rules and v0.1.115 session snapshots.
+- 21 focused window-layout unit tests pass. GUI runtime tests require PyQt6 and must be run on the target system if unavailable in the build environment.
+- Live logout/login and target Wayland rule behavior still require user-device validation.
+
+## v0.1.115 — session-scoped window layout
+
+- Replaces the incorrect v0.1.114 per-app KWin Remember-rule approach.
+- Saves only a snapshot and installs a KDE autostart phase-2 entry, which runs after KSMServer restores the previous session.
+- Applies geometry once to windows already restored by KDE; later manual app launches are untouched.
+- KWin 6 frameGeometry assignment uses a plain `{x,y,width,height}` object; no `Qt.rect()` dependency.
+- Next save migrates v0.1.114 state and removes only Pars Motion-owned Remember rules, restoring the original KWin rules file if unchanged and preserving external edits otherwise.
+- Excludes Flameshot/Spectacle-style capture tools.
+- Live target testing is still required on KDE Plasma 6.3.6 Wayland.
+
 ## v0.1.114 — Wayland window-layout save/restore
 
 - Captures KWin normal windows on Wayland using desktop-file ID, resource class, role, frame geometry, virtual-desktop UUID and output.

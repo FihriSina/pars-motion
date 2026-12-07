@@ -82,7 +82,7 @@ def parser():
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true');allfx.add_argument('--scope',choices=['all','panel','desktop'],default='all'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES);allfx.add_argument('--control-style',choices=patches.CONTROL_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     lock=sub.add_parser('lockscreen-theme',help='Sync, inspect or restore the KDE lock-screen wallpaper for the active Pars SDDM theme');lock.add_argument('action',choices=['status','sync','restore']);lock.add_argument('slug',nargs='?',help='Optional Pars SDDM theme slug; sync uses the current SDDM theme when omitted');lock.add_argument('--yes',action='store_true')
-    layout=sub.add_parser('window-layout',help='Save and restore application window positions, sizes and virtual desktops on KDE Wayland');layout.add_argument('action',choices=['save','apply','status','restore']);layout.add_argument('--yes',action='store_true')
+    layout=sub.add_parser('window-layout',help='Save and restore window layouts using one-shot session restore or persistent KWin rules');layout.add_argument('action',choices=['save','apply','status','restore','restore-session']);layout.add_argument('--mode',choices=['session','rules'],default='session',help='Save mode: one-time restore after KDE session restore (default), or persistent per-application KWin Remember rules');layout.add_argument('--yes',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -138,16 +138,21 @@ def main(argv=None):
             if args.action=='status':
                 print(json.dumps(manager.status(),indent=2,ensure_ascii=False));return 0
             if args.action=='save':
-                if not confirm(args,'Save current application windows and add reversible KWin Remember rules? Existing apps are not closed or relaunched.'):
+                message = ('Save this layout for one-time restoration after KDE restores the previous session? Later manual application launches will not be repositioned; no per-app KWin rules will be created.'
+                           if args.mode == 'session' else
+                           'Create persistent KWin Remember rules for these applications? Every matching window opened later will use the saved position and size until this mode is disabled.')
+                if not confirm(args, message):
                     return 0
-                result=manager.save()
+                result=manager.save(mode=args.mode)
                 print(json.dumps(result,indent=2,ensure_ascii=False));return 0
             if args.action=='apply':
-                if not confirm(args,'Apply the saved positions, sizes and virtual desktops to currently open matching windows?'):
+                if not confirm(args,'Apply the saved positions, sizes and virtual desktops to matching windows that are open right now? This is a one-time action.'):
                     return 0
                 print(json.dumps(manager.apply(),indent=2,ensure_ascii=False));return 0
+            if args.action=='restore-session':
+                print(json.dumps(manager.restore_session(),indent=2,ensure_ascii=False));return 0
             if args.action=='restore':
-                if not confirm(args,'Remove Pars Motion window-layout rules and restore the previous KWin rules configuration?'):
+                if not confirm(args,'Disable automatic session restoration and remove the saved layout? Any old Pars Motion per-app rules will also be removed; unrelated KWin rules are preserved.'):
                     return 0
                 print(json.dumps(manager.restore(),indent=2,ensure_ascii=False));return 0
         except (MotionError,RuntimeError,ValueError,OSError) as e:

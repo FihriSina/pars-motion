@@ -1,3 +1,23 @@
+# Pars Motion 0.1.116 — selectable window-layout modes
+
+- Added two mutually exclusive window-layout methods to the Pars Motion page: session-based one-shot restoration (default/recommended) and persistent per-application KWin Remember rules (opt-in legacy behavior).
+- Added `window-layout save --mode session|rules`; `session` remains the default.
+- Persistent rules are reversible and preserve unrelated KWin rules. Session mode removes only Pars Motion-managed Remember rules and installs its phase-2 one-shot autostart. Switching modes cleans only the previous Pars Motion-owned state.
+- Added state schema 3 while retaining migration support for v0.1.114 schema 1 rules and v0.1.115 schema 2 session snapshots.
+- Added UI mode selection, mode-aware status, localized descriptions and confirmations.
+- Excludes screen-capture utilities such as Flameshot and Spectacle.
+- Session mode captures the layout when the user presses Save; users should save again after changing their layout. KDE remains responsible for reopening applications.
+- Automated tests cover mode creation, switching, restore, migration, external-edit preservation and one-shot session behavior. Qt GUI runtime remains to be verified on the target desktop if PyQt6 is unavailable in the build environment.
+
+# Pars Motion 0.1.115 — session-scoped window layout restoration
+
+- Corrected the v0.1.114 window-layout design: saving a layout no longer writes per-application KWin Remember rules.
+- The saved snapshot is restored once at KDE autostart phase 2, after KSMServer has reopened the previous session. Later manual app launches are not repositioned.
+- Uses a one-shot KWin script and plain rectangle-like geometry objects supported by KWin 6; removes the unsupported `Qt.rect()` call that caused `Qt is not defined`.
+- The v0.1.114 state is migrated on the next save: only Pars Motion-owned Remember rules are removed, and the original KWin rules file is restored when it has not been externally changed. Other KWin rules are preserved.
+- Screen-capture utilities including Flameshot and Spectacle are excluded from the saved application layout.
+- Automatic restore can be disabled and the saved snapshot removed from the Pars Motion page or CLI.
+
 # Pars Motion 0.1.114 — Wayland window layout save/restore
 
 - Added a Wayland/KWin window-layout manager for KDE Plasma 6.3.6. It captures normal application windows through the KWin scripting API: desktop-file identity, resource class/role, frame geometry, virtual-desktop ID and output.

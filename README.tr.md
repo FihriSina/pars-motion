@@ -1,3 +1,29 @@
+# Pencere Yerleşimi — iki geri yükleme yöntemi (0.1.116)
+
+Pencere Yerleşimi sayfasında iki karşılıklı dışlayıcı yöntem bulunur. **Varsayılan ve önerilen yöntem oturum bazlı geri yüklemedir**: mevcut düzen kaydedilir, KDE önceki oturumu yeniden açar ve Pars Motion kaydedilmiş konumları KDE başlangıç aşaması 2'de yalnızca bir kez uygular. Sonradan elle açılan uygulamalar taşınmaz.
+
+**Uygulama bazlı kalıcı kurallar** da isteğe bağlı alternatif olarak korunmuştur. Bu yöntem, kaydedilen uygulama sınıfları için geri alınabilir KWin `Remember` kuralları oluşturur. Eşleşen uygulama pencereleri kayıtlı konum, boyut, sanal masaüstü ve monitörü yeniden kullanır. Pencereyi taşıyıp kapattığında KWin yeni konumu da hatırlayabilir. Pencereleri her açılışta serbestçe taşımak isteyenler için önerilen yöntem değildir.
+
+- Oturum bazlı kaydet: `pars-motion window-layout save --mode session` (varsayılan).
+- Uygulama bazlı kalıcı kuralları kaydet: `pars-motion window-layout save --mode rules`.
+- Kaydedilen düzeni o anda açık pencerelere bir kez uygula: `pars-motion window-layout apply`.
+- Etkin yöntemi görüntüle: `pars-motion window-layout status`.
+- Her iki yöntemi de kapatıp yalnızca Pars Motion tarafından yönetilen ayarları kaldır: `pars-motion window-layout restore`.
+
+İki yöntem aynı anda etkin olmaz. Yöntem değiştirilirken yalnızca önceki Pars Motion başlangıç girdisi veya KWin kuralları kaldırılır; kullanıcıya ait ilgisiz ayarlar ve harici değişiklikler korunur. Eski v0.1.114 KWin kuralları ve v0.1.115 oturum kayıtları güvenli biçimde taşınır. Flameshot, Spectacle ve benzeri ekran yakalama araçları kayda dahil edilmez.
+
+Oturum bazlı yöntemde anlık düzen, Pars Motion'daki **Kaydet** düğmesine basıldığında kaydedilir. Daha sonra pencere düzenini değiştirirsen bir sonraki girişten önce yeni düzeni tekrar kaydetmelisin. Uygulamaları yeniden açma görevini KDE yürütür.
+
+# Önceki 0.1.115 davranışı — yalnızca oturum bazlı geri yükleme
+
+Pars Motion pencere yerleşimi kaydı, uygulama açılışlarında çalışan kalıcı KWin kuralları oluşturmaz. Kaydedilen düzen, KDE önceki oturumdaki uygulamaları yeniden açtıktan sonra KDE başlangıç aşaması 2'de yalnızca bir kez uygulanır. Böylece Dolphin daha sonra elle açıldığında kayıtlı eski konumuna zorlanmaz.
+
+- Kaydet: açık normal pencerelerin uygulama kimliği, boyutu, konumu, monitörü ve sanal masaüstünü kaydeder; KDE oturum geri yüklemesinden sonra tek seferlik otomatik düzeltmeyi etkinleştirir.
+- Şimdi uygula: yalnızca o anda açık eşleşen pencerelere bir kez uygular.
+- Otomatik geri yüklemeyi kapat: başlangıç girdisini ve kayıtlı düzeni kaldırır.
+- Flameshot, Spectacle ve benzeri ekran yakalama araçları yerleşime dahil edilmez.
+- v0.1.114 sürümünün Remember kuralları sonraki kaydetme sırasında kaldırılır. Kullanıcıya ait diğer KWin kuralları korunur.
+
 # Pars Motion 0.1.113 — KDE kilit ekranı duvar kâğıdının otomatik eşitlenmesi
 
 Pars Motion üzerinden bir Pars SDDM oturum açma teması uygulandığında, temanın paket içindeki arka plan görseli KDE Plasma kilit ekranına da eşitlenir. Dokuz Pars SDDM temasının tamamı desteklenir. Görsel kullanıcının yerel veri dizinine kopyalanır ve `kscreenlockerrc` üzerinden seçilir. KDE kilit ekranı QML dosyaları, parola doğrulaması, kullanıcı fotoğrafı, saat, kilitlenme süresi ve güç işlemleri değiştirilmez. İlk eşitlemede yalnızca duvar kâğıdıyla ilgili üç KConfig değeri yedeklenir. Önceki SDDM temasına dönüldüğünde bu değerler geri yüklenir; ilgisiz veya sonradan kullanıcı tarafından değiştirilmiş ayarlar korunur.

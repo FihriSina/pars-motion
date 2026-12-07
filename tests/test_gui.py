@@ -229,6 +229,20 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(page.values,{'wifi':'#123456'})
         page.discard()
 
+    def test_window_layout_exposes_session_and_persistent_rules_modes(self):
+        self.w.navButtons[8].click()
+        self.assertTrue(self.w.windowLayoutSessionMode.isChecked())
+        self.assertFalse(self.w.windowLayoutRulesMode.isChecked())
+        with patch.object(self.w, 'ask', return_value=True), patch.object(self.w, 'launch') as launch:
+            self.w.windowLayoutRulesMode.setChecked(True)
+            self.w.window_layout_save()
+            launch.assert_called_once_with(['window-layout', 'save', '--mode', 'rules', '--yes'])
+        launch.reset_mock()
+        with patch.object(self.w, 'ask', return_value=True):
+            self.w.windowLayoutSessionMode.setChecked(True)
+            self.w.window_layout_save()
+            launch.assert_called_once_with(['window-layout', 'save', '--mode', 'session', '--yes'])
+
     def test_sddm_page_staged_choice(self):
         from pars_motion.sddm import THEMES
         page=self.w.sddmPage

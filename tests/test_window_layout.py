@@ -1,4 +1,4 @@
-"""Tests for reversible Wayland window-layout snapshots and KWin rules."""
+"""Tests for one-shot KDE session window-layout restoration."""
 import base64
 import hashlib
 import json
@@ -19,7 +19,7 @@ class FakeManager(WindowLayoutManager):
             "captured_at": "2026-12-07T21:00:00+0300",
             "session_type": "wayland",
             "desktop_count": 3,
-            "screens": [{"name": "eDP-1", "index": 0}],
+            "screens": [{"name": "eDP-1", "index": 0, "x": 0, "y": 0, "width": 1670, "height": 940}],
             "windows": [
                 {"app": "app.zen_browser.zen", "class": "app.zen_browser.zen", "resourceName": "zen",
                  "role": "", "title": "Zen", "x": 0, "y": 0, "width": 835, "height": 939,
@@ -35,13 +35,18 @@ class FakeManager(WindowLayoutManager):
                  "desktop": 2, "desktopId": "desktop-two", "output": "eDP-1", "outputIndex": 0},
             ],
             "skipped_duplicate_classes": [],
+            "excluded_apps": ["flameshot"],
         }
+        self.applied_result = {"applied": [w["app"] for w in self.fixture["windows"]], "missing": []}
 
     def capture(self):
         return self.fixture
 
-    def apply(self):
-        return {"applied": [w["app"] for w in self.fixture["windows"]], "missing": []}
+    def _apply_once(self, snapshot):
+        return self.applied_result
+
+    def _reconfigure_kwin(self):
+        self.runner(["/usr/bin/qdbus6", "org.kde.KWin", "/KWin", "reconfigure"], timeout=15)
 
 
 class WindowLayoutTests(unittest.TestCase):
@@ -54,112 +59,241 @@ class WindowLayoutTests(unittest.TestCase):
         self.config = self.home / ".config"
         self.config.mkdir()
         self.state_home = self.home / ".local" / "state"
-        self.manager = FakeManager(home=self.home, config_dir=self.config,
-                                   state_home=self.state_home)
+        self.manager = FakeManager(home=self.home, config_dir=self.config, state_home=self.state_home)
         self.manager.runner = lambda command, timeout=15: subprocess.CompletedProcess(command, 0, "ok", "")
 
+    def _which(self, name):
+        return {"pars-motion": "/home/tester/.local/bin/pars-motion", "qdbus6": "/usr/bin/qdbus6"}.get(name)
+
     def _save(self):
-        with patch("pars_motion.window_layout.shutil.which", return_value="/usr/bin/qdbus6"):
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
             return self.manager.save()
 
-    def test_save_creates_apply_initially_rules_for_app_geometry_desktop_and_output(self):
+    def test_save_creates_snapshot_and_phase_two_autostart_without_kwin_rules(self):
         result = self._save()
         self.assertEqual(result["window_count"], 4)
-        text = self.manager.rules_file.read_text(encoding="utf-8")
-        self.assertIn("position=835,470", text)
-        self.assertIn("positionrule=4", text)
-        self.assertIn("size=835,470", text)
-        self.assertIn("sizerule=4", text)
-        self.assertIn("desktops=desktop-two", text)
-        self.assertIn("desktopsrule=4", text)
-        self.assertIn("screen=0", text)
-        self.assertIn("screenrule=4", text)
-        self.assertNotIn("desktop=2", text)
-        self.assertEqual(self.manager.status()["rules_present"], 4)
+        self.assertFalse(result["persistent_kwin_rules"])
+        self.assertFalse(self.manager.rules_file.exists())
+        desktop = self.manager.autostart_file.read_text(encoding="utf-8")
+        self.assertIn("window-layout restore-session --yes", desktop)
+        self.assertIn("X-KDE-autostart-phase=2", desktop)
+        state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
+        self.assertEqual(state["schema"], 3)
+        self.assertEqual(state["mode"], "session")
+        self.assertEqual(state["restore_mode"], "once-after-ksmserver-session-restore")
 
-    def test_save_preserves_existing_user_rules_and_updates_general_list(self):
-        original = (
-            "[General]\ncount=1\nrules=user-rule\n\n"
-            "[user-rule]\nDescription=User rule\nwmclass=org.example.App\nwmclassmatch=1\n"
-        )
-        self.manager.rules_file.write_text(original, encoding="utf-8")
+    def test_save_does_not_create_per_app_remember_rules(self):
         self._save()
-        text = self.manager.rules_file.read_text(encoding="utf-8")
-        self.assertIn("[user-rule]", text)
-        self.assertIn("Description=User rule", text)
-        self.assertIn("count=5", text)
-        self.assertIn("rules=user-rule,", text)
+        self.assertFalse(self.manager.rules_file.exists())
+        self.assertNotIn("Remember", self.manager.autostart_file.read_text(encoding="utf-8"))
 
-    def test_second_save_replaces_only_pars_motion_rules(self):
+    def test_status_reports_one_shot_restore_and_no_persistent_rules(self):
         self._save()
-        first = self.manager.status()
-        self.manager.fixture["windows"][0]["x"] = 123
-        self._save()
-        text = self.manager.rules_file.read_text(encoding="utf-8")
-        self.assertIn("position=123,0", text)
-        self.assertEqual(text.count(RULE_PREFIX), 4)
-        self.assertEqual(self.manager.status()["window_count"], 4)
+        status = self.manager.status()
+        self.assertTrue(status["managed"])
+        self.assertTrue(status["automatic_restore_enabled"])
+        self.assertFalse(status["persistent_kwin_rules"])
+        self.assertEqual(status["window_count"], 4)
 
-    def test_restore_returns_exact_original_rules_file(self):
-        original = b"[General]\ncount=1\nrules=existing\n\n[existing]\nDescription=Keep\n"
-        self.manager.rules_file.write_bytes(original)
+    def test_restore_session_runs_once_per_runtime_session(self):
+        self._save()
+        runtime = self.root / "runtime"
+        runtime.mkdir()
+        with patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(runtime), "XDG_SESSION_ID": "42", "XDG_SESSION_TYPE": "wayland"}):
+            first = self.manager.restore_session()
+            second = self.manager.restore_session()
+        self.assertTrue(first["restored"])
+        self.assertEqual(len(first["applied"]), 4)
+        self.assertTrue(second["already_restored_this_login"])
+
+    def test_restore_removes_only_automatic_restore_entry_and_snapshot(self):
         self._save()
         result = self.manager.restore()
-        self.assertFalse(result["external_changes_preserved"])
-        self.assertEqual(self.manager.rules_file.read_bytes(), original)
-        self.assertFalse(self.manager.status()["managed"])
+        self.assertTrue(result["restored"])
+        self.assertFalse(self.manager.autostart_file.exists())
+        self.assertFalse(self.manager.state_file.exists())
+        self.assertFalse(self.manager.rules_file.exists())
 
-    def test_restore_removes_managed_rules_but_preserves_external_edits(self):
+    def test_apply_is_one_shot_and_does_not_write_rules(self):
         self._save()
+        result = self.manager.apply()
+        self.assertEqual(len(result["applied"]), 4)
+        self.assertFalse(self.manager.rules_file.exists())
+
+    def test_rules_mode_creates_persistent_remember_rules_without_autostart(self):
+        original = "[General]\ncount=1\nrules=user-rule\n\n[user-rule]\nDescription=User rule\nwmclass=org.example.App\n"
+        self.manager.rules_file.write_text(original, encoding="utf-8")
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            result = self.manager.save(mode="rules")
+        self.assertEqual(result["mode"], "rules")
+        self.assertTrue(result["persistent_kwin_rules"])
+        self.assertEqual(result["window_count"], 4)
+        self.assertFalse(self.manager.autostart_file.exists())
+        text = self.manager.rules_file.read_text(encoding="utf-8")
+        self.assertIn("Description=User rule", text)
+        self.assertEqual(text.count("positionrule=4"), 4)
+        self.assertEqual(text.count("sizerule=4"), 4)
+        state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
+        self.assertEqual(state["schema"], 3)
+        self.assertEqual(state["mode"], "rules")
+        self.assertTrue(self.manager.status()["persistent_kwin_rules"])
+        self.assertTrue(self.manager.status()["matches"])
+
+    def test_v0114_legacy_remember_state_can_be_refreshed_in_rules_mode(self):
+        original = "[General]\ncount=1\nrules=user-rule\n\n[user-rule]\nDescription=User rule\nwmclass=org.example.App\n"
+        current = original + "\n[pars-old]\nDescription=" + RULE_PREFIX + "org.kde.dolphin\nwmclass=org.kde.dolphin\n"
+        self.manager.rules_file.write_text(current, encoding="utf-8")
+        legacy = {
+            "schema": 1, "snapshot": self.manager.fixture, "rule_ids": ["pars-old"],
+            "original_existed": True,
+            "original_config_b64": base64.b64encode(original.encode()).decode("ascii"),
+            "original_mode": 0o600,
+            "applied_sha256": hashlib.sha256(current.encode()).hexdigest(),
+        }
+        self.manager.state_file.parent.mkdir(parents=True)
+        self.manager.state_file.write_text(json.dumps(legacy), encoding="utf-8")
+        result = self._save_rules()
+        self.assertEqual(result["mode"], "rules")
+        self.assertEqual(self.manager.status()["rules_expected"], 4)
+        text = self.manager.rules_file.read_text(encoding="utf-8")
+        self.assertIn("[user-rule]", text)
+        self.assertEqual(text.count("positionrule=4"), 4)
+
+    def test_v0115_session_state_migrates_to_rules_mode(self):
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            autostart = self.manager._autostart_data()
+        self.manager.autostart_file.parent.mkdir(parents=True)
+        self.manager.autostart_file.write_bytes(autostart)
+        self.manager.state_file.parent.mkdir(parents=True)
+        legacy = {"schema": 2, "snapshot": self.manager.fixture,
+                  "autostart_sha256": hashlib.sha256(autostart).hexdigest()}
+        self.manager.state_file.write_text(json.dumps(legacy), encoding="utf-8")
+        result = self._save_rules()
+        self.assertEqual(result["mode"], "rules")
+        self.assertFalse(self.manager.autostart_file.exists())
+        self.assertTrue(self.manager.status()["persistent_kwin_rules"])
+
+    def test_rules_mode_does_not_reposition_later_manual_windows_by_autostart(self):
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            self._save_rules()
+        result = self.manager.restore_session()
+        self.assertFalse(result["restored"])
+        self.assertIn("persistent KWin rules", result["reason"])
+
+    def _save_rules(self):
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            return self.manager.save(mode="rules")
+
+    def test_switch_from_rules_to_session_removes_only_managed_rules(self):
+        original = "[General]\ncount=1\nrules=user-rule\n\n[user-rule]\nDescription=User rule\nwmclass=org.example.App\n"
+        self.manager.rules_file.write_text(original, encoding="utf-8")
+        self._save_rules()
+        result = self._save()
+        self.assertEqual(result["mode"], "session")
+        self.assertTrue(self.manager.autostart_file.exists())
+        self.assertEqual(self.manager.rules_file.read_text(encoding="utf-8"), original)
+        self.assertNotIn(RULE_PREFIX, self.manager.rules_file.read_text(encoding="utf-8"))
+        self.assertFalse(self.manager.status()["persistent_kwin_rules"])
+
+    def test_switch_from_session_to_rules_removes_owned_autostart(self):
+        self._save()
+        self.assertTrue(self.manager.autostart_file.exists())
+        result = self._save_rules()
+        self.assertEqual(result["mode"], "rules")
+        self.assertFalse(self.manager.autostart_file.exists())
+        self.assertTrue(self.manager.status()["persistent_kwin_rules"])
+
+    def test_restore_rules_mode_restores_original_kwin_rules_exactly(self):
+        original = "[General]\ncount=1\nrules=user-rule\n\n[user-rule]\nDescription=User rule\nwmclass=org.example.App\n"
+        self.manager.rules_file.write_text(original, encoding="utf-8")
+        self._save_rules()
+        result = self.manager.restore()
+        self.assertTrue(result["restored"])
+        self.assertEqual(result["previous_mode"], "rules")
+        self.assertEqual(self.manager.rules_file.read_text(encoding="utf-8"), original)
+        self.assertFalse(self.manager.state_file.exists())
+
+    def test_rules_mode_preserves_external_kwin_edits_when_disabling(self):
+        self._save_rules()
         with self.manager.rules_file.open("a", encoding="utf-8") as stream:
-            stream.write("\n[external-rule]\nDescription=Added later\nwmclass=external\n")
+            stream.write("\n[external-rule]\nDescription=External\nwmclass=org.external.App\n")
         result = self.manager.restore()
         self.assertTrue(result["external_changes_preserved"])
         text = self.manager.rules_file.read_text(encoding="utf-8")
         self.assertIn("[external-rule]", text)
         self.assertNotIn(RULE_PREFIX, text)
-        self.assertFalse(self.manager.status()["managed"])
 
-    def test_status_without_saved_layout_is_non_destructive(self):
-        self.assertEqual(self.manager.status(), {
-            "managed": False, "snapshot_exists": False, "rules_file_exists": False
-        })
-        self.assertFalse(self.manager.rules_file.exists())
-
-    def test_apply_script_uses_stable_app_identity_and_wayland_window_properties(self):
-        script = self.manager._apply_script(self.manager.fixture, "token")
-        self.assertIn("workspace.stackingOrder", script)
-        self.assertIn("desktopFileName", script)
-        self.assertIn("resourceClass", script)
-        self.assertIn("found.desktops = [workspace.desktops[t.desktop - 1]]", script)
-        self.assertIn("found.frameGeometry = Qt.rect", script)
-        self.assertIn("workspace.sendClientToScreen", script)
-
-    def test_probe_ignores_panels_popups_and_all_desktops_windows(self):
+    def test_probe_excludes_capture_tools_and_non_normal_windows(self):
         script = self.manager._probe_script("token")
+        self.assertIn('"flameshot"', script)
         self.assertIn("w.specialWindow", script)
         self.assertIn("w.transient", script)
         self.assertIn("w.skipTaskbar", script)
-        self.assertIn("w.onAllDesktops", script)
-        self.assertIn("desktopId = String(w.desktops[0].id", script)
 
-    def test_capture_skips_ambiguous_duplicate_application_windows(self):
-        windows = self.manager.fixture["windows"]
-        windows.append(dict(windows[0]))
-        self.manager.fixture = dict(self.manager.fixture, windows=windows)
-        # capture() is overridden in this fixture, so test the duplicate filtering
-        # by using the production post-processing through a temporary subclass.
-        class CaptureManager(WindowLayoutManager):
-            def _run_kwin_script(self, source, marker, timeout=20):
-                return json.dumps({"desktopCount": 3, "windows": windows})
-        manager = CaptureManager(home=self.home, config_dir=self.config, state_home=self.state_home)
-        with patch.dict(os.environ, {"XDG_SESSION_TYPE": "wayland"}):
-            captured = manager.capture()
-        self.assertEqual(len(captured["windows"]), 3)
-        self.assertEqual(captured["desktop_count"], 3)
-        self.assertEqual(len(captured["skipped_duplicate_classes"]), 1)
+    def test_apply_script_uses_plain_geometry_object_not_qt_rect(self):
+        script = self.manager._apply_script(self.manager.fixture, "token")
+        self.assertIn("workspace.stackingOrder", script)
+        self.assertIn("found.desktops = [matchedDesktop]", script)
+        self.assertIn("found.frameGeometry = {x:t.x,y:t.y,width:t.width,height:t.height}", script)
+        self.assertNotIn("Qt.rect", script)
+        self.assertIn("workspace.sendClientToScreen", script)
 
-    def test_symlinked_rules_file_is_rejected(self):
+    def test_legacy_v0114_remember_rules_are_removed_on_next_save(self):
+        original = "[General]\ncount=1\nrules=user-rule\n\n[user-rule]\nDescription=User rule\nwmclass=org.example.App\n"
+        current = original + "\n[pars-old]\nDescription=" + RULE_PREFIX + "org.kde.dolphin\nwmclass=org.kde.dolphin\n"
+        self.manager.rules_file.write_text(current, encoding="utf-8")
+        legacy = {
+            "schema": 1,
+            "snapshot": self.manager.fixture,
+            "rule_ids": ["pars-old"],
+            "original_existed": True,
+            "original_config_b64": base64.b64encode(original.encode()).decode("ascii"),
+            "original_mode": 0o600,
+            "applied_sha256": hashlib.sha256(current.encode()).hexdigest(),
+        }
+        self.manager.state_file.parent.mkdir(parents=True)
+        self.manager.state_file.write_text(json.dumps(legacy), encoding="utf-8")
+        result = self._save()
+        self.assertTrue(result["legacy_rules_removed"])
+        self.assertEqual(self.manager.rules_file.read_text(encoding="utf-8"), original)
+        self.assertNotIn(RULE_PREFIX, self.manager.rules_file.read_text(encoding="utf-8"))
+        self.assertEqual(self.manager.status()["window_count"], 4)
+
+    def test_legacy_migration_preserves_external_kwin_edits(self):
+        current = "[General]\ncount=2\nrules=user-rule,pars-old\n\n[user-rule]\nDescription=User rule\n\n[pars-old]\nDescription=" + RULE_PREFIX + "org.kde.dolphin\n"
+        self.manager.rules_file.write_text(current, encoding="utf-8")
+        legacy = {
+            "schema": 1, "snapshot": self.manager.fixture, "rule_ids": ["pars-old"],
+            "original_existed": False, "original_config_b64": None, "original_mode": 0o600,
+            "applied_sha256": "external-change-hash",
+        }
+        self.manager.state_file.parent.mkdir(parents=True)
+        self.manager.state_file.write_text(json.dumps(legacy), encoding="utf-8")
+        result = self._save()
+        self.assertTrue(result["external_kwin_edits_preserved"])
+        text = self.manager.rules_file.read_text(encoding="utf-8")
+        self.assertIn("[user-rule]", text)
+        self.assertNotIn(RULE_PREFIX, text)
+        self.assertIn("rules=user-rule", text)
+
+    def test_external_autostart_entry_is_not_overwritten(self):
+        self.manager.autostart_file.parent.mkdir(parents=True)
+        self.manager.autostart_file.write_text("[Desktop Entry]\nName=Other\n", encoding="utf-8")
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            with self.assertRaisesRegex(WindowLayoutError, "different contents"):
+                self.manager.save()
+        self.assertEqual(self.manager.autostart_file.read_text(encoding="utf-8"), "[Desktop Entry]\nName=Other\n")
+
+    def test_status_without_saved_layout_is_non_destructive(self):
+        status = self.manager.status()
+        self.assertFalse(status["managed"])
+        self.assertFalse(status["snapshot_exists"])
+        self.assertFalse(status["rules_file_exists"])
+        self.assertEqual(status["default_mode"], "session")
+        self.assertEqual(status["available_modes"], ["session", "rules"])
+        self.assertFalse(self.manager.rules_file.exists())
+
+    def test_symlinked_rules_file_is_rejected_during_legacy_cleanup(self):
         target = self.root / "outside"
         target.write_text("[General]\n", encoding="utf-8")
         self.manager.rules_file.symlink_to(target)

@@ -1,3 +1,25 @@
+## v0.1.116 selectable window-layout modes
+
+- Verify the Window Layout page offers Session-based (recommended) and Persistent application rules, with Session-based selected by default.
+- Verify `window-layout save --mode session` creates only the phase-2 autostart and no new per-app Remember rules.
+- Verify `window-layout save --mode rules` creates KWin Remember rules and no Pars Motion session autostart.
+- Verify switching from rules to session removes only Pars Motion-owned rules and preserves user KWin rules. Verify switching from session to rules removes only the owned autostart entry.
+- Verify `window-layout restore` reverses either mode and preserves external edits.
+- Verify `restore-session` does nothing when the active mode is `rules`.
+- Verify Flameshot/Spectacle are excluded from capture.
+- On target Plasma 6.3.6 Wayland, test Session mode across a real logout/login after KDE restores the previous session. Then manually launch Dolphin and confirm it is not moved. Separately test Rules mode by opening a matching app and confirm it uses the saved geometry each time.
+- Session mode captures when the user clicks Save; after changing the desktop arrangement, save again before the next login.
+
+## v0.1.115 window-layout session restore
+
+- Verify `window-layout save` creates the snapshot and `~/.config/autostart/pars-motion-window-layout.desktop` with `X-KDE-autostart-phase=2`.
+- Verify saving creates no new `[KWin]` per-app Remember rules and does not alter unrelated KWin rules.
+- Verify the restore script uses `frameGeometry = {x,y,width,height}` and never `Qt.rect()`.
+- Verify `restore-session` applies once per XDG session and skips a second call in the same session.
+- Verify `restore` removes only the Pars Motion autostart entry and managed legacy rules.
+- On target KDE Wayland, log out/reboot with KDE's normal “restore previous session” setting. Confirm apps reopen first, then geometry/desktops are corrected once. Manually open Dolphin after login and verify it opens at its own normal position, not the saved one.
+- Test with Flameshot closed/open; it must not enter the saved layout.
+
 ## v0.1.114 window-layout tests
 
 - Unit tests cover KWin window capture filtering, desktop-ID rule generation, existing rule preservation, repeated saves, reversible restore and external-edit preservation.

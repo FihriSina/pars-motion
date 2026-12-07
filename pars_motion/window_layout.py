@@ -1,9 +1,9 @@
-"""Wayland-safe, reversible KWin window-layout snapshots for Pars Motion.
+"""Session-scoped, one-shot window layout restoration for KDE Wayland.
 
-The module captures normal application windows through KWin's supported
-scripting API and writes Remember rules. KWin reapplies saved geometry on the
-next mapping and remembers user changes when a window is withdrawn. It does not
-launch/close apps or change KDE's session restore policy.
+Pars Motion stores a snapshot and installs one KDE autostart entry in phase 2,
+which runs after KSMServer restores the previous application session. A KWin
+script then applies the snapshot once to the windows already restored by KDE.
+No per-application KWin rules are created, so opening an app later is unaffected.
 """
 from __future__ import annotations
 
@@ -20,9 +20,15 @@ import time
 import uuid
 from pathlib import Path
 
-SCHEMA = 1
-RULE_PREFIX = "Pars Motion Window Layout: "
+SCHEMA = 3
+SESSION_SCHEMA = 2
+LEGACY_SCHEMA = 1
 RULE_REMEMBER = 4
+RULE_PREFIX = "Pars Motion Window Layout: "
+EXCLUDED_APPS = {
+    "flameshot", "org.kde.spectacle", "spectacle", "ksnip",
+    "org.kde.ksnip", "org.kde.kruler", "org.kde.kcolorchooser",
+}
 
 
 class WindowLayoutError(RuntimeError):
@@ -121,9 +127,10 @@ def _normalise_rule_list(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
-def _safe_token(value: object) -> str:
-    text = str(value or "")
-    return text.replace("\\", "\\\\").replace("\n", " ").replace("\r", " ")
+def _desktop_quote(value: str) -> str:
+    # Desktop Entry Exec argument quoting (not shell quoting).
+    value = value.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$").replace("%", "%%")
+    return '"' + value + '"'
 
 
 class WindowLayoutManager:
@@ -134,6 +141,7 @@ class WindowLayoutManager:
         self.state_home = Path(state_home or os.environ.get("XDG_STATE_HOME", self.home / ".local/state"))
         self.rules_file = self.config_dir / "kwinrulesrc"
         self.state_file = self.state_home / "pars-motion" / "window-layout.json"
+        self.autostart_file = self.config_dir / "autostart" / "pars-motion-window-layout.desktop"
         self.runner = runner or _run
 
     def _load_state(self) -> dict | None:
@@ -146,11 +154,27 @@ class WindowLayoutManager:
             state = json.loads(self.state_file.read_text(encoding="utf-8"))
         except (OSError, ValueError, UnicodeError) as error:
             raise WindowLayoutError(f"Window-layout state is unreadable: {error}") from error
-        if (not isinstance(state, dict) or state.get("schema") != SCHEMA
-                or not isinstance(state.get("snapshot"), dict)
-                or not isinstance(state.get("rule_ids"), list)
-                or not isinstance(state.get("original_existed"), bool)
-                or not isinstance(state.get("original_config_b64"), (str, type(None)))):
+        schema = state.get("schema") if isinstance(state, dict) else None
+        if schema == LEGACY_SCHEMA:
+            required = (isinstance(state.get("snapshot"), dict)
+                        and isinstance(state.get("rule_ids"), list)
+                        and isinstance(state.get("original_existed"), bool)
+                        and isinstance(state.get("original_config_b64"), (str, type(None))))
+        elif schema == SESSION_SCHEMA:
+            required = (isinstance(state.get("snapshot"), dict)
+                        and isinstance(state.get("autostart_sha256"), str))
+        elif schema == SCHEMA:
+            mode = state.get("mode")
+            required = isinstance(state.get("snapshot"), dict) and (
+                (mode == "session" and isinstance(state.get("autostart_sha256"), str)) or
+                (mode == "rules" and isinstance(state.get("rule_ids"), list)
+                 and isinstance(state.get("original_existed"), bool)
+                 and isinstance(state.get("original_config_b64"), (str, type(None)))
+                 and isinstance(state.get("applied_sha256"), str))
+            )
+        else:
+            required = False
+        if not required:
             raise WindowLayoutError("Unknown window-layout state; no files were changed.")
         return state
 
@@ -167,17 +191,87 @@ class WindowLayoutManager:
         return text, True, stat.S_IMODE(self.rules_file.stat().st_mode)
 
     @staticmethod
+    def _state_mode(state: dict | None) -> str | None:
+        if not state:
+            return None
+        if state.get("schema") == LEGACY_SCHEMA:
+            return "rules"
+        if state.get("schema") == SESSION_SCHEMA:
+            return "session"
+        return state.get("mode")
+
+    @staticmethod
+    def _safe_token(value: object) -> str:
+        return str(value or "").replace("\\", "\\\\").replace("\n", " ").replace("\r", " ")
+
+    @classmethod
+    def _build_rule(cls, window: dict, rule_id: str) -> str:
+        description = RULE_PREFIX + str(window["app"])
+        lines = [
+            f"[{rule_id}]",
+            f"Description={cls._safe_token(description)}",
+            f"wmclass={cls._safe_token(window['class'])}",
+            "wmclassmatch=1",
+            "wmclasscomplete=false",
+            "types=1",
+            f"position={int(window['x'])},{int(window['y'])}",
+            f"positionrule={RULE_REMEMBER}",
+            f"size={int(window['width'])},{int(window['height'])}",
+            f"sizerule={RULE_REMEMBER}",
+            f"desktops={cls._safe_token(window.get('desktopId', ''))}",
+            f"desktopsrule={RULE_REMEMBER}",
+            f"screen={max(0, int(window.get('outputIndex', 0)))}",
+            f"screenrule={RULE_REMEMBER}",
+        ]
+        if window.get("role"):
+            lines.extend([f"windowrole={cls._safe_token(window['role'])}", "windowrolematch=1"])
+        return "\n".join(lines) + "\n"
+
+    def _compose_rules(self, current: str, windows: list[dict]) -> tuple[str, list[str]]:
+        sections = _sections(current)
+        managed = {name for name, values in sections.items()
+                   if values.get("description", "").startswith(RULE_PREFIX)}
+        current = _remove_sections(current, managed)
+        sections = _sections(current)
+        general = sections.get("General", {})
+        if "order" in general:
+            order = [item for item in _normalise_rule_list(general.get("order", "")) if item not in managed]
+        else:
+            order = _normalise_rule_list(general.get("rules", ""))
+            if not order and int(general.get("count", "0") or "0") > 0:
+                order = [str(i) for i in range(1, int(general.get("count", "0")) + 1)]
+            order = [item for item in order if item not in managed]
+        new_ids = [str(uuid.uuid4()) for _ in windows]
+        for window, rule_id in zip(windows, new_ids):
+            current = current.rstrip() + ("\n\n" if current.strip() else "") + self._build_rule(window, rule_id)
+        all_ids = order + new_ids
+        if "order" in general:
+            current = _set_key(current, "General", "Order", ",".join(all_ids))
+        else:
+            current = _set_key(current, "General", "rules", ",".join(all_ids))
+            current = _set_key(current, "General", "count", str(len(all_ids)))
+        return current, new_ids
+
+    @staticmethod
     def _probe_script(token: str) -> str:
         return f'''var token = {json.dumps(token)};
 var wins = workspace.stackingOrder;
 var rows = [];
+var screens = [];
+for (var si = 0; si < workspace.screens.length; si++) {{
+    var so = workspace.screens[si];
+    var sg = so.geometry;
+    screens.push({{name:String(so.name),index:si,x:Math.round(sg.x),y:Math.round(sg.y),width:Math.round(sg.width),height:Math.round(sg.height)}});
+}}
 for (var i = 0; i < wins.length; i++) {{
     var w = wins[i];
     if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
-    if (w.skipTaskbar || w.skipPager || w.skipSwitcher || w.onAllDesktops || w.fullScreen) continue;
+    if (w.skipTaskbar || w.skipPager || w.skipSwitcher || w.onAllDesktops || w.fullScreen || w.minimized) continue;
     var app = String(w.desktopFileName || "");
     var cls = String(w.resourceClass || "");
     if (!app || !cls || !w.wantsInput) continue;
+    var excluded = ["flameshot", "org.kde.spectacle", "spectacle", "ksnip", "org.kde.ksnip", "org.kde.kruler", "org.kde.kcolorchooser"];
+    if (excluded.indexOf(app.toLowerCase()) >= 0 || excluded.indexOf(cls.toLowerCase()) >= 0) continue;
     var g = w.frameGeometry;
     var desktop = 1;
     var desktopId = "";
@@ -189,13 +283,13 @@ for (var i = 0; i < wins.length; i++) {{
     var outputIndex = w.output ? workspace.screens.indexOf(w.output) : 0;
     rows.push({{
         app: app, class: cls, resourceName: String(w.resourceName || ""),
-        role: String(w.windowRole || ""),
+        role: String(w.windowRole || ""), title: String(w.caption || ""),
         x: Math.round(g.x), y: Math.round(g.y),
         width: Math.round(g.width), height: Math.round(g.height),
         desktop: desktop, desktopId: desktopId, output: output, outputIndex: outputIndex
     }});
 }}
-print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:workspace.desktops.length, windows:rows}}));
+print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:workspace.desktops.length,windows:rows,screens:screens}}));
 '''
 
     @staticmethod
@@ -212,23 +306,35 @@ for (var i = 0; i < targets.length; i++) {{
     var found = null;
     for (var j = 0; j < wins.length; j++) {{
         var w = wins[j];
-        if (!w || w.deleted || used.indexOf(j) >= 0 || !w.normalWindow) continue;
+        if (!w || w.deleted || used.indexOf(j) >= 0 || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
         if (String(w.desktopFileName || "") !== t.app || String(w.resourceClass || "") !== t.class) continue;
         if (t.role && String(w.windowRole || "") !== t.role) continue;
         found = w; used.push(j); break;
     }}
     if (!found) {{ missing.push(t.app); continue; }}
     try {{
-        if (t.desktop > 0 && workspace.desktops.length >= t.desktop)
+        if (t.desktopId) {{
+            var matchedDesktop = null;
+            for (var d = 0; d < workspace.desktops.length; d++) {{
+                if (String(workspace.desktops[d].id || "") === t.desktopId) {{ matchedDesktop = workspace.desktops[d]; break; }}
+            }}
+            if (matchedDesktop) found.desktops = [matchedDesktop];
+            else if (t.desktop > 0 && workspace.desktops.length >= t.desktop) found.desktops = [workspace.desktops[t.desktop - 1]];
+        }} else if (t.desktop > 0 && workspace.desktops.length >= t.desktop) {{
             found.desktops = [workspace.desktops[t.desktop - 1]];
+        }}
         if (t.output) {{
+            var outputFound = false;
             for (var s = 0; s < workspace.screens.length; s++) {{
                 if (String(workspace.screens[s].name) === t.output) {{
-                    workspace.sendClientToScreen(found, workspace.screens[s]); break;
+                    workspace.sendClientToScreen(found, workspace.screens[s]); outputFound = true; break;
                 }}
             }}
+            if (!outputFound && t.outputIndex >= 0 && t.outputIndex < workspace.screens.length)
+                workspace.sendClientToScreen(found, workspace.screens[t.outputIndex]);
         }}
-        found.frameGeometry = Qt.rect(t.x, t.y, t.width, t.height);
+        // KWin 6 scripting accepts a plain rectangle-like JavaScript object.
+        found.frameGeometry = {{x:t.x,y:t.y,width:t.width,height:t.height}};
         applied.push(t.app);
     }} catch (e) {{ missing.push(t.app + ": " + String(e)); }}
 }}
@@ -243,12 +349,12 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         if not journalctl:
             raise WindowLayoutError("journalctl is required to read KWin's script result.")
         if os.environ.get("XDG_SESSION_TYPE") != "wayland":
-            raise WindowLayoutError("This first window-layout implementation is for KDE Wayland sessions.")
+            raise WindowLayoutError("Window-layout restoration currently supports KDE Wayland sessions.")
         if os.geteuid() == 0:
             raise WindowLayoutError("Run Pars Motion as the normal desktop user, not sudo.")
         script_name = "pars-motion-window-layout-" + uuid.uuid4().hex[:12]
         with tempfile.TemporaryDirectory(prefix="pars-motion-kwin-") as directory:
-            script_path = Path(directory) / "probe.js"
+            script_path = Path(directory) / "layout.js"
             script_path.write_text(source, encoding="utf-8")
             loaded = self.runner([qdbus, "org.kde.KWin", "/Scripting",
                                   "org.kde.kwin.Scripting.loadScript", str(script_path), script_name], timeout=timeout)
@@ -259,7 +365,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             object_path = "/Scripting/Script" + match.group(1)
             try:
                 self.runner([qdbus, "org.kde.KWin", object_path, "org.kde.kwin.Script.run"], timeout=timeout)
-                deadline = time.monotonic() + 4.0
+                deadline = time.monotonic() + 5.0
                 while time.monotonic() < deadline:
                     result = self.runner([journalctl, "--user", "-b", "--no-pager", "-o", "cat", "--since", "1 minute ago"], timeout=timeout)
                     output = result.stdout or ""
@@ -283,14 +389,11 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             decoded = json.loads(payload)
         except ValueError as error:
             raise WindowLayoutError("KWin returned invalid window data.") from error
-        if isinstance(decoded, dict):
-            windows = decoded.get("windows", [])
-            desktop_count = int(decoded.get("desktopCount", 0) or 0)
-        else:
-            windows = decoded
-            desktop_count = 0
-        if not isinstance(windows, list):
+        if not isinstance(decoded, dict) or not isinstance(decoded.get("windows"), list):
             raise WindowLayoutError("KWin returned an unexpected window list.")
+        windows = decoded["windows"]
+        desktop_count = int(decoded.get("desktopCount", 0) or 0)
+        screens = decoded.get("screens", []) if isinstance(decoded.get("screens", []), list) else []
         counts: dict[tuple[str, str], int] = {}
         for item in windows:
             key = (str(item.get("class", "")), str(item.get("role", "")))
@@ -310,198 +413,323 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             unique.append(item)
         if not unique:
             raise WindowLayoutError("No unique, normal application windows were found to save.")
-        screens = sorted({(str(w.get("output", "")), int(w.get("outputIndex", 0))) for w in unique})
         return {
             "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "session_type": os.environ.get("XDG_SESSION_TYPE", ""),
             "desktop_count": desktop_count or max(int(w["desktop"]) for w in unique),
-            "screens": [{"name": name, "index": index} for name, index in screens],
+            "screens": screens,
             "windows": unique,
             "skipped_duplicate_classes": [list(item) for item in duplicates],
+            "excluded_apps": sorted(EXCLUDED_APPS),
         }
 
-    @staticmethod
-    def _build_rule(window: dict, rule_id: str) -> str:
-        description = RULE_PREFIX + str(window["app"])
-        lines = [
-            f"[{rule_id}]",
-            f"Description={_safe_token(description)}",
-            f"wmclass={_safe_token(window['class'])}",
-            "wmclassmatch=1",
-            "wmclasscomplete=false",
-            "types=1",
-            f"position={int(window['x'])},{int(window['y'])}",
-            f"positionrule={RULE_REMEMBER}",
-            f"size={int(window['width'])},{int(window['height'])}",
-            f"sizerule={RULE_REMEMBER}",
-            f"desktops={_safe_token(window['desktopId'])}",
-            f"desktopsrule={RULE_REMEMBER}",
-            f"screen={max(0, int(window.get('outputIndex', 0)))}",
-            f"screenrule={RULE_REMEMBER}",
-        ]
-        if window.get("role"):
-            lines.extend([f"windowrole={_safe_token(window['role'])}", "windowrolematch=1"])
-        return "\n".join(lines) + "\n"
+    def _read_autostart(self) -> bytes | None:
+        _check_path(self.autostart_file)
+        if not self.autostart_file.exists():
+            return None
+        if not self.autostart_file.is_file():
+            raise WindowLayoutError(f"Autostart path is not a regular file: {self.autostart_file}")
+        return self.autostart_file.read_bytes()
 
-    def _compose_rules(self, current: str, windows: list[dict], old_ids: list[str]) -> tuple[str, list[str]]:
+    def _autostart_data(self) -> bytes:
+        executable = shutil.which("pars-motion")
+        if not executable:
+            candidate = self.home / ".local/bin/pars-motion"
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                executable = str(candidate)
+        if not executable:
+            raise WindowLayoutError("Pars Motion launcher was not found; cannot enable automatic session restoration.")
+        content = (
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=Pars Motion Window Layout Restore\n"
+            "Comment=Restore saved window positions once after KDE restores the previous session\n"
+            f"Exec={_desktop_quote(executable)} window-layout restore-session --yes\n"
+            "OnlyShowIn=KDE;\n"
+            "NoDisplay=true\n"
+            "X-KDE-autostart-phase=2\n"
+        )
+        return content.encode("utf-8")
+
+    def _legacy_rules_cleaned(self, current: str, state: dict | None) -> tuple[str | None, bool]:
+        """Remove only v0.1.114-managed Remember rules, preserving user edits."""
         sections = _sections(current)
-        managed = set(old_ids)
+        managed = set(state.get("rule_ids", [])) if state and self._state_mode(state) == "rules" else set()
         for name, values in sections.items():
             if values.get("description", "").startswith(RULE_PREFIX):
                 managed.add(name)
-        current = _remove_sections(current, managed)
-        sections = _sections(current)
-        general = sections.get("General", {})
+        if not managed:
+            return (current if current.strip() else None), False
+        if state and self._state_mode(state) == "rules":
+            expected = state.get("applied_sha256")
+            original = base64.b64decode(state["original_config_b64"]) if state.get("original_config_b64") is not None else None
+            if expected and hashlib.sha256(current.encode("utf-8")).hexdigest() == expected:
+                if state.get("original_existed") and original is not None:
+                    return original.decode("utf-8"), False
+                return None, False
+        updated = _remove_sections(current, managed)
+        general = _sections(updated).get("General", {})
         if "order" in general:
-            order = _normalise_rule_list(general.get("order", ""))
-            order = [item for item in order if item not in managed]
-        else:
-            order = _normalise_rule_list(general.get("rules", ""))
-            if not order and int(general.get("count", "0") or "0") > 0:
-                order = [str(i) for i in range(1, int(general.get("count", "0")) + 1)]
-            order = [item for item in order if item not in managed]
-        new_ids = [str(uuid.uuid4()) for _ in windows]
-        for window, rule_id in zip(windows, new_ids):
-            current = current.rstrip() + ("\n\n" if current.strip() else "") + self._build_rule(window, rule_id)
-        if "order" in general:
-            current = _set_key(current, "General", "Order", ",".join(order + new_ids))
-        else:
-            all_ids = order + new_ids
-            current = _set_key(current, "General", "rules", ",".join(all_ids))
-            current = _set_key(current, "General", "count", str(len(all_ids)))
-        return current, new_ids
+            values = [item for item in _normalise_rule_list(general.get("order", "")) if item not in managed]
+            updated = _set_key(updated, "General", "Order", ",".join(values))
+        elif "rules" in general or "count" in general:
+            values = _normalise_rule_list(general.get("rules", ""))
+            if not values and int(general.get("count", "0") or "0") > 0:
+                values = [str(i) for i in range(1, int(general.get("count", "0")) + 1)]
+            values = [item for item in values if item not in managed]
+            updated = _set_key(updated, "General", "rules", ",".join(values))
+            updated = _set_key(updated, "General", "count", str(len(values)))
+        return (updated if updated.strip() else None), True
 
-    def save(self) -> dict:
+    def _reconfigure_kwin(self) -> None:
+        qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
+        if not qdbus:
+            raise WindowLayoutError("qdbus6 is required to reload KWin configuration.")
+        self.runner([qdbus, "org.kde.KWin", "/KWin", "reconfigure"], timeout=15)
+
+    def _write_optional(self, path: Path, data: bytes | None, mode: int = 0o600) -> None:
+        if data is None:
+            _check_path(path)
+            path.unlink(missing_ok=True)
+        else:
+            _atomic_write(path, data, mode)
+
+    def save(self, mode: str = "session") -> dict:
+        """Save either a one-shot session layout or persistent per-app Remember rules.
+
+        Session mode is the default: restore once after KDE reopens the previous
+        session. Rules mode is opt-in: matching applications use the saved
+        geometry whenever a matching window is created.
+        """
+        if mode not in ("session", "rules"):
+            raise WindowLayoutError("Unknown window-layout mode. Choose 'session' or 'rules'.")
         snapshot = self.capture()
+        return self._save_session(snapshot) if mode == "session" else self._save_rules(snapshot)
+
+    def _save_session(self, snapshot: dict) -> dict:
         current, existed, mode = self._read_rules()
         state = self._load_state()
-        if state is None:
-            original = self.rules_file.read_bytes() if existed else None
-            original_existed = existed
-            original_mode = mode
-            old_ids: list[str] = []
-        else:
-            original = base64.b64decode(state["original_config_b64"]) if state["original_config_b64"] is not None else None
-            original_existed = bool(state["original_existed"])
-            original_mode = int(state.get("original_mode", mode))
-            old_ids = list(state["rule_ids"])
-        updated, rule_ids = self._compose_rules(current, snapshot["windows"], old_ids)
-        old_bytes = self.rules_file.read_bytes() if self.rules_file.exists() else None
-        try:
-            _atomic_write(self.rules_file, updated.encode("utf-8"), mode if existed else 0o600)
-            qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
-            if not qdbus:
-                raise WindowLayoutError("qdbus6 is required to reload KWin window rules.")
-            self.runner([qdbus, "org.kde.KWin", "/KWin", "reconfigure"], timeout=15)
-        except BaseException:
-            if old_bytes is None:
-                self.rules_file.unlink(missing_ok=True)
-            else:
-                _atomic_write(self.rules_file, old_bytes, mode)
-            raise
+        cleaned_rules, external_edits = self._legacy_rules_cleaned(current, state)
+        if state and self._state_mode(state) == "rules" and not external_edits:
+            mode = int(state.get("original_mode", mode))
+        old_rules = self.rules_file.read_bytes() if existed else None
+        old_state = self.state_file.read_bytes() if self.state_file.exists() else None
+        old_autostart = self._read_autostart()
+        autostart_data = self._autostart_data()
+        old_mode = self._state_mode(state)
+        if old_autostart is not None and old_autostart != autostart_data:
+            owned = bool(state and old_mode == "session" and
+                         state.get("autostart_sha256") == hashlib.sha256(old_autostart).hexdigest())
+            if not owned:
+                raise WindowLayoutError("An existing autostart entry has different contents; it was not overwritten.")
         new_state = {
             "schema": SCHEMA,
+            "mode": "session",
             "snapshot": snapshot,
-            "rule_ids": rule_ids,
-            "original_existed": original_existed,
-            "original_config_b64": base64.b64encode(original).decode("ascii") if original is not None else None,
-            "original_mode": original_mode,
-            "applied_sha256": hashlib.sha256(updated.encode("utf-8")).hexdigest(),
+            "autostart_sha256": hashlib.sha256(autostart_data).hexdigest(),
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "restore_mode": "once-after-ksmserver-session-restore",
+            "persistent_kwin_rules": False,
         }
-        old_state_bytes = self.state_file.read_bytes() if self.state_file.exists() else None
+        cleaned_bytes = cleaned_rules.encode("utf-8") if cleaned_rules is not None else None
+        rules_changed = cleaned_bytes != old_rules
         try:
+            if rules_changed:
+                self._write_optional(self.rules_file, cleaned_bytes, mode)
+                self._reconfigure_kwin()
+            _atomic_write(self.autostart_file, autostart_data, 0o600)
             _atomic_write(self.state_file, json.dumps(new_state, ensure_ascii=False, indent=2).encode("utf-8"), 0o600)
         except BaseException:
-            if old_bytes is None:
-                self.rules_file.unlink(missing_ok=True)
+            self._write_optional(self.autostart_file, old_autostart, 0o600)
+            self._write_optional(self.state_file, old_state, 0o600)
+            self._write_optional(self.rules_file, old_rules, mode)
+            if rules_changed:
+                try:
+                    self._reconfigure_kwin()
+                except WindowLayoutError:
+                    pass
+            raise
+        return {
+            "saved": True, "mode": "session", "window_count": len(snapshot["windows"]),
+            "windows": snapshot["windows"], "skipped_duplicate_classes": snapshot["skipped_duplicate_classes"],
+            "excluded_apps": snapshot["excluded_apps"], "automatic_restore": str(self.autostart_file),
+            "restore_phase": 2, "persistent_kwin_rules": False,
+            "legacy_rules_removed": bool(rules_changed), "external_kwin_edits_preserved": external_edits,
+        }
+
+    def _save_rules(self, snapshot: dict) -> dict:
+        current, existed, file_mode = self._read_rules()
+        state = self._load_state()
+        old_mode = self._state_mode(state)
+        cleaned_rules, external_edits = self._legacy_rules_cleaned(current, state)
+        base_text = cleaned_rules or ""
+        base_bytes = base_text.encode("utf-8") if cleaned_rules is not None else None
+        base_existed = base_bytes is not None
+        base_mode = file_mode
+        if state and old_mode == "rules" and not external_edits:
+            base_existed = bool(state.get("original_existed"))
+            base_b64 = state.get("original_config_b64")
+            base_bytes = base64.b64decode(base_b64) if base_b64 is not None else None
+            base_mode = int(state.get("original_mode", file_mode))
+            base_text = base_bytes.decode("utf-8") if base_bytes is not None else ""
+        updated, rule_ids = self._compose_rules(base_text, snapshot["windows"])
+        updated_bytes = updated.encode("utf-8")
+        old_rules = self.rules_file.read_bytes() if existed else None
+        old_state = self.state_file.read_bytes() if self.state_file.exists() else None
+        old_autostart = self._read_autostart()
+        remove_autostart = False
+        if old_mode == "session" and old_autostart is not None:
+            expected = state.get("autostart_sha256") if state else None
+            if expected and hashlib.sha256(old_autostart).hexdigest() == expected:
+                remove_autostart = True
             else:
-                _atomic_write(self.rules_file, old_bytes, mode)
+                raise WindowLayoutError("The session-restore autostart entry was changed externally; it was not removed.")
+        new_state = {
+            "schema": SCHEMA, "mode": "rules", "snapshot": snapshot,
+            "rule_ids": rule_ids, "original_existed": base_existed,
+            "original_config_b64": base64.b64encode(base_bytes).decode("ascii") if base_bytes is not None else None,
+            "original_mode": base_mode, "applied_sha256": hashlib.sha256(updated_bytes).hexdigest(),
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "restore_mode": "persistent-kwin-remember-rules", "persistent_kwin_rules": True,
+        }
+        qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
+        if not qdbus:
+            raise WindowLayoutError("qdbus6 is required to reload KWin window rules.")
+        try:
+            _atomic_write(self.rules_file, updated_bytes, file_mode if existed else 0o600)
+            self.runner([qdbus, "org.kde.KWin", "/KWin", "reconfigure"], timeout=15)
+            if remove_autostart:
+                self.autostart_file.unlink(missing_ok=True)
+            _atomic_write(self.state_file, json.dumps(new_state, ensure_ascii=False, indent=2).encode("utf-8"), 0o600)
+        except BaseException:
+            self._write_optional(self.rules_file, old_rules, file_mode)
+            self._write_optional(self.autostart_file, old_autostart, 0o600)
+            self._write_optional(self.state_file, old_state, 0o600)
             try:
                 self.runner([qdbus, "org.kde.KWin", "/KWin", "reconfigure"], timeout=15)
             except WindowLayoutError:
                 pass
-            if old_state_bytes is not None:
-                _atomic_write(self.state_file, old_state_bytes, 0o600)
             raise
-        live = None
+        return {
+            "saved": True, "mode": "rules", "window_count": len(snapshot["windows"]),
+            "windows": snapshot["windows"], "rules": rule_ids,
+            "persistent_kwin_rules": True, "external_kwin_edits_preserved": external_edits,
+            "note": "Matching applications use these Remember rules whenever a matching window is created. No session autostart is installed.",
+        }
+
+    def _apply_once(self, snapshot: dict) -> dict:
+        token = uuid.uuid4().hex
+        marker = "PARS_WINDOW_LAYOUT_APPLY:" + token + ":"
+        payload = self._run_kwin_script(self._apply_script(snapshot, token), marker)
         try:
-            live = self.apply()
-        except WindowLayoutError as error:
-            live = {"applied": [], "missing": [str(error)]}
-        return {"saved": True, "window_count": len(snapshot["windows"]),
-                "windows": snapshot["windows"], "skipped_duplicate_classes": snapshot["skipped_duplicate_classes"],
-                "rules": rule_ids, "live_apply": live}
+            result = json.loads(payload)
+        except ValueError as error:
+            raise WindowLayoutError("KWin returned invalid apply results.") from error
+        if not isinstance(result, dict) or not isinstance(result.get("applied"), list) or not isinstance(result.get("missing"), list):
+            raise WindowLayoutError("KWin returned an unexpected apply result.")
+        return result
 
     def apply(self) -> dict:
         state = self._load_state()
         if state is None:
             raise WindowLayoutError("No saved window layout exists. Run 'window-layout save' first.")
-        token = uuid.uuid4().hex
-        marker = "PARS_WINDOW_LAYOUT_APPLY:" + token + ":"
-        payload = self._run_kwin_script(self._apply_script(state["snapshot"], token), marker)
-        try:
-            result = json.loads(payload)
-        except ValueError as error:
-            raise WindowLayoutError("KWin returned invalid apply results.") from error
-        return result
+        return self._apply_once(state["snapshot"])
+
+    def restore_session(self) -> dict:
+        """Called by KDE autostart phase 2, after KSMServer restores applications."""
+        state = self._load_state()
+        if state is None:
+            return {"restored": False, "reason": "No saved window layout exists."}
+        if self._state_mode(state) != "session":
+            return {"restored": False, "reason": "The selected layout mode uses persistent KWin rules, not session restoration."}
+        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+        _check_path(runtime)
+        marker = runtime / "pars-motion-window-layout-restored"
+        session_id = os.environ.get("XDG_SESSION_ID", "")
+        if marker.is_file():
+            try:
+                if marker.read_text(encoding="utf-8").strip() == session_id:
+                    return {"restored": False, "already_restored_this_login": True}
+            except OSError:
+                pass
+        result = self._apply_once(state["snapshot"])
+        if result["applied"]:
+            _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
+        return {"restored": bool(result["applied"]), "once_per_login": True, **result}
 
     def status(self) -> dict:
         state = self._load_state()
         current, existed, _ = self._read_rules()
-        if state is None:
-            return {"managed": False, "snapshot_exists": False, "rules_file_exists": existed}
         sections = _sections(current)
-        present = [rule_id for rule_id in state["rule_ids"] if rule_id in sections]
-        return {
-            "managed": True,
+        legacy_rules = [name for name, values in sections.items()
+                        if values.get("description", "").startswith(RULE_PREFIX)]
+        if state is None:
+            return {"managed": False, "snapshot_exists": False, "rules_file_exists": existed,
+                    "available_modes": ["session", "rules"], "default_mode": "session"}
+        mode = self._state_mode(state)
+        common = {
+            "managed": True, "mode": mode,
             "captured_at": state["snapshot"].get("captured_at"),
             "window_count": len(state["snapshot"].get("windows", [])),
             "windows": state["snapshot"].get("windows", []),
-            "rules_present": len(present),
-            "rules_expected": len(state["rule_ids"]),
-            "matches": len(present) == len(state["rule_ids"]),
-            "rules_file": str(self.rules_file),
+            "available_modes": ["session", "rules"], "default_mode": "session",
         }
+        if mode == "rules":
+            ids = state.get("rule_ids", [])
+            present = [rule_id for rule_id in ids if rule_id in sections]
+            return {**common, "persistent_kwin_rules": True,
+                    "rules_present": len(present), "rules_expected": len(ids),
+                    "matches": len(present) == len(ids), "rules_file": str(self.rules_file),
+                    "automatic_restore_enabled": False, "unexpected_legacy_rules": legacy_rules}
+        autostart_data = self._read_autostart()
+        expected = state.get("autostart_sha256")
+        autostart_ok = (autostart_data is not None and isinstance(expected, str)
+                        and hashlib.sha256(autostart_data).hexdigest() == expected)
+        return {**common, "persistent_kwin_rules": False,
+                "automatic_restore_enabled": autostart_ok, "restore_phase": 2,
+                "unexpected_legacy_rules": legacy_rules,
+                "autostart_file": str(self.autostart_file)}
 
     def restore(self) -> dict:
+        """Disable the selected mode and remove only Pars Motion-owned state."""
         state = self._load_state()
         if state is None:
-            return {"restored": False, "reason": "No Pars Motion window-layout rules are installed."}
-        current, existed, mode = self._read_rules()
-        current_bytes = current.encode("utf-8")
-        expected_hash = state.get("applied_sha256")
-        original = base64.b64decode(state["original_config_b64"]) if state["original_config_b64"] is not None else None
-        if hashlib.sha256(current_bytes).hexdigest() == expected_hash:
-            if state["original_existed"] and original is not None:
-                _atomic_write(self.rules_file, original, int(state.get("original_mode", mode)))
+            return {"restored": False, "reason": "No Pars Motion window-layout state exists."}
+        mode_name = self._state_mode(state)
+        current, existed, file_mode = self._read_rules()
+        old_rules = self.rules_file.read_bytes() if existed else None
+        old_autostart = self._read_autostart()
+        old_state = self.state_file.read_bytes() if self.state_file.exists() else None
+        cleaned_rules, external_edits = self._legacy_rules_cleaned(current, state)
+        if state and mode_name == "rules" and not external_edits:
+            file_mode = int(state.get("original_mode", file_mode))
+        cleaned_bytes = cleaned_rules.encode("utf-8") if cleaned_rules is not None else None
+        rules_changed = old_rules != cleaned_bytes
+        remove_autostart = False
+        if mode_name == "session" and old_autostart is not None:
+            expected = state.get("autostart_sha256")
+            if expected and hashlib.sha256(old_autostart).hexdigest() == expected:
+                remove_autostart = True
             else:
-                self.rules_file.unlink(missing_ok=True)
-            skipped_external = False
-        else:
-            managed = set(state["rule_ids"])
-            sections = _sections(current)
-            for name, values in sections.items():
-                if values.get("description", "").startswith(RULE_PREFIX):
-                    managed.add(name)
-            updated = _remove_sections(current, managed)
-            general = _sections(updated).get("General", {})
-            if "order" in general:
-                values = [item for item in _normalise_rule_list(general.get("order", "")) if item not in managed]
-                updated = _set_key(updated, "General", "Order", ",".join(values))
-            elif "rules" in general or "count" in general:
-                values = _normalise_rule_list(general.get("rules", ""))
-                if not values and int(general.get("count", "0") or "0") > 0:
-                    values = [str(i) for i in range(1, int(general.get("count", "0")) + 1)]
-                values = [item for item in values if item not in managed]
-                updated = _set_key(updated, "General", "rules", ",".join(values))
-                updated = _set_key(updated, "General", "count", str(len(values)))
-            if updated.strip():
-                _atomic_write(self.rules_file, updated.encode("utf-8"), mode)
-            else:
-                self.rules_file.unlink(missing_ok=True)
-            skipped_external = True
-        qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
-        if qdbus:
-            self.runner([qdbus, "org.kde.KWin", "/KWin", "reconfigure"], timeout=15)
-        self.state_file.unlink(missing_ok=True)
-        return {"restored": True, "external_changes_preserved": skipped_external}
+                external_edits = True
+        try:
+            if rules_changed:
+                self._write_optional(self.rules_file, cleaned_bytes, file_mode)
+                self._reconfigure_kwin()
+            if remove_autostart:
+                self.autostart_file.unlink(missing_ok=True)
+            self.state_file.unlink(missing_ok=True)
+        except BaseException:
+            self._write_optional(self.rules_file, old_rules, file_mode)
+            self._write_optional(self.autostart_file, old_autostart, 0o600)
+            self._write_optional(self.state_file, old_state, 0o600)
+            if rules_changed:
+                try:
+                    self._reconfigure_kwin()
+                except WindowLayoutError:
+                    pass
+            raise
+        return {"restored": True, "previous_mode": mode_name,
+                "automatic_restore_removed": remove_autostart,
+                "persistent_rules_removed": rules_changed,
+                "external_changes_preserved": external_edits}
