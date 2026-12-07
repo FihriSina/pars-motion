@@ -1,4 +1,10 @@
-# Pars Motion 0.1.98 — Daha kolay GRUB kullanımı
+# Pars Motion 0.1.100 — Erişilebilir ve tutarlı arayüz renkleri
+
+Arayüzde koyu/açık sistem görünümüne uyumlu kontrol renkleri, belirgin açılır menü okları, görünür klavye odağı, daha net seçili/üzerine gelindi/devre dışı durumları ve ayrıştırılmış birincil/ikincil düğmeler bulunur. Renk tek başına durum anlatmak için kullanılmaz; seçili öğeler ayrıca çerçeve, işaret veya metinle belirtilir. Arayüz stilleri statiktir; yeni zamanlayıcı, arka plan işlemi veya sürekli animasyon eklenmemiştir.
+
+WCAG 2.2 erişilebilirlik rehberindeki metin için 4.5:1, anlamlı kontrol göstergeleri için 3:1 kontrast hedefleri ve görünür klavye odağı ilkeleri esas alınmıştır. Bunlar arayüz renklerinin tasarım hedefleridir; hedef bilgisayardaki gerçek Qt/Plasma görüntüsü ayrıca doğrulanmalıdır.
+
+# Pars Motion 0.1.99 — Daha kolay GRUB kullanımı
 
 Uygulamayı normal kullanıcı hesabınla `bash install.sh` komutuyla kur veya güncelle. Kurulum tek başına GRUB, Plymouth, initramfs ya da EFI ayarlarını değiştirmez.
 

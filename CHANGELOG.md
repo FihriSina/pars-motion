@@ -1,3 +1,18 @@
+# Pars Motion 0.1.100 — Accessible interaction colors
+
+- Add a shared dark/light visual token system for controls, cards, navigation, menus, and status labels.
+- Give combo boxes a dedicated tinted drop-down area and high-contrast chevron; style spin-box arrows consistently.
+- Clarify primary, secondary, destructive, selected, hover, pressed, disabled, and keyboard-focus states.
+- Improve checkbox, radio, slider, list, popup-menu, tooltip, and scrollbar affordances.
+- Replace low-contrast native disclosure arrows with accent-colored chevron icons.
+- Preserve all actions, settings, and native feature logic. Styling is static and adds no timers or background work.
+- Validate the palette against WCAG contrast targets: 4.5:1 for text and 3:1 for meaningful control indicators. Real Qt/Plasma rendering still requires target-machine validation.
+
+## 0.1.99 — Separate GRUB and Plymouth actions
+- Remove the shared sticky footer from the combined GRUB/Plymouth page. Keep the GRUB apply and undo-selection actions inside the GRUB section, with its current/selected status shown locally; Plymouth keeps its own Enable/Update and Restore actions. This prevents an unrelated GRUB action/status from remaining visible while the user is configuring the boot animation.
+- Make the GRUB apply button explicitly say it changes the boot-menu theme, add a clear step heading and explain that the boot animation is configured separately. Keep the optional one-time test, resolution, restore, previews, all ten themes, mascot choices, custom image support, preflight checks and rollback behavior.
+- Update GUI interaction tests for section-local actions and footer isolation. Qt GUI tests require PyQt6 and target-device confirmation; native GRUB/Plymouth behavior is unchanged.
+
 ## 0.1.98 - GRUB workflow simplification
 - Remove the duplicate theme selector; the visual gallery is now the only visible way to choose a design. Keep the existing selection model and all ten themes.
 - Move the primary apply action to the persistent footer so it remains visible while browsing the gallery. Show an explicit selected marker on the chosen card and clarify that the larger preview never changes settings.

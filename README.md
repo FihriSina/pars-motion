@@ -1,4 +1,10 @@
-# Pars Motion 0.1.98 — Simpler GRUB workflow
+# Pars Motion 0.1.100 — Accessible interaction colors
+
+The desktop UI now uses a shared dark/light token palette, clearer dropdown chevrons, visible keyboard focus, and distinct hover, pressed, selected, disabled, primary, secondary, and destructive states. Color is not the only state cue: selected items also use borders, checks, or labels. The visual system is static and adds no timers or background work.
+
+The palette targets WCAG guidance of 4.5:1 for text and 3:1 for meaningful control indicators. Actual Qt/Plasma rendering must still be checked on the target machine.
+
+# Pars Motion 0.1.99 — Simpler GRUB workflow
 
 Install or update as your normal desktop user with `bash install.sh`. Installing the application does not change GRUB, Plymouth, initramfs or EFI settings.
 

@@ -55,6 +55,22 @@ class GuiTests(unittest.TestCase):
             with patch.object(self.w,"ask",return_value=True):self.assertTrue(self.w.close())
             self.app.processEvents()
         finally:self.tmp.cleanup()
+    def test_accessible_ui_theme_styles_controls_and_disclosure_icons(self):
+        from PyQt6.QtCore import Qt
+        css=self.w.styleSheet()
+        self.assertIn('QComboBox::down-arrow',css)
+        self.assertIn('QComboBox::drop-down',css)
+        self.assertIn('QPushButton#primary',css)
+        self.assertIn('QPushButton#danger',css)
+        self.assertIn('QCheckBox::indicator:checked',css)
+        self.assertFalse(self.w.grubAdvancedToggle.icon().isNull())
+        self.assertFalse(self.w.splashAdvancedToggle.icon().isNull())
+        self.assertEqual(self.w.grubAdvancedToggle.arrowType(),Qt.ArrowType.NoArrow)
+        self.assertEqual(self.w.splashAdvancedToggle.arrowType(),Qt.ArrowType.NoArrow)
+        self.assertEqual(self.w.languageBox.cursor().shape(),Qt.CursorShape.PointingHandCursor)
+        self.w.grubAdvancedToggle.click();self.app.processEvents()
+        self.assertFalse(self.w.grubAdvancedToggle.icon().isNull())
+
     def test_boot_mascot_picker_updates_preview_and_remembers_selection(self):
         self.assertEqual([self.w.splashMascotBox.itemData(i) for i in range(self.w.splashMascotBox.count())],['white-line','golden','cream'])
         self.w.splashMascotBox.setCurrentIndex(self.w.splashMascotBox.findData('golden'));self.app.processEvents()
@@ -503,7 +519,7 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(self.w.reviewButton.isVisible())
         self.assertTrue(self.w.checks['wifi'].isChecked());self.assertTrue(self.w.applyButton.isEnabled())
 
-    def test_grub_footer_and_card_use_same_action(self):
+    def test_grub_section_action_uses_same_confirmed_transaction(self):
         from pars_motion import grub_native
         with patch.object(grub_native,'configured_selection',return_value=None):
             self.w.navButtons[7].click();self.w.refresh_grub_choices(reset=True)
@@ -519,15 +535,15 @@ class GuiTests(unittest.TestCase):
                 launch.reset_mock();self.w.save_current_page();launch.assert_called_once_with(expected,preserve_draft=True)
             with patch.object(self.w,'ask',return_value=False),patch.object(self.w,'launch') as launch:
                 self.w.grubApplyButton.click();launch.assert_not_called();self.assertTrue(self.w.grub_dirty())
-            self.w.discardButton.click();self.assertFalse(self.w.grub_dirty());self.assertFalse(self.w.grubApplyButton.isEnabled())
+            self.w.grubClearButton.click();self.assertFalse(self.w.grub_dirty());self.assertFalse(self.w.grubApplyButton.isEnabled())
         with patch.object(grub_native,'configured_selection',return_value=('azure-modern','fullhd')):
             self.w.refresh_grub_choices(reset=True);self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'));self.assertFalse(self.w.grub_dirty())
             self.w.grubModeBox.setCurrentIndex(self.w.grubModeBox.findData('standard'));self.assertTrue(self.w.grub_dirty())
             self.w.refresh_grub_choices();self.assertEqual(self.w.grub_selection(),('azure-modern','standard'))
-            self.w.discardButton.click();self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'));self.assertFalse(self.w.grub_dirty())
+            self.w.grubClearButton.click();self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'));self.assertFalse(self.w.grub_dirty())
         self.w.refresh_grub_choices(reset=True)
 
-    def test_grub_page_uses_one_visible_selector_and_fixed_apply_action(self):
+    def test_grub_page_uses_section_local_apply_and_no_shared_footer(self):
         from pars_motion import grub_native
         with patch.object(grub_native,'configured_selection',return_value=None):
             self.w.navButtons[7].click();self.app.processEvents()
@@ -538,9 +554,12 @@ class GuiTests(unittest.TestCase):
             self.assertTrue(self.w.grubAdvancedPanel.isHidden())
             self.w.grubGallery.tiles['azure-modern'].click();self.app.processEvents()
             self.assertTrue(self.w.grubGallery.selected_badges['azure-modern'].isVisible())
-            self.assertIn('Azure Modern',self.w.footerText.text())
+            self.assertIn('Azure Modern',self.w.grubStatus.text())
+            self.assertFalse(self.w.footer.isVisible())
+            self.assertIs(self.w.grubApplyButton.parent(),self.w.grubCard)
             self.assertTrue(self.w.grubApplyButton.isEnabled())
-            self.w.discardButton.click();self.app.processEvents()
+            self.assertTrue(self.w.grubClearButton.isVisible())
+            self.w.grubClearButton.click();self.app.processEvents()
             self.assertFalse(self.w.grubGallery.selected_badges['azure-modern'].isVisible())
             self.assertFalse(self.w.grubApplyButton.isEnabled())
 
@@ -560,11 +579,11 @@ class GuiTests(unittest.TestCase):
             self.w.grubGallery.tiles['azure-modern'].click()
             self.assertEqual(self.w.grub_selection(),('azure-modern','fullhd'))
             self.assertTrue(self.w.grubApplyButton.isEnabled())
-            self.w.navButtons[1].click();self.assertTrue(self.w.applyButton.isVisible());self.assertFalse(self.w.applyButton.isEnabled())
+            self.w.navButtons[1].click();self.assertTrue(self.w.footer.isVisible());self.assertTrue(self.w.applyButton.isVisible());self.assertFalse(self.w.applyButton.isEnabled())
             self.assertIsNone(self.w.grubGallery.loaded_mode)
             self.w.navButtons[7].click();self.assertTrue(self.w.grubGallery.tiles['azure-modern'].isChecked())
             self.assertTrue(self.w.grubApplyButton.isEnabled());self.assertFalse(self.w.applyButton.isVisible())
-            self.w.discardButton.click();self.assertFalse(self.w.grub_dirty())
+            self.w.grubClearButton.click();self.assertFalse(self.w.grub_dirty())
 
     def test_boot_spinner_explicit_action_does_not_apply_grub_draft(self):
         from pars_motion import boot_splash,grub_native
@@ -572,6 +591,8 @@ class GuiTests(unittest.TestCase):
         with patch.object(boot_splash,'status',return_value=info),patch.object(grub_native,'configured_selection',return_value=None):
             self.w.navButtons[7].click();self.app.processEvents()
             self.assertTrue(self.w.splashActivate.isEnabled())
+            self.assertFalse(self.w.footer.isVisible())
+            self.assertTrue(self.w.splashActivate.isVisible())
             self.assertFalse(self.w.splashRestore.isVisible())
             self.w.grubThemeBox.setCurrentIndex(self.w.grubThemeBox.findData('azure-modern'))
             with patch.object(self.w,'launch') as launch,patch.object(self.w,'ask',return_value=True):
@@ -579,7 +600,7 @@ class GuiTests(unittest.TestCase):
                 launch.reset_mock();self.w.splash_active=True;self.w.splashRestore.setVisible(True);self.w.splashRestore.setEnabled(True);self.w.splashRestore.click();launch.assert_called_once_with(['boot-splash','restore','--yes'],preserve_draft=True)
                 launch.reset_mock();self.w.grubApplyButton.click();self.assertEqual(launch.call_args.args[0][0],'grub-theme')
             self.assertTrue(self.w.grub_dirty())
-        self.w.discardButton.click()
+        self.w.grubClearButton.click()
         with patch.object(boot_splash,'status',return_value={**info,'ready':False,'reason':'Missing spinner'}):
             self.w.refresh_boot_splash();self.assertFalse(self.w.splashActivate.isEnabled());self.assertIn('Missing spinner',self.w.splashTechnicalLabel.text());self.assertIn('Henüz hazır değil',self.w.splashStatus.text())
 

@@ -40,6 +40,7 @@ from .wallpapers import WallpaperManager
 from .wallpaper_page import WallpaperPage
 from .grub_gallery import GrubGallery
 from .boot_artwork import MASCOTS as BOOT_MASCOTS, PIPELINE_VERSION as BOOT_ARTWORK_PIPELINE_VERSION, render_preview as render_boot_preview, generate_frames as generate_boot_frames, color_hex as boot_color_hex
+from .ui_theme import stylesheet_for
 
 
 class Window(QMainWindow):
@@ -71,6 +72,8 @@ class Window(QMainWindow):
         self.result_kind=None; self._refreshing=True; self._columns=0
         self._footer_effect_followup=False
         self.setWindowTitle('Pars Motion v'+__version__); self.resize(1120,780); self.setMinimumSize(760,540)
+        self.ui_icon_dir=Path(__file__).resolve().parent.parent/'assets'/'ui'
+        self.ui_theme_dark=self.palette().window().color().lightness()<128
         icon=Path(__file__).parent.parent/'assets/pars-motion.svg'
         self.setWindowIcon(QIcon(str(icon)) if icon.is_file() else QIcon.fromTheme('preferences-desktop-effects'))
         self.timer=QTimer(self); self.timer.setInterval(350); self.timer.timeout.connect(self.poll_process)
@@ -88,11 +91,26 @@ class Window(QMainWindow):
         if small:l.setProperty('secondary',True)
         return l
 
-    def button(self,key,slot,primary=False,icon=None):
+    def button(self,key,slot,primary=False,icon=None,danger=False):
         b=QPushButton(self.t(key)); b.clicked.connect(slot)
-        if primary:b.setObjectName('primary')
+        b.setObjectName('primary' if primary else 'danger' if danger else 'secondary')
         if icon:b.setIcon(QIcon.fromTheme(icon))
         b.setCursor(Qt.CursorShape.PointingHandCursor); return b
+
+    def ui_icon(self,name):
+        suffix='dark' if self.ui_theme_dark else 'light'
+        path=self.ui_icon_dir/(name+'-'+suffix+'.png')
+        return QIcon(str(path)) if path.is_file() else QIcon()
+
+    def apply_ui_theme(self):
+        self.ui_theme_dark=self.palette().window().color().lightness()<128
+        self.setStyleSheet(stylesheet_for(self.ui_theme_dark,self.ui_icon_dir))
+        for name in ('grubAdvancedToggle','splashAdvancedToggle'):
+            toggle=getattr(self,name,None)
+            if toggle is not None:toggle.setIcon(self.ui_icon('chevron-down' if toggle.isChecked() else 'chevron-right'))
+        for widget_type in (QPushButton,QToolButton,QComboBox,QCheckBox,QRadioButton,QSlider):
+            for widget in self.findChildren(widget_type):
+                widget.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def card(self):
         f=QFrame(); f.setObjectName('card'); v=QVBoxLayout(f)
@@ -156,37 +174,12 @@ class Window(QMainWindow):
         self.footerHint=self.label('',small=True); self.footerHint.hide()
         self.discardButton=self.button('discard',self.discard_current_page); fl.addWidget(self.discardButton)
         self.reviewButton=self.button('review',self.review,icon='document-preview'); fl.addWidget(self.reviewButton)
-        self.grubApplyButton.setParent(footer)
-        self.grubApplyButton.setVisible(False)
-        fl.addWidget(self.grubApplyButton)
-        self.applyButton=self.button('panel_setup',self.apply_current_page,primary=True,icon='dialog-ok-apply'); fl.addWidget(self.applyButton); outer.addWidget(footer)
+        self.applyButton=self.button('panel_setup',self.apply_current_page,primary=True,icon='dialog-ok-apply'); fl.addWidget(self.applyButton)
+        self.footer=footer
+        outer.addWidget(footer)
         self.saveShortcut=QShortcut(QKeySequence('Ctrl+S'),root); self.saveShortcut.activated.connect(self.save_current_page)
         self.findShortcut=QShortcut(QKeySequence('Ctrl+F'),root); self.findShortcut.activated.connect(self.focus_search)
-        self.setStyleSheet('''
-            QFrame#sidebar { background: palette(alternate-base); border-right: 1px solid palette(mid); }
-            QFrame#card { background: palette(base); border: 1px solid palette(mid); border-radius: 12px; }
-            QFrame#banner { background: palette(alternate-base); border-radius: 9px; }
-            QFrame#footer { background: palette(window); border-top: 1px solid palette(mid); }
-            QLabel[active="true"] { color: palette(highlight); font-weight: 600; }
-            QTabWidget::pane { border: 0; }
-            QPushButton, QToolButton { padding: 7px 10px; min-height: 20px; border: 1px solid palette(mid); border-radius: 7px; background: palette(base); color: palette(text); }
-            QPushButton:hover, QToolButton:hover { background: palette(alternate-base); }
-            QPushButton#nav { text-align: left; padding: 12px 9px; border: 1px solid transparent; background: transparent; }
-            QPushButton#nav:hover { background: palette(base); }
-            QPushButton#nav:checked { background: palette(highlight); color: palette(highlighted-text); font-weight: 600; }
-            QPushButton#primary, QPushButton#toggle:checked { background: palette(highlight); color: palette(highlighted-text); border: 1px solid palette(highlight); font-weight: 600; }
-            QToolButton#grubTile { padding: 6px; }
-            QToolButton#grubTile:checked { border: 2px solid palette(highlight); background: palette(alternate-base); padding: 5px; font-weight: 600; }
-            QPushButton#toggle { min-width: 64px; padding: 6px 9px; }
-            QToolButton#gearChoice { padding: 5px 3px; font-size: 11px; }
-            QToolButton#gearChoice:checked { border: 2px solid palette(highlight); background: palette(alternate-base); padding: 4px 2px; font-weight: 600; }
-            QPushButton:disabled, QToolButton:disabled { background: palette(alternate-base); color: palette(mid); border: 1px solid palette(mid); }
-            QPushButton:focus, QToolButton:focus { border: 2px solid palette(highlight); }
-            QScrollArea { border: none; background: transparent; }
-            QLineEdit, QComboBox { min-height: 25px; padding: 5px 7px; border: 1px solid palette(mid); border-radius: 7px; background: palette(base); color: palette(text); }
-            QLineEdit:focus, QComboBox:focus { border: 1px solid palette(highlight); }
-            QCheckBox { spacing: 7px; }
-        ''')
+        self.apply_ui_theme()
         self._refreshing=False
         self.reflow()
 
@@ -254,7 +247,7 @@ class Window(QMainWindow):
         self.searchBox=QLineEdit(); self.searchBox.setPlaceholderText(self.t('search')); self.searchBox.setAccessibleName(self.t('search')); self.searchBox.setClearButtonEnabled(True); self.searchBox.setMinimumWidth(100); self.searchBox.textChanged.connect(self.reflow)
         self.selectAll=self.button('quick_all',lambda:self.bulk(True),primary=True,icon='dialog-ok-apply'); self.selectAll.setToolTip(self.t('quick_on_help')); tools.addWidget(self.selectAll)
         self.clearAll=self.button('quick_off',lambda:self.bulk(False),icon='media-playback-stop'); self.clearAll.setToolTip(self.t('quick_off_help')); tools.addWidget(self.clearAll)
-        self.quickMenu=QToolButton();self.quickMenu.setText(self.t('quick_setup'));self.quickMenu.setAccessibleName(self.t('quick_setup'));self.quickMenu.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.quickMenu=QToolButton();self.quickMenu.setObjectName('quickMenu');self.quickMenu.setText(self.t('quick_setup'));self.quickMenu.setAccessibleName(self.t('quick_setup'));self.quickMenu.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu=QMenu(self.quickMenu);menu.addAction(self.t('quick_panel'),lambda:self.bulk(True,'panel'));menu.addAction(self.t('quick_desktop'),lambda:self.bulk(True,'desktop'));menu.addAction(self.t('quick_recommended'),self.apply_recommended);self.quickMenu.setMenu(menu);tools.addWidget(self.quickMenu)
         tools.addStretch(1)
         self.iconUpdate=self.button('icon_update',self.refresh_icons,icon='view-refresh'); self.iconUpdate.setToolTip(self.t('icon_update_tip')); self.quickTools.addWidget(self.iconUpdate,0,Qt.AlignmentFlag.AlignLeft)
@@ -291,6 +284,10 @@ class Window(QMainWindow):
 
     def tab_changed(self,index):
         self.quickBar.setVisible(index==0); self.pageTitle.setText(self.tabs.tabText(index)); self.navButtons[index].setChecked(True)
+        # GRUB and Plymouth have separate, explicit actions inside their own
+        # sections. Hide the generic page footer here so a GRUB button never
+        # appears beside the Plymouth activation button while scrolling.
+        if hasattr(self,'footer'):self.footer.setVisible(index!=7)
         self.activeCount.setVisible(index==0)
         if not self._refreshing:
             if index==0:self.refresh_cursors()
@@ -496,18 +493,26 @@ class Window(QMainWindow):
         self.grubModeBox.setMinimumContentsLength(18)
         self.grubStatus=self.label('',small=True)
         self.grubStatus.setObjectName('grubStatus')
+        self.grubStatus.setWordWrap(True)
         c.addWidget(self.grubStatus)
         self.grubGallery=GrubGallery(self,grubScroll.viewport())
         c.addWidget(self.grubGallery)
+        c.addWidget(self.label(self.t('grub_step_apply'),13,True))
         self.grubApplyButton=self.button('grub_activate',lambda:self.grub_action('activate'),primary=True,icon='dialog-ok-apply')
         self.grubApplyButton.setToolTip(self.t('grub_apply_help'))
+        self.grubClearButton=self.button('grub_discard_selection',lambda:self.refresh_grub_choices(reset=True),icon='edit-undo')
+        self.grubClearButton.setToolTip(self.t('grub_discard_help'))
+        grub_actions=QHBoxLayout();grub_actions.addStretch(1);grub_actions.addWidget(self.grubClearButton);grub_actions.addWidget(self.grubApplyButton)
+        c.addLayout(grub_actions)
         self.grubRestoreButton=self.button('grub_restore',lambda:self.grub_action('restore'),icon='edit-undo')
         self.grubRestoreButton.setToolTip(self.t('grub_restore_help'))
         self.grubRestoreHelp=self.label(self.t('grub_restore_help'),small=True)
         self.grubAdvancedToggle=QToolButton()
+        self.grubAdvancedToggle.setObjectName('advancedToggle')
         self.grubAdvancedToggle.setText(self.t('grub_advanced'))
         self.grubAdvancedToggle.setCheckable(True)
-        self.grubAdvancedToggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.grubAdvancedToggle.setArrowType(Qt.ArrowType.NoArrow)
+        self.grubAdvancedToggle.setIcon(self.ui_icon('chevron-right'))
         self.grubAdvancedToggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.grubAdvancedSummary=self.label(self.t('grub_advanced_summary'),small=True)
         self.grubAdvancedPanel=QFrame()
@@ -526,7 +531,7 @@ class Window(QMainWindow):
         advanced.addWidget(self.grubRestoreButton,0,Qt.AlignmentFlag.AlignLeft)
         advanced.addWidget(self.grubRestoreHelp)
         self.grubAdvancedPanel.hide()
-        self.grubAdvancedToggle.toggled.connect(lambda checked:(self.grubAdvancedPanel.setVisible(checked),self.grubAdvancedToggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)))
+        self.grubAdvancedToggle.toggled.connect(lambda checked:(self.grubAdvancedPanel.setVisible(checked),self.grubAdvancedToggle.setIcon(self.ui_icon('chevron-down' if checked else 'chevron-right'))))
         c.addWidget(self.grubAdvancedToggle)
         c.addWidget(self.grubAdvancedSummary)
         c.addWidget(self.grubAdvancedPanel)
@@ -674,8 +679,8 @@ class Window(QMainWindow):
         self.splashRestore=self.button('splash_restore',lambda:self.splash_action('restore'),icon='edit-undo')
         self.splashRestore.setToolTip(self.t('splash_restore_help'))
         row.addWidget(self.splashActivate);row.addWidget(self.splashRestore);row.addStretch(1);c.addLayout(row)
-        self.splashAdvancedToggle=QToolButton();self.splashAdvancedToggle.setText(self.t('splash_advanced'))
-        self.splashAdvancedToggle.setCheckable(True);self.splashAdvancedToggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.splashAdvancedToggle=QToolButton();self.splashAdvancedToggle.setObjectName('advancedToggle');self.splashAdvancedToggle.setText(self.t('splash_advanced'))
+        self.splashAdvancedToggle.setCheckable(True);self.splashAdvancedToggle.setArrowType(Qt.ArrowType.NoArrow);self.splashAdvancedToggle.setIcon(self.ui_icon('chevron-right'))
         self.splashAdvancedToggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.splashAdvancedPanel=QFrame();advanced=QVBoxLayout(self.splashAdvancedPanel)
         advanced.setContentsMargins(10,4,10,4);advanced.setSpacing(7)
@@ -685,7 +690,7 @@ class Window(QMainWindow):
         self.splashCheck=self.button('splash_check',self.refresh_boot_splash,icon='view-refresh')
         self.splashCheck.setToolTip(self.t('splash_advanced_help'));advanced.addWidget(self.splashCheck,0,Qt.AlignmentFlag.AlignLeft)
         self.splashAdvancedPanel.hide()
-        self.splashAdvancedToggle.toggled.connect(lambda checked:(self.splashAdvancedPanel.setVisible(checked),self.splashAdvancedToggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)))
+        self.splashAdvancedToggle.toggled.connect(lambda checked:(self.splashAdvancedPanel.setVisible(checked),self.splashAdvancedToggle.setIcon(self.ui_icon('chevron-down' if checked else 'chevron-right'))))
         c.addWidget(self.splashAdvancedToggle);c.addWidget(self.splashAdvancedPanel)
         layout.addWidget(self.splashCard);self.splash_preview_update();self.refresh_boot_splash()
 
@@ -1375,6 +1380,8 @@ class Window(QMainWindow):
             self.grubStageButton.setEnabled(not busy and selected)
             self.grubApplyButton.setEnabled(not busy and self.grub_dirty())
             self.grubApplyButton.setToolTip(self.t('grub_apply_help'))
+            self.grubClearButton.setVisible(grub_page and self.grub_dirty())
+            self.grubClearButton.setEnabled(not busy and self.grub_dirty())
             self.grubRestoreButton.setEnabled(not busy and self.grub_restore_available)
             self.grubAdvancedToggle.setEnabled(not busy)
             self.splashCard.setEnabled(not busy)
@@ -1401,18 +1408,10 @@ class Window(QMainWindow):
             self.grubApplyButton.setText(self.t('grub_activate'))
             self.grubApplyButton.setToolTip(self.t('grub_apply_help'))
             self.grubApplyButton.setEnabled(not busy and dirty)
-            self.discardButton.setText(self.t('grub_discard_selection'));self.discardButton.setVisible(dirty);self.discardButton.setEnabled(not busy and dirty)
-            if dirty:
-                slug,_=self.grub_selection();name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
-                footer_text=self.t('grub_footer_selected',name=name)
-            elif self.grubSaved:
-                slug,_=self.grubSaved;name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
-                footer_text=self.t('grub_footer_active',name=name)
-            elif self.grubLegacy:
-                slug,_=self.grubLegacy;name=self.grubThemeBox.itemText(self.grubThemeBox.findData(slug))
-                footer_text=self.t('grub_footer_legacy',name=name)
-            else:footer_text=self.t('grub_footer_empty')
-            self.footerText.setText(footer_text);self.footerText.setToolTip(self.t('grub_apply_help'))
+            self.grubClearButton.setVisible(dirty);self.grubClearButton.setEnabled(not busy and dirty)
+            # The current/selected theme status is shown beside the GRUB action
+            # inside its own card, not in the shared footer used by Plymouth.
+            self.discardButton.setVisible(False)
 
     def update_banner(self):
         info=self.info; version=info.get('version','?')
@@ -1501,10 +1500,10 @@ class Window(QMainWindow):
             v.addWidget(self.label(self.t('grub_command_label'),small=True))
             row=QHBoxLayout();line=QLineEdit(command);line.setReadOnly(True);line.setCursorPosition(0);row.addWidget(line,1)
             copy=self.button('splash_copy_command',lambda:QApplication.clipboard().setText(command),icon='edit-copy');row.addWidget(copy);v.addLayout(row)
-        toggle=QToolButton();toggle.setText(self.t('details'));toggle.setCheckable(True);toggle.setArrowType(Qt.ArrowType.RightArrow)
+        toggle=QToolButton();toggle.setObjectName('advancedToggle');toggle.setText(self.t('details'));toggle.setCheckable(True);toggle.setArrowType(Qt.ArrowType.NoArrow);toggle.setIcon(self.ui_icon('chevron-right'))
         toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon);v.addWidget(toggle)
         edit=QPlainTextEdit(details);edit.setReadOnly(True);edit.setMinimumHeight(130);edit.setVisible(False);v.addWidget(edit,1)
-        toggle.toggled.connect(lambda checked:(edit.setVisible(checked),toggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)))
+        toggle.toggled.connect(lambda checked:(edit.setVisible(checked),toggle.setIcon(self.ui_icon('chevron-down' if checked else 'chevron-right'))))
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Close);buttons.button(QDialogButtonBox.StandardButton.Close).setText(self.t('close'));buttons.rejected.connect(d.reject);v.addWidget(buttons)
         d.exec()
 
