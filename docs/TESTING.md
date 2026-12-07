@@ -1,3 +1,13 @@
+## v0.1.113 lock-screen wallpaper synchronization
+
+- Run `python3 -m pytest -q tests/test_lockscreen.py tests/test_customization.py tests/test_i18n.py`.
+- Verify all nine `assets/background.jpg` files match `sddm_bundle/payload.json` before synchronization.
+- Verify only `[Greeter] WallpaperPlugin` and `[Greeter][Wallpaper][org.kde.image][General] Image/PreviewImage` change.
+- Verify `[Daemon] Autolock`, `Timeout`, `LockGrace`, `LockOnResume`, and all other unrelated config values remain unchanged.
+- Verify first-sync backup, theme switching, restore, and externally edited values.
+- Verify SDDM activation failure does not trigger lock-screen synchronization; successful activation does.
+- On a target Plasma 6.3.6 Wayland session, run `pars-motion lockscreen-theme sync` and inspect the next lock screen. Do not type the password in a test-only greeter.
+
 ## v0.1.112 terminal wallpaper checks
 
 - Verify that only `pars-motion` and `pars-motion-secure` contain `terminal-background.png`, at 1024×768 and 1920×1080.

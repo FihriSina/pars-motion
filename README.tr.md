@@ -1,3 +1,15 @@
+# Pars Motion 0.1.113 — KDE kilit ekranı duvar kâğıdının otomatik eşitlenmesi
+
+Pars Motion üzerinden bir Pars SDDM oturum açma teması uygulandığında, temanın paket içindeki arka plan görseli KDE Plasma kilit ekranına da eşitlenir. Dokuz Pars SDDM temasının tamamı desteklenir. Görsel kullanıcının yerel veri dizinine kopyalanır ve `kscreenlockerrc` üzerinden seçilir. KDE kilit ekranı QML dosyaları, parola doğrulaması, kullanıcı fotoğrafı, saat, kilitlenme süresi ve güç işlemleri değiştirilmez. İlk eşitlemede yalnızca duvar kâğıdıyla ilgili üç KConfig değeri yedeklenir. Önceki SDDM temasına dönüldüğünde bu değerler geri yüklenir; ilgisiz veya sonradan kullanıcı tarafından değiştirilmiş ayarlar korunur.
+
+Kullanışlı komutlar:
+- `pars-motion lockscreen-theme status`
+- `pars-motion lockscreen-theme sync` (etkin Pars SDDM temasını kullanır)
+- `pars-motion lockscreen-theme sync pars-flow-pure`
+- `pars-motion lockscreen-theme restore`
+
+Pars Motion Oturum Açma Ekranı sayfasından Pars teması uygulandığında kilit ekranı arka planı otomatik eşitlenir. Tema koleksiyonu kurulurken etkin Pars teması da eşitlenir. SDDM temasını Pars Motion dışından değiştirirsen mevcut temayı eşitlemek için `pars-motion lockscreen-theme sync` komutunu çalıştır. SDDM servisini yeniden başlatmak, oturumu kapatmak, bilgisayarı yeniden başlatmak veya parola güvenliği ayarlarını değiştirmek gerekmez. Yeni görsel bir sonraki kilit ekranı açılışında kullanılır.
+
 # Pars Motion 0.1.112 — yalnızca terminal için yazısız arka plan
 
 Bu bakım sürümü yalnızca ekran görüntüsü referanslı iki temaya yönelik dar kapsamlı bir düzeltmedir.

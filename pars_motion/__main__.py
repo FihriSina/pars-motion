@@ -81,6 +81,7 @@ def parser():
     recommended=sub.add_parser('recommended-effects',help='Apply named design defaults without changing colors or activation');recommended.add_argument('--yes',action='store_true')
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true');allfx.add_argument('--scope',choices=['all','panel','desktop'],default='all'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES);allfx.add_argument('--control-style',choices=patches.CONTROL_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
+    lock=sub.add_parser('lockscreen-theme',help='Sync, inspect or restore the KDE lock-screen wallpaper for the active Pars SDDM theme');lock.add_argument('action',choices=['status','sync','restore']);lock.add_argument('slug',nargs='?',help='Optional Pars SDDM theme slug; sync uses the current SDDM theme when omitted');lock.add_argument('--yes',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -133,6 +134,25 @@ def main(argv=None):
         if args.command=='sddm-themes':
             from .sddm import SddmManager
             if confirm(args,'Change only the requested SDDM theme setting? No service restart.'):SddmManager().operation(args.action,args.slug)
+        elif args.command=='lockscreen-theme':
+            if __import__('os').geteuid()==0:raise MotionError('Run Pars Motion as the normal desktop user, not sudo.')
+            if args.action!='sync' and args.slug is not None:raise ValueError('A theme slug is only valid with lockscreen-theme sync.')
+            from .lockscreen import LockScreenWallpaperManager
+            from .sddm import SddmManager, THEMES
+            manager=LockScreenWallpaperManager()
+            if args.action=='status':
+                print(json.dumps(manager.status(),indent=2,ensure_ascii=False))
+            elif args.action=='sync':
+                slug=args.slug or SddmManager().current()[0]
+                if slug not in THEMES:raise MotionError('The current SDDM theme is not a Pars Motion theme. Select a Pars theme or supply its slug.')
+                if confirm(args,f'Sync the KDE lock-screen wallpaper with {THEMES[slug]}? Authentication and lock timing remain unchanged.'):
+                    result=manager.sync(slug)
+                    print('Lock-screen wallpaper synchronized:',result['theme'])
+                    print('Image:',result['image'])
+            elif args.action=='restore':
+                if confirm(args,'Restore the lock-screen wallpaper settings saved before Pars Motion synchronization?'):
+                    result=manager.restore()
+                    print(json.dumps(result,indent=2,ensure_ascii=False))
         elif args.command=='all-effects':
             if not confirm(args,'Apply the requested compatible Pars Motion effects? Verified enabled native effects start at login. Missing native effects may be compiled or upgraded; panel changes may require authentication.'):return 0
             problems=all_effects(engine,args.action=='on',migrate=args.migrate_legacy,gear_style=args.gear_style,palette=args.palette,wave_style=args.wave_style,launcher_style=args.launcher_style,control_style=args.control_style,terminal_style=args.terminal_style,scope=args.scope)

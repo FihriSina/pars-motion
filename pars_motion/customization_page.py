@@ -220,7 +220,7 @@ class SddmPage(QWidget):
         self.image=QLabel();self.image.setAlignment(Qt.AlignmentFlag.AlignCenter);self.image.setMinimumHeight(190);self.image.setMaximumHeight(330);self.image.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred);l.addWidget(self.image)
         self.detail=window.label('',small=True);l.addWidget(self.detail)
         row=QHBoxLayout();self.install_btn=window.button('sddm_install',self.install,icon='folder-download');row.addWidget(self.install_btn);self.preview_btn=window.button('sddm_preview',self.preview,icon='media-playback-start');row.addWidget(self.preview_btn);l.addLayout(row)
-        f,l=window.card();v.addWidget(f);l.addWidget(window.label(window.t('sddm_safety'),small=True))
+        f,l=window.card();v.addWidget(f);l.addWidget(window.label(window.t('sddm_safety'),small=True));l.addWidget(window.label(window.t('sddm_lockscreen_sync'),small=True))
         row=QHBoxLayout();self.restore_btn=window.button('sddm_restore',self.restore,icon='edit-undo');row.addWidget(self.restore_btn);row.addStretch(1);l.addLayout(row);l.addWidget(window.button('sddm_kde',self.open_kde,icon='preferences-system-login'));v.addStretch(1)
     def selected(self):return self.combo.currentData()
     def dirty(self):return bool(self.selected() and self.selected()!=self.active and self.ready.get(self.selected()))

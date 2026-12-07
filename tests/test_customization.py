@@ -109,7 +109,7 @@ class IndependentColorTests(unittest.TestCase):
         self.assertIn('colorFor("clock",',Path(patches.__file__).read_text())
     def test_all_localizations(self):
         for lang in i18n.LANGUAGES:
-            for key in ('colors_page','colors_intro','colors_scope','colors_recommended','colors_reset_one','colors_choice_hint','sddm_page','sddm_safety','sddm_installed','sddm_not_installed','colors_auto','sddm_preview_note'):
+            for key in ('colors_page','colors_intro','colors_scope','colors_recommended','colors_reset_one','colors_choice_hint','sddm_page','sddm_safety','sddm_installed','sddm_not_installed','colors_auto','sddm_preview_note','sddm_lockscreen_sync'):
                 self.assertTrue(i18n.message(lang,key))
             self.assertIn('Test',i18n.message(lang,'sddm_apply_confirm',name='Test'))
 

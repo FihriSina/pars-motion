@@ -1,3 +1,14 @@
+# Pars Motion 0.1.113 — SDDM teması ile KDE kilit ekranını eşitleme
+
+- Dokuz Pars SDDM temasının `assets/background.jpg` görseli KDE kilit ekranına otomatik eşitlenir.
+- Görseller doğrulanmış paket manifestine göre kontrol edilir ve `~/.local/share/pars-motion/lockscreen/` altına kullanıcı kapsamında kopyalanır.
+- Yalnızca `kscreenlockerrc` içindeki `WallpaperPlugin`, `Image` ve `PreviewImage` değerleri yönetilir. Parola, saat, kullanıcı fotoğrafı, kilit süresi, oturum ve güç davranışları değiştirilmez.
+- İlk eşitlemede önceki değerler `~/.local/state/pars-motion/lockscreen-wallpaper.json` içinde saklanır. Tema değişimleri yedeklenen ilk kullanıcı değerlerini korur; kullanıcı bu üç değerden birini dışarıdan değiştirirse yeni değer geri yükleme hedefi olarak yakalanır.
+- SDDM tema aktivasyonu başarılı olduktan sonra kilit ekranı eşitlenir. SDDM aktivasyonu başarısızsa kilit ekranı ayarlarına dokunulmaz.
+- SDDM temasını geri yükleme/rollback işlemi, yönetilen kilit ekranı değerlerini de geri yükler. Dışarıdan değiştirilmiş değerlerin üzerine yazılmaz.
+- `lockscreen-theme status|sync|restore` CLI komutları eklendi.
+- Kilit ekranı QML dosyaları ve kimlik doğrulama mekanizması değiştirilmedi.
+
 # Pars Motion 0.1.112 — text-free terminal wallpaper for the two reference themes
 
 - Added `terminal-background.png` in Standard and Full HD for `Pars Motion` and `Pars Motion Secure` only. These images remove the baked-in logo, title/subtitle and keyboard-help strip so GRUB command/edit text cannot overlap wallpaper lettering.

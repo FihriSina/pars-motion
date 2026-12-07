@@ -1,3 +1,14 @@
+## v0.1.113 — reversible lock-screen wallpaper synchronization
+
+- Added a user-scoped `LockScreenWallpaperManager` for all nine Pars SDDM profiles.
+- Theme backgrounds are verified against the bundled SDDM payload manifest and copied into the user's local data directory under a content-addressed filename.
+- Only the KDE lock-screen wallpaper plugin/image/preview keys are managed. Password authentication, lock grace, idle timeout, suspend behavior, user avatar, clock, and KDE system QML remain untouched.
+- The original three KConfig values are backed up on first sync. Subsequent theme switches retain the original backup and capture later external changes to managed keys as the new restore target.
+- SDDM activation triggers lock-screen sync only after the privileged SDDM operation succeeds. SDDM restore/rollback restores the prior managed lock-screen settings.
+- Added `lockscreen-theme status|sync|restore` CLI commands and UI guidance.
+- Automated tests cover all nine assets, checksum validation, switching, exact restore, external edits, symlinks, and SDDM operation ordering.
+- No real user lock screen is launched by the installer; the new wallpaper takes effect the next time KDE opens the lock screen.
+
 ## v0.1.112 — terminal-only text-free wallpaper for Pars Motion profiles
 
 - User-confirmed scope: only `pars-motion` and `pars-motion-secure`; other ten theme profiles remain untouched.

@@ -1,3 +1,15 @@
+# Pars Motion 0.1.113 — automatic KDE lock-screen wallpaper sync
+
+When a Pars SDDM login theme is applied through Pars Motion, its bundled background is also synchronized to the KDE Plasma lock screen. All nine Pars SDDM themes are supported. The wallpaper is copied to the user's local data directory and selected through `kscreenlockerrc`; the KDE lock-screen QML, password authentication, user avatar, clock, lock timing, and power actions are not modified. The first managed sync records only the three wallpaper-related KConfig values. Restoring the previous SDDM theme restores those values, while preserving unrelated or externally changed settings.
+
+Useful commands:
+- `pars-motion lockscreen-theme status`
+- `pars-motion lockscreen-theme sync` (uses the current Pars SDDM theme)
+- `pars-motion lockscreen-theme sync pars-flow-pure`
+- `pars-motion lockscreen-theme restore`
+
+Changing a Pars theme from the Pars Motion Login Screen page synchronizes the lock-screen wallpaper automatically. Installing the theme collection also synchronizes the currently active Pars theme. If you change SDDM outside Pars Motion, run `pars-motion lockscreen-theme sync` to synchronize the current theme. No SDDM restart, logout, reboot, or authentication-policy change is required; the next lock-screen invocation reads the updated wallpaper setting.
+
 # Pars Motion 0.1.112 — terminal-only text-free wallpaper
 
 This maintenance release is intentionally limited to the two screenshot-reference themes.
