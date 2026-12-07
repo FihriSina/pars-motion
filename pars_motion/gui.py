@@ -142,7 +142,7 @@ class Window(QMainWindow):
         self.navButtons=[]; self.navGroup=QButtonGroup(sidebar); self.navGroup.setExclusive(True)
         navScroll=QScrollArea();navScroll.setWidgetResizable(True);navScroll.setFrameShape(QFrame.Shape.NoFrame);navScroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         navContent=QWidget();navScroll.setWidget(navContent);navLayout=QVBoxLayout(navContent);navLayout.setContentsMargins(0,0,0,0);navLayout.setSpacing(6)
-        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'),('sounds_page','preferences-desktop-sound'),('colors_page','preferences-desktop-color'),('sddm_page','preferences-system-login'),('wallpaper_page','preferences-desktop-wallpaper'),('grub_preview_title','computer'))):
+        for i,(key,icon) in enumerate((('animations','preferences-desktop-effects'),('appearance','preferences-desktop-theme'),('maintenance','document-revert'),('sounds_page','preferences-desktop-sound'),('colors_page','preferences-desktop-color'),('sddm_page','preferences-system-login'),('wallpaper_page','preferences-desktop-wallpaper'),('grub_preview_title','computer'),('window_layout_title','view-grid'))):
             button=QPushButton(self.t(key)); button.setObjectName('nav'); button.setCheckable(True); button.setIcon(QIcon.fromTheme(icon)); button.setAccessibleName(self.t(key)); button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda _checked=False,index=i:self.tabs.setCurrentIndex(index)); self.navGroup.addButton(button,i); self.navButtons.append(button); navLayout.addWidget(button)
         sidebar.setFixedWidth(max(190,min(245,max(b.sizeHint().width() for b in self.navButtons)+38)))
@@ -161,13 +161,14 @@ class Window(QMainWindow):
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.setTextVisible(False); self.progress.setFixedHeight(4); self.progress.hide(); area.addWidget(self.progress)
         self.quickBar=QWidget(); self.quickTools=QVBoxLayout(self.quickBar); self.quickTools.setContentsMargins(0,0,0,0); self.quickTools.setSpacing(6); area.addWidget(self.quickBar)
         self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.tabBar().hide(); area.addWidget(self.tabs,1)
-        self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2,'sounds':3,'colors':4,'sddm':5,'wallpapers':6,'grub':7}
+        self.pages=self.tabs; self.page_ids={'home':0,'apps':0,'tray':0,'appearance':1,'backup':2,'sounds':3,'colors':4,'sddm':5,'wallpapers':6,'grub':7,'window_layout':8}
         self.build_animations(); self.build_appearance(); self.build_maintenance()
         _,sound_layout=self.page('sounds_page','preferences-desktop-sound'); self.soundPage=SoundPage(self,self.sound_manager); sound_layout.addWidget(self.soundPage); sound_layout.addStretch(1)
         _,color_layout=self.page('colors_page','preferences-desktop-color'); self.colorPage=ColorPage(self,self.color_manager);color_layout.addWidget(self.colorPage)
         _,sddm_layout=self.page('sddm_page','preferences-system-login'); self.sddmPage=SddmPage(self,self.sddm_manager);sddm_layout.addWidget(self.sddmPage)
         _,wallpaper_layout=self.page('wallpaper_page','preferences-desktop-wallpaper'); self.wallpaperPage=WallpaperPage(self,self.wallpaper_manager);wallpaper_layout.addWidget(self.wallpaperPage)
         self.build_grub()
+        self.build_window_layout()
         self.tabs.currentChanged.connect(self.tab_changed)
         footer=QFrame(); footer.setObjectName('footer'); fl=QHBoxLayout(footer); fl.setContentsMargins(16,12,16,12); fl.setSpacing(8)
         self.footerText=self.label('',11,True); self.footerText.setToolTip(self.t('short_hint')); fl.addWidget(self.footerText,1)
@@ -190,6 +191,7 @@ class Window(QMainWindow):
 
     def save_current_page(self):
         if self.tabs.currentIndex()==7:self.grubApplyButton.click()
+        elif self.tabs.currentIndex()==8:self.window_layout_save()
         else:self.applyButton.click()
 
     def apply_current_page(self):
@@ -197,6 +199,7 @@ class Window(QMainWindow):
         # selections from hidden pages. Immediate action buttons remain explicit.
         if self.process is not None or self.wallpaperPage.busy:return
         page=self.tabs.currentIndex()
+        if page==8:return
         if page==1:ui_model.apply_appearance_footer(self)
         elif page==3:self.soundPage.apply()
         elif page==4:self.colorPage.apply()
@@ -287,13 +290,14 @@ class Window(QMainWindow):
         # GRUB and Plymouth have separate, explicit actions inside their own
         # sections. Hide the generic page footer here so a GRUB button never
         # appears beside the Plymouth activation button while scrolling.
-        if hasattr(self,'footer'):self.footer.setVisible(index!=7)
+        if hasattr(self,'footer'):self.footer.setVisible(index not in (7,8))
         self.activeCount.setVisible(index==0)
         if not self._refreshing:
             if index==0:self.refresh_cursors()
             if index in (0,1,4):self.refresh_color_display()
             if index==7:self.refresh_grub_choices();self.refresh_boot_splash()
             else:self.grubGallery.stop()
+            if index==8:self.refresh_window_layout_status()
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
             if index==5:self.sddmPage.reload()
@@ -540,6 +544,65 @@ class Window(QMainWindow):
         self.refresh_grub_choices(reset=True)
         self.grubThemeBox.currentIndexChanged.connect(self.grub_selection_changed)
         self.grubModeBox.currentIndexChanged.connect(self.grub_selection_changed)
+
+    def build_window_layout(self):
+        _, layout=self.page('window_layout_title','view-grid')
+        card, body=self.card()
+        body.addWidget(self.label(self.t('window_layout_intro'),small=True))
+        body.addWidget(self.label(self.t('window_layout_wayland_note'),small=True))
+        actions=QGridLayout();actions.setHorizontalSpacing(8);actions.setVerticalSpacing(8)
+        self.windowLayoutSaveButton=self.button('window_layout_save',self.window_layout_save,primary=True,icon='document-save')
+        self.windowLayoutApplyButton=self.button('window_layout_apply',self.window_layout_apply,icon='view-refresh')
+        self.windowLayoutStatusButton=self.button('window_layout_status',self.refresh_window_layout_status,icon='view-refresh')
+        self.windowLayoutRestoreButton=self.button('window_layout_restore',self.window_layout_restore,icon='edit-undo')
+        actions.addWidget(self.windowLayoutSaveButton,0,0)
+        actions.addWidget(self.windowLayoutApplyButton,0,1)
+        actions.addWidget(self.windowLayoutStatusButton,1,0)
+        actions.addWidget(self.windowLayoutRestoreButton,1,1)
+        body.addLayout(actions)
+        self.windowLayoutStatusText=QPlainTextEdit()
+        self.windowLayoutStatusText.setReadOnly(True)
+        self.windowLayoutStatusText.setMinimumHeight(150)
+        self.windowLayoutStatusText.setMaximumHeight(260)
+        body.addWidget(self.windowLayoutStatusText)
+        layout.addWidget(card)
+        layout.addStretch(1)
+        self.window_layout_last_status={}
+        self.refresh_window_layout_status()
+
+    def refresh_window_layout_status(self):
+        try:
+            from .window_layout import WindowLayoutManager
+            self.window_layout_last_status=WindowLayoutManager().status()
+            text=json.dumps(self.window_layout_last_status,ensure_ascii=False,indent=2)
+        except Exception as error:
+            self.window_layout_last_status={}
+            text=str(error)
+        if hasattr(self,'windowLayoutStatusText'):
+            self.windowLayoutStatusText.setPlainText(text)
+        if hasattr(self,'windowLayoutApplyButton'):
+            busy=self.process is not None
+            managed=bool(self.window_layout_last_status.get('managed'))
+            self.windowLayoutApplyButton.setEnabled(not busy and managed)
+            self.windowLayoutRestoreButton.setEnabled(not busy and managed)
+            self.windowLayoutStatusButton.setEnabled(not busy)
+            self.windowLayoutSaveButton.setEnabled(not busy)
+
+    def window_layout_save(self):
+        if self.process is not None:return
+        if self.ask(self.t('window_layout_title'),self.t('window_layout_save_confirm')):
+            self.launch(['window-layout','save','--yes'])
+
+    def window_layout_apply(self):
+        if self.process is not None:return
+        if self.ask(self.t('window_layout_title'),self.t('window_layout_apply_confirm')):
+            self.launch(['window-layout','apply','--yes'])
+
+    def window_layout_restore(self):
+        if self.process is not None:return
+        if self.ask(self.t('window_layout_title'),self.t('window_layout_restore_confirm')):
+            self.launch(['window-layout','restore','--yes'])
+
 
     def load_splash_preferences(self):
         try:
@@ -1314,9 +1377,15 @@ class Window(QMainWindow):
     def update_controls(self):
         busy=self.process is not None or self.wallpaperPage.busy; info=self.info; draft=self.draft(); chosen=draft['selected']
         grub_page=self.tabs.currentIndex()==7
-        self.applyButton.setVisible(not grub_page);self.reviewButton.setVisible(not grub_page)
+        layout_page=self.tabs.currentIndex()==8
+        self.applyButton.setVisible(not grub_page and not layout_page);self.reviewButton.setVisible(not grub_page and not layout_page)
         self.grubApplyButton.setVisible(grub_page)
-        self.discardButton.setVisible(not grub_page);self.discardButton.setText(self.t('discard'))
+        if layout_page:
+            self.windowLayoutSaveButton.setEnabled(not busy)
+            self.windowLayoutApplyButton.setEnabled(not busy and bool(self.window_layout_last_status.get('managed')))
+            self.windowLayoutRestoreButton.setEnabled(not busy and bool(self.window_layout_last_status.get('managed')))
+            self.windowLayoutStatusButton.setEnabled(not busy)
+        self.discardButton.setVisible(not grub_page and not layout_page);self.discardButton.setText(self.t('discard'))
         statuses={'unavailable':'unavailable','installed':'enabled','remove':'will_disable','selected':'will_enable','off':'disabled','legacy_selected':'legacy_selected','legacy':'legacy'}
         for key,b in self.checks.items():
             state=ui_model.feature_status(key,info,chosen); status=self.rows[key]['status']
@@ -1577,6 +1646,7 @@ class Window(QMainWindow):
         if hasattr(self,'themeCombos'):
             self.refresh_themes()
         if self.operation=='sddm-themes' and self.tabs.currentIndex()==5:self.sddmPage.reload(reset=(code==0 and self.operation_args[1]!="install"))
+        if self.operation=='window-layout':self.refresh_window_layout_status()
         desktop_only=self.operation=='all-effects' and '--scope' in self.operation_args and 'desktop' in self.operation_args
         if self.preserved_draft and (code==0 or desktop_only or self.operation=='recommended-effects'):
             if self.operation=='recommended-effects':

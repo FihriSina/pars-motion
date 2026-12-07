@@ -82,6 +82,7 @@ def parser():
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true');allfx.add_argument('--scope',choices=['all','panel','desktop'],default='all'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES);allfx.add_argument('--control-style',choices=patches.CONTROL_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     lock=sub.add_parser('lockscreen-theme',help='Sync, inspect or restore the KDE lock-screen wallpaper for the active Pars SDDM theme');lock.add_argument('action',choices=['status','sync','restore']);lock.add_argument('slug',nargs='?',help='Optional Pars SDDM theme slug; sync uses the current SDDM theme when omitted');lock.add_argument('--yes',action='store_true')
+    layout=sub.add_parser('window-layout',help='Save and restore application window positions, sizes and virtual desktops on KDE Wayland');layout.add_argument('action',choices=['save','apply','status','restore']);layout.add_argument('--yes',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -129,6 +130,28 @@ def main(argv=None):
             return 0
         except (RuntimeError,ValueError,OSError) as e:
             print('Plymouth: '+str(e),file=sys.stderr);return 1
+    if args.command=='window-layout':
+        try:
+            if __import__('os').geteuid()==0:raise MotionError('Run Pars Motion as the normal desktop user, not sudo.')
+            from .window_layout import WindowLayoutManager
+            manager=WindowLayoutManager()
+            if args.action=='status':
+                print(json.dumps(manager.status(),indent=2,ensure_ascii=False));return 0
+            if args.action=='save':
+                if not confirm(args,'Save current application windows and add reversible KWin Remember rules? Existing apps are not closed or relaunched.'):
+                    return 0
+                result=manager.save()
+                print(json.dumps(result,indent=2,ensure_ascii=False));return 0
+            if args.action=='apply':
+                if not confirm(args,'Apply the saved positions, sizes and virtual desktops to currently open matching windows?'):
+                    return 0
+                print(json.dumps(manager.apply(),indent=2,ensure_ascii=False));return 0
+            if args.action=='restore':
+                if not confirm(args,'Remove Pars Motion window-layout rules and restore the previous KWin rules configuration?'):
+                    return 0
+                print(json.dumps(manager.restore(),indent=2,ensure_ascii=False));return 0
+        except (MotionError,RuntimeError,ValueError,OSError) as e:
+            print('Window layout: '+str(e),file=sys.stderr);return 1
     engine=Engine()
     try:
         if args.command=='sddm-themes':

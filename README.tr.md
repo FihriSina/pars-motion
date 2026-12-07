@@ -73,6 +73,20 @@ WCAG 2.2 erişilebilirlik rehberindeki metin için 4.5:1, anlamlı kontrol göst
 
 Uygulamayı normal kullanıcı hesabınla `bash install.sh` komutuyla kur veya güncelle. Kurulum tek başına GRUB, Plymouth, initramfs ya da EFI ayarlarını değiştirmez.
 
+## Pencere yerleşimi (KDE Wayland)
+
+Mevcut uygulama pencerelerinin konumunu, boyutunu, sanal masaüstünü ve ekranını kaydetmek için:
+
+```bash
+pars-motion window-layout save
+pars-motion window-layout status
+pars-motion window-layout apply
+pars-motion window-layout restore
+```
+
+`save`, KWin üzerinden normal uygulama pencerelerini okur ve `kwinrulesrc` içine yalnızca Pars Motion'a ait geri alınabilir **Remember** kuralları ekler. KWin **Remember** kuralları sayesinde uygulama açıldığında kaydedilen konum/masaüstü uygulanır; pencereyi sonradan taşıyıp boyutlandırdığında KWin bu yeni değerleri pencere kapatılırken hatırlar. Böylece sonraki açılışta en son konum kullanılır. Uygulamaları kapatmaz ya da başlatmaz; uygulamaların yeniden açılması KDE oturum yöneticisinin sorumluluğundadır. Aynı uygulama sınıfına ait ayırt edilemeyen birden fazla pencere güvenli biçimde atlanır. `restore`, Pars Motion kurallarını kaldırır ve varsa önceki KWin kurallarını geri yükler; dışarıdan yapılan değişiklikleri korur.
+
+
 ## Açılış menüsü (GRUB)
 
 **Açılış menüsü (GRUB)** bölümünde beğendiğin tasarım kartına tıkla. Kartın altındaki **Büyük önizleme** yalnızca büyük örneği açar; sistem ayarlarını değiştirmez. Seçtiğin kartta **Seçildi** işareti görünür. Ekranın altındaki **Seçili tasarımı uygula** düğmesi mevcut ayarları önce yedekler ve tasarımı bir sonraki açılış için kaydeder. Bilgisayar kendiliğinden yeniden başlamaz. Seçimi iptal etmek için **Seçimi temizle** düğmesini kullan.

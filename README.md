@@ -1,3 +1,7 @@
+# Pars Motion 0.1.114 — Wayland window layout
+
+Save and restore application window position, size, virtual desktop and output on KDE Plasma 6.3.6 Wayland. The feature uses KWin's scripting API to capture current normal windows and reversible KWin Remember rules to place them when the matching applications open. It does not launch or close applications and does not change KDE's session restore policy.
+
 # Pars Motion 0.1.113 — automatic KDE lock-screen wallpaper sync
 
 When a Pars SDDM login theme is applied through Pars Motion, its bundled background is also synchronized to the KDE Plasma lock screen. All nine Pars SDDM themes are supported. The wallpaper is copied to the user's local data directory and selected through `kscreenlockerrc`; the KDE lock-screen QML, password authentication, user avatar, clock, lock timing, and power actions are not modified. The first managed sync records only the three wallpaper-related KConfig values. Restoring the previous SDDM theme restores those values, while preserving unrelated or externally changed settings.

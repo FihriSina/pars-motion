@@ -1,3 +1,12 @@
+## v0.1.114 — Wayland window-layout save/restore
+
+- Captures KWin normal windows on Wayland using desktop-file ID, resource class, role, frame geometry, virtual-desktop UUID and output.
+- Generates reversible KWin Remember rules (position, size, desktops, screen); no Force rules are used, so users can move/resize after launch.
+- Adds `window-layout save|apply|status|restore` CLI and a GUI page.
+- Preserves existing KWin rules, stores the pre-change file, and removes only Pars Motion rules on restore while retaining external edits.
+- Does not launch or close apps or change session restore policy. KDE is still responsible for reopening applications.
+- Live target QEMU is not applicable; the KWin rule behaviour must be verified on the user's actual Plasma 6.3.6 Wayland session before reboot.
+
 ## v0.1.113 — reversible lock-screen wallpaper synchronization
 
 - Added a user-scoped `LockScreenWallpaperManager` for all nine Pars SDDM profiles.

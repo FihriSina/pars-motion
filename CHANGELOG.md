@@ -1,3 +1,12 @@
+# Pars Motion 0.1.114 — Wayland window layout save/restore
+
+- Added a Wayland/KWin window-layout manager for KDE Plasma 6.3.6. It captures normal application windows through the KWin scripting API: desktop-file identity, resource class/role, frame geometry, virtual-desktop ID and output.
+- Added reversible KWin Remember rules for position, size, virtual desktop and screen. Users can still move or resize windows after they open; rules do not permanently force geometry.
+- Added CLI commands `window-layout save|apply|status|restore` and a dedicated Window Layout page in the Pars Motion GUI.
+- Save does not launch or close applications and does not alter KDE's session restore mode. KDE remains responsible for reopening apps; KWin rules place matching windows when they appear.
+- Existing `kwinrulesrc` rules are preserved. Pars Motion stores the original file, removes only its own rules on restore, and preserves external edits.
+- Duplicate same-class windows without distinct roles are skipped rather than assigned overlapping positions. The current implementation targets the user's single-output Wayland configuration and records output identity for verification.
+
 # Pars Motion 0.1.113 — SDDM teması ile KDE kilit ekranını eşitleme
 
 - Dokuz Pars SDDM temasının `assets/background.jpg` görseli KDE kilit ekranına otomatik eşitlenir.

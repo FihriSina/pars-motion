@@ -1,3 +1,11 @@
+## v0.1.114 window-layout tests
+
+- Unit tests cover KWin window capture filtering, desktop-ID rule generation, existing rule preservation, repeated saves, reversible restore and external-edit preservation.
+- On the target Plasma 6.3.6 Wayland session, capture a layout with unique application classes, run `pars-motion window-layout save`, then `status`.
+- Close/reopen one saved app only after saving its work; verify it opens on the saved virtual desktop and at the saved position/size. Do not reboot until this test succeeds.
+- `apply` moves only currently open matching windows. `restore` removes only Pars Motion's rules.
+- The feature does not launch apps; KDE session restore remains responsible for reopening them.
+
 ## v0.1.113 lock-screen wallpaper synchronization
 
 - Run `python3 -m pytest -q tests/test_lockscreen.py tests/test_customization.py tests/test_i18n.py`.
