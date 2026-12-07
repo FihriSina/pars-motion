@@ -1,4 +1,4 @@
-"""Safety, geometry and bundle structure checks for offline GRUB V6."""
+"""Safety, geometry and bundle structure checks for offline GRUB V9."""
 from pathlib import Path
 from unittest.mock import patch
 from contextlib import redirect_stdout
@@ -113,11 +113,30 @@ class GrubPreviewTests(unittest.TestCase):
                         self.assertGreaterEqual((fallback*m['menu_height']//100+spacing-2*pad-sum(edges[0])-menu_edges)//(height+spacing),2)
                 self.assertLess(m['panel_width'],88)
                 self.assertLess(m['menu_height'],44)
-                self.assertLessEqual(m['center']+m['panel_width'],100)
+                self.assertEqual(m['center']*2+m['panel_width'],100)
+                self.assertEqual(m['azure']*2+m['panel_width'],100)
                 # Reserve enough text width for a long kernel/recovery entry.
                 # The standard font is 16 px so the compact 68% panel still fits.
                 available=m['width']*m['panel_width']//100-2*m['menu_edge']-2*pad-2*m['row_edge']-m['icon']-m['icon_gap']-m['scrollbar']-m['scroll_gap']
                 self.assertGreaterEqual(available,590 if mode=='standard' else 940)
+    def test_all_theme_content_is_horizontally_centered(self):
+        for mode,m,slug,folder in self.themes():
+            text=(folder/'theme.txt').read_text()
+            blocks=re.findall(r'\+ (?:label|boot_menu) \{([^}]+)\}',text)
+            main=[]
+            for body in blocks[:3]:
+                props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(.*?)\s*$',body))
+                main.append((int(props['left'].rstrip('%')),int(props['width'].rstrip('%'))))
+            expected=((100-m['panel_width'])//2,m['panel_width'])
+            self.assertEqual(main,[expected]*3)
+
+    def test_azure_terminal_font_and_contrast_are_upgraded(self):
+        for mode in self.modes:
+            text=(self.root/self.modes[mode]['folder']/'azure-modern'/'theme.txt').read_text()
+            self.assertIn(f'Pars V9 Terminal Regular {self.modes[mode]["terminal_font"]}',text)
+            self.assertIn('message-color: "#ffffff"',text)
+            self.assertIn('message-bg-color: "#071a32"',text)
+
     def test_native_scrollbar_has_positive_content_width(self):
         for _,m,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
@@ -128,7 +147,7 @@ class GrubPreviewTests(unittest.TestCase):
     def test_explicit_fonts_and_no_bundled_font_binaries(self):
         for _,m,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
-            for name in (f"Pars V6 Menu Regular {m['menu_font']}", f"Pars V6 Caption Regular {m['caption_font']}", f"Pars V6 Title Regular {m['title_font']}", f"Pars V7 Terminal Regular {m['terminal_font']}"):
+            for name in (f"Pars V6 Menu Regular {m['menu_font']}", f"Pars V6 Caption Regular {m['caption_font']}", f"Pars V6 Title Regular {m['title_font']}", f"Pars V9 Terminal Regular {m['terminal_font']}"):
                 self.assertIn(f'"{name}"',text)
             self.assertNotIn(' Bold ',text)
         self.assertFalse(list(self.root.rglob('*.pf2')))
@@ -140,6 +159,23 @@ class GrubPreviewTests(unittest.TestCase):
         for mode,m,slug,folder in self.themes():
             for name,value in profiles[slug]['variants'][mode]['images'].items():
                 self.assertEqual(base64.b64decode(value.split(',',1)[1]),(folder/(name+'.png')).read_bytes())
+    def test_qemu_helper_is_host_non_destructive_and_uses_v9(self):
+        root=Path(__file__).resolve().parents[1]
+        script=(root/'pars-grub-vm-test.sh').read_text()
+        self.assertIn('qemu-system-x86_64',script)
+        self.assertIn('-no-reboot',script)
+        self.assertIn('-nic none',script)
+        self.assertIn('-cdrom "$target/test.iso"',script)
+        self.assertIn('Pars V9 Terminal Regular',script)
+        self.assertIn('first_system_layout',script)
+        self.assertIn('terminal_input at_keyboard',script)
+        self.assertIn('terminal_input usb_keyboard',script)
+        self.assertIn('keymap /boot/grub/keymaps/system.gkb',script)
+        self.assertIn('OVMF_VARS.fd',script)
+        self.assertNotRegex(script,r'(?m)^\s*(?:sudo|dd)\b')
+        installer=(root/'install.py').read_text()
+        self.assertIn("shutil.copy2(root/'pars-grub-vm-test.sh',stage/'pars-grub-vm-test.sh')",installer)
+
     def test_graphite_palette_is_not_near_black(self):
         p=self.profiles['oled-black']
         self.assertTrue(all(int(c[1:3],16)>=16 and int(c[3:5],16)>=24 for c in p['bg']))

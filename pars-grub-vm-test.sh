@@ -21,14 +21,26 @@ case "$resolution" in
   *) echo 'Cozunurluk: fullhd (1920x1080) veya standard (1024x768)' >&2; exit 2;;
 esac
 [[ $# -le 2 ]] || { echo 'Kullanim: bash pars-grub-vm-test.sh [all|tema] [fullhd|standard]' >&2; exit 2; }
-for cmd in grub-mkrescue qemu-system-x86_64 xorriso python3 mformat; do
+for cmd in grub-mkrescue grub-mkfont qemu-system-x86_64 xorriso python3 mformat; do
   command -v "$cmd" >/dev/null || { echo "Eksik komut: $cmd. Sistem degistirilmedi." >&2; exit 1; }
 done
 font=/usr/share/grub/unicode.pf2
 [[ -r "$font" ]] || { echo 'GRUB unicode.pf2 bulunamadi; sistem degistirilmedi.' >&2; exit 1; }
-work=$(mktemp -d "${TMPDIR:-/tmp}/pars-grub-v7.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/pars-grub-v9.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$work/fonts"
+mkdir -p "$work/fonts" "$work/keyboard"
+# Use the first configured KDE/system XKB layout for the disposable VM only.
+PYTHONPATH="$base" python3 - "$work/keyboard/system.gkb" <<'PYKEYMAP'
+from pathlib import Path
+import sys
+from pars_motion.grub_keyboard import build_keymap, first_system_layout
+layout = first_system_layout()
+if layout is None:
+    print("No first system XKB layout found; retaining the firmware keyboard layout.")
+else:
+    build_keymap(layout, Path(sys.argv[1]))
+    print("QEMU first system keyboard:", layout.label, "[" + layout.source + "]")
+PYKEYMAP
 # Generate and verify the same local PF2 fonts as native staging.
 PYTHONPATH="$base" python3 - "$work/fonts" "$resolution" <<'PYFONTS'
 from pathlib import Path
@@ -56,6 +68,12 @@ for profile in "${profiles[@]}"; do
   mkdir -p "$root/boot/grub/themes" "$root/boot/grub/fonts"
   cp -R -- "$src" "$root/boot/grub/themes/$profile"
   cp -- "$work/fonts/"*.pf2 "$root/boot/grub/fonts/"
+  keyboard_cfg=''
+  if [[ -s "$work/keyboard/system.gkb" ]]; then
+    mkdir -p "$root/boot/grub/keymaps"
+    cp -- "$work/keyboard/system.gkb" "$root/boot/grub/keymaps/system.gkb"
+    keyboard_cfg=$'if insmod keylayouts; then\n  if insmod at_keyboard; then\n    if terminal_input at_keyboard; then\n      keymap /boot/grub/keymaps/system.gkb\n    elif insmod usb_keyboard; then\n      if terminal_input usb_keyboard; then keymap /boot/grub/keymaps/system.gkb; fi\n    fi\n  elif insmod usb_keyboard; then\n    if terminal_input usb_keyboard; then keymap /boot/grub/keymaps/system.gkb; fi\n  fi\nfi'
+  fi
   cat > "$root/boot/grub/grub.cfg" <<CFG
 set timeout=-1
 set default=0
@@ -69,7 +87,8 @@ loadfont /boot/grub/fonts/menu.pf2
 loadfont /boot/grub/fonts/title.pf2
 loadfont /boot/grub/fonts/caption.pf2
 loadfont /boot/grub/fonts/terminal.pf2
-set gfxterm_font="Pars V7 Terminal Regular $([[ "$resolution" == fullhd ]] && echo 16 || echo 14)"
+${keyboard_cfg}
+set gfxterm_font="Pars V9 Terminal Regular $([[ "$resolution" == fullhd ]] && echo 20 || echo 16)"
 terminal_output gfxterm
 set theme="/boot/grub/themes/$profile/theme.txt"
 export theme
@@ -94,8 +113,10 @@ CFG
     cp -- "$vars" "$target/OVMF_VARS.fd"
     firmware=(-machine q35 -drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=$target/OVMF_VARS.fd")
   fi
-  printf 'Tema V7: %s | Sanal firmware: %s | Istenen cozunurluk: %s\n' "$profile" "$mode" "$gfxmode"
+  printf 'Tema V9: %s | Sanal firmware: %s | Istenen cozunurluk: %s\n' "$profile" "$mode" "$gfxmode"
   grub-mkrescue -o "$target/test.iso" "$root"
-  printf 'QEMU aciliyor. Alt menuyu ve kaydirmayi da deneyebilirsiniz. Sonraki tema icin pencereyi kapatin.\n'
-  qemu-system-x86_64 -no-user-config "${firmware[@]}" -m 512 -display gtk,gl=off -vga std -nic none -no-reboot -no-shutdown -boot order=d -cdrom "$target/test.iso"
+  printf 'QEMU aciliyor; ana menu, Advanced options, uzun girdiler, e ve c ekranlarini deneyin.\n'
+  printf 'e/c ekranlarinda g p q y j ve Turkce karakterlerin altini; klavye duzeninin ilk sistem duzeni oldugunu kontrol edin; Esc ile cikis.\n'
+  printf 'Bu yalnizca gecici ISO/QEMU testidir; ana bilgisayar yeniden baslatilmaz ve diske yazilmaz.\n'
+  qemu-system-x86_64 -name "Pars Motion V9 GRUB preview" -no-user-config "${firmware[@]}" -m 512 -display gtk,gl=off -vga std -nic none -no-reboot -no-shutdown -boot order=d -cdrom "$target/test.iso"
 done

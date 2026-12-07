@@ -1,6 +1,15 @@
-# Pars Motion 0.1.103 — Açılış görselleri ve GRUB V8 adayı
+# Pars Motion 0.1.105 — QEMU GRUB testinde ilk sistem klavyesi
 
-Bu aday sürüm, 61 kareli Plymouth animasyonu için alfa güvenli görsel işleme, üç ayrı maskot seçeneği ve GRUB V8 tema/önizleme/geri alma uyumunu içerir. Mevcut tercihler, beş dil, yerel kurtarma akışı ve düşük boşta kaynak kullanımı korunur. Gerçek GRUB/Plymouth doğrulaması henüz yapılmadığından bu sürüm kararlı sürüm olarak değerlendirilmemelidir.
+QEMU GRUB testi artık KDE'de etkin olan ilk klavye düzenini (`~/.config/kxkbrc`) okur; KDE düzeni etkin değilse `/etc/default/keyboard` dosyasına döner. Seçilen XKB düzeni geçici bir GRUB `.gkb` dosyasına çevrilir ve yalnızca sanal makinede yüklenir. Ana bilgisayarın GRUB yapılandırması, EFI değişkenleri ve klavye ayarları değiştirilmez. Düzen veya derleme araçları bulunamazsa test bunu açıkça bildirir.
+
+Kurulumdan sonra dizüstü ekranına daha rahat sığan test için `bash "${XDG_DATA_HOME:-$HOME/.local/share}/pars-motion/app/pars-grub-vm-test.sh" azure-modern standard` komutunu çalıştır. 1920 × 1080 görünüm için `fullhd` kullan. QEMU, GRUB derleme araçları, xorriso ve mtools gerekir; klavye eşlemesi için ayrıca `grub-kbdcomp`, `ckbcomp` ve `grub-mklayout` gerekir.
+
+---
+
+
+Bu geliştirme adayı GRUB başlığını, alt başlığını ve menüsünü yatay eksende gerçek ekran merkezine alır; `c/e` terminal yazı tipini büyütür, alt uzantı payını artırır ve Azure terminal arka planını koyulaştırır. V9 ayrı dizinde hazırlanır; V8/V7/V6/V5/V4 geçiş ve geri alma desteği korunur. QEMU test betiği menüyü, uzun kurtarma girdilerini, düzenleyiciyi ve komut satırını ana bilgisayarı yeniden başlatmadan sınar. Uygulama kurulumu GRUB/Plymouth etkinleştirmesi yapmaz. Gerçek donanım doğrulaması henüz tamamlanmadığından bu sürüm kararlı değildir.
+
+Kurulumdan sonra yeniden başlatmadan sanal test için `bash "${XDG_DATA_HOME:-$HOME/.local/share}/pars-motion/app/pars-grub-vm-test.sh" azure-modern fullhd` çalıştır. QEMU, GRUB derleme araçları, xorriso ve mtools gerekir.
 
 ---
 

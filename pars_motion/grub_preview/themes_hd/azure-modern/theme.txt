@@ -1,14 +1,14 @@
-# Pars Motion - Azure Modern - GRUB visual revision 8 (1920x1080)
+# Pars Motion - Azure Modern - GRUB visual revision 9 (1920x1080)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 desktop-color: "#2565b6"
-message-color: "#f4faff"
-message-bg-color: "#244f9a"
+message-color: "#ffffff"
+message-bg-color: "#071a32"
 message-font: "Pars V6 Menu Regular 26"
-terminal-font: "Pars V7 Terminal Regular 16"
-# A full-screen diagnostic handoff, not a floating black window on the menu.
+terminal-font: "Pars V9 Terminal Regular 20"
+# V9 terminal font: larger glyphs and additional descender/cell reserve.
 # Keep all native loader/error messages and the command-line available.
 terminal-left: "0%"
 terminal-top: "0%"
@@ -17,7 +17,7 @@ terminal-height: "100%"
 terminal-border: "24"
 
 + label {
-  left = 10%
+  left = 20%
   top = 13%
   width = 60%
   height = 60
@@ -27,7 +27,7 @@ terminal-border: "24"
   color = "#f4faff"
 }
 + label {
-  left = 10%
+  left = 20%
   top = 25%
   width = 60%
   height = 30
@@ -37,7 +37,7 @@ terminal-border: "24"
   color = "#d6e9ff"
 }
 + boot_menu {
-  left = 10%
+  left = 20%
   top = 35%
   width = 60%
   height = 26%

@@ -1,4 +1,4 @@
-"""Build static GRUB V8 assets for two native resolutions.
+"""Build static GRUB V9 assets for two native resolutions.
 Optional developer tool (Pillow, NumPy); no runtime dependency or host changes.
 """
 from pathlib import Path
@@ -20,22 +20,22 @@ P['oled-black'].update(name='Graphite Black', desc='Antrasit, grafit ve yumuşak
     border='#728398', selection='#344b60', sel_border='#83badb', row='#2c3949', row_alpha=25)
 # Lower material opacity and highlights; keep the distinct palettes.
 P['ice-glass'].update(card_alpha=144, row_alpha=38, selection='#99c9ee', sel_border='#f3faff')
-P['azure-modern'].update(card_alpha=135, row_alpha=50, selection='#205dbe', sel_border='#a1d8fa')
+P['azure-modern'].update(card_alpha=135, row_alpha=50, selection='#205dbe', sel_border='#a1d8fa', terminal_bg='#071a32', terminal_ink='#ffffff')
 P['pars-glass'].update(card_alpha=146, row_alpha=44, selection='#146b7c', sel_border='#89dce3')
 (BASE/'profiles.json').write_text(json.dumps(P,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 
 # A resolution is an explicit preview target, not a change to GRUB_GFXMODE.
 MODES = {
     'standard': dict(folder='themes', gfx_modes='1024x768,800x600,640x480,auto', width=1024, height=768,
-        panel_width=68, center=10, azure=6, menu_height=30, menu_edge=14, row_edge=8,
+        panel_width=68, center=16, azure=16, menu_height=30, menu_edge=14, row_edge=8,
         item_height=28, spacing=23, pad=6, icon=18, icon_gap=8, scrollbar=12,
         scroll_gap=5, menu_font=16, title_font=32, caption_font=15,
-        title_height=48, caption_height=24, line=.9, terminal_font=14),
+        title_height=48, caption_height=24, line=.9, terminal_font=16),
     'fullhd': dict(folder='themes_hd', gfx_modes='1920x1080,1680x1050,1600x900,1536x864,1366x768,1280x800,1280x720,1024x768,800x600,640x480,auto', width=1920, height=1080,
-        panel_width=60, center=16, azure=10, menu_height=26, menu_edge=18, row_edge=10,
+        panel_width=60, center=20, azure=20, menu_height=26, menu_edge=18, row_edge=10,
         item_height=36, spacing=26, pad=6, icon=24, icon_gap=10, scrollbar=14,
         scroll_gap=6, menu_font=26, title_font=44, caption_font=20,
-        title_height=60, caption_height=30, line=1.0, terminal_font=16),
+        title_height=60, caption_height=30, line=1.0, terminal_font=20),
 }
 (BASE/'resolutions.json').write_text(json.dumps(MODES,indent=2)+'\n')
 
@@ -211,17 +211,17 @@ for mode,m in MODES.items():
         slices(f,'scroll_thumb',box((8,20),2,v['sel_border'],200,v['sel_border'],140,line),2)
         icons(f/'icons',v['ink'],m['icon'])
         left=m['azure'] if v['mode']=='left' else m['center']; width=m['panel_width']
-        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 8 ({m['width']}x{m['height']})
+        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 9 ({m['width']}x{m['height']})
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 desktop-color: "{v['bg'][0]}"
-message-color: "{v['ink']}"
-message-bg-color: "{v['card']}"
+message-color: "{v.get('terminal_ink', v['ink'])}"
+message-bg-color: "{v.get('terminal_bg', v['card'])}"
 message-font: "Pars V6 Menu Regular {m['menu_font']}"
-terminal-font: "Pars V7 Terminal Regular {m['terminal_font']}"
-# A full-screen diagnostic handoff, not a floating black window on the menu.
+terminal-font: "Pars V9 Terminal Regular {m['terminal_font']}"
+# V9 terminal font: larger glyphs and additional descender/cell reserve.
 # Keep all native loader/error messages and the command-line available.
 terminal-left: "0%"
 terminal-top: "0%"

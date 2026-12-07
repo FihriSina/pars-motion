@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory(dir=app.parent,prefix='install-') as tmp:
     shutil.copytree(root/'pars_motion',stage/'pars_motion',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     (stage/'pars_motion/askpass').chmod(0o755)
     shutil.copytree(root/'assets',stage/'assets');shutil.copy2(root/'launch.py',stage/'launch.py')
+    shutil.copy2(root/'pars-grub-vm-test.sh',stage/'pars-grub-vm-test.sh')
     shutil.copytree(root/'tests',stage/'tests',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     for filename in ('verify.py','verify.sh'):shutil.copy2(root/filename,stage/filename)
     previous=Path(tmp)/'previous'

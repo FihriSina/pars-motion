@@ -165,3 +165,7 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 - Check repeated cold starts of Dolphin, Konsole, Settings and ordinary pinned apps with the pointer held in place. Verify no one-frame idle-size icon, duplicate icon, neighbour jump or loading indicator on the native layer.
 - Check rapid pointer movement, cancellation, genuine pointer departure, grouped tasks, identical app identities, drag, right-click, top panel, multiple rows and external surface loss.
 - If the problem persists, collect `journalctl --user -u plasma-plasmashell.service -b --no-pager | grep -E 'PARS_MOTION_WAVE|Dock Wave|ParsMotionState.qml|ParsMotionTask.qml' | tail -n 80`.
+## GRUB QEMU keyboard-layout check
+
+The disposable `pars-grub-vm-test.sh` reads the first enabled KDE XKB layout from the current user's `~/.config/kxkbrc`, or falls back to `/etc/default/keyboard`. It builds a temporary `.gkb` file and tests it only inside QEMU. This does not alter the host GRUB configuration or keyboard settings. Check the script's printed `QEMU first system keyboard` label before typing in the GRUB `c`/`e` screens.
+

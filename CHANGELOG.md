@@ -1,3 +1,21 @@
+# Pars Motion 0.1.105 — First system keyboard layout in QEMU GRUB preview
+
+- Read the first enabled layout and matching variant from the active KDE `~/.config/kxkbrc`; fall back to `/etc/default/keyboard` when KDE layout switching is disabled or unavailable.
+- Compile the selected XKB layout into a temporary GRUB `.gkb` file with `grub-kbdcomp` (or the `ckbcomp` + `grub-mklayout` fallback).
+- Load the map only in the disposable QEMU GRUB test, adding GRUB's AT/USB keyboard input modules while retaining the firmware console fallback.
+- Do not change `/etc/default/grub`, `/etc/grub.d`, `/boot/grub/grub.cfg`, EFI variables, or the host keyboard configuration. No reboot is required.
+- If no configured XKB layout or compiler tools are available, report the condition rather than silently claiming that the system layout was applied.
+- Focused keyboard-layout parsing/compiler tests and GRUB preview regression tests are included. Native QEMU/GRUB execution remains a target-side check if those tools are unavailable in the build environment.
+
+# Pars Motion 0.1.104 — Centered GRUB V9 and terminal readability
+
+- Correct the horizontal geometry for all ten GRUB designs: the 68% Standard panel starts at 16%, and the 60% Full HD panel starts at 20%. The title, subtitle and boot menu share the same centered bounds; the footer remains centered independently. Update the native theme files, generator, resolution metadata, browser preview, manifest and 20 gallery previews together.
+- Add a separate GRUB V9 revision. Preserve V8/V7/V6/V5/V4 managed drop-in recognition, migration and restore behavior; staging V9 never overwrites the user's already-staged V8 files.
+- Increase the terminal font to 16 px Standard / 20 px Full HD. Generate a distinct `Pars V9 Terminal` PF2 font with a larger descender reserve and cell height; menu/title/caption font sizes remain unchanged. Give Azure Modern's terminal messages white text on a dark navy background.
+- Update the disposable QEMU script to use V9 fonts and show the long recovery submenu plus `c`/`e` checks. Install the helper beside the app so it remains available after the temporary installer directory is removed. The VM uses a temporary ISO and temporary firmware variables; it does not reboot the host or write to host disks.
+- Do not change Plymouth kernel arguments or suppress boot errors. The supplied boot journal was captured without access to the system journal, so it does not identify the brief post-splash text source. A privileged, read-only system-journal capture is still needed before changing status visibility.
+- Candidate status: offline unit/asset tests and shell syntax checks are reported in the release report. QEMU/GRUB native binaries are unavailable in the build environment, so no VM or real GRUB rendering pass is claimed.
+
 # Pars Motion 0.1.103 — D4 boot artwork and GRUB V8 candidate
 
 - Keep the Plymouth canvas and 61-frame timing at 392 × 296; upgrade the image pipeline to premultiplied-alpha resampling to avoid dark fringes around antialiased mascot edges. Regenerate the bundled default frames and manifest with the same preview/runtime renderer. The frame payload is 2,783,994 bytes (2.65 MiB), excluding initramfs compression overhead.

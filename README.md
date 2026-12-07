@@ -1,6 +1,15 @@
-# Pars Motion 0.1.103 — Boot artwork and GRUB V8 candidate
+# Pars Motion 0.1.105 — First system keyboard layout in QEMU GRUB preview
 
-This candidate adds alpha-safe rendering for the 61-frame Plymouth animation, three separate mascot variants, and a synchronized GRUB V8 theme, preview and rollback path. Existing settings, five languages, the native recovery flow and low-idle-work design remain in place. Target GRUB/Plymouth validation is still required; this is not a stable-release claim.
+The disposable QEMU GRUB test now imports the first enabled keyboard layout from KDE (`~/.config/kxkbrc`), falling back to `/etc/default/keyboard`. It compiles a GRUB `.gkb` keymap and loads it only inside the temporary VM. The host GRUB configuration, EFI variables and keyboard settings are not changed. If the layout/compiler is unavailable, the test reports that condition; it does not claim a successful remap.
+
+After installation, run `bash "${XDG_DATA_HOME:-$HOME/.local/share}/pars-motion/app/pars-grub-vm-test.sh" azure-modern standard` for a disposable QEMU test that fits more laptop displays. Use `fullhd` if you want to inspect the 1920 × 1080 profile. The test requires QEMU, GRUB build tools, xorriso and mtools; keyboard remapping additionally requires `grub-kbdcomp`, `ckbcomp` and `grub-mklayout`.
+
+---
+
+
+This development candidate centers the GRUB title, subtitle and menu as one horizontal group, enlarges the separate `c`/`e` terminal font, adds a larger descender reserve, and darkens the Azure terminal message background. V9 is staged separately; V8/V7/V6/V5/V4 migration and restore paths remain recognized. The QEMU test script exercises the menu, long recovery entries, editor and command line without rebooting the host. No GRUB/Plymouth activation occurs during application installation. Target-native validation is still required; this is not a stable-release claim.
+
+After installation, run `bash "${XDG_DATA_HOME:-$HOME/.local/share}/pars-motion/app/pars-grub-vm-test.sh" azure-modern fullhd` for a disposable QEMU test (no host reboot or disk writes). It requires QEMU, GRUB build tools, xorriso and mtools.
 
 ---
 

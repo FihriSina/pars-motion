@@ -1,4 +1,4 @@
-"""GRUB V8 fixture safety tests. No real host GRUB commands or writes."""
+"""GRUB V9 fixture safety tests. No real host GRUB commands or writes."""
 from pathlib import Path
 from unittest.mock import patch
 import io
@@ -18,8 +18,8 @@ def fake_font(name,chars,ascent=14,descent=4):
 
 def cfg(rel='bilge',mode='standard',kernel='6.12.118'):
     revision=rel.split('/',1)[0] if '/' in rel else None
-    gfx_modes=g.MODES[mode][1] if revision==g.TAG else g.LEGACY_GFX_MODES[mode]
-    modern=(g.TAG,g.V7_TAG,g.V6_TAG,g.V5_TAG)
+    gfx_modes=g.MODES[mode][1] if revision in (g.TAG,g.V8_TAG) else g.LEGACY_GFX_MODES[mode]
+    modern=(g.TAG,g.V8_TAG,g.V7_TAG,g.V6_TAG,g.V5_TAG)
     fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if revision in modern else g.LEGACY_FONT_NAMES))
     return f'''# Automatically generated
 ### BEGIN /etc/grub.d/00_header ###
@@ -89,7 +89,7 @@ class NativeGrubTests(unittest.TestCase):
         header[29:33]=struct.pack('>I',zlib.crc32(header[12:29])&0xffffffff)
         with self.assertRaisesRegex(RuntimeError,'8-bit RGB/RGBA'):g.validate_png(bytes(header)+data[33:],'indexed.png')
         with self.assertRaises(RuntimeError):g.validate_png(data[:-8],'truncated.png')
-    def test_v5_to_v8_with_secondary_png_and_restore(self):
+    def test_v5_to_v9_with_secondary_png_and_restore(self):
         slug,mode='azure-modern','fullhd';old_rel=g.slug_path(slug,mode,g.V5_TAG);new_rel=g.slug_path(slug,mode)
         def background(data,path):
             block=f'### BEGIN /etc/grub.d/05_debian_theme ###\ninsmod png\nif background_image {path}; then\n  true\nelse\n  set menu_color_normal=cyan/blue\nfi\n### END /etc/grub.d/05_debian_theme ###\n'.encode()
@@ -111,6 +111,8 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'beyond permitted'):g.validate_candidate(old,block(new,'/boot/grub/themes/'+rel+'/background.png','  set timeout=30\n'),rel,'standard')
     def test_stage_is_idempotent_and_fonts_match_resolution(self):
         dest=self.stage();self.stage()
+        self.assertEqual(g.font_specs('fullhd')['terminal.pf2'][1],20)
+        self.assertEqual(g.font_specs('standard')['terminal.pf2'][1],16)
         for fn,(family,size) in g.font_specs('standard').items():g.validate_font((dest/fn).read_bytes(),family,size)
         self.assertTrue((dest/'theme.txt').is_file());self.assertEqual((dest/'preview.cfg').read_bytes(),g.preview_text('pars-glass','standard'))
         self.assertNotIn(b'&&', (dest/'preview.cfg').read_bytes());self.assertNotIn(b'save_env',(dest/'preview.cfg').read_bytes());self.assert_unchanged()
@@ -235,12 +237,12 @@ class NativeGrubTests(unittest.TestCase):
             if tag==b'DATA':break
             sections[tag]=padded[pos:pos+n];pos+=n
         ascent=struct.unpack('>H',sections[b'ASCE'])[0];descent=struct.unpack('>H',sections[b'DESC'])[0];height=struct.unpack('>H',sections[b'MAXH'])[0]
-        self.assertEqual(descent,9)
-        self.assertGreaterEqual(height,ascent+descent+5)
+        self.assertEqual(descent,12)
+        self.assertGreaterEqual(height,ascent+descent+8)
         with self.assertRaises(RuntimeError):g.validate_font(original,family,size)
         self.assertEqual(g.pf2(original,name,g.REQUIRED),g.pf2(padded,name,g.REQUIRED))
 
-    def test_v6_to_v8_preserves_menu_fonts_and_native_background(self):
+    def test_v6_to_v9_preserves_menu_fonts_and_native_background(self):
         slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V6_TAG);old=cfg(oldrel,mode)
         drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V6_TAG));self.live.write_bytes(old)
         self.assertIn(b'GRUB_BACKGROUND=',drop.read_bytes())
@@ -249,7 +251,26 @@ class NativeGrubTests(unittest.TestCase):
         with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
         self.assertEqual(g.configured_selection(self.root),(slug,mode))
         self.assertIn(b'Pars V6 Menu Regular 26',g.asset_files(slug,mode)['theme.txt'])
-        self.assertIn(b'Pars V7 Terminal Regular 16',g.asset_files(slug,mode)['theme.txt'])
+        self.assertIn(b'Pars V9 Terminal Regular 20',g.asset_files(slug,mode)['theme.txt'])
+
+    def test_v9_stage_keeps_existing_v8_theme_files_untouched(self):
+        old=self.root/'boot/grub/themes'/g.slug_path('azure-modern','fullhd',g.V8_TAG)
+        old.mkdir(parents=True);marker=old/'theme.txt';marker.write_text('previous V8 remains unchanged')
+        self.stage('azure-modern','fullhd')
+        self.assertEqual(marker.read_text(),'previous V8 remains unchanged')
+        self.assertTrue((self.root/'boot/grub/themes'/g.slug_path('azure-modern','fullhd')/'theme.txt').is_file())
+
+    def test_v8_override_migrates_to_v9_and_restores(self):
+        slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V8_TAG);old=cfg(oldrel,mode)
+        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V8_TAG));self.live.write_bytes(old)
+        self.assertEqual(g.legacy_selection(self.root),(slug,mode))
+        self.assertIn(g.MODES[mode][1].encode(),drop.read_bytes())
+        new=cfg(g.slug_path(slug,mode),mode)
+        with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
+        self.assertEqual(g.configured_selection(self.root),(slug,mode))
+        self.assertIn(b'pars-motion-v9',drop.read_bytes())
+        with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
+        self.assert_unchanged()
 
     def test_v7_override_migrates_with_legacy_gfxmode_and_restores(self):
         slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V7_TAG);old=cfg(oldrel,mode)
@@ -264,7 +285,7 @@ class NativeGrubTests(unittest.TestCase):
         with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
         self.assert_unchanged()
 
-    def test_v8_gfxmode_does_not_claim_unbundled_high_res_modes(self):
+    def test_v9_gfxmode_does_not_claim_unbundled_high_res_modes(self):
         modes=g.MODES['fullhd'][1].split(',')
         self.assertEqual(modes[0],'1920x1080')
         for mode in modes:

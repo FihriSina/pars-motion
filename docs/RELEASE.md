@@ -1,3 +1,19 @@
+## v0.1.105 candidate status — first system keyboard layout in QEMU
+
+The QEMU helper reads the first enabled layout and matching variant from the active user's KDE `kxkbrc`, falling back to `/etc/default/keyboard`. It generates a temporary GRUB keymap and selects an available GRUB AT/USB keyboard input driver inside the disposable VM; if neither driver is available, the firmware console remains the fallback. No live host GRUB, EFI, or keyboard configuration is changed. If the XKB layout or compiler tools are unavailable, the helper stops with an explicit error or uses the firmware default only when no layout is configured.
+
+The focused GRUB keyboard/parser/native/preview suite passed: **68 tests and 20 subtests** (including localization). Python compilation and Bash syntax checks passed. The build environment does not provide GRUB keymap compiler tools or QEMU, so the real VM key-translation test must be run on the target system. This is a development candidate, not a stable-release claim.
+
+## v0.1.104 candidate status — centered GRUB V9 and terminal readability
+
+All ten themes now use centered horizontal bounds: Standard left 16% / width 68%; Full HD left 20% / width 60%. The same geometry is generated into the native themes, `resolutions.json`, browser preview and gallery. V9 is a separate managed revision; V8 through V4 remain recognized for migration and rollback.
+
+The terminal PF2 font is 16 px in Standard and 20 px in Full HD, with an additional descender and line-cell reserve. Azure Modern uses white terminal message text on a dark navy background. The menu/title/caption typography and existing menu geometry are otherwise retained. The installer retains the QEMU helper beside the app. It builds a disposable ISO and includes long recovery entries and `c`/`e` checks; it never reboots the host or uses host disks.
+
+The supplied `journalctl` output did not include system-level boot/kernel records because the invoking account could not read the system journal. `/proc/cmdline` confirms `quiet splash`, `loglevel=3`, `systemd.show_status=auto`, and `rd.systemd.show_status=auto`. The brief post-splash text cannot yet be attributed safely; no kernel arguments or error visibility were changed.
+
+Focused regression tests passed individually: GRUB native/preview (50 tests, 20 subtests), Plymouth artwork (8 tests, 16 subtests), Plymouth progress (24), Plymouth splash safety (25), and localization (11). Total: **118 tests and 36 subtests passed**. Python `compileall` and Bash syntax checks passed. A combined Plymouth test invocation exceeded the execution time limit, so the successful counts are from separate runs. QEMU, `grub-mkfont`, `grub-script-check` and `grub-mkrescue` are unavailable in this build environment; no QEMU or native GRUB visual pass is claimed. PyQt6/GUI and the full project suite were not run.
+
 ## v0.1.103 candidate status — D4 artwork and GRUB V8
 
 This is a source candidate, not a claim of target-device completion. It preserves the 392 × 296 Plymouth frame geometry, 61 frames, progress-bar behavior, glow progression and existing mascot/custom-image choices. Premultiplied-alpha bilinear resampling replaces straight-channel interpolation; the default 61-frame set and manifest are regenerated. Three additional mascot variants are bundled as separate choices.

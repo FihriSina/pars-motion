@@ -5,8 +5,8 @@
     "width": 1024,
     "height": 768,
     "panel_width": 68,
-    "center": 10,
-    "azure": 6,
+    "center": 16,
+    "azure": 16,
     "menu_height": 30,
     "menu_edge": 14,
     "row_edge": 8,
@@ -23,7 +23,7 @@
     "title_height": 48,
     "caption_height": 24,
     "line": 0.9,
-    "terminal_font": 14
+    "terminal_font": 16
   },
   "fullhd": {
     "folder": "themes_hd",
@@ -31,8 +31,8 @@
     "width": 1920,
     "height": 1080,
     "panel_width": 60,
-    "center": 16,
-    "azure": 10,
+    "center": 20,
+    "azure": 20,
     "menu_height": 26,
     "menu_edge": 18,
     "row_edge": 10,
@@ -49,6 +49,6 @@
     "title_height": 60,
     "caption_height": 30,
     "line": 1.0,
-    "terminal_font": 16
+    "terminal_font": 20
   }
 }
