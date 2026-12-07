@@ -241,7 +241,7 @@
     "row": "#433a6c",
     "row_alpha": 44,
     "mode": "center",
-    "wallpaper": "Alacakaranlıkta Karlı Dağlar-2.png",
+    "wallpaper": "Alacakaranl#U0393#U00f6#U00c7#U0393#U00fb#U00c6kta Karl#U0393#U00f6#U00c7#U0393#U00fb#U00c6 Da#U0393#U00f6#U00c7#U255e#U00c6lar-2.png",
     "wallpaper_shade": 0.34
   },
   "amber-dawn": {
@@ -283,7 +283,7 @@
     "row": "#7a5232",
     "row_alpha": 40,
     "mode": "center",
-    "wallpaper": "Altın Işıkta Dağlarda Yürüyen Yaban Kedisi-7.png",
+    "wallpaper": "Alt#U0393#U00f6#U00c7#U0393#U00fb#U00c6n I#U0393#U00f6#U255d#U255e#U00c6#U0393#U00f6#U00c7#U0393#U00fb#U00c6kta Da#U0393#U00f6#U00c7#U255e#U00c6larda Y#U0393#U00f6#U00a3#U0393#U00f2#U00a5r#U0393#U00f6#U00a3#U0393#U00f2#U00a5yen Yaban Kedisi-7.png",
     "wallpaper_shade": 0.36
   },
   "ember-night": {
@@ -371,5 +371,127 @@
     "row": "#152f51",
     "row_alpha": 54,
     "mode": "left"
+  },
+  "pars-motion": {
+    "name": "Pars Motion",
+    "desc": "Kare logolu, merkez başlıklı özgün Pars Motion önyükleme tasarımı",
+    "bg": [
+      "#0865c5",
+      "#0b9fe8",
+      "#0750b4"
+    ],
+    "glows": [],
+    "waves": [],
+    "ink": "#f4fbff",
+    "muted": "#e3f6ff",
+    "card": "#0756aa",
+    "card_alpha": 0,
+    "border": "#75e9ff",
+    "selection": "#0750bd",
+    "sel_border": "#a6f5ff",
+    "row": "#0b73d3",
+    "row_alpha": 0,
+    "mode": "center",
+    "reference": "pars-motion.webp",
+    "layout": {
+      "standard": {
+        "left": 10.4,
+        "top": 37.1,
+        "width": 77.6,
+        "height": 27.4,
+        "menu_edge": 18,
+        "pad": 8,
+        "row_edge": 10,
+        "item_height": 28,
+        "spacing": 27,
+        "icon": 20,
+        "icon_gap": 22,
+        "menu_font": 16,
+        "title_font": 32,
+        "caption_font": 15,
+        "scrollbar": 12,
+        "scroll_gap": 5
+      },
+      "fullhd": {
+        "left": 20.2,
+        "top": 36.9,
+        "width": 58.3,
+        "height": 27.4,
+        "menu_edge": 25,
+        "pad": 13,
+        "row_edge": 14,
+        "item_height": 40,
+        "spacing": 36,
+        "icon": 32,
+        "icon_gap": 25,
+        "menu_font": 26,
+        "title_font": 44,
+        "caption_font": 20,
+        "scrollbar": 14,
+        "scroll_gap": 6
+      }
+    },
+    "reserve_icon_slot": false
+  },
+  "pars-motion-secure": {
+    "name": "Pars Motion Secure",
+    "desc": "Çizgisel Pardus logosu ve güvenli önyükleme başlıklı özgün tasarım",
+    "bg": [
+      "#0865c5",
+      "#0b9fe8",
+      "#0750b4"
+    ],
+    "glows": [],
+    "waves": [],
+    "ink": "#f4fbff",
+    "muted": "#e3f6ff",
+    "card": "#0756aa",
+    "card_alpha": 0,
+    "border": "#75e9ff",
+    "selection": "#0750bd",
+    "sel_border": "#a6f5ff",
+    "row": "#0b73d3",
+    "row_alpha": 0,
+    "mode": "center",
+    "reference": "pars-motion-secure.webp",
+    "layout": {
+      "standard": {
+        "left": 7.7,
+        "top": 34.8,
+        "width": 82.7,
+        "height": 29.0,
+        "menu_edge": 11,
+        "pad": 13,
+        "row_edge": 9,
+        "item_height": 36,
+        "spacing": 19,
+        "icon": 24,
+        "icon_gap": 15,
+        "menu_font": 16,
+        "title_font": 32,
+        "caption_font": 15,
+        "scrollbar": 12,
+        "scroll_gap": 5
+      },
+      "fullhd": {
+        "left": 18.2,
+        "top": 34.7,
+        "width": 62.1,
+        "height": 29.0,
+        "menu_edge": 15,
+        "pad": 18,
+        "row_edge": 12,
+        "item_height": 52,
+        "spacing": 25,
+        "icon": 32,
+        "icon_gap": 22,
+        "menu_font": 26,
+        "title_font": 44,
+        "caption_font": 20,
+        "scrollbar": 14,
+        "scroll_gap": 6
+      }
+    },
+    "reserve_icon_slot": true
   }
 }

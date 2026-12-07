@@ -1,3 +1,12 @@
+# Pars Motion 0.1.107
+
+- Added two screenshot-matched GRUB themes: Pars Motion and Pars Motion Secure.
+- Preserved all existing themes and native dynamic boot-menu behavior.
+- Updated gallery previews, offline browser preview and asset manifest for both resolutions.
+- No host GRUB/Plymouth activation or reboot is performed by installation.
+
+---
+
 # Pars Motion 0.1.106 — Exact migration for the observed V6 GRUB override
 
 - Recognize one byte-exact V6 Azure Modern Full HD drop-in captured from the target (`1920x1080,1024x768,800x600,640x480,auto`). This safely permits the V9 migration that was previously blocked while retaining strict refusal for all other unknown drop-ins.

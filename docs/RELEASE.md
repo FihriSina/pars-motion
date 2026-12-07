@@ -1,3 +1,11 @@
+## v0.1.107 candidate status — two reference-matched GRUB themes
+
+- Add **Pars Motion** and **Pars Motion Secure** as two separate gallery themes, preserving the previous ten themes and the active Azure Modern V9 selection.
+- Use the two user-provided screenshots as the exact background composition, including their header, logo, outer menu panel, row surfaces and keyboard-help strip. Clear only the example menu labels and selected-row sample, then use the screenshot-derived selected-row texture; kernel/recovery entries, live selection, scrolling and keyboard behavior remain native GRUB widgets.
+- Generate Standard 1024 × 768 and Full HD 1920 × 1080 assets, offline gallery previews, browser preview data and the SHA-256 asset manifest together.
+- Add exact-layout regression coverage, retain existing theme migration/restore behavior, and do not activate or alter the host GRUB during application installation.
+- Developer-only reference asset generation uses Pillow, NumPy and OpenCV; no OpenCV runtime dependency is added to Pars Motion.
+
 ## v0.1.106 candidate status — exact V6 drop-in migration
 
 The target reported a V6 Azure Modern Full HD managed drop-in with the exact mode list `1920x1080,1024x768,800x600,640x480,auto`. Earlier releases expected a different V6 graphics-mode list and therefore correctly stopped with “Unrecognized GRUB drop-in”. This candidate recognizes only the byte-exact observed marker, theme path, mode list and background path. All other unknown drop-ins remain rejected. Regression coverage exercises exact recognition, one-byte near-miss rejection, failed-candidate rollback, V9 migration, and restore. The focused GRUB-native suite passed 34 tests; GRUB preview passed 17 tests and 20 subtests; localization passed 11 tests; Plymouth artwork passed 8 tests and 16 subtests; Plymouth progress passed 24 tests. These files passed in separate runs because the combined invocation exceeded the 120-second execution limit. Python compilation and Bash syntax checks passed. QEMU and native GRUB binaries are unavailable in the build environment. No real target activation or reboot has been performed by this build; apply only after installing this candidate and confirming the activation output.

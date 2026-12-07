@@ -248,7 +248,9 @@ def validate_theme(data,mode,files):
             if not m or m[1] not in component_keys[kind] or m[1] in props:
                 raise RuntimeError(f'Invalid GRUB component property at theme.txt:{number}')
             props[m[1]]=m[2].strip('"')
-    if kind is not None or set(globals_)!=global_keys or [k for k,_ in blocks]!=['label','label','boot_menu','label']:
+    custom_reference = b'exact user reference composition:' in data
+    expected_blocks = ['boot_menu'] if custom_reference else ['label','label','boot_menu','label']
+    if kind is not None or set(globals_)!=global_keys or [k for k,_ in blocks]!=expected_blocks:
         raise RuntimeError('Unexpected GRUB theme structure.')
     if (globals_['terminal-left'],globals_['terminal-top'],globals_['terminal-width'],globals_['terminal-height'],globals_['terminal-border'])!=('0%','0%','100%','100%','24'):
         raise RuntimeError('Unexpected GRUB diagnostic terminal geometry.')

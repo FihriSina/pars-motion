@@ -568,7 +568,7 @@ class GuiTests(unittest.TestCase):
         with patch.object(grub_native,'configured_selection',return_value=None):
             self.w.navButtons[7].click();self.app.processEvents()
             self.assertEqual(self.w.tabs.tabText(7),'Açılış menüsü (GRUB)')
-            self.assertEqual(len(self.w.grubGallery.tiles),10)
+            self.assertEqual(len(self.w.grubGallery.tiles),12)
             self.assertTrue(self.w.grubModeBox.isEnabled())
             self.w.grubModeBox.setCurrentIndex(self.w.grubModeBox.findData('fullhd'))
             self.assertFalse(self.w.grub_dirty());self.assertFalse(self.w.grubApplyButton.isEnabled());self.assertFalse(self.w.applyButton.isVisible())

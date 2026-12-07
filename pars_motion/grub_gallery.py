@@ -26,7 +26,7 @@ class FitImage(QLabel):
 
 
 class GrubGallery(QWidget):
-    """Ten visual cards, independent preview and explicit draft selection."""
+    """Twelve visual cards, independent preview and explicit draft selection."""
     def __init__(self,window,viewport):
         super().__init__(window)
         self.viewport=viewport;self.cards=[];self.columns=0

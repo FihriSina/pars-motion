@@ -1,0 +1,43 @@
+# Pars Motion V9 — exact user reference composition: pars-motion-secure (1920x1080)
+# Supplied screenshot artwork is retained; GRUB renders live entries and selection.
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "crop"
+desktop-color: "#075bb7"
+message-color: "#ffffff"
+message-bg-color: "#071a32"
+message-font: "Pars V6 Menu Regular 26"
+terminal-font: "Pars V9 Terminal Regular 20"
+terminal-left: "0%"
+terminal-top: "0%"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "24"
++ boot_menu {
+  left = 18.2%
+  top = 34.7%
+  width = 62.1%
+  height = 29.0%
+  item_font = "Pars V6 Menu Regular 26"
+  selected_item_font = "Pars V6 Menu Regular 26"
+  item_color = "#f4fbff"
+  selected_item_color = "#f4fbff"
+  icon_width = 32
+  icon_height = 32
+  item_icon_space = 22
+  item_height = 52
+  item_padding = 18
+  item_spacing = 25
+  menu_pixmap_style = "menu_*.png"
+  item_pixmap_style = "row_*.png"
+  selected_item_pixmap_style = "selected_*.png"
+  scrollbar = true
+  scrollbar_width = 14
+  scrollbar_slice = "center"
+  scrollbar_left_pad = 6
+  scrollbar_right_pad = 0
+  scrollbar_top_pad = 4
+  scrollbar_bottom_pad = 4
+  scrollbar_frame = "scroll_frame_*.png"
+  scrollbar_thumb = "scroll_thumb_*.png"
+}

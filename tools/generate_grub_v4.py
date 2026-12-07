@@ -8,6 +8,7 @@ import json
 import math
 import re
 import sys
+import subprocess
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
@@ -199,6 +200,7 @@ def icons(folder, ink, size):
 
 for mode,m in MODES.items():
     for slug,v in P.items():
+        if slug in ('pars-motion','pars-motion-secure'):continue
         f=BASE/m['folder']/slug;f.mkdir(parents=True,exist_ok=True)
         if '--reuse-backgrounds' not in sys.argv or not (f/'background.png').is_file():
             backdrop(v,m['width'],m['height'],slug).save(f/'background.png',compress_level=4)
@@ -288,6 +290,9 @@ terminal-border: "24"
   color = "{v['muted']}"
 }}
 ''',encoding='utf-8')
+
+import subprocess
+subprocess.run([sys.executable,str(ROOT/'tools'/'generate_grub_reference_themes.py')],check=True)
 
 # Offline browser preview uses full HD by default and supports the exact standard
 # variant, with no external network, font, or browser storage dependency.

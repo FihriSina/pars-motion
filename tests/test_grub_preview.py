@@ -21,10 +21,13 @@ class GrubPreviewTests(unittest.TestCase):
         for mode,m in self.modes.items():
             for slug in self.profiles:
                 yield mode,m,slug,self.root/m['folder']/slug
-    def test_ten_brand_neutral_profiles(self):
-        self.assertEqual(set(self.profiles),{'ice-glass','azure-modern','pars-glass','oled-black','forest-mist','violet-haze','amber-dawn','ember-night','lunar-shore','crystal-blue'})
+    def test_twelve_brand_neutral_profiles(self):
+        self.assertEqual(set(self.profiles),{'ice-glass','azure-modern','pars-glass','oled-black','forest-mist','violet-haze','amber-dawn','ember-night','lunar-shore','crystal-blue','pars-motion','pars-motion-secure'})
         for p in self.profiles.values():self.assertNotRegex(p['name'],r'(?i)apple|windows|fluent')
         self.assertEqual(self.profiles['oled-black']['name'],'Graphite Black')
+        self.assertEqual(self.profiles['pars-motion']['name'],'Pars Motion')
+        self.assertEqual(self.profiles['pars-motion-secure']['name'],'Pars Motion Secure')
+        self.assertIn('layout',self.profiles['pars-motion'])
     def test_preview_cli_never_initializes_desktop_engine(self):
         with patch('pars_motion.__main__.Engine',side_effect=AssertionError('Engine must not be initialized')),redirect_stdout(io.StringIO()) as out:
             self.assertEqual(main(['grub-preview']),0)
@@ -64,10 +67,11 @@ class GrubPreviewTests(unittest.TestCase):
         self.assertEqual(set(self.modes),{'standard','fullhd'})
         self.assertEqual((self.modes['standard']['width'],self.modes['standard']['height']),(1024,768))
         self.assertEqual((self.modes['fullhd']['width'],self.modes['fullhd']['height']),(1920,1080))
-        for _,m,_,folder in self.themes():
+        for mode,m,slug,folder in self.themes():
             self.assertEqual(self._png_size(folder/'background.png'),(m['width'],m['height']))
+            icon_size=self.profiles[slug]['layout'][mode]['icon'] if slug in ('pars-motion','pars-motion-secure') else m['icon']
             for path in (folder/'icons').glob('*.png'):
-                self.assertEqual(self._png_size(path),(m['icon'],m['icon']))
+                self.assertEqual(self._png_size(path),(icon_size,icon_size))
 
     def test_runtime_gfx_modes_match_preview_and_fit_bundled_assets(self):
         self.assertEqual({name:(m['folder'],m['gfx_modes']) for name,m in self.modes.items()},g.MODES)
@@ -81,19 +85,35 @@ class GrubPreviewTests(unittest.TestCase):
         self.assertNotIn('2560x1600',self.modes['fullhd']['gfx_modes'])
 
     def test_distribution_icons_are_semantically_distinct_and_native_size(self):
-        for _,m,slug,folder in self.themes():
+        for mode,m,slug,folder in self.themes():
             icons=folder/'icons'
             hashes={name:(icons/f'{name}.png').read_bytes() for name in ('pardus','linux','gnu','debian','windows','os')}
             self.assertEqual(len(set(hashes.values())),len(hashes))
+            icon_size=self.profiles[slug]['layout'][mode]['icon'] if slug in ('pars-motion','pars-motion-secure') else m['icon']
             for name,data in hashes.items():
                 self.assertEqual(data[:8],b'\x89PNG\r\n\x1a\n')
-                self.assertEqual(self._png_size(icons/f'{name}.png'),(m['icon'],m['icon']))
+                self.assertEqual(self._png_size(icons/f'{name}.png'),(icon_size,icon_size))
     def test_grub_212_native_rows_do_not_overlap(self):
         # GRUB advances by content height + spacing, including neither edge.
         # See gfxmenu/gui_list.c get_num_shown_items and draw_menu.
         for mode,m,slug,folder in self.themes():
             with self.subTest(mode=mode,theme=slug):
                 text=(folder/'theme.txt').read_text()
+                if slug in ('pars-motion','pars-motion-secure'):
+                    layout=self.profiles[slug]['layout'][mode]
+                    props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(\d+)\s*$',text))
+                    self.assertEqual(int(props['item_height']),layout['item_height'])
+                    self.assertEqual(int(props['item_spacing']),layout['spacing'])
+                    row_edges=self._png_size(folder/'row_n.png')[1]+self._png_size(folder/'row_s.png')[1]
+                    selected_edges=self._png_size(folder/'selected_n.png')[1]+self._png_size(folder/'selected_s.png')[1]
+                    self.assertEqual(row_edges,selected_edges)
+                    menu_edges=self._png_size(folder/'menu_n.png')[1]+self._png_size(folder/'menu_s.png')[1]
+                    panel=m['height']*layout['height']//100
+                    # GRUB 2.12 advances rows by item_height + item_spacing;
+                    # the 9-slice edges and item padding reduce the inner viewport.
+                    visible=(panel+layout['spacing']-2*layout['pad']-row_edges-menu_edges)//(layout['item_height']+layout['spacing'])
+                    self.assertEqual(visible,3)
+                    continue
                 props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(\d+)\s*$',text))
                 spacing=int(props['item_spacing']); height=int(props['item_height']); pad=int(props['item_padding'])
                 edges=[]
@@ -123,6 +143,12 @@ class GrubPreviewTests(unittest.TestCase):
         for mode,m,slug,folder in self.themes():
             text=(folder/'theme.txt').read_text()
             blocks=re.findall(r'\+ (?:label|boot_menu) \{([^}]+)\}',text)
+            if slug in ('pars-motion','pars-motion-secure'):
+                layout=self.profiles[slug]['layout'][mode]
+                props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(.*?)\s*$',blocks[0]))
+                self.assertAlmostEqual(float(props['left'].rstrip('%'))+float(props['width'].rstrip('%'))/2,50,delta=1.2)
+                self.assertAlmostEqual(float(props['top'].rstrip('%')),layout['top'],delta=0.1)
+                continue
             main=[]
             for body in blocks[:3]:
                 props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(.*?)\s*$',body))
@@ -138,17 +164,21 @@ class GrubPreviewTests(unittest.TestCase):
             self.assertIn('message-bg-color: "#071a32"',text)
 
     def test_native_scrollbar_has_positive_content_width(self):
-        for _,m,_,folder in self.themes():
+        for mode,m,slug,folder in self.themes():
             text=(folder/'theme.txt').read_text()
             width=int(re.search(r'scrollbar_width\s*=\s*(\d+)',text)[1])
             sides=sum(self._png_size(folder/f'{prefix}_{side}.png')[0] for prefix in ('scroll_frame','scroll_thumb') for side in ('w','e'))
             self.assertGreater(width,sides)
-            self.assertEqual(width,m['scrollbar'])
+            expected=self.profiles[slug]['layout'][mode]['scrollbar'] if slug in ('pars-motion','pars-motion-secure') else m['scrollbar']
+            self.assertEqual(width,expected)
     def test_explicit_fonts_and_no_bundled_font_binaries(self):
-        for _,m,_,folder in self.themes():
+        for _,m,slug,folder in self.themes():
             text=(folder/'theme.txt').read_text()
-            for name in (f"Pars V6 Menu Regular {m['menu_font']}", f"Pars V6 Caption Regular {m['caption_font']}", f"Pars V6 Title Regular {m['title_font']}", f"Pars V9 Terminal Regular {m['terminal_font']}"):
-                self.assertIn(f'"{name}"',text)
+            if slug in ('pars-motion','pars-motion-secure'):
+                names=(f"Pars V6 Menu Regular {m['menu_font']}",f"Pars V9 Terminal Regular {m['terminal_font']}")
+            else:
+                names=(f"Pars V6 Menu Regular {m['menu_font']}",f"Pars V6 Caption Regular {m['caption_font']}",f"Pars V6 Title Regular {m['title_font']}",f"Pars V9 Terminal Regular {m['terminal_font']}")
+            for name in names:self.assertIn(f'"{name}"',text)
             self.assertNotIn(' Bold ',text)
         self.assertFalse(list(self.root.rglob('*.pf2')))
     def test_v4_browser_preview_uses_same_native_images_and_modes(self):

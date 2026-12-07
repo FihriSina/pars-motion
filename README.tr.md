@@ -1,3 +1,11 @@
+# Pars Motion 0.1.107 — Kullanıcının iki GRUB referans tasarımının eklenmesi
+
+GRUB tema galerisine iki ayrı tasarım eklendi: **Pars Motion** ve **Pars Motion Secure**. Üst logo, başlık, alt başlık, mavi arka plan ve klavye yardım paneli kullanıcının sağladığı iki ekran görüntüsünden aynen alınmıştır. Dinamik GRUB menüsü yerel `boot_menu` bileşeni olarak kalır; çekirdek/kurtarma girdileri, seçili satır, kaydırma çubuğu ve klavye işlevleri statik görsele dönüştürülmez. Önceki 10 tema korunur; toplam 12 tema ve iki çözünürlük bulunur.
+
+Yeni temalar yalnızca uygulamanın tema galerisine eklenir. Mevcut Azure Modern V9 tercihi veya etkin GRUB yapılandırması değiştirilmez. Kalıcı tema seçimi kullanıcı tarafından ayrıca yapılır.
+
+---
+
 # Pars Motion 0.1.106 — Gözlenen V6 GRUB yapılandırmasından güvenli geçiş
 
 Bu bakım adayı, hedef sistemde gözlenen V6 Azure Modern Full HD GRUB drop-in dosyasını yalnızca bayt düzeyinde tam eşleştiğinde tanır. Diğer bilinmeyen yapılandırmalar için güvenlik denetimini gevşetmez. Önceden QEMU’da doğrulanan V9 temasının yedek, aday yapılandırma, görsel olmayan satır karşılaştırması ve geri alma korumalarıyla açıkça etkinleştirilmesini sağlar.

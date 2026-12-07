@@ -1,3 +1,11 @@
+# Pars Motion 0.1.107 — Add the two user-provided GRUB reference themes
+
+The GRUB theme gallery now includes two separate themes: **Pars Motion** and **Pars Motion Secure**. Their header/logo, title, subtitle, blue background and keyboard-help panel are taken directly from the two screenshots supplied by the user. The live menu remains a native GRUB `boot_menu`; kernel/recovery entries, selection, scrolling and keyboard actions are not baked into a static image. The previous ten themes remain available, for twelve themes across two resolutions.
+
+Adding the themes does not change the active Azure Modern V9 preference or the live GRUB configuration. The user must explicitly select and activate a theme.
+
+---
+
 # Pars Motion 0.1.106 — Safe migration from the observed V6 GRUB state
 
 This maintenance candidate recognizes the exact V6 Azure Modern Full HD GRUB drop-in observed on the target system. It does not relax validation for other overrides. It allows the already-QEMU-validated V9 theme to be explicitly activated with the existing transactional backup, candidate generation, non-visual comparison and rollback protections.

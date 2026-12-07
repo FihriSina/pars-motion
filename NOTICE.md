@@ -69,3 +69,8 @@ Uses Qt Quick FrameAnimation (Qt 6.4+) for active imperative panel motion, and e
 Three bundled Parsu artwork variants are based on images supplied for this project. A user-selected custom image is copied to the user configuration directory, converted to RGBA PNG by Qt, and processed locally. The 61 progress frames are generated with the Python standard library; no Pillow or CairoSVG runtime dependency is introduced. Native Plymouth two-step and its dialog artwork are used from the locally installed distribution packages; they are not redistributed in this archive. The preview is illustrative; verify the final theme on the target machine before persistent activation.
 
 The GRUB V9 revision changes only generated theme geometry and locally generated PF2 terminal metrics. It introduces no external fonts, logos, or runtime services. V8 artwork remains unchanged and is retained as a separately managed revision.
+
+
+## User-provided GRUB reference artwork (v0.1.107)
+
+The Pars Motion and Pars Motion Secure GRUB theme header/background/footer compositions are derived from screenshots supplied by the project user for this project. No third-party logo/font artwork was introduced for these two compositions.
