@@ -1,3 +1,7 @@
+# Pars Motion 0.1.106 — Gözlenen V6 GRUB yapılandırmasından güvenli geçiş
+
+Bu bakım adayı, hedef sistemde gözlenen V6 Azure Modern Full HD GRUB drop-in dosyasını yalnızca bayt düzeyinde tam eşleştiğinde tanır. Diğer bilinmeyen yapılandırmalar için güvenlik denetimini gevşetmez. Önceden QEMU’da doğrulanan V9 temasının yedek, aday yapılandırma, görsel olmayan satır karşılaştırması ve geri alma korumalarıyla açıkça etkinleştirilmesini sağlar.
+
 # Pars Motion 0.1.105 — QEMU GRUB testinde ilk sistem klavyesi
 
 QEMU GRUB testi artık KDE'de etkin olan ilk klavye düzenini (`~/.config/kxkbrc`) okur; KDE düzeni etkin değilse `/etc/default/keyboard` dosyasına döner. Seçilen XKB düzeni geçici bir GRUB `.gkb` dosyasına çevrilir ve yalnızca sanal makinede yüklenir. Ana bilgisayarın GRUB yapılandırması, EFI değişkenleri ve klavye ayarları değiştirilmez. Düzen veya derleme araçları bulunamazsa test bunu açıkça bildirir.

@@ -1,3 +1,9 @@
+# Pars Motion 0.1.106 — Exact migration for the observed V6 GRUB override
+
+- Recognize one byte-exact V6 Azure Modern Full HD drop-in captured from the target (`1920x1080,1024x768,800x600,640x480,auto`). This safely permits the V9 migration that was previously blocked while retaining strict refusal for all other unknown drop-ins.
+- Preserve the observed V6 theme path, marker and background path as a single exact legacy state. Existing journal, candidate validation, non-visual byte comparison, atomic writes and rollback are unchanged.
+- Add a regression test that verifies exact recognition, V6-to-V9 activation, and restore. No host GRUB files are changed by application installation.
+
 # Pars Motion 0.1.105 — First system keyboard layout in QEMU GRUB preview
 
 - Read the first enabled layout and matching variant from the active KDE `~/.config/kxkbrc`; fall back to `/etc/default/keyboard` when KDE layout switching is disabled or unavailable.

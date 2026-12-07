@@ -27,6 +27,10 @@ LEGACY_GFX_MODES={
     'standard':'1024x768,800x600,640x480,auto',
     'fullhd':'2560x1600,2560x1440,2256x1504,1920x1200,1920x1080,1680x1050,1600x900,1536x864,1366x768,1280x800,1280x720,1024x768,800x600,640x480,auto',
 }
+# Exact V6 Azure Modern Full HD drop-in observed on the target machine.
+# This predates the later V6 mode preference and is intentionally narrow:
+# do not normalize or loosely parse arbitrary user/system overrides.
+OBSERVED_V6_AZURE_FULLHD_GFX='1920x1080,1024x768,800x600,640x480,auto'
 LEGACY_FONT_NAMES=('terminus-16.pf2','terminus-14.pf2','ashbury_tr.pf2')
 FONT_NAMES=('menu.pf2','title.pf2','caption.pf2','terminal.pf2')
 TAG='pars-motion-v9'
@@ -359,6 +363,16 @@ def parse_drop(data,with_revision=False):
         for slug in profiles():
             for mode in MODES:
                 if data==managed_drop(slug,mode,revision):return (slug,mode,revision) if with_revision else (slug,mode)
+    # One byte-exact migration exception for the V6 Azure Modern Full HD
+    # configuration captured from the target. Every line, path and marker
+    # must match; no general relaxation of the managed-drop safety check.
+    slug,mode='azure-modern','fullhd'
+    rel=slug_path(slug,mode,V6_TAG)
+    observed=(V6_MARK+
+        f'GRUB_THEME=\"/boot/grub/themes/{rel}/theme.txt\"\n'+
+        f'GRUB_GFXMODE=\"{OBSERVED_V6_AZURE_FULLHD_GFX}\"\n'+
+        f'GRUB_BACKGROUND=\"/boot/grub/themes/{rel}/background.png\"\n').encode()
+    if data==observed:return (slug,mode,V6_TAG) if with_revision else (slug,mode)
     raise RuntimeError('Unrecognized GRUB drop-in; no changes made.')
 
 

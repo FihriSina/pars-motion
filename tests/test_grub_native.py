@@ -242,6 +242,35 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):g.validate_font(original,family,size)
         self.assertEqual(g.pf2(original,name,g.REQUIRED),g.pf2(padded,name,g.REQUIRED))
 
+    def test_observed_v6_azure_fullhd_drop_in_migrates_and_restores_exactly(self):
+        slug,mode='azure-modern','fullhd'
+        oldrel=g.slug_path(slug,mode,g.V6_TAG)
+        old=cfg(oldrel,mode).replace(
+            ('set gfxmode='+g.LEGACY_GFX_MODES[mode]).encode(),
+            b'set gfxmode=1920x1080,1024x768,800x600,640x480,auto')
+        prior=(g.V6_MARK+
+            f'GRUB_THEME=\"/boot/grub/themes/{oldrel}/theme.txt\"\n'+
+            'GRUB_GFXMODE=\"1920x1080,1024x768,800x600,640x480,auto\"\n'+
+            f'GRUB_BACKGROUND=\"/boot/grub/themes/{oldrel}/background.png\"\n').encode()
+        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(prior);self.live.write_bytes(old)
+        self.assertEqual(len(prior),263)
+        self.assertEqual(g.parse_drop(prior,with_revision=True),(slug,mode,g.V6_TAG))
+        altered=prior.replace(b'1920x1080,1024x768',b'1920x1080,1024x769')
+        with self.assertRaisesRegex(RuntimeError,'Unrecognized GRUB drop-in'):
+            g.parse_drop(altered)
+        self.assertEqual(g.legacy_selection(self.root),(slug,mode))
+        with patch.object(g,'candidate',side_effect=RuntimeError('candidate rejected')):
+            with self.assertRaisesRegex(RuntimeError,'candidate rejected'):
+                self.activate(slug,mode)
+        self.assertEqual(drop.read_bytes(),prior)
+        self.assertEqual(self.live.read_bytes(),old)
+        new=cfg(g.slug_path(slug,mode),mode)
+        with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
+        self.assertEqual(g.configured_selection(self.root),(slug,mode))
+        self.assertEqual(drop.read_bytes(),g.managed_drop(slug,mode))
+        with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
+        self.assert_unchanged()
+
     def test_v6_to_v9_preserves_menu_fonts_and_native_background(self):
         slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V6_TAG);old=cfg(oldrel,mode)
         drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V6_TAG));self.live.write_bytes(old)

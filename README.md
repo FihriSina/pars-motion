@@ -1,3 +1,7 @@
+# Pars Motion 0.1.106 — Safe migration from the observed V6 GRUB state
+
+This maintenance candidate recognizes the exact V6 Azure Modern Full HD GRUB drop-in observed on the target system. It does not relax validation for other overrides. It allows the already-QEMU-validated V9 theme to be explicitly activated with the existing transactional backup, candidate generation, non-visual comparison and rollback protections.
+
 # Pars Motion 0.1.105 — First system keyboard layout in QEMU GRUB preview
 
 The disposable QEMU GRUB test now imports the first enabled keyboard layout from KDE (`~/.config/kxkbrc`), falling back to `/etc/default/keyboard`. It compiles a GRUB `.gkb` keymap and loads it only inside the temporary VM. The host GRUB configuration, EFI variables and keyboard settings are not changed. If the layout/compiler is unavailable, the test reports that condition; it does not claim a successful remap.
