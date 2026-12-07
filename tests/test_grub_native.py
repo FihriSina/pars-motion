@@ -1,4 +1,4 @@
-"""GRUB V6 fixture safety tests. No real host GRUB commands or writes."""
+"""GRUB V8 fixture safety tests. No real host GRUB commands or writes."""
 from pathlib import Path
 from unittest.mock import patch
 import io
@@ -17,13 +17,16 @@ def fake_font(name,chars,ascent=14,descent=4):
 
 
 def cfg(rel='bilge',mode='standard',kernel='6.12.118'):
-    fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if rel.startswith((g.TAG+'/',g.V6_TAG+'/',g.V5_TAG+'/')) else g.LEGACY_FONT_NAMES))
+    revision=rel.split('/',1)[0] if '/' in rel else None
+    gfx_modes=g.MODES[mode][1] if revision==g.TAG else g.LEGACY_GFX_MODES[mode]
+    modern=(g.TAG,g.V7_TAG,g.V6_TAG,g.V5_TAG)
+    fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if revision in modern else g.LEGACY_FONT_NAMES))
     return f'''# Automatically generated
 ### BEGIN /etc/grub.d/00_header ###
 set default="${{saved_entry}}"
 set timeout=5
 if loadfont unicode ; then
-  set gfxmode={g.MODES[mode][1]}
+  set gfxmode={gfx_modes}
   load_video
   insmod gfxterm
 fi
@@ -86,7 +89,7 @@ class NativeGrubTests(unittest.TestCase):
         header[29:33]=struct.pack('>I',zlib.crc32(header[12:29])&0xffffffff)
         with self.assertRaisesRegex(RuntimeError,'8-bit RGB/RGBA'):g.validate_png(bytes(header)+data[33:],'indexed.png')
         with self.assertRaises(RuntimeError):g.validate_png(data[:-8],'truncated.png')
-    def test_v5_to_v6_with_secondary_png_and_restore(self):
+    def test_v5_to_v8_with_secondary_png_and_restore(self):
         slug,mode='azure-modern','fullhd';old_rel=g.slug_path(slug,mode,g.V5_TAG);new_rel=g.slug_path(slug,mode)
         def background(data,path):
             block=f'### BEGIN /etc/grub.d/05_debian_theme ###\ninsmod png\nif background_image {path}; then\n  true\nelse\n  set menu_color_normal=cyan/blue\nfi\n### END /etc/grub.d/05_debian_theme ###\n'.encode()
@@ -164,7 +167,7 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Unrecognized'):self.activate()
         self.assertEqual(p.read_text(),'# foreign');self.assertEqual(self.live.read_bytes(),cfg())
     def test_candidate_requires_font_loads(self):
-        self.stage();new=cfg(g.slug_path('pars-glass','standard')).replace(b'loadfont ($root)/boot/grub/themes/pars-motion-v7/pars-glass-standard/menu.pf2\n',b'')
+        self.stage();new=cfg(g.slug_path('pars-glass','standard')).replace(('loadfont ($root)/boot/grub/themes/'+g.TAG+'/pars-glass-standard/menu.pf2\n').encode(),b'')
         with patch.object(g,'candidate',return_value=new),self.assertRaisesRegex(RuntimeError,'did not load'):self.activate()
         self.assert_unchanged()
     def test_restore_refuses_to_overwrite_changed_entries(self):
@@ -193,7 +196,7 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Unrecognized interrupted'):g.recover_pending(self.root)
         self.assertEqual(self.live.read_bytes(),external);self.assertEqual(p.read_bytes(),desired);self.assertTrue((state/'pending.json').exists())
 
-    def test_v4_to_v6_same_theme_and_restore(self):
+    def test_v4_to_v8_same_theme_and_restore(self):
         oldrel=g.slug_path('azure-modern','fullhd',g.LEGACY_TAG);old=cfg(oldrel,'fullhd')
         drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop('azure-modern','fullhd',g.LEGACY_TAG));self.live.write_bytes(old)
         self.assertEqual(g.legacy_selection(self.root),('azure-modern','fullhd'));self.assertIsNone(g.configured_selection(self.root))
@@ -237,7 +240,7 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):g.validate_font(original,family,size)
         self.assertEqual(g.pf2(original,name,g.REQUIRED),g.pf2(padded,name,g.REQUIRED))
 
-    def test_v6_to_v7_preserves_menu_fonts_and_native_background(self):
+    def test_v6_to_v8_preserves_menu_fonts_and_native_background(self):
         slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V6_TAG);old=cfg(oldrel,mode)
         drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V6_TAG));self.live.write_bytes(old)
         self.assertIn(b'GRUB_BACKGROUND=',drop.read_bytes())
@@ -247,3 +250,27 @@ class NativeGrubTests(unittest.TestCase):
         self.assertEqual(g.configured_selection(self.root),(slug,mode))
         self.assertIn(b'Pars V6 Menu Regular 26',g.asset_files(slug,mode)['theme.txt'])
         self.assertIn(b'Pars V7 Terminal Regular 16',g.asset_files(slug,mode)['theme.txt'])
+
+    def test_v7_override_migrates_with_legacy_gfxmode_and_restores(self):
+        slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V7_TAG);old=cfg(oldrel,mode)
+        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V7_TAG));self.live.write_bytes(old)
+        self.assertIn(g.LEGACY_GFX_MODES[mode].encode(),drop.read_bytes())
+        self.assertIn(b'GRUB_BACKGROUND=',drop.read_bytes())
+        self.assertEqual(g.legacy_selection(self.root),(slug,mode))
+        new=cfg(g.slug_path(slug,mode),mode)
+        with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
+        self.assertEqual(g.configured_selection(self.root),(slug,mode))
+        self.assertIn(g.MODES[mode][1].encode(),g.managed_drop(slug,mode))
+        with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
+        self.assert_unchanged()
+
+    def test_v8_gfxmode_does_not_claim_unbundled_high_res_modes(self):
+        modes=g.MODES['fullhd'][1].split(',')
+        self.assertEqual(modes[0],'1920x1080')
+        for mode in modes:
+            if mode=='auto':continue
+            width,height=map(int,mode.split('x'))
+            self.assertLessEqual(width,1920)
+            self.assertLessEqual(height,1080)
+        self.assertIn('2560x1600',g.LEGACY_GFX_MODES['fullhd'])
+        self.assertNotIn('2560x1600',g.MODES['fullhd'][1])

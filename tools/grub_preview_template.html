@@ -6,7 +6,7 @@
 <script>
 const profiles=__PROFILES__;
 const modes=__MODES__;
-const sample=[{title:'Pardus GNU/Linux',kind:'linux'},{title:'Advanced options for Pardus GNU/Linux',kind:'advanced'},{title:'UEFI Firmware Settings',kind:'firmware'}];
+const sample=[{title:'Pardus GNU/Linux',kind:'linux'},{title:'Pardus GNU/Linux, with Linux 6.12.118+deb13-amd64 (recovery mode)',kind:'advanced'},{title:'UEFI Firmware Settings',kind:'firmware'}];
 let entries=sample.slice(), selected=0, current='pars-glass', resolution='standard', source='Örnek menü · gerçek sistem algılaması yapılmadı.';
 const byId=x=>document.getElementById(x);
 function kindFor(s,isSub){if(isSub||/recovery|kurtarma|advanced|gelişmiş/i.test(s))return 'advanced';if(/firmware|uefi/i.test(s))return 'firmware';if(/linux|pardus|debian|pars/i.test(s))return 'linux';return 'os';}

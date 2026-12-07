@@ -20,17 +20,24 @@ import tempfile
 import zlib
 
 BASE=Path(__file__).resolve().parent/'grub_preview'
-MODES={'standard':('themes','1024x768,800x600,640x480,auto'),
-       'fullhd':('themes_hd','2560x1600,2560x1440,2256x1504,1920x1200,1920x1080,1680x1050,1600x900,1536x864,1366x768,1280x800,1280x720,1024x768,800x600,640x480,auto')}
+_RESOLUTIONS=json.loads((BASE/'resolutions.json').read_text(encoding='utf-8'))
+MODES={name:(item['folder'],item['gfx_modes']) for name,item in _RESOLUTIONS.items()}
+# Exact v7-and-earlier drop-in values remain recognized for safe migration and restore.
+LEGACY_GFX_MODES={
+    'standard':'1024x768,800x600,640x480,auto',
+    'fullhd':'2560x1600,2560x1440,2256x1504,1920x1200,1920x1080,1680x1050,1600x900,1536x864,1366x768,1280x800,1280x720,1024x768,800x600,640x480,auto',
+}
 LEGACY_FONT_NAMES=('terminus-16.pf2','terminus-14.pf2','ashbury_tr.pf2')
 FONT_NAMES=('menu.pf2','title.pf2','caption.pf2','terminal.pf2')
-TAG='pars-motion-v7'
+TAG='pars-motion-v8'
+V7_TAG='pars-motion-v7'
 V6_TAG='pars-motion-v6'
 LEGACY_TAG='pars-motion-v4'
 V5_TAG='pars-motion-v5'
-REVISIONS=(TAG,V6_TAG,V5_TAG,LEGACY_TAG)
+REVISIONS=(TAG,V7_TAG,V6_TAG,V5_TAG,LEGACY_TAG)
 DROP='99-pars-motion-theme.cfg'
-MARK='# Pars Motion V7 managed visual settings only\n'
+MARK='# Pars Motion V8 managed visual settings only\n'
+V7_MARK='# Pars Motion V7 managed visual settings only\n'
 V6_MARK='# Pars Motion V6 managed visual settings only\n'
 V5_MARK='# Pars Motion V5 managed visual settings only\n'
 LEGACY_MARK='# Pars Motion V4 managed visual settings only\n'
@@ -97,7 +104,8 @@ def pf2(data,name,required):
 
 def font_specs(mode):
     if mode not in MODES:raise RuntimeError('Unknown font resolution.')
-    sizes=(26,44,20,16) if mode=='fullhd' else (18,32,15,14)
+    resolution=_RESOLUTIONS[mode]
+    sizes=(resolution['menu_font'],resolution['title_font'],resolution['caption_font'],resolution['terminal_font'])
     return {filename:(f'Pars V{7 if role=="Terminal" else 6} {role}',size) for filename,role,size in zip(FONT_NAMES,('Menu','Title','Caption','Terminal'),sizes)}
 
 
@@ -268,7 +276,7 @@ def asset_files(slug,mode):
 def preview_text(slug,mode):
     rel=slug_path(slug,mode);p='$prefix/themes/'+rel
     fonts=' '.join(p+'/'+x for x in FONT_NAMES)
-    return f'''# Temporary Pars Motion V7 preview. No saved environment or boot entries.
+    return f'''# Temporary Pars Motion V8 preview. No saved environment or boot entries.
 if loadfont {fonts}; then
   set timeout=-1
   terminal_output console
@@ -331,12 +339,13 @@ def stage(slug,mode,root=Path('/')):
 
 
 def managed_drop(slug,mode,revision=TAG):
-    mark={TAG:MARK,V6_TAG:V6_MARK,V5_TAG:V5_MARK,LEGACY_TAG:LEGACY_MARK}[revision]
+    mark={TAG:MARK,V7_TAG:V7_MARK,V6_TAG:V6_MARK,V5_TAG:V5_MARK,LEGACY_TAG:LEGACY_MARK}[revision]
     rel=slug_path(slug,mode,revision)
-    text=mark+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n'
+    gfx_modes=MODES[mode][1] if revision==TAG else LEGACY_GFX_MODES[mode]
+    text=mark+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{gfx_modes}"\n'
     # 05_debian_theme can independently load an old system PNG even when a
     # theme is active. Give it the same, verified 8-bit RGB background.
-    if revision in (TAG,V6_TAG):text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
+    if revision in (TAG,V7_TAG,V6_TAG):text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
     return text.encode()
 
 
@@ -358,14 +367,14 @@ def configured_state(root=Path('/')):
 
 
 def configured_selection(root=Path('/')):
-    """V7 selection only; previous revisions need explicit upgrade."""
+    """V8 selection only; previous revisions need explicit upgrade."""
     state=configured_state(root)
     return state[:2] if state and state[2]==TAG else None
 
 
 def legacy_selection(root=Path('/')):
     state=configured_state(root)
-    return state[:2] if state and state[2] in (LEGACY_TAG,V5_TAG,V6_TAG) else None
+    return state[:2] if state and state[2] in (LEGACY_TAG,V5_TAG,V6_TAG,V7_TAG) else None
 
 
 def theme_lines(text):
@@ -378,7 +387,7 @@ def contains_theme(text,rel):
     return len(matches)==1 and bool(re.fullmatch(r'(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/'+re.escape(rel)+r'/theme\.txt', matches[0].strip(' \t"\'')))
 
 
-VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[4567]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
+VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[45678]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
 BACKGROUND_PATH=r'(?:\([A-Za-z0-9$,_-]+\))?/[A-Za-z0-9_./+-]+\.(?i:png|jpe?g|tga)'
 BACKGROUND_ARG=rf'(?:"{BACKGROUND_PATH}"|\'{BACKGROUND_PATH}\'|{BACKGROUND_PATH})'
 BACKGROUND_IF=re.compile(rf'if background_image (?:-m (?:stretch|normal) )?({BACKGROUND_ARG}); then')
@@ -416,7 +425,7 @@ def nonvisual(text):
             if re.fullmatch(r'export theme',s):continue
             if (s.startswith('set theme=') or s.startswith('loadfont ')) and VISUAL_PATH.search(s):
                 # Reject injected trailing commands, variables, pipes or semicolons.
-                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[4567]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
+                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[45678]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
         result.append(line)
         if s.startswith('### END /etc/grub.d/'):section=''
     return ''.join(result)

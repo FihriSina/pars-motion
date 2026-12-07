@@ -1,4 +1,4 @@
-# Pars Motion - Amber Dawn - GRUB visual revision 6 (1024x768)
+# Pars Motion - Amber Dawn - GRUB visual revision 8 (1024x768)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"
@@ -6,7 +6,7 @@ desktop-image-scale-method: "crop"
 desktop-color: "#2f1c12"
 message-color: "#fff7ee"
 message-bg-color: "#5a341e"
-message-font: "Pars V6 Menu Regular 18"
+message-font: "Pars V6 Menu Regular 16"
 terminal-font: "Pars V7 Terminal Regular 14"
 # A full-screen diagnostic handoff, not a floating black window on the menu.
 # Keep all native loader/error messages and the command-line available.
@@ -41,8 +41,8 @@ terminal-border: "24"
   top = 35%
   width = 68%
   height = 30%
-  item_font = "Pars V6 Menu Regular 18"
-  selected_item_font = "Pars V6 Menu Regular 18"
+  item_font = "Pars V6 Menu Regular 16"
+  selected_item_font = "Pars V6 Menu Regular 16"
   item_color = "#fff7ee"
   selected_item_color = "#fff7ee"
   icon_width = 18

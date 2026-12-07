@@ -1,3 +1,13 @@
+# Pars Motion 0.1.103 — D4 boot artwork and GRUB V8 candidate
+
+- Keep the Plymouth canvas and 61-frame timing at 392 × 296; upgrade the image pipeline to premultiplied-alpha resampling to avoid dark fringes around antialiased mascot edges. Regenerate the bundled default frames and manifest with the same preview/runtime renderer. The frame payload is 2,783,994 bytes (2.65 MiB), excluding initramfs compression overhead.
+- Add three independent mascot choices: eye-accent white face, fully filled white front head, and a white side-profile cheetah illustration. Preserve all existing mascot choices and custom-image support. New side-profile artwork is an original project illustration, not an official Pardus brand asset.
+- Add GRUB V8 visual assets with 8× supersampled, semantically distinct Pardus-inspired cat, Linux penguin, GNU, Debian spiral, Windows, firmware, recovery and generic OS icons. Keep the 10 themes and both bundled background resolutions.
+- Synchronize native GRUB layout, `resolutions.json`, theme generator, browser preview and gallery. Keep the Standard panel at 68% and Full HD at 60%; use a 16 px Standard menu font so a long recovery entry fits within the compact panel. Keep three visible rows and the scrollbar.
+- Use only graphics modes at or below the bundled 1920 × 1080 Full HD assets. Preserve the exact pre-V8 GRUB override strings and V7/V6/V5/V4 restore paths; the new V8 theme remains a separate staged revision.
+- Do not change Plymouth kernel arguments or activate GRUB/Plymouth during ordinary application installation. The source of post-progress boot messages still needs a read-only target boot-log diagnosis. V7 terminal PF2 metrics are retained; `c`/`e` descender rendering still needs a real GRUB test.
+- Candidate validation: targeted artwork/Plymouth/GRUB/preview/localization tests and core verification results are recorded in the release report. PyQt6, native GRUB tools and a live Plymouth boot path are unavailable in the build environment; this is not a stable-release claim.
+
 # Pars Motion 0.1.102 — Preserve GRUB locale
 
 - Preserve the exact native gettext header when C.UTF-8 regeneration omits it; require byte-for-byte equality after removing only the intended Plymouth arguments. Recheck the final candidate with grub-script-check before publication. All other differences still block activation. No UI, effect, power or recovery changes.

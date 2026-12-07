@@ -1,4 +1,4 @@
-# Pars Motion - Crystal Blue - GRUB visual revision 6 (1920x1080)
+# Pars Motion - Crystal Blue - GRUB visual revision 8 (1920x1080)
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"

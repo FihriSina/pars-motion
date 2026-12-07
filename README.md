@@ -1,4 +1,10 @@
-# Pars Motion 0.1.102 — GRUB language preservation
+# Pars Motion 0.1.103 — Boot artwork and GRUB V8 candidate
+
+This candidate adds alpha-safe rendering for the 61-frame Plymouth animation, three separate mascot variants, and a synchronized GRUB V8 theme, preview and rollback path. Existing settings, five languages, the native recovery flow and low-idle-work design remain in place. Target GRUB/Plymouth validation is still required; this is not a stable-release claim.
+
+---
+
+# Pars Motion 0.1.102 — Preserve GRUB locale
 
 Plymouth activation preserves an existing native GRUB language block when C.UTF-8 generation omits it. Any unrelated change remains a hard error. No reboot is triggered.
 

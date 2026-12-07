@@ -1,4 +1,4 @@
-"""Build small offline gallery mockups from the exact native GRUB V6 textures.
+"""Build small offline gallery mockups from the exact native GRUB V8 textures.
 Only a developer tool (Pillow). No fonts are bundled, and the preview menu is
 explicitly illustrative. Native GRUB continues to render its actual entries.
 """
@@ -49,7 +49,7 @@ def render(folder, mode, profile):
             row_y=y+edge+pad
             # Example entries are based on the previously tested Pardus menu,
             # not injected into the bootloader. No Windows entry invented.
-            rows=(('Pardus GNU/Linux','pardus'),('Advanced options for Pardus GNU/Linux',None),('UEFI Firmware Settings',None))
+            rows=(('Pardus GNU/Linux','pardus'),('Pardus GNU/Linux, with Linux 6.12.118+deb13-amd64 (recovery mode)',None),('UEFI Firmware Settings',None))
             for i,(title,icon) in enumerate(rows):
                 yy=row_y+i*(mode['item_height']+mode['spacing']);assert yy+row_h<=y+height-edge
                 nine_slice(canvas,folder,'selected' if i==0 else 'row',row_x,yy,row_w,row_h)

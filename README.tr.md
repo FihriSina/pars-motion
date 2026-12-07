@@ -1,3 +1,9 @@
+# Pars Motion 0.1.103 — Açılış görselleri ve GRUB V8 adayı
+
+Bu aday sürüm, 61 kareli Plymouth animasyonu için alfa güvenli görsel işleme, üç ayrı maskot seçeneği ve GRUB V8 tema/önizleme/geri alma uyumunu içerir. Mevcut tercihler, beş dil, yerel kurtarma akışı ve düşük boşta kaynak kullanımı korunur. Gerçek GRUB/Plymouth doğrulaması henüz yapılmadığından bu sürüm kararlı sürüm olarak değerlendirilmemelidir.
+
+---
+
 # Pars Motion 0.1.102 — GRUB dil ayarlarını koruma
 
 Plymouth etkinleştirmesi sırasında C.UTF-8 ortamında eksilen mevcut GRUB dil bloğu korunur. Bunun dışındaki tüm değişiklikler işlemi durdurur. Otomatik yeniden başlatma yapılmaz.

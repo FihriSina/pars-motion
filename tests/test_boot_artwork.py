@@ -4,8 +4,9 @@ import tempfile
 import unittest
 
 from pars_motion.boot_artwork import (
-    MASCOTS, MASCOT_SIZE, WIDTH, HEIGHT, color_hex, generate_frames,
-    prepare_mascot, read_rgba_png, render_preview, write_rgba_png,
+    MASCOTS, MASCOT_SIZE, WIDTH, HEIGHT, PIPELINE_VERSION, color_hex,
+    generate_frames, prepare_mascot, read_rgba_png, render_preview,
+    write_rgba_png, _resample_rgba,
 )
 from pars_motion.boot_splash import progress_payload
 
@@ -16,6 +17,9 @@ class BootArtworkTests(unittest.TestCase):
             'white-line': (255, 255, 255),
             'white-solid': (255, 255, 255),
             'white-side': (255, 255, 255),
+            'white-eyes': (255, 255, 255),
+            'white-head-pure': (255, 255, 255),
+            'white-side-cheetah': (255, 255, 255),
             'golden': (249, 200, 18),
             'cream': (243, 237, 198),
         }
@@ -26,6 +30,17 @@ class BootArtworkTests(unittest.TestCase):
                 self.assertEqual(color, expected[name])
                 self.assertGreater(sum(mascot[i + 3] > 0 for i in range(0, len(mascot), 4)), 5000)
 
+    def test_alpha_resampling_does_not_create_dark_edge_fringes(self):
+        source = bytes((255, 255, 255, 255, 0, 0, 0, 0))
+        resized = _resample_rgba(2, 1, source, 4, 1)
+        self.assertEqual(tuple(resized[4:7]), (255, 255, 255))
+        self.assertEqual(tuple(resized[8:11]), (255, 255, 255))
+        self.assertGreater(resized[7], 0)
+        self.assertGreater(resized[11], 0)
+
+    def test_alpha_safe_pipeline_revision_is_versioned(self):
+        self.assertEqual(PIPELINE_VERSION, '2')
+
     def test_preview_is_full_hd_ratio_and_uses_detected_glow(self):
         for name, path in MASCOTS.items():
             with self.subTest(name=name):
@@ -35,7 +50,11 @@ class BootArtworkTests(unittest.TestCase):
                     width, height, pixels = read_rgba_png(handle.name)
                 self.assertEqual((width, height), (960, 540))
                 self.assertEqual(len(pixels), width * height * 4)
-                self.assertEqual(color_hex(color), {'white-line': '#ffffff', 'white-solid': '#ffffff', 'white-side': '#ffffff', 'golden': '#f9c812', 'cream': '#f3edc6'}[name])
+                self.assertEqual(color_hex(color), {
+                    'white-line': '#ffffff', 'white-solid': '#ffffff', 'white-side': '#ffffff',
+                    'white-eyes': '#ffffff', 'white-head-pure': '#ffffff',
+                    'white-side-cheetah': '#ffffff', 'golden': '#f9c812', 'cream': '#f3edc6',
+                }[name])
 
     def test_custom_flat_background_is_removed_and_color_is_sampled(self):
         width, height = 120, 90
@@ -77,6 +96,7 @@ class BootArtworkTests(unittest.TestCase):
             payload = progress_payload(folder)
             self.assertEqual(color, (249, 200, 18))
             self.assertEqual(len(payload), 61)
+            self.assertLess(sum(len(frame) for frame in payload.values()), 4 * 1024 * 1024)
             self.assertNotEqual(payload['progress-0000.png'], payload['progress-0060.png'])
             with tempfile.NamedTemporaryFile(suffix='.png') as handle:
                 handle.write(payload['progress-0060.png']); handle.flush()

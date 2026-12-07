@@ -19,13 +19,16 @@ WIDTH = 392
 HEIGHT = 296
 MASCOT_SIZE = 208
 FRAME_COUNT = 61
-PIPELINE_VERSION = '1'
+PIPELINE_VERSION = '2'
 ASSET_DIR = Path(__file__).resolve().parent / "boot_progress_assets"
 MASCOT_DIR = ASSET_DIR / "mascots"
 MASCOTS = {
     "white-line": MASCOT_DIR / "white-line.png",
     "white-solid": MASCOT_DIR / "white-solid.png",
     "white-side": MASCOT_DIR / "white-side.png",
+    "white-eyes": MASCOT_DIR / "white-eyes.png",
+    "white-head-pure": MASCOT_DIR / "white-head-pure.png",
+    "white-side-cheetah": MASCOT_DIR / "white-side-cheetah.png",
     "golden": MASCOT_DIR / "golden.png",
     "cream": MASCOT_DIR / "cream.png",
 }
@@ -131,11 +134,18 @@ def write_rgba_png(width: int, height: int, pixels: bytes | bytearray, path: str
     return payload
 
 
-def _resize_rgba(width: int, height: int, pixels: bytes, max_side: int) -> tuple[int, int, bytes]:
-    scale = min(1.0, max_side / max(width, height))
-    if scale >= 1.0:
-        return width, height, pixels
-    nw, nh = max(1, round(width * scale)), max(1, round(height * scale))
+def _resample_rgba(width: int, height: int, pixels: bytes, nw: int, nh: int) -> bytes:
+    """Bilinear resampling in premultiplied-alpha space.
+
+    Interpolating RGB independently from alpha creates dark or colored fringes
+    around transparent artwork. Premultiplication keeps fully transparent source
+    pixels from contaminating antialiased edges; output is converted back to
+    straight RGBA for the existing PNG and compositing pipeline.
+    """
+    if nw <= 0 or nh <= 0 or len(pixels) != width * height * 4:
+        raise ValueError("Invalid RGBA resampling geometry.")
+    if nw == width and nh == height:
+        return pixels
     out = bytearray(nw * nh * 4)
     for y in range(nh):
         sy = (y + 0.5) * height / nh - 0.5
@@ -148,15 +158,27 @@ def _resize_rgba(width: int, height: int, pixels: bytes, max_side: int) -> tuple
             x1 = min(width - 1, x0 + 1)
             fx = max(0.0, min(1.0, sx - x0))
             dst = (y * nw + x) * 4
-            a = (y0 * width + x0) * 4
-            b = (y0 * width + x1) * 4
-            c = (y1 * width + x0) * 4
-            d = (y1 * width + x1) * 4
-            for k in range(4):
-                top = pixels[a + k] * (1.0 - fx) + pixels[b + k] * fx
-                bottom = pixels[c + k] * (1.0 - fx) + pixels[d + k] * fx
-                out[dst + k] = max(0, min(255, round(top * (1.0 - fy) + bottom * fy)))
-    return nw, nh, bytes(out)
+            indices = ((y0 * width + x0) * 4, (y0 * width + x1) * 4,
+                       (y1 * width + x0) * 4, (y1 * width + x1) * 4)
+            weights = ((1.0 - fx) * (1.0 - fy), fx * (1.0 - fy),
+                       (1.0 - fx) * fy, fx * fy)
+            alpha = sum(pixels[index + 3] * weight for index, weight in zip(indices, weights))
+            if alpha <= 0.0:
+                continue
+            out[dst + 3] = max(0, min(255, round(alpha)))
+            for channel in range(3):
+                premultiplied = sum(pixels[index + channel] * pixels[index + 3] * weight
+                                    for index, weight in zip(indices, weights))
+                out[dst + channel] = max(0, min(255, round(premultiplied / alpha)))
+    return bytes(out)
+
+
+def _resize_rgba(width: int, height: int, pixels: bytes, max_side: int) -> tuple[int, int, bytes]:
+    scale = min(1.0, max_side / max(width, height))
+    if scale >= 1.0:
+        return width, height, pixels
+    nw, nh = max(1, round(width * scale)), max(1, round(height * scale))
+    return nw, nh, _resample_rgba(width, height, pixels, nw, nh)
 
 
 def _corner_background(width: int, height: int, pixels: bytes) -> tuple[int, int, int] | None:
@@ -253,23 +275,7 @@ def _crop_and_fit(width: int, height: int, pixels: bytes) -> bytes:
     fit = MASCOT_SIZE - 12
     scale = min(fit / cw, fit / ch)
     nw, nh = max(1, round(cw * scale)), max(1, round(ch * scale))
-    resized = bytearray(nw * nh * 4)
-    for y in range(nh):
-        sy = (y + 0.5) * ch / nh - 0.5
-        y0 = max(0, min(ch - 1, int(math.floor(sy))))
-        y1 = min(ch - 1, y0 + 1)
-        fy = max(0.0, min(1.0, sy - y0))
-        for x in range(nw):
-            sx = (x + 0.5) * cw / nw - 0.5
-            x0 = max(0, min(cw - 1, int(math.floor(sx))))
-            x1 = min(cw - 1, x0 + 1)
-            fx = max(0.0, min(1.0, sx - x0))
-            dst = (y * nw + x) * 4
-            indices = ((y0 * cw + x0) * 4, (y0 * cw + x1) * 4,
-                       (y1 * cw + x0) * 4, (y1 * cw + x1) * 4)
-            weights = ((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy)
-            for k in range(4):
-                resized[dst + k] = round(sum(crop[idx + k] * weight for idx, weight in zip(indices, weights)))
+    resized = _resample_rgba(cw, ch, bytes(crop), nw, nh)
     canvas = bytearray(MASCOT_SIZE * MASCOT_SIZE * 4)
     ox, oy = (MASCOT_SIZE - nw) // 2, (MASCOT_SIZE - nh) // 2
     for y in range(nh):

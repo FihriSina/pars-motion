@@ -1,10 +1,11 @@
-"""Build static GRUB V6 assets for two native resolutions.
+"""Build static GRUB V8 assets for two native resolutions.
 Optional developer tool (Pillow, NumPy); no runtime dependency or host changes.
 """
 from pathlib import Path
 import base64
 import hashlib
 import json
+import math
 import re
 import sys
 import numpy as np
@@ -25,13 +26,15 @@ P['pars-glass'].update(card_alpha=146, row_alpha=44, selection='#146b7c', sel_bo
 
 # A resolution is an explicit preview target, not a change to GRUB_GFXMODE.
 MODES = {
-    'standard': dict(folder='themes', width=1024, height=768, panel_width=80, center=10, azure=6,
-        menu_height=30, menu_edge=14, row_edge=8, item_height=28, spacing=23, pad=6,
-        icon=18, icon_gap=8, scrollbar=12, scroll_gap=5, menu_font=18, title_font=32, caption_font=15,
+    'standard': dict(folder='themes', gfx_modes='1024x768,800x600,640x480,auto', width=1024, height=768,
+        panel_width=68, center=10, azure=6, menu_height=30, menu_edge=14, row_edge=8,
+        item_height=28, spacing=23, pad=6, icon=18, icon_gap=8, scrollbar=12,
+        scroll_gap=5, menu_font=16, title_font=32, caption_font=15,
         title_height=48, caption_height=24, line=.9, terminal_font=14),
-    'fullhd': dict(folder='themes_hd', width=1920, height=1080, panel_width=68, center=16, azure=10,
-        menu_height=26, menu_edge=18, row_edge=10, item_height=38, spacing=28, pad=8,
-        icon=24, icon_gap=10, scrollbar=14, scroll_gap=6, menu_font=26, title_font=44, caption_font=20,
+    'fullhd': dict(folder='themes_hd', gfx_modes='1920x1080,1680x1050,1600x900,1536x864,1366x768,1280x800,1280x720,1024x768,800x600,640x480,auto', width=1920, height=1080,
+        panel_width=60, center=16, azure=10, menu_height=26, menu_edge=18, row_edge=10,
+        item_height=36, spacing=26, pad=6, icon=24, icon_gap=10, scrollbar=14,
+        scroll_gap=6, menu_font=26, title_font=44, caption_font=20,
         title_height=60, caption_height=30, line=1.0, terminal_font=16),
 }
 (BASE/'resolutions.json').write_text(json.dumps(MODES,indent=2)+'\n')
@@ -82,28 +85,117 @@ def slices(folder,name,im,r):
             im.crop((xs[j],ys[i],xs[j+1],ys[i+1])).save(folder/f'{name}_{key}.png',optimize=True)
     im.save(folder/f'{name}_preview.png',optimize=True)
 
-def icons(folder,ink,size):
+def icons(folder, ink, size):
+    """Create distinct, theme-contrast-aware GRUB icons with supersampling."""
     folder.mkdir(exist_ok=True)
-    # Draw at 4x the actual target size, then downsample once. GRUB receives
-    # exact-size icons and does not have to resize them at runtime.
-    k=4;S=size*k;col=(*ImageColor.getrgb(ink),255)
-    def p(a):return tuple(round(v*S/64) for v in a)
-    def make(kind):
-        im=Image.new('RGBA',(S,S));d=ImageDraw.Draw(im);t=max(1,round(S*3.5/64))
-        def line(coords): d.line(p(coords),fill=col,width=t,joint='curve')
-        def rect(coords,r):d.rounded_rectangle(p(coords),radius=round(r*S/64),outline=col,width=t)
-        if kind=='system':
-            rect((7,11,57,46),7);line((22,53,42,53));line((32,46,32,53));line((17,24,24,31,17,38));line((31,37,43,37))
-        elif kind=='advanced':
-            for n,x in [(16,22),(32,43),(48,25)]:line((8,n,56,n));rect((x-4,n-5,x+4,n+5),2)
-        elif kind=='firmware':
-            rect((15,15,49,49),4);rect((24,24,40,40),2)
-            for n in (21,32,43):line((n,6,n,15));line((n,49,n,58));line((6,n,15,n));line((49,n,58,n))
-        else:
-            rect((10,13,54,51),6);line((10,25,54,25));line((32,25,32,51))
-        return im.resize((size,size),Image.Resampling.LANCZOS)
-    mapping={'gnu-linux':'system','gnu':'system','linux':'system','pardus':'system','debian':'system','os':'other','windows':'other','uefi-firmware':'firmware','firmware':'firmware','advanced':'advanced','recovery':'advanced'}
-    for name,kind in mapping.items():make(kind).save(folder/f'{name}.png',optimize=True)
+    scale = 8
+    side = size * scale
+    primary = (*ImageColor.getrgb(ink), 255)
+    stroke = max(3, round(side * 4.0 / 64))
+
+    def point(x, y):
+        return round(x * side / 64), round(y * side / 64)
+
+    def points(values):
+        return [point(x, y) for x, y in values]
+
+    def line(draw, values, width=4):
+        draw.line(points(values), fill=255, width=max(2, round(width * side / 64)), joint='curve')
+
+    def base_mask():
+        return Image.new('L', (side, side), 0)
+
+    def colored(mask):
+        image = Image.new('RGBA', (side, side), (*primary[:3], 0))
+        image.putalpha(mask)
+        return image.resize((size, size), Image.Resampling.LANCZOS)
+
+    def pardus():
+        mask = base_mask(); d = ImageDraw.Draw(mask)
+        d.polygon(points([(9,22),(8,7),(22,14),(32,10),(42,14),(56,7),(55,22),(60,31),(57,43),(49,53),(32,60),(15,53),(7,43),(4,31)]), fill=255)
+        # Negative eyes and muzzle retain contrast against both light and dark themes.
+        d.ellipse((*point(18,28), *point(28,34)), fill=0)
+        d.ellipse((*point(36,28), *point(46,34)), fill=0)
+        d.polygon(points([(28,38),(36,38),(32,43)]), fill=0)
+        line(d, [(32,43),(32,48),(27,51)], 2.5)
+        line(d, [(32,48),(37,51)], 2.5)
+        return colored(mask)
+
+    def linux():
+        mask = base_mask(); d = ImageDraw.Draw(mask)
+        d.ellipse((*point(15,17), *point(49,61)), fill=255)
+        d.ellipse((*point(20,6), *point(44,34)), fill=255)
+        d.polygon(points([(15,24),(7,31),(12,49),(23,45)]), fill=255)
+        d.polygon(points([(49,24),(57,31),(52,49),(41,45)]), fill=255)
+        d.ellipse((*point(22,29), *point(42,54)), fill=0)
+        d.ellipse((*point(24,17), *point(29,22)), fill=0)
+        d.ellipse((*point(35,17), *point(40,22)), fill=0)
+        d.polygon(points([(29,24),(35,24),(32,29)]), fill=0)
+        return colored(mask)
+
+    def gnu():
+        mask = base_mask(); d = ImageDraw.Draw(mask)
+        # A compact horned head silhouette, distinct from the Linux penguin.
+        d.polygon(points([(19,19),(25,15),(39,15),(45,19),(49,31),(46,46),(39,55),(25,55),(18,46),(15,31)]), fill=255)
+        line(d, [(20,22),(13,17),(10,8),(16,7),(22,15)], 5)
+        line(d, [(44,22),(51,17),(54,8),(48,7),(42,15)], 5)
+        d.ellipse((*point(22,29), *point(27,33)), fill=0)
+        d.ellipse((*point(37,29), *point(42,33)), fill=0)
+        d.polygon(points([(28,41),(36,41),(32,46)]), fill=0)
+        return colored(mask)
+
+    def debian():
+        mask = base_mask(); d = ImageDraw.Draw(mask)
+        spiral=[]
+        for i in range(260):
+            t=i/259*math.pi*4.6
+            r=2.5+22.0*i/259
+            spiral.append(point(32+math.cos(t)*r,32+math.sin(t)*r))
+        d.line(spiral, fill=255, width=max(3, round(side*4.8/64)), joint='curve')
+        return colored(mask)
+
+    def monitor():
+        mask=base_mask();d=ImageDraw.Draw(mask)
+        d.rounded_rectangle((*point(7,9),*point(57,45)),radius=round(side*4/64),outline=255,width=stroke)
+        line(d,[(32,45),(32,54)],5);line(d,[(20,56),(44,56)],5)
+        return colored(mask)
+
+    def windows():
+        mask=base_mask();d=ImageDraw.Draw(mask)
+        for x,y in ((8,9),(34,9),(8,35),(34,35)):
+            d.rounded_rectangle((*point(x,y),*point(x+22,y+20)),radius=round(side*1.5/64),fill=255)
+        return colored(mask)
+
+    def chip():
+        mask=base_mask();d=ImageDraw.Draw(mask)
+        d.rounded_rectangle((*point(17,17),*point(47,47)),radius=round(side*3/64),outline=255,width=stroke)
+        d.rounded_rectangle((*point(25,25),*point(39,39)),radius=round(side*1.5/64),outline=255,width=stroke)
+        for n in (22,32,42):
+            line(d,[(n,6),(n,17)],4);line(d,[(n,47),(n,58)],4)
+            line(d,[(6,n),(17,n)],4);line(d,[(47,n),(58,n)],4)
+        return colored(mask)
+
+    def advanced():
+        mask=base_mask();d=ImageDraw.Draw(mask)
+        for y,x in ((17,22),(32,43),(47,27)):
+            line(d,[(8,y),(56,y)],4)
+            d.ellipse((*point(x-5,y-5),*point(x+5,y+5)),fill=255)
+        return colored(mask)
+
+    def recovery():
+        mask=base_mask();d=ImageDraw.Draw(mask)
+        d.polygon(points([(32,5),(53,13),(51,34),(43,49),(32,59),(21,49),(13,34),(11,13)]),outline=255,fill=0)
+        line(d,[(32,19),(32,43)],5);line(d,[(21,31),(43,31)],5)
+        return colored(mask)
+
+    renderers = {
+        'pardus': pardus, 'linux': linux, 'gnu-linux': linux, 'gnu': gnu,
+        'debian': debian, 'os': monitor, 'windows': windows,
+        'uefi-firmware': chip, 'firmware': chip,
+        'advanced': advanced, 'recovery': recovery,
+    }
+    for name, renderer in renderers.items():
+        renderer().save(folder / f'{name}.png', optimize=True)
 
 for mode,m in MODES.items():
     for slug,v in P.items():
@@ -119,7 +211,7 @@ for mode,m in MODES.items():
         slices(f,'scroll_thumb',box((8,20),2,v['sel_border'],200,v['sel_border'],140,line),2)
         icons(f/'icons',v['ink'],m['icon'])
         left=m['azure'] if v['mode']=='left' else m['center']; width=m['panel_width']
-        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 6 ({m['width']}x{m['height']})
+        (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 8 ({m['width']}x{m['height']})
 # Static theme candidate only. No new entries, boot commands or host settings.
 title-text: ""
 desktop-image: "background.png"

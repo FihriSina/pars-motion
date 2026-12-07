@@ -9,6 +9,7 @@ import re
 import struct
 import unittest
 from pars_motion.grub_preview_path import preview_path
+from pars_motion import grub_native as g
 from pars_motion.__main__ import main, parser
 
 class GrubPreviewTests(unittest.TestCase):
@@ -67,6 +68,26 @@ class GrubPreviewTests(unittest.TestCase):
             self.assertEqual(self._png_size(folder/'background.png'),(m['width'],m['height']))
             for path in (folder/'icons').glob('*.png'):
                 self.assertEqual(self._png_size(path),(m['icon'],m['icon']))
+
+    def test_runtime_gfx_modes_match_preview_and_fit_bundled_assets(self):
+        self.assertEqual({name:(m['folder'],m['gfx_modes']) for name,m in self.modes.items()},g.MODES)
+        for name,m in self.modes.items():
+            for mode in m['gfx_modes'].split(','):
+                if mode=='auto':continue
+                width,height=map(int,mode.split('x'))
+                self.assertLessEqual(width,m['width'],name)
+                self.assertLessEqual(height,m['height'],name)
+        self.assertEqual(self.modes['fullhd']['gfx_modes'].split(',')[0],'1920x1080')
+        self.assertNotIn('2560x1600',self.modes['fullhd']['gfx_modes'])
+
+    def test_distribution_icons_are_semantically_distinct_and_native_size(self):
+        for _,m,slug,folder in self.themes():
+            icons=folder/'icons'
+            hashes={name:(icons/f'{name}.png').read_bytes() for name in ('pardus','linux','gnu','debian','windows','os')}
+            self.assertEqual(len(set(hashes.values())),len(hashes))
+            for name,data in hashes.items():
+                self.assertEqual(data[:8],b'\x89PNG\r\n\x1a\n')
+                self.assertEqual(self._png_size(icons/f'{name}.png'),(m['icon'],m['icon']))
     def test_grub_212_native_rows_do_not_overlap(self):
         # GRUB advances by content height + spacing, including neither edge.
         # See gfxmenu/gui_list.c get_num_shown_items and draw_menu.
@@ -93,11 +114,10 @@ class GrubPreviewTests(unittest.TestCase):
                 self.assertLess(m['panel_width'],88)
                 self.assertLess(m['menu_height'],44)
                 self.assertLessEqual(m['center']+m['panel_width'],100)
-                # Long actual recovery entry gets a conservative allocation even
-                # while the native scroll track is present. Standard DejaVu Sans
-                # 17 measured ~628 pixels; HD DejaVu Sans 22 ~813 pixels.
+                # Reserve enough text width for a long kernel/recovery entry.
+                # The standard font is 16 px so the compact 68% panel still fits.
                 available=m['width']*m['panel_width']//100-2*m['menu_edge']-2*pad-2*m['row_edge']-m['icon']-m['icon_gap']-m['scrollbar']-m['scroll_gap']
-                self.assertGreaterEqual(available,640 if mode=='standard' else 850)
+                self.assertGreaterEqual(available,590 if mode=='standard' else 940)
     def test_native_scrollbar_has_positive_content_width(self):
         for _,m,_,folder in self.themes():
             text=(folder/'theme.txt').read_text()
