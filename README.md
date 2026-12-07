@@ -1,3 +1,12 @@
+# Pars Motion 0.1.111 — GRUB terminal background fix
+
+This maintenance release fixes the missing theme background in the disposable GRUB terminal tests without changing the main menu artwork.
+
+- The QEMU test ISO now explicitly loads the selected theme's background into `gfxterm` and loads `gfxmenu` before displaying the menu.
+- Temporary `preview.cfg` files use the same setup.
+- `c` can use the existing theme terminal-box and palette. `e` uses the same wallpaper and readable text colors; the built-in GRUB entry editor cannot host the full gfxmenu terminal widget.
+- All existing menu artwork, menu geometry, boot entries, the active Azure Modern V9 theme and persistent host GRUB settings are preserved.
+
 # Pars Motion 0.1.110 — sharp GRUB artwork and themed terminal views
 
 This maintenance release fixes the two reported GRUB problems without redesigning unaffected boot menus.

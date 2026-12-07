@@ -1,3 +1,11 @@
+## v0.1.111 candidate status — restore theme artwork in `c`/`e` terminal views
+
+- The target QEMU screenshots showed the main theme correctly, but `c` and `e` switched to a plain black gfxterm screen.
+- Root cause in the disposable test path: the generated ISO loaded the theme `desktop-image` for gfxmenu but did not load the same wallpaper as the active `gfxterm` background. When the menu view was dismissed, the terminal had no background image.
+- The QEMU script and temporary preview config now explicitly load `gfxmenu`, `png`, and the selected theme's `background.png` into gfxterm before the menu is displayed.
+- `c` uses the existing theme `terminal-box` and palette. `e` receives the same background and readable terminal colors; GRUB's built-in entry editor does not expose the gfxmenu widget layer, so it cannot display the full nine-slice terminal panel.
+- Main menu artwork/layout and persistent boot configuration are unchanged. No QEMU/live target run has been performed in the build environment; the user should re-run the two affected QEMU screens before any persistent change.
+
 ## v0.1.110 candidate status — sharp artwork and all-theme terminal views
 
 - Reference screenshot inpainting is now ROI-only at full source resolution. Header, logo, footer and untouched wallpaper pixels are preserved without a whole-image downscale/upscale pass.

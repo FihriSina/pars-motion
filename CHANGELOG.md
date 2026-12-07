@@ -1,3 +1,10 @@
+# Pars Motion 0.1.111 — keep the selected theme visible in GRUB terminal modes
+
+- Fixed the QEMU preview configuration: it now explicitly loads the selected theme wallpaper into `gfxterm` and loads `gfxmenu` before entering the menu. Previously, the menu used the theme's `desktop-image`, but leaving it with `c` or `e` returned to a plain black gfxterm screen because the disposable test configuration had no `background_image` command.
+- Applied the same wallpaper setup to the temporary `preview.cfg` generated for each theme.
+- The `c` command window can now use the theme's existing `terminal-box` nine-slice and terminal palette. The `e` editor keeps the theme wallpaper and readable terminal colors; GRUB's built-in entry editor does not expose the full gfxmenu widget tree.
+- No menu artwork, menu geometry, theme backgrounds, boot entries, or persistent host GRUB settings were changed.
+
 # Pars Motion 0.1.110 — sharp GRUB artwork and themed terminal views
 
 - Fixed reference-theme blur by inpainting only the masked panel ROI at full source resolution; untouched logo, title, footer and background pixels are no longer downsampled/upscaled.

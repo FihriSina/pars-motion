@@ -1,3 +1,12 @@
+# Pars Motion 0.1.111 — GRUB terminal arka plan düzeltmesi
+
+Bu bakım sürümü, ana menü tasarımlarına dokunmadan geçici GRUB terminal testlerinde tema arka planının kaybolması sorununu giderir.
+
+- QEMU test ISO'su artık seçilen temanın arka planını açıkça `gfxterm` üzerine yükler ve menüden önce `gfxmenu` modülünü yükler.
+- Geçici `preview.cfg` dosyaları da aynı yapılandırmayı kullanır.
+- `c` komut penceresi mevcut temanın terminal kutusunu ve renk paletini kullanabilir. `e` düzenleyicisi aynı duvar kâğıdını ve okunabilir metin renklerini kullanır; GRUB'un yerleşik giriş düzenleyicisi tam gfxmenu bileşenlerini desteklemez.
+- Mevcut menü görselleri, menü ölçüleri, önyükleme girdileri, etkin Azure Modern V9 teması ve kalıcı GRUB ayarları korunur.
+
 # Pars Motion 0.1.110 — net GRUB görselleri ve temalı terminal ekranları
 
 Bu bakım sürümü, etkilenmeyen açılış menülerini yeniden tasarlamadan bildirilen iki GRUB sorununu giderir.

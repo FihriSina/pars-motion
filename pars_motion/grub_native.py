@@ -301,6 +301,9 @@ if loadfont {fonts}; then
   set gfxmode={MODES[mode][1]}
   set gfxterm_font="Pars V9 Terminal Regular {font_specs(mode)['terminal.pf2'][1]}"
   if terminal_output gfxterm; then
+    insmod gfxmenu
+    insmod png
+    background_image "{p}/background.png"
 {colors}    set theme={p}/theme.txt
     export theme
   else

@@ -98,6 +98,12 @@ loadfont /boot/grub/fonts/terminal.pf2
 ${keyboard_cfg}
 set gfxterm_font="Pars V9 Terminal Regular $([[ "$resolution" == fullhd ]] && echo 20 || echo 16)"
 terminal_output gfxterm
+# Keep the selected theme wallpaper on gfxterm after leaving the menu.
+# The theme's terminal-box decorates the c command window; the e editor is
+# GRUB's native editor and can retain the wallpaper and palette, not a theme widget.
+insmod gfxmenu
+insmod png
+background_image "/boot/grub/themes/$profile/background.png"
 ${terminal_colors}
 set theme="/boot/grub/themes/$profile/theme.txt"
 export theme

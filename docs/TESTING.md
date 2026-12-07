@@ -1,3 +1,10 @@
+## v0.1.111 GRUB terminal wallpaper regression
+
+- QEMU config must load `gfxmenu` and the selected theme's `background.png` into `gfxterm` before `set theme`.
+- `c` should show the theme background plus its existing `terminal-box` nine-slice and palette.
+- `e` should show the theme background and readable terminal text colors. Do not expect the native GRUB editor to render gfxmenu widgets.
+- Test the affected themes first, then run `all standard` if those pass. QEMU uses a disposable ISO and NVRAM copy; it does not reboot or write to host GRUB/EFI.
+
 ## v0.1.45 Dock Wave
 
 Run `node tests/check_wave_geometry.js` for 30,000 exact comparisons against v0.1.44 and `node tests/check_panel_wave.js` for stationary, motion, topology, capture and fallback behavior. `bash verify.sh --panel-qml` remains the mandatory target preflight. Compare real hover-to-first-frame latency and Plasma CPU/GPU load on the same screen, power profile and panel configuration; simulated JS timing is not FPS. New journal readiness markers are panel v11 and task v9.
