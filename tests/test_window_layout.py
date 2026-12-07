@@ -226,6 +226,7 @@ class WindowLayoutTests(unittest.TestCase):
     def test_probe_excludes_capture_tools_and_non_normal_windows(self):
         script = self.manager._probe_script("token")
         self.assertIn('"flameshot"', script)
+        self.assertIn('"pars-motion"', script)
         self.assertIn("w.specialWindow", script)
         self.assertIn("w.transient", script)
         self.assertIn("w.skipTaskbar", script)

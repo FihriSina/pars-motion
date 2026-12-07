@@ -1,11 +1,8 @@
-## v0.1.116 — selectable window-layout modes
+## v0.1.117 — exclude the Pars Motion window from snapshots
 
-- Session-based one-shot restore is the default and recommended method. It captures the current arrangement on Save and applies the snapshot once after KDE restores the previous session. Later manual launches are untouched.
-- Persistent application rules remain available as an explicit alternative. KWin Remember rules apply saved geometry to each later matching window until disabled.
-- Switching modes is transactional and removes only Pars Motion-owned autostart or KWin rule state; unrelated user configuration is preserved.
-- State schema 3 migrates v0.1.114 rules and v0.1.115 session snapshots.
-- 21 focused window-layout unit tests pass. GUI runtime tests require PyQt6 and must be run on the target system if unavailable in the build environment.
-- Live logout/login and target Wayland rule behavior still require user-device validation.
+- The Pars Motion GUI is excluded from captured windows, preventing it from appearing as an extra saved application when users save from the Window Layout page.
+- The KWin probe uses the same shared exclusion list as the Python status output.
+- Both one-shot session restoration and optional persistent KWin Remember rules remain available.
 
 ## v0.1.115 — session-scoped window layout
 

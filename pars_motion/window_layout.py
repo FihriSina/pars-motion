@@ -28,6 +28,7 @@ RULE_PREFIX = "Pars Motion Window Layout: "
 EXCLUDED_APPS = {
     "flameshot", "org.kde.spectacle", "spectacle", "ksnip",
     "org.kde.ksnip", "org.kde.kruler", "org.kde.kcolorchooser",
+    "pars-motion",
 }
 
 
@@ -270,7 +271,7 @@ for (var i = 0; i < wins.length; i++) {{
     var app = String(w.desktopFileName || "");
     var cls = String(w.resourceClass || "");
     if (!app || !cls || !w.wantsInput) continue;
-    var excluded = ["flameshot", "org.kde.spectacle", "spectacle", "ksnip", "org.kde.ksnip", "org.kde.kruler", "org.kde.kcolorchooser"];
+    var excluded = {json.dumps(sorted(EXCLUDED_APPS))};
     if (excluded.indexOf(app.toLowerCase()) >= 0 || excluded.indexOf(cls.toLowerCase()) >= 0) continue;
     var g = w.frameGeometry;
     var desktop = 1;
