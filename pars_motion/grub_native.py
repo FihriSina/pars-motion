@@ -218,8 +218,9 @@ def validate_theme(data,mode,files):
     component properties use a different grammar. grub-script-check cannot
     parse theme.txt. Reject a broken theme before it ever reaches /boot.
     """
+    custom_reference = b'exact user reference composition:' in data
     global_keys={'title-text','desktop-image','desktop-image-scale-method','desktop-color',
-                 'message-color','message-bg-color','message-font','terminal-font',
+                 'message-color','message-bg-color','message-font','terminal-font','terminal-box',
                  'terminal-left','terminal-top','terminal-width','terminal-height','terminal-border'}
     component_keys={
         'label':{'left','top','width','height','align','text','font','color'},
@@ -248,12 +249,15 @@ def validate_theme(data,mode,files):
             if not m or m[1] not in component_keys[kind] or m[1] in props:
                 raise RuntimeError(f'Invalid GRUB component property at theme.txt:{number}')
             props[m[1]]=m[2].strip('"')
-    custom_reference = b'exact user reference composition:' in data
     expected_blocks = ['boot_menu'] if custom_reference else ['label','label','boot_menu','label']
     if kind is not None or set(globals_)!=global_keys or [k for k,_ in blocks]!=expected_blocks:
         raise RuntimeError('Unexpected GRUB theme structure.')
-    if (globals_['terminal-left'],globals_['terminal-top'],globals_['terminal-width'],globals_['terminal-height'],globals_['terminal-border'])!=('0%','0%','100%','100%','24'):
+    terminal_geometry=(globals_['terminal-left'],globals_['terminal-top'],globals_['terminal-width'],globals_['terminal-height'],globals_['terminal-border'])
+    expected_terminal=('6%','6%','88%','88%','24')
+    if terminal_geometry!=expected_terminal:
         raise RuntimeError('Unexpected GRUB diagnostic terminal geometry.')
+    if globals_.get('terminal-box')!='terminal_*.png':
+        raise RuntimeError('Every GRUB theme requires a matching diagnostic terminal texture.')
     if globals_['desktop-image']!='background.png' or globals_['desktop-image-scale-method']!='crop':raise RuntimeError('Invalid GRUB background.')
     names={f'{family} Regular {size}' for family,size in font_specs(mode).values()}
     for key,value in [*globals_.items(),*(item for _,p in blocks for item in p.items())]:
@@ -269,7 +273,8 @@ def asset_files(slug,mode):
     manifest=json.loads((BASE/'assets_manifest.json').read_text())
     key=MODES[mode][0]+'/'+slug+'/'
     wanted={p[len(key):]:h for p,h in manifest.items() if p.startswith(key)}
-    if len(wanted)!=58 or 'theme.txt' not in wanted:raise RuntimeError('Incomplete GRUB asset manifest.')
+    expected_count=67
+    if len(wanted)!=expected_count or 'theme.txt' not in wanted:raise RuntimeError('Incomplete GRUB asset manifest.')
     files={}
     for rel,h in wanted.items():
         if not re.fullmatch(r'(?:icons/)?[a-zA-Z0-9_.-]+',rel) or '..' in rel:raise RuntimeError('Unsafe asset name.')
@@ -287,6 +292,8 @@ def asset_files(slug,mode):
 def preview_text(slug,mode):
     rel=slug_path(slug,mode);p='$prefix/themes/'+rel
     fonts=' '.join(p+'/'+x for x in FONT_NAMES)
+    normal,highlight=terminal_colors(slug)
+    colors=f'  set color_normal={normal}\n  set color_highlight={highlight}\n'
     return f'''# Temporary Pars Motion V9 preview. No saved environment or boot entries.
 if loadfont {fonts}; then
   set timeout=-1
@@ -294,7 +301,7 @@ if loadfont {fonts}; then
   set gfxmode={MODES[mode][1]}
   set gfxterm_font="Pars V9 Terminal Regular {font_specs(mode)['terminal.pf2'][1]}"
   if terminal_output gfxterm; then
-    set theme={p}/theme.txt
+{colors}    set theme={p}/theme.txt
     export theme
   else
     terminal_output console
@@ -357,6 +364,19 @@ def managed_drop(slug,mode,revision=TAG):
     # 05_debian_theme can independently load an old system PNG even when a
     # theme is active. Give it the same, verified 8-bit RGB background.
     if revision in (TAG,V8_TAG,V7_TAG,V6_TAG):text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
+    if revision==TAG:
+        normal,highlight=terminal_colors(slug)
+        text+=f'GRUB_COLOR_NORMAL="{normal}"\nGRUB_COLOR_HIGHLIGHT="{highlight}"\n'
+    return text.encode()
+
+
+def legacy_v9_drop(slug,mode):
+    """Exact v0.1.109 managed drop-in, accepted only for safe in-place upgrade."""
+    rel=slug_path(slug,mode,TAG)
+    text=MARK+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n'
+    text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
+    if slug in ('pars-motion','pars-motion-secure'):
+        text+='GRUB_COLOR_NORMAL="white/blue"\nGRUB_COLOR_HIGHLIGHT="white/light-blue"\n'
     return text.encode()
 
 
@@ -365,6 +385,12 @@ def parse_drop(data,with_revision=False):
         for slug in profiles():
             for mode in MODES:
                 if data==managed_drop(slug,mode,revision):return (slug,mode,revision) if with_revision else (slug,mode)
+    # Exact v0.1.109 V9 settings are recognized so the terminal palette can be
+    # migrated without losing the currently selected theme or its backup chain.
+    for slug in profiles():
+        for mode in MODES:
+            if data==legacy_v9_drop(slug,mode):
+                return (slug,mode,TAG) if with_revision else (slug,mode)
     # One byte-exact migration exception for the V6 Azure Modern Full HD
     # configuration captured from the target. Every line, path and marker
     # must match; no general relaxation of the managed-drop safety check.
@@ -413,7 +439,52 @@ BACKGROUND_PATH=r'(?:\([A-Za-z0-9$,_-]+\))?/[A-Za-z0-9_./+-]+\.(?i:png|jpe?g|tga
 BACKGROUND_ARG=rf'(?:"{BACKGROUND_PATH}"|\'{BACKGROUND_PATH}\'|{BACKGROUND_PATH})'
 BACKGROUND_IF=re.compile(rf'if background_image (?:-m (?:stretch|normal) )?({BACKGROUND_ARG}); then')
 BACKGROUND_COMMAND=re.compile(rf'background_image (?:-m (?:stretch|normal) )?({BACKGROUND_ARG})')
-VISUAL_COLOR=re.compile(r'set (?:menu_)?color_(?:normal|highlight)=[A-Za-z]+/[A-Za-z]+')
+VISUAL_COLOR=re.compile(r'set (?:menu_)?color_(?:normal|highlight)=[A-Za-z-]+/[A-Za-z-]+')
+
+
+TERMINAL_PALETTES={
+    'ice-glass':('dark-gray/black','black/light-gray'),
+    'azure-modern':('white/black','white/light-blue'),
+    'pars-glass':('white/black','black/cyan'),
+    'oled-black':('white/black','white/dark-gray'),
+    'forest-mist':('white/black','white/green'),
+    'violet-haze':('white/black','white/magenta'),
+    'amber-dawn':('white/black','black/yellow'),
+    'ember-night':('white/black','white/red'),
+    'lunar-shore':('white/black','white/blue'),
+    'crystal-blue':('white/black','white/light-blue'),
+    'pars-motion':('white/black','white/light-blue'),
+    'pars-motion-secure':('white/black','white/light-blue'),
+}
+
+
+def terminal_colors(slug):
+    """Theme-specific text colors; black terminal backgrounds are transparent in gfxterm."""
+    try:return TERMINAL_PALETTES[slug]
+    except KeyError:raise RuntimeError('Unknown GRUB terminal palette: '+str(slug))
+
+
+LEGACY_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors. Inert unless a reference theme is selected.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ngrep -Fqx 'GRUB_COLOR_NORMAL=\"white/blue\"' \"$drop\" || exit 0\ngrep -Fqx 'GRUB_COLOR_HIGHLIGHT=\"white/light-blue\"' \"$drop\" || exit 0\ngrep -Eq '^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/pars-motion(-secure)?-(standard|fullhd)/theme.txt\"$' \"$drop\" || exit 0\nprintf '%s\\n' 'set color_normal=white/blue' 'set color_highlight=white/light-blue'\n'''
+
+TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors for all V9 themes.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ntheme=$(sed -n 's#^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt\"$#\\1#p' \"$drop\")\ncase \"$theme\" in\n  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;\n  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;\n  pars-glass) normal=white/black; highlight=black/cyan ;;\n  oled-black) normal=white/black; highlight=white/dark-gray ;;\n  forest-mist) normal=white/black; highlight=white/green ;;\n  violet-haze) normal=white/black; highlight=white/magenta ;;\n  amber-dawn) normal=white/black; highlight=black/yellow ;;\n  ember-night) normal=white/black; highlight=white/red ;;\n  lunar-shore) normal=white/black; highlight=white/blue ;;\n  *) exit 0 ;;\nesac\ngrep -Fqx \"GRUB_COLOR_NORMAL=\\\"$normal\\\"\" \"$drop\" || exit 0\ngrep -Fqx \"GRUB_COLOR_HIGHLIGHT=\\\"$highlight\\\"\" \"$drop\" || exit 0\nprintf '%s\\n' \"set color_normal=$normal\" \"set color_highlight=$highlight\"\n'''
+
+
+def ensure_terminal_color_script(root):
+    """Install one exact, inert-unless-selected GRUB visual helper."""
+    path=root/'etc/grub.d/06_pars_motion_terminal_colors'
+    safe(path.parent,'dir')
+    safe(path,'file',missing=True)
+    if path.exists():
+        existing=path.read_bytes()
+        if not (stat.S_IMODE(path.stat().st_mode)&0o111):
+            raise RuntimeError('Unrecognized Pars Motion terminal helper; no changes made.')
+        if existing==TERMINAL_COLOR_SCRIPT:return
+        if existing==LEGACY_TERMINAL_COLOR_SCRIPT:
+            atomic(path,TERMINAL_COLOR_SCRIPT,0o755)
+            return path
+        raise RuntimeError('Unrecognized Pars Motion terminal helper; no changes made.')
+    atomic(path,TERMINAL_COLOR_SCRIPT,0o755)
+    return path
 
 def nonvisual(text):
     """Remove only known standalone appearance statements in visual sections.
@@ -425,7 +496,10 @@ def nonvisual(text):
         s=line.strip()
         if s.startswith('### BEGIN /etc/grub.d/'):
             section=s.split('/')[-1].split(' ')[0]
-        visual=section in ('00_header','05_debian_theme')
+        visual=section in ('00_header','05_debian_theme','06_pars_motion_terminal_colors')
+        if section=='06_pars_motion_terminal_colors' and (s.startswith('### BEGIN /etc/grub.d/') or s.startswith('### END /etc/grub.d/')):
+            if s.startswith('### END /etc/grub.d/'):section=''
+            continue
         if visual:
             if section=='05_debian_theme' and BACKGROUND_IF.fullmatch(s):
                 # Only an exact, non-nested background conditional with purely
@@ -440,6 +514,7 @@ def nonvisual(text):
                     j+=1
                 if i==j+1:continue
             if section=='05_debian_theme' and VISUAL_COLOR.fullmatch(s):continue
+            if section=='06_pars_motion_terminal_colors' and VISUAL_COLOR.fullmatch(s):continue
             if BACKGROUND_COMMAND.fullmatch(s):continue
             if re.fullmatch(r'set gfxmode=[0-9x,;auto]+',s):continue
             if re.fullmatch(r'insmod (?:png|jpeg|tga)',s):continue
@@ -459,7 +534,7 @@ def candidate(root,folder):
     return path.read_bytes()
 
 
-def validate_candidate(old,new,rel,mode=None):
+def validate_candidate(old,new,rel,mode=None,colors=None):
     old=old.decode('utf-8');new=new.decode('utf-8')
     if not contains_theme(new,rel):raise RuntimeError('Candidate did not select the requested theme. Original cfg retained.')
     if mode is not None:
@@ -478,6 +553,18 @@ def validate_candidate(old,new,rel,mode=None):
                 m=BACKGROUND_IF.fullmatch(s) or BACKGROUND_COMMAND.fullmatch(s)
                 if not m or not re.fullmatch(r'(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/'+re.escape(rel)+r'/background\.png',m[1].strip('\"\'')):
                     raise RuntimeError('Unexpected secondary GRUB background; original cfg retained.')
+    if colors is not None:
+        normal,highlight=colors
+        section='';seen=set()
+        for line in new.splitlines():
+            s=line.strip()
+            if s.startswith('### BEGIN /etc/grub.d/'):section=s.split('/')[-1].split(' ')[0]
+            if section=='06_pars_motion_terminal_colors':
+                if s==f'set color_normal={normal}':seen.add('normal')
+                if s==f'set color_highlight={highlight}':seen.add('highlight')
+            if s.startswith('### END /etc/grub.d/'):section=''
+        if seen!={'normal','highlight'}:
+            raise RuntimeError('Candidate is missing the managed Pars Motion terminal colors.')
     if nonvisual(old)!=nonvisual(new):raise RuntimeError('GRUB regeneration differs beyond permitted visual settings. No live cfg changes. Inspect system configuration before retrying.')
     if not re.search(r'(?m)^\s*menuentry\s+',new):raise RuntimeError('No real boot entry in candidate.')
 
@@ -532,10 +619,13 @@ def change(action,slug=None,mode='standard',root=Path('/')):
         # previously prepared files without changing the boot configuration.
         stage(slug,mode,root)
         desired=managed_drop(slug,mode);new_rel=slug_path(slug,mode);new_mode=mode
+        colors=terminal_colors(slug)
         if prior==desired:print('Theme already selected.');return
     else:raise RuntimeError('Unknown GRUB operation.')
+    if action=='restore':colors=None
     if cfg.read_bytes()!=before or original.read_bytes()!=defaults or (drop.read_bytes() if drop.exists() else None)!=prior:
         raise RuntimeError('Configuration changed externally. No changes made.')
+    if colors is not None:ensure_terminal_color_script(root)
     drop.parent.mkdir(mode=0o755,exist_ok=True)
     state=root/'var/lib/pars-motion-grub';safe(state,'dir',missing=True);state.mkdir(parents=True,exist_ok=True,mode=0o700)
     journal=state/'pending.json';safe(journal,'file',missing=True)
@@ -553,7 +643,7 @@ def change(action,slug=None,mode='standard',root=Path('/')):
         else:atomic(drop,desired,0o644)
         with tempfile.TemporaryDirectory(prefix='.pars-candidate-',dir=cfg.parent) as tmp:
             new=candidate(root,Path(tmp))
-            validate_candidate(before,new,new_rel,new_mode)
+            validate_candidate(before,new,new_rel,new_mode,colors)
         if cfg.read_bytes()!=before or original.read_bytes()!=defaults or (drop.read_bytes() if drop.exists() else None)!=desired:
             raise RuntimeError('Concurrent GRUB change detected. Live cfg was not replaced.')
         write_pending(journal,before,prior,desired,new)

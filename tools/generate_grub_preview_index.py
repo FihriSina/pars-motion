@@ -13,6 +13,7 @@ def uri(path):return 'data:image/png;base64,'+base64.b64encode(path.read_bytes()
 entries={}
 for slug,profile in profiles.items():
     entry={k:profile[k] for k in ('name','desc','ink','muted','mode')}
+    if 'layout' in profile:entry['layout']=profile['layout']
     entry['variants']={}
     for mode_name,mode in modes.items():
         folder=BASE/mode['folder']/slug

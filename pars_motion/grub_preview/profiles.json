@@ -395,9 +395,9 @@
     "reference": "pars-motion.webp",
     "layout": {
       "standard": {
-        "left": 10,
+        "left": 15,
         "top": 37,
-        "width": 78,
+        "width": 70,
         "height": 28,
         "menu_edge": 14,
         "pad": 11,
@@ -413,9 +413,9 @@
         "scroll_gap": 5
       },
       "fullhd": {
-        "left": 20,
+        "left": 24,
         "top": 37,
-        "width": 58,
+        "width": 52,
         "height": 28,
         "menu_edge": 21,
         "pad": 16,
@@ -456,9 +456,9 @@
     "reference": "pars-motion-secure.webp",
     "layout": {
       "standard": {
-        "left": 8,
+        "left": 13,
         "top": 35,
-        "width": 82,
+        "width": 74,
         "height": 30,
         "menu_edge": 10,
         "pad": 11,
@@ -474,9 +474,9 @@
         "scroll_gap": 5
       },
       "fullhd": {
-        "left": 18,
+        "left": 22,
         "top": 35,
-        "width": 62,
+        "width": 56,
         "height": 30,
         "menu_edge": 18,
         "pad": 16,

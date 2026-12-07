@@ -1,3 +1,22 @@
+# Pars Motion 0.1.110 — sharp GRUB artwork and themed terminal views
+
+- Fixed reference-theme blur by inpainting only the masked panel ROI at full source resolution; untouched logo, title, footer and background pixels are no longer downsampled/upscaled.
+- Added palette-matched terminal-box nine-slice assets and centered terminal geometry to all 12 GRUB themes, in Standard and Full HD variants.
+- Made gfxterm text backgrounds transparent (black is GRUB gfxterm transparent) so the terminal-box and theme wallpaper remain visible in both `c` and `e` views.
+- Extended managed color policy to every theme; exact v0.1.109 settings and helper are accepted for safe in-place migration.
+- Preserved all existing boot entries, theme menu layouts and unrelated settings.
+
+# Pars Motion 0.1.109
+
+- Narrow the Pars Motion and Pars Motion Secure menu panels by approximately 10%, with exact horizontal centering and equal side margins in Standard and Full HD.
+- Move the supplied screenshot panel and normal/selected row artwork into native GRUB nine-slice widgets; remove the old full-width panel and sample rows from the wallpaper so the panel itself scales with the live menu.
+- Add a blue-glass nine-slice terminal box, compact centered terminal geometry, and white-on-blue terminal colors for the `c` command line and `e` editor.
+- Persist terminal colors with an exact, inert-unless-selected `/etc/grub.d/06_pars_motion_terminal_colors` helper; preserve the non-visual configuration comparison and rollback checks.
+- Update the offline gallery and browser preview to use each reference theme's own geometry and baked-in header/footer.
+- Preserve the active Azure Modern V9 theme, all previous themes, EFI settings, boot entries, and no-reboot installation behavior.
+
+---
+
 # Pars Motion 0.1.108
 
 - Fix GRUB theme parser failures in Pars Motion and Pars Motion Secure: convert all four layout percentages to integer tokens, as required by GRUB's theme parser.

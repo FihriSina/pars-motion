@@ -8,12 +8,12 @@ message-color: "#eefcf9"
 message-bg-color: "#123932"
 message-font: "Pars V6 Menu Regular 26"
 terminal-font: "Pars V9 Terminal Regular 20"
-# V9 terminal font: larger glyphs and additional descender/cell reserve.
-# Keep all native loader/error messages and the command-line available.
-terminal-left: "0%"
-terminal-top: "0%"
-terminal-width: "100%"
-terminal-height: "100%"
+terminal-box: "terminal_*.png"
+# Keep command and edit views inside the same centered, theme-matched glass frame.
+terminal-left: "6%"
+terminal-top: "6%"
+terminal-width: "88%"
+terminal-height: "88%"
 terminal-border: "24"
 
 + label {

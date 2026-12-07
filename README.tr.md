@@ -1,13 +1,12 @@
-# Pars Motion 0.1.108 — GRUB referans temalarında tema ayrıştırma düzeltmesi
+# Pars Motion 0.1.110 — net GRUB görselleri ve temalı terminal ekranları
 
-Pars Motion ve Pars Motion Secure referans temalarının GRUB konum/yüzde değerleri tam sayıya çevrildi. Böylece v0.1.107 QEMU testinde görülen `unrecognized number` hatası ve düz GRUB ekranına düşme sorunu giderildi. Kullanıcının sağladığı iki ekran görüntüsünün tasarım içeriği korunmuştur. Kalıcı etkinleştirmeden önce iki temayı da QEMU ile yeniden test edin.
+Bu bakım sürümü, etkilenmeyen açılış menülerini yeniden tasarlamadan bildirilen iki GRUB sorununu giderir.
 
-
-GRUB tema galerisine iki ayrı tasarım eklendi: **Pars Motion** ve **Pars Motion Secure**. Üst logo, başlık, alt başlık, mavi arka plan ve klavye yardım paneli kullanıcının sağladığı iki ekran görüntüsünden aynen alınmıştır. Dinamik GRUB menüsü yerel `boot_menu` bileşeni olarak kalır; çekirdek/kurtarma girdileri, seçili satır, kaydırma çubuğu ve klavye işlevleri statik görsele dönüştürülmez. Önceki 10 tema korunur; toplam 12 tema ve iki çözünürlük bulunur.
-
-Yeni temalar yalnızca uygulamanın tema galerisine eklenir. Mevcut Azure Modern V9 tercihi veya etkin GRUB yapılandırması değiştirilmez. Kalıcı tema seçimi kullanıcı tarafından ayrıca yapılır.
-
----
+- Referans temalarının arka plan temizliği artık yalnızca maskelenen panel bölgesinde, tam kaynak çözünürlüğünde yapılır. Logo, başlık, alt başlık, alt yardım paneli ve dokunulmayan arka plan alanları artık tüm görselin küçültülüp büyütülmesinden kaynaklanan bulanıklığı yaşamaz.
+- 12 GRUB temasının tamamına Standart ve Full HD çözünürlüklerinde, temanın renk paletiyle uyumlu terminal kutusu eklendi. Bu kutu `c` komut satırı ve `e` düzenleme ekranlarında kullanılır.
+- gfxterm metin katmanının siyah arka planı şeffaf bırakılır; böylece tema görseli ve cam terminal paneli metnin arkasında görünür.
+- QEMU test aracı, gerçek etkinleştirme süreciyle aynı temaya özel terminal renklerini kullanır.
+- Mevcut menü yerleşimleri, önyükleme girdileri, Azure Modern V9 seçimi ve önceki tema varlıkları kullanıcı açıkça başka tema seçmedikçe korunur.
 
 # Pars Motion 0.1.106 — Gözlenen V6 GRUB yapılandırmasından güvenli geçiş
 

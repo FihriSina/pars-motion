@@ -1,13 +1,12 @@
-# Pars Motion 0.1.108 — GRUB reference theme parser fix
+# Pars Motion 0.1.110 — sharp GRUB artwork and themed terminal views
 
-The Pars Motion and Pars Motion Secure reference themes now use integer-only GRUB geometry percentages. This fixes the v0.1.107 QEMU parser error and fallback-to-plain-GRUB behavior. Both user-supplied screenshot compositions remain unchanged. Re-test both themes in disposable QEMU before persistent activation.
+This maintenance release fixes the two reported GRUB problems without redesigning unaffected boot menus.
 
-
-The GRUB theme gallery now includes two separate themes: **Pars Motion** and **Pars Motion Secure**. Their header/logo, title, subtitle, blue background and keyboard-help panel are taken directly from the two screenshots supplied by the user. The live menu remains a native GRUB `boot_menu`; kernel/recovery entries, selection, scrolling and keyboard actions are not baked into a static image. The previous ten themes remain available, for twelve themes across two resolutions.
-
-Adding the themes does not change the active Azure Modern V9 preference or the live GRUB configuration. The user must explicitly select and activate a theme.
-
----
+- Reference-theme background cleanup now inpaints only the masked panel region at full source resolution. The supplied logo, title, subtitle, footer and untouched wallpaper pixels are no longer blurred by a whole-image downscale/upscale pass.
+- All 12 GRUB themes, in Standard and Full HD, now include a palette-matched terminal-box for both `c` (command line) and `e` (edit) screens.
+- The gfxterm text layer uses a transparent black background so the theme wallpaper and terminal glass panel remain visible behind the text.
+- The QEMU test harness uses the same theme-specific terminal colors as native activation.
+- Existing menu layouts, boot entries, Azure Modern V9 selection and prior theme assets are preserved unless explicitly selected by the user.
 
 # Pars Motion 0.1.106 — Safe migration from the observed V6 GRUB state
 

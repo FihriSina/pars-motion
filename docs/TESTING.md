@@ -37,6 +37,15 @@ The runner uses isolated temporary home/config/cache/state/runtime paths, simula
 
 Coverage includes source anchor matching, duplicate/missing anchors, click/wheel preservation at the source level, optional font fallback, panel pinning and legacy removal, dry-run purity, applying/restoring all modules, reapplying a subset, migration backups, SHA-256 drift protection, symlink/target allowlist, rollback on an injected write error, undo, clipboard popup-state source wiring, and upgrading a clipboard component without changing the other selected features.
 
+## GRUB v0.1.110 visual regression checks
+
+- `python3 -m pytest -q tests/test_grub_native.py tests/test_grub_preview.py tests/test_grub_keyboard.py tests/test_grub_gallery.py tests/test_i18n.py`
+- `bash -n pars-grub-vm-test.sh`
+- Run the disposable VM for a selected theme: `bash pars-grub-vm-test.sh pars-motion standard`; repeat with `pars-motion-secure`, `azure-modern`, or another profile. `all` runs all twelve profiles sequentially.
+- In each VM, inspect the main menu, then `c` and `e`. The terminal should retain the selected theme's background and centered glass terminal frame; text should remain crisp and readable.
+- QEMU uses a temporary ISO and temporary UEFI variables only. It does not reboot the host or write to the host's EFI/GRUB configuration.
+- The source-resolution regression test verifies that the reference-theme header and footer pixels outside the masked menu panel are unchanged by inpainting.
+
 ## Before public stable release — real KDE 6.3.6 test account/VM
 
 - [ ] All three GUI sections open in Turkish and English, including native light and dark themes, 100% and fractional display scaling. Verify selection/status labels, previews, in-app completion reporting without opening a terminal, and backup buttons.

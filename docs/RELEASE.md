@@ -1,3 +1,20 @@
+## v0.1.110 candidate status — sharp artwork and all-theme terminal views
+
+- Reference screenshot inpainting is now ROI-only at full source resolution. Header, logo, footer and untouched wallpaper pixels are preserved without a whole-image downscale/upscale pass.
+- All 12 themes in Standard and Full HD now carry a theme-palette terminal-box and use a centered 6% / 88% / 6% terminal viewport.
+- `color_normal` uses a transparent black terminal background so the theme artwork and terminal-box remain visible in gfxterm `c` and `e` views.
+- The QEMU harness uses the same theme-specific terminal palette as native activation.
+- v0.1.109 managed drop-ins and its exact terminal helper are accepted for safe upgrade.
+- QEMU/GRUB native integration still requires live validation on the target system.
+
+## v0.1.109 candidate status — compact reference themes and blue-glass terminal
+
+The Pars Motion and Pars Motion Secure designs now use a 10%-narrower centered menu panel (Standard: 70%/74%; Full HD: 52%/56%) with equal left/right margins. The screenshot-derived outer panel and normal/selected rows are native GRUB nine-slice widgets; the old panel is removed from the wallpaper so the live menu and its artwork scale together. The header, logo, background and footer remain from the exact supplied screenshots.
+
+The `c` command line and `e` editor use a centered 88%-by-88% terminal window with a blue-glass nine-slice border/fill, local PF2 terminal font and white-on-blue/highlight colors. The color commands are inserted only into the GRUB visual theme section; `nonvisual()` continues to compare all boot entries and non-visual commands byte-for-byte. The managed drop-in records the same colors for regeneration. Existing Azure Modern V9 and other themes remain unchanged unless explicitly selected. Installation does not activate GRUB or reboot.
+
+Focused GRUB preview/native/gallery/localization tests passed: **67 tests and 24 subtests**. Python compilation and Bash syntax checks passed. This build environment has no QEMU, GRUB native tools or xorriso, so no QEMU/live-GRUB result is claimed. Re-test both reference themes with the target's `pars-grub-vm-test.sh` before persistent activation.
+
 ## v0.1.108 candidate status — GRUB integer-percentage parser fix
 
 The target QEMU run of v0.1.107 showed `error: unrecognized number` for the Pars Motion reference theme and a plain GRUB fallback for Pars Motion Secure. The generated theme files contained decimal percentage tokens (for example `10.4%`); GRUB theme geometry requires integer percentage tokens. The generator now rounds the four geometry values (`left`, `top`, `width`, `height`) to integer percentages for both screenshot-derived themes and both resolutions. A regression test checks all four files for integer-only geometry and required local artwork. The user's screenshots, theme assets, live GRUB menu behavior and existing V9/Azure theme are otherwise unchanged.

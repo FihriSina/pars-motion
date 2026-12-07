@@ -4,6 +4,7 @@ from unittest.mock import patch
 import io
 import contextlib
 import tempfile
+import subprocess
 import struct
 import unittest
 import zlib
@@ -21,6 +22,14 @@ def cfg(rel='bilge',mode='standard',kernel='6.12.118'):
     gfx_modes=g.MODES[mode][1] if revision in (g.TAG,g.V8_TAG) else g.LEGACY_GFX_MODES[mode]
     modern=(g.TAG,g.V8_TAG,g.V7_TAG,g.V6_TAG,g.V5_TAG)
     fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if revision in modern else g.LEGACY_FONT_NAMES))
+    color_section=''
+    if revision==g.TAG:
+        slug=next((name for name in g.profiles() for mode in g.MODES if rel==g.slug_path(name,mode)),None)
+        if slug:
+            normal,highlight=g.terminal_colors(slug)
+            color_section=(f'### BEGIN /etc/grub.d/06_pars_motion_terminal_colors ###\n'
+                           f'set color_normal={normal}\nset color_highlight={highlight}\n'
+                           f'### END /etc/grub.d/06_pars_motion_terminal_colors ###\n')
     return f'''# Automatically generated
 ### BEGIN /etc/grub.d/00_header ###
 set default="${{saved_entry}}"
@@ -37,6 +46,9 @@ insmod png
 set theme=($root)/boot/grub/themes/{rel}/theme.txt
 export theme
 ### END /etc/grub.d/00_header ###
+{color_section}### BEGIN /etc/grub.d/05_debian_theme ###
+true
+### END /etc/grub.d/05_debian_theme ###
 ### BEGIN /etc/grub.d/10_linux ###
 menuentry 'Pardus GNU/Linux' --class pardus {{
  linux /boot/vmlinuz-{kernel} root=UUID=abc quiet splash
@@ -60,6 +72,7 @@ class NativeGrubTests(unittest.TestCase):
         for fn in g.LEGACY_FONT_NAMES:(self.bilge/fn).write_bytes(b'legacy font preserved')
         for rel in (g.SANS_PATHS[0],g.MONO_PATHS[0]):
             font=self.root/'usr/share/fonts/truetype'/rel;font.parent.mkdir(parents=True,exist_ok=True);font.write_bytes(b'fixture local outline font')
+        (self.root/'etc/grub.d').mkdir(parents=True,exist_ok=True)
         self.defaults=self.root/'etc/default/grub';self.defaults.parent.mkdir(parents=True);self.defaults.write_text('GRUB_THEME="/boot/grub/themes/bilge/theme.txt"\nGRUB_DEFAULT=saved\nGRUB_GFXPAYLOAD_LINUX=keep\n')
         self.original=self.defaults.read_bytes();self.live=g.config_path(self.root);self.live.write_bytes(cfg())
         self.native=patch.object(g,'native',side_effect=self.fake_native);self.mocknative=self.native.start();self.addCleanup(self.native.stop)
@@ -77,7 +90,9 @@ class NativeGrubTests(unittest.TestCase):
         self.assertIn('crystal-blue',self.out.getvalue());self.assert_unchanged()
     def test_all_20_runtime_assets_verified(self):
         for slug in g.profiles():
-            for mode in g.MODES:self.assertEqual(len(g.asset_files(slug,mode)),58)
+            for mode in g.MODES:
+                expected=67
+                self.assertEqual(len(g.asset_files(slug,mode)),expected)
     def test_v5_unquoted_global_property_is_rejected(self):
         files=g.asset_files('azure-modern','fullhd')
         data=files['theme.txt'].replace(b'terminal-border: "24"',b'terminal-border: 24')
@@ -221,9 +236,60 @@ class NativeGrubTests(unittest.TestCase):
         for slug in g.profiles():
             for mode in g.MODES:
                 text=g.asset_files(slug,mode)['theme.txt'].decode()
-                for key in ('terminal-width','terminal-height'):self.assertIn(key+': "100%"',text)
+                for key,value in (('terminal-left','6%'),('terminal-top','6%'),('terminal-width','88%'),('terminal-height','88%')):
+                    self.assertIn(f'{key}: "{value}"',text)
+                self.assertIn('terminal-box: "terminal_*.png"',text)
                 self.assertIn('desktop-image-scale-method: "crop"',text)
                 self.assertNotIn('menuentry',text)
+
+    def test_terminal_color_helper_is_managed_and_visual_only_for_all_themes(self):
+        path=g.ensure_terminal_color_script(self.root)
+        self.assertEqual(path.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+        self.assertTrue(path.stat().st_mode & 0o111)
+        drop=self.root/'theme-drop.cfg'
+        script=self.root/'terminal-colors-test.sh'
+        script.write_bytes(g.TERMINAL_COLOR_SCRIPT.replace(
+            b'/etc/default/grub.d/99-pars-motion-theme.cfg',str(drop).encode()))
+        for slug in g.profiles():
+            drop.write_bytes(g.managed_drop(slug,'standard'))
+            run=subprocess.run(['sh',str(script)],capture_output=True,check=True)
+            normal,highlight=g.terminal_colors(slug)
+            self.assertEqual(run.stdout,f'set color_normal={normal}\nset color_highlight={highlight}\n'.encode())
+        # The helper's GRUB output is visual-only; boot entries remain byte-equivalent.
+        original=cfg()
+        normal,highlight=g.terminal_colors('pars-motion')
+        section=(b'### BEGIN /etc/grub.d/06_pars_motion_terminal_colors ###\n'
+                 +f'set color_normal={normal}\nset color_highlight={highlight}\n'.encode()
+                 +b'### END /etc/grub.d/06_pars_motion_terminal_colors ###\n')
+        changed=original.replace(b'### BEGIN /etc/grub.d/10_linux ###',section+b'### BEGIN /etc/grub.d/10_linux ###')
+        self.assertEqual(g.nonvisual(original.decode()),g.nonvisual(changed.decode()))
+        altered=path.read_bytes()+b'echo unsafe\n'
+        path.write_bytes(altered)
+        with self.assertRaisesRegex(RuntimeError,'Unrecognized Pars Motion terminal helper'):
+            g.ensure_terminal_color_script(self.root)
+
+    def test_previous_v0109_terminal_helper_is_upgraded_exactly(self):
+        path=self.root/'etc/grub.d/06_pars_motion_terminal_colors'
+        path.write_bytes(g.LEGACY_TERMINAL_COLOR_SCRIPT)
+        path.chmod(0o755)
+        self.assertEqual(g.ensure_terminal_color_script(self.root),path)
+        self.assertEqual(path.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+
+    def test_managed_drop_carries_transparent_terminal_palette_for_every_theme(self):
+        for slug in g.profiles():
+            normal,highlight=g.terminal_colors(slug)
+            data=g.managed_drop(slug,'standard')
+            self.assertIn(f'GRUB_COLOR_NORMAL="{normal}"'.encode(),data)
+            self.assertIn(f'GRUB_COLOR_HIGHLIGHT="{highlight}"'.encode(),data)
+            self.assertEqual(g.parse_drop(data), (slug,'standard'))
+        self.assertEqual(g.terminal_colors('pars-motion'),('white/black','white/light-blue'))
+        self.assertEqual(g.terminal_colors('ice-glass'),('dark-gray/black','black/light-gray'))
+
+    def test_previous_v0109_dropins_are_accepted_for_safe_upgrade(self):
+        for slug in g.profiles():
+            for mode in g.MODES:
+                legacy=g.legacy_v9_drop(slug,mode)
+                self.assertEqual(g.parse_drop(legacy,with_revision=True),(slug,mode,g.TAG))
 
     def test_terminal_font_metrics_include_descender_padding(self):
         family,size=g.font_specs('fullhd')['terminal.pf2'];name=f'{family} Regular {size}'

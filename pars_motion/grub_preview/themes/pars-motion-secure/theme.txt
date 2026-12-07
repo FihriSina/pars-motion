@@ -8,15 +8,16 @@ message-color: "#ffffff"
 message-bg-color: "#071a32"
 message-font: "Pars V6 Menu Regular 16"
 terminal-font: "Pars V9 Terminal Regular 16"
-terminal-left: "0%"
-terminal-top: "0%"
-terminal-width: "100%"
-terminal-height: "100%"
+terminal-box: "terminal_*.png"
+terminal-left: "6%"
+terminal-top: "6%"
+terminal-width: "88%"
+terminal-height: "88%"
 terminal-border: "24"
 + boot_menu {
-  left = 8%
+  left = 13%
   top = 35%
-  width = 82%
+  width = 74%
   height = 30%
   item_font = "Pars V6 Menu Regular 16"
   selected_item_font = "Pars V6 Menu Regular 16"

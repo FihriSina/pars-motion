@@ -8,6 +8,7 @@ import json
 import re
 import struct
 import unittest
+from PIL import Image, ImageChops, ImageOps
 from pars_motion.grub_preview_path import preview_path
 from pars_motion import grub_native as g
 from pars_motion.__main__ import main, parser
@@ -73,6 +74,29 @@ class GrubPreviewTests(unittest.TestCase):
             for path in (folder/'icons').glob('*.png'):
                 self.assertEqual(self._png_size(path),(icon_size,icon_size))
 
+
+    def test_reference_header_and_footer_are_not_modified_by_inpainting(self):
+        geometry={
+            'pars-motion':(337,347,1311,605),
+            'pars-motion-secure':(305,325,1343,600),
+        }
+        for slug in ('pars-motion','pars-motion-secure'):
+            source=Image.open(Path(__file__).resolve().parents[1]/'tools'/'grub_design_refs'/(slug+'.webp')).convert('RGB')
+            for mode,m in self.modes.items():
+                folder=self.root/m['folder']/slug
+                generated=Image.open(folder/'background.png').convert('RGB')
+                if mode=='fullhd':
+                    direct=source.resize((m['width'],m['height']),Image.Resampling.LANCZOS)
+                    header=(0,0,m['width'],round(m['height']*.30))
+                    footer=(0,round(m['height']*.78),m['width'],m['height'])
+                else:
+                    direct=ImageOps.fit(source,(m['width'],m['height']),method=Image.Resampling.LANCZOS,centering=(.5,.5))
+                    header=(0,0,m['width'],round(m['height']*.30))
+                    footer=(0,round(m['height']*.78),m['width'],m['height'])
+                for crop in (header,footer):
+                    self.assertIsNone(ImageChops.difference(generated.crop(crop),direct.crop(crop)).getbbox(),
+                                      f'{slug}/{mode} changed untouched header/footer pixels')
+
     def test_runtime_gfx_modes_match_preview_and_fit_bundled_assets(self):
         self.assertEqual({name:(m['folder'],m['gfx_modes']) for name,m in self.modes.items()},g.MODES)
         for name,m in self.modes.items():
@@ -107,11 +131,11 @@ class GrubPreviewTests(unittest.TestCase):
                     row_edges=self._png_size(folder/'row_n.png')[1]+self._png_size(folder/'row_s.png')[1]
                     selected_edges=self._png_size(folder/'selected_n.png')[1]+self._png_size(folder/'selected_s.png')[1]
                     self.assertEqual(row_edges,selected_edges)
-                    menu_edges=self._png_size(folder/'menu_n.png')[1]+self._png_size(folder/'menu_s.png')[1]
                     panel=m['height']*layout['height']//100
-                    # GRUB 2.12 advances rows by item_height + item_spacing;
-                    # the 9-slice edges and item padding reduce the inner viewport.
-                    visible=(panel+layout['spacing']-2*layout['pad']-row_edges-menu_edges)//(layout['item_height']+layout['spacing'])
+                    # The panel is now a 9-slice background, not an inset
+                    # terminal frame; only row slices and item padding consume
+                    # the boot-menu viewport.
+                    visible=(panel+layout['spacing']-2*layout['pad']-row_edges)//(layout['item_height']+layout['spacing'])
                     self.assertEqual(visible,3)
                     continue
                 props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(\d+)\s*$',text))
@@ -155,6 +179,32 @@ class GrubPreviewTests(unittest.TestCase):
                 main.append((int(props['left'].rstrip('%')),int(props['width'].rstrip('%'))))
             expected=((100-m['panel_width'])//2,m['panel_width'])
             self.assertEqual(main,[expected]*3)
+
+    def test_reference_menus_are_compact_and_symmetrically_centered(self):
+        expected={
+            'pars-motion':{'standard':(15,70),'fullhd':(24,52)},
+            'pars-motion-secure':{'standard':(13,74),'fullhd':(22,56)},
+        }
+        for slug,modes in expected.items():
+            for mode,(left,width) in modes.items():
+                layout=self.profiles[slug]['layout'][mode]
+                self.assertEqual((layout['left'],layout['width']),(left,width))
+                self.assertEqual(left*2+width,100)
+                folder=self.root/self.modes[mode]['folder']/slug
+                self.assertTrue((folder/'terminal_n.png').is_file())
+                self.assertTrue((folder/'menu_n.png').is_file())
+
+    def test_every_theme_preview_uses_transparent_terminal_colors_and_box(self):
+        for slug in self.profiles:
+            normal,highlight=g.terminal_colors(slug)
+            for mode in self.modes:
+                preview=g.preview_text(slug,mode).decode()
+                self.assertIn(f'set color_normal={normal}',preview)
+                self.assertIn(f'set color_highlight={highlight}',preview)
+                theme=(self.root/self.modes[mode]['folder']/slug/'theme.txt').read_text()
+                self.assertIn('terminal-box: "terminal_*.png"',theme)
+                for suffix in ('nw','n','ne','w','c','e','sw','s','se'):
+                    self.assertTrue((self.root/self.modes[mode]['folder']/slug/f'terminal_{suffix}.png').is_file())
 
     def test_azure_terminal_font_and_contrast_are_upgraded(self):
         for mode in self.modes:
@@ -201,6 +251,9 @@ class GrubPreviewTests(unittest.TestCase):
         self.assertIn('terminal_input at_keyboard',script)
         self.assertIn('terminal_input usb_keyboard',script)
         self.assertIn('keymap /boot/grub/keymaps/system.gkb',script)
+        self.assertIn('from pars_motion.grub_native import terminal_colors',script)
+        self.assertIn('set color_normal=$normal_color',script)
+        self.assertIn('set color_highlight=$highlight_color',script)
         self.assertIn('OVMF_VARS.fd',script)
         self.assertNotRegex(script,r'(?m)^\s*(?:sudo|dd)\b')
         installer=(root/'install.py').read_text()

@@ -86,6 +86,14 @@ def slices(folder,name,im,r):
             im.crop((xs[j],ys[i],xs[j+1],ys[i+1])).save(folder/f'{name}_{key}.png',optimize=True)
     im.save(folder/f'{name}_preview.png',optimize=True)
 
+
+def terminal_box(folder, profile):
+    """Theme-matched translucent frame for GRUB's c/e terminal views."""
+    fill=profile.get('terminal_bg',profile['card'])
+    border=profile.get('terminal_border',profile['border'])
+    texture=box((144,144),24,fill,232,border,238,2.2,8)
+    slices(folder,'terminal',texture,24)
+
 def icons(folder, ink, size):
     """Create distinct, theme-contrast-aware GRUB icons with supersampling."""
     folder.mkdir(exist_ok=True)
@@ -211,6 +219,7 @@ for mode,m in MODES.items():
         slices(f,'selected',box((96,48),re_,v['selection'],248 if not ice else 240,v['sel_border'],255,line*1.8,18),re_)
         slices(f,'scroll_frame',box((8,20),2,v['card'],90,v['border'],50,line),2)
         slices(f,'scroll_thumb',box((8,20),2,v['sel_border'],200,v['sel_border'],140,line),2)
+        terminal_box(f,v)
         icons(f/'icons',v['ink'],m['icon'])
         left=m['azure'] if v['mode']=='left' else m['center']; width=m['panel_width']
         (f/'theme.txt').write_text(f'''# Pars Motion - {v['name']} - GRUB visual revision 9 ({m['width']}x{m['height']})
@@ -223,12 +232,12 @@ message-color: "{v.get('terminal_ink', v['ink'])}"
 message-bg-color: "{v.get('terminal_bg', v['card'])}"
 message-font: "Pars V6 Menu Regular {m['menu_font']}"
 terminal-font: "Pars V9 Terminal Regular {m['terminal_font']}"
-# V9 terminal font: larger glyphs and additional descender/cell reserve.
-# Keep all native loader/error messages and the command-line available.
-terminal-left: "0%"
-terminal-top: "0%"
-terminal-width: "100%"
-terminal-height: "100%"
+terminal-box: "terminal_*.png"
+# Keep command and edit views inside the same centered, theme-matched glass frame.
+terminal-left: "6%"
+terminal-top: "6%"
+terminal-width: "88%"
+terminal-height: "88%"
 terminal-border: "24"
 
 + label {{

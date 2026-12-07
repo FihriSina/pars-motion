@@ -74,6 +74,14 @@ for profile in "${profiles[@]}"; do
     cp -- "$work/keyboard/system.gkb" "$root/boot/grub/keymaps/system.gkb"
     keyboard_cfg=$'if insmod keylayouts; then\n  if insmod at_keyboard; then\n    if terminal_input at_keyboard; then\n      keymap /boot/grub/keymaps/system.gkb\n    elif insmod usb_keyboard; then\n      if terminal_input usb_keyboard; then keymap /boot/grub/keymaps/system.gkb; fi\n    fi\n  elif insmod usb_keyboard; then\n    if terminal_input usb_keyboard; then keymap /boot/grub/keymaps/system.gkb; fi\n  fi\nfi'
   fi
+  color_pair=$(PYTHONPATH="$base" python3 - "$profile" <<'PYCOLOR'
+from pars_motion.grub_native import terminal_colors
+import sys
+print('\t'.join(terminal_colors(sys.argv[1])))
+PYCOLOR
+)
+  IFS=$'\t' read -r normal_color highlight_color <<< "$color_pair"
+  terminal_colors="set color_normal=$normal_color"$'\n'"set color_highlight=$highlight_color"
   cat > "$root/boot/grub/grub.cfg" <<CFG
 set timeout=-1
 set default=0
@@ -90,6 +98,7 @@ loadfont /boot/grub/fonts/terminal.pf2
 ${keyboard_cfg}
 set gfxterm_font="Pars V9 Terminal Regular $([[ "$resolution" == fullhd ]] && echo 20 || echo 16)"
 terminal_output gfxterm
+${terminal_colors}
 set theme="/boot/grub/themes/$profile/theme.txt"
 export theme
 menuentry 'Pardus GNU/Linux' --class pardus --class gnu-linux --class gnu --class os {
