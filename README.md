@@ -1,3 +1,7 @@
+# Pars Motion 0.1.101 — GRUB language preservation
+
+Plymouth activation preserves an existing native GRUB language block when C.UTF-8 generation omits it. Any unrelated change remains a hard error. No reboot is triggered.
+
 # Pars Motion 0.1.100 — Accessible interaction colors
 
 The desktop UI now uses a shared dark/light token palette, clearer dropdown chevrons, visible keyboard focus, and distinct hover, pressed, selected, disabled, primary, secondary, and destructive states. Color is not the only state cue: selected items also use borders, checks, or labels. The visual system is static and adds no timers or background work.

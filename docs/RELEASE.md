@@ -1,3 +1,7 @@
+## v0.1.101 release status
+
+Targeted GRUB locale-preservation fix for the Plymouth progress activation. 55 focused Plymouth/artwork tests and 6 subtests passed; source compilation passed. Native GRUB syntax checking remains part of the target activation; real boot is not verified here. No UI or runtime animation changes.
+
 ## v0.1.100 release status
 
 Accessible UI color and interaction-state update. Dark and light palettes are selected from the active Qt window brightness. Dropdowns, spin boxes, checkboxes, radio buttons, sliders, lists, popup menus, scrollbars, navigation and buttons receive explicit visual states. The palette is designed around WCAG 2.2 contrast guidance (4.5:1 text; 3:1 meaningful UI indicators) and visible focus. Five standalone UI-theme tests and Python compilation passed. The full non-GUI suite exceeded the 120-second build window after partial progress; PyQt6 is unavailable here, so Qt rendering and interaction must be checked on the target Plasma desktop. No new timers, background services or continuous effects were added.

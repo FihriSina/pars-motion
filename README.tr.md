@@ -1,3 +1,7 @@
+# Pars Motion 0.1.101 — GRUB dil ayarlarını koruma
+
+Plymouth etkinleştirmesi sırasında C.UTF-8 ortamında eksilen mevcut GRUB dil bloğu korunur. Bunun dışındaki tüm değişiklikler işlemi durdurur. Otomatik yeniden başlatma yapılmaz.
+
 # Pars Motion 0.1.100 — Erişilebilir ve tutarlı arayüz renkleri
 
 Arayüzde koyu/açık sistem görünümüne uyumlu kontrol renkleri, belirgin açılır menü okları, görünür klavye odağı, daha net seçili/üzerine gelindi/devre dışı durumları ve ayrıştırılmış birincil/ikincil düğmeler bulunur. Renk tek başına durum anlatmak için kullanılmaz; seçili öğeler ayrıca çerçeve, işaret veya metinle belirtilir. Arayüz stilleri statiktir; yeni zamanlayıcı, arka plan işlemi veya sürekli animasyon eklenmemiştir.

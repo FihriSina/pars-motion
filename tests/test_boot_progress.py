@@ -113,6 +113,43 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(b.theme_value(b.spinner_config(OLD,'pars-progress')),'pars-progress');self.assertIn(b'DeviceTimeout=8',b.spinner_config(OLD,'pars-progress'));self.assertIn(b'[Other]\nFlag=yes',b.spinner_config(OLD,'pars-progress'));b.check_progress_grub(CFG,NEW);self.assertEqual(b.grub_progress_lines(NEW,remove=True),(CFG,2))
         for bad in (NEW.replace(b'set timeout=5',b'set timeout=0'),NEW.replace(b'root=UUID=test',b'root=UUID=other'),NEW.replace(b'ro single recovery',b'ro single recovery '+b.ARG_TEXT.encode()),NEW.replace(b'quiet splash '+b.ARG_TEXT.encode(),b'quiet splash',1)):
             with self.assertRaises(RuntimeError):b.check_progress_grub(CFG,bad)
+    def test_locale_omission_is_repaired_without_weakening_exact_check(self):
+        anchor=b'  insmod gfxterm\nfi\nterminal_output gfxterm\n'
+        locale=b'  set locale_dir=$prefix/locale\n  set lang=tr_TR\n  insmod gettext\n'
+        cfg=CFG.replace(b'set timeout=5\n',b'if loadfont unicode ; then\n'+anchor+b'set timeout=5\n')
+        original=cfg.replace(anchor,b'  insmod gfxterm\n'+locale+b'fi\nterminal_output gfxterm\n')
+        candidate=cfg.replace(b'quiet splash\n',('quiet splash '+b.ARG_TEXT+'\n').encode())
+        expected=original.replace(b'quiet splash\n',('quiet splash '+b.ARG_TEXT+'\n').encode())
+        with self.assertRaises(RuntimeError):b.check_progress_grub(original,candidate)
+        self.assertEqual(b.preserve_grub_locale(original,candidate),expected)
+        self.assertEqual(b.preserve_grub_locale(original,expected),expected)
+        self.assertEqual(b.preserve_grub_locale(CFG,NEW),NEW)
+        for bad in (candidate.replace(b'set timeout=5',b'set timeout=0'),candidate.replace(b'root=UUID=test',b'root=UUID=other'),candidate.replace(b'ro single recovery',b'ro single recovery '+b.ARG_TEXT.encode()),expected.replace(b'set lang=tr_TR',b'set lang=en_US'),expected.replace(b'  insmod gettext\n',b''),candidate.replace(b'  insmod gfxterm\n',b'  insmod gfxterm\n  insmod extra\n')):
+            with self.assertRaises(RuntimeError):b.preserve_grub_locale(original,bad)
+        with self.assertRaises(RuntimeError):b.preserve_grub_locale(cfg,expected)
+
+    def test_locale_repair_activation_and_restore(self):
+        anchor=b'  insmod gfxterm\nfi\nterminal_output gfxterm\n'
+        locale=b'  set locale_dir=$prefix/locale\n  set lang=tr_TR\n  insmod gettext\n'
+        cfg=CFG.replace(b'set timeout=5\n',b'if loadfont unicode ; then\n'+anchor+b'set timeout=5\n')
+        original=cfg.replace(anchor,b'  insmod gfxterm\n'+locale+b'fi\nterminal_output gfxterm\n')
+        self.grub.write_bytes(original)
+        generated=cfg.replace(b'quiet splash\n',('quiet splash '+b.ARG_TEXT+'\n').encode())
+        expected=original.replace(b'quiet splash\n',('quiet splash '+b.ARG_TEXT+'\n').encode())
+        def build(root,config,image,kernel):
+            self.assertEqual(self.grub.read_bytes(),original)
+            self.staged_conf=config.read_bytes();image.write_bytes(b'new progress image')
+        self.build_candidate_mock.side_effect=build
+        self.generate_progress_grub_mock.side_effect=lambda root,work:generated
+        self.activate()
+        self.assertEqual(self.grub.read_bytes(),expected)
+        self.assertEqual((self.state/'grub.before').read_bytes(),original)
+        self.assertTrue(any(call.args[0]=='grub-script-check' and Path(call.args[1]).name=='grub.after' for call in self.native_mock.call_args_list))
+        b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.grub.read_bytes(),original)
+        self.assertEqual(self.image.read_bytes(),self.old_image)
+        self.assertFalse(self.state.exists());self.assertFalse(self.drop.exists())
+
     def test_migration_and_restore(self):
         self.activate();self.assertRegex(b.theme_value(self.conf.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES);self.assertEqual(self.grub.read_bytes(),NEW);self.assertEqual(self.image.read_bytes(),b'new progress image');self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual((self.state/'initrd.before').read_bytes(),self.old_image)
         self.activate();self.assertEqual(self.build_candidate_mock.call_count,1);b.restore_progress(self.root,self.state,K);self.unchanged()

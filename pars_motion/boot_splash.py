@@ -568,6 +568,36 @@ def check_progress_grub(old,new):
     if clean!=stripped or count!=after_count:raise RuntimeError('GRUB changed beyond the requested Plymouth parameters. Nothing activated.')
 
 
+def preserve_grub_locale(old,new):
+    """Restore only a native 00_header gettext block omitted under C.UTF-8.
+
+    The normalized candidate must otherwise match the current GRUB byte for
+    byte. Never ignore a changed locale, kernel argument, or other command.
+    """
+    clean,count=grub_progress_lines(old)
+    stripped,after_count=grub_progress_lines(new,remove=True)
+    if clean==stripped and count==after_count:return new
+    error='GRUB changed beyond the requested Plymouth parameters. Nothing activated.'
+    if count!=after_count:raise RuntimeError(error)
+    header=re.compile(rb'^### BEGIN /etc/grub[.]d/00_header ###\n[\s\S]*?^### END /etc/grub[.]d/00_header ###\n',re.M)
+    old_headers=list(header.finditer(clean));new_headers=list(header.finditer(new))
+    if len(old_headers)!=1 or len(new_headers)!=1:raise RuntimeError(error)
+    original=old_headers[0];candidate=new_headers[0]
+    # Require the exact native sequence, not arbitrary lines in the header.
+    pattern=re.compile(rb'^(?P<start>[ \t]+insmod gfxterm\n)(?P<locale>  set locale_dir=\$prefix/locale\n  set lang=[a-z]{2,3}(?:_[A-Z]{2})?(?:@[A-Za-z0-9_-]+)?\n  insmod gettext\n)(?P<end>fi\nterminal_output gfxterm\n)',re.M)
+    matches=list(pattern.finditer(original.group()))
+    if len(matches)!=1:raise RuntimeError(error)
+    m=matches[0];a=original.start()+m.start('locale');z=original.start()+m.end('locale')
+    if clean[:a]+clean[z:]!=stripped:raise RuntimeError(error)
+    # There must be exactly one corresponding insertion point in 00_header.
+    pair=m['start']+m['end'];section=candidate.group()
+    if section.count(pair)!=1:raise RuntimeError(error)
+    pos=candidate.start()+section.index(pair)+len(m['start'])
+    fixed=new[:pos]+m['locale']+new[pos:]
+    check_progress_grub(old,fixed)
+    return fixed
+
+
 @contextmanager
 def shared_grub_lock(root):
     """Use the same flock as native GRUB visual operations."""
@@ -669,8 +699,9 @@ def activate_progress(root,kernel,artwork_dir=None):
         safe(next_image);os.chmod(next_image,file_mode(image))
         with next_image.open('rb') as f:os.fsync(f.fileno())
         verify_candidate(root,next_image,image,kernel,descriptor,plugin,frames,work,theme_name,True)
-        next_grub=generate_progress_grub(root,work);check_progress_grub(old_grub,next_grub)
+        next_grub=preserve_grub_locale(old_grub,generate_progress_grub(root,work));check_progress_grub(old_grub,next_grub)
         write_atomic(work/'grub.before',old_grub,0o600);write_atomic(work/'grub.after',next_grub,0o600)
+        native('grub-script-check',work/'grub.after',timeout=30)
         d={'version':1,'kernel':kernel,'kernel_sha':guards[v],'original_image':guards[image],'new_image':sha(next_image),
            'original_config':guards[conf],'new_config':sha(work/'config.after'),'image_mode':file_mode(image),'config_mode':file_mode(conf),
            'grub_before':guards[cfg],'grub_after':sha(work/'grub.after'),'grub_mode':file_mode(cfg),'theme':theme_name}
