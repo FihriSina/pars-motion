@@ -1,3 +1,12 @@
+## v0.1.112 terminal wallpaper checks
+
+- Verify that only `pars-motion` and `pars-motion-secure` contain `terminal-background.png`, at 1024×768 and 1920×1080.
+- Verify `background.png` remains unchanged and is still the normal menu wallpaper.
+- In `preview.cfg` and the QEMU ISO, the two reference themes must load `terminal-background.png`; the other ten themes must continue loading `background.png`.
+- The managed live helper must emit the terminal-only image command only for the two reference profiles.
+- Test both reference themes in QEMU: inspect the normal menu, then press `c` and `e`; the header and footer wallpaper lettering must be absent from both terminal views.
+- No host reboot or persistent GRUB change is needed for this QEMU test.
+
 ## v0.1.111 GRUB terminal wallpaper regression
 
 - QEMU config must load `gfxmenu` and the selected theme's `background.png` into `gfxterm` before `set theme`.

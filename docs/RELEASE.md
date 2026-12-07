@@ -1,3 +1,14 @@
+## v0.1.112 — terminal-only text-free wallpaper for Pars Motion profiles
+
+- User-confirmed scope: only `pars-motion` and `pars-motion-secure`; other ten theme profiles remain untouched.
+- Added four native-size `terminal-background.png` assets: two profiles × Standard/Full HD. The source `background.png` assets remain unchanged for the normal themed boot menu.
+- QEMU `preview.cfg` and the disposable ISO use `terminal-background.png` only for the two reference themes.
+- The managed `/etc/grub.d/06_pars_motion_terminal_colors` helper emits `insmod png` and the text-free wallpaper command only when one of those two V9 profiles is selected.
+- The activation validator requires that exact terminal wallpaper command for those two profiles.
+- Exact migration is supported from the v0.1.111 helper and from a byte-matching v0.1.111 staged reference-theme directory.
+- No EFI, boot-entry, saved-default, or unrelated theme changes are introduced.
+- Automated tests and syntax checks are required before delivery. Live QEMU must still be confirmed by the user on the target machine.
+
 ## v0.1.111 candidate status — restore theme artwork in `c`/`e` terminal views
 
 - The target QEMU screenshots showed the main theme correctly, but `c` and `e` switched to a plain black gfxterm screen.

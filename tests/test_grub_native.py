@@ -27,9 +27,14 @@ def cfg(rel='bilge',mode='standard',kernel='6.12.118'):
         slug=next((name for name in g.profiles() for mode in g.MODES if rel==g.slug_path(name,mode)),None)
         if slug:
             normal,highlight=g.terminal_colors(slug)
+            wallpaper_section=''
+            if slug in ('pars-motion','pars-motion-secure'):
+                wallpaper_section=(f'insmod png\n'
+                                   f'background_image ($root)/boot/grub/themes/{rel}/terminal-background.png\n')
             color_section=(f'### BEGIN /etc/grub.d/06_pars_motion_terminal_colors ###\n'
-                           f'set color_normal={normal}\nset color_highlight={highlight}\n'
-                           f'### END /etc/grub.d/06_pars_motion_terminal_colors ###\n')
+                           +wallpaper_section
+                           +f'set color_normal={normal}\nset color_highlight={highlight}\n'
+                           +f'### END /etc/grub.d/06_pars_motion_terminal_colors ###\n')
     return f'''# Automatically generated
 ### BEGIN /etc/grub.d/00_header ###
 set default="${{saved_entry}}"
@@ -91,8 +96,10 @@ class NativeGrubTests(unittest.TestCase):
     def test_all_20_runtime_assets_verified(self):
         for slug in g.profiles():
             for mode in g.MODES:
-                expected=67
-                self.assertEqual(len(g.asset_files(slug,mode)),expected)
+                expected=68 if slug in ('pars-motion','pars-motion-secure') else 67
+                files=g.asset_files(slug,mode)
+                self.assertEqual(len(files),expected)
+                self.assertEqual('terminal-background.png' in files,slug in ('pars-motion','pars-motion-secure'))
     def test_v5_unquoted_global_property_is_rejected(self):
         files=g.asset_files('azure-modern','fullhd')
         data=files['theme.txt'].replace(b'terminal-border: "24"',b'terminal-border: 24')
@@ -131,6 +138,16 @@ class NativeGrubTests(unittest.TestCase):
         for fn,(family,size) in g.font_specs('standard').items():g.validate_font((dest/fn).read_bytes(),family,size)
         self.assertTrue((dest/'theme.txt').is_file());self.assertEqual((dest/'preview.cfg').read_bytes(),g.preview_text('pars-glass','standard'))
         self.assertNotIn(b'&&', (dest/'preview.cfg').read_bytes());self.assertNotIn(b'save_env',(dest/'preview.cfg').read_bytes());self.assert_unchanged()
+    def test_stage_upgrades_exact_v0111_reference_bundle_with_textless_wallpaper(self):
+        slug,mode='pars-motion','standard'
+        dest=self.stage(slug,mode)
+        (dest/'terminal-background.png').unlink()
+        (dest/'preview.cfg').write_bytes(g.preview_text(slug,mode,terminal_background=False))
+        self.stage(slug,mode)
+        self.assertTrue((dest/'terminal-background.png').is_file())
+        self.assertEqual((dest/'preview.cfg').read_bytes(),g.preview_text(slug,mode))
+        self.assert_unchanged()
+
     def test_stage_rejects_mismatched_font_and_changed_asset(self):
         with patch.object(g,'validate_font',side_effect=RuntimeError('invalid glyphs')),self.assertRaises(RuntimeError):self.stage()
         dest=self.stage();(dest/'theme.txt').write_text('foreign edit')
@@ -254,7 +271,10 @@ class NativeGrubTests(unittest.TestCase):
             drop.write_bytes(g.managed_drop(slug,'standard'))
             run=subprocess.run(['sh',str(script)],capture_output=True,check=True)
             normal,highlight=g.terminal_colors(slug)
-            self.assertEqual(run.stdout,f'set color_normal={normal}\nset color_highlight={highlight}\n'.encode())
+            wallpaper=b''
+            if slug in ('pars-motion','pars-motion-secure'):
+                wallpaper=(f'insmod png\nbackground_image ($root)/boot/grub/themes/pars-motion-v9/{slug}-standard/terminal-background.png\n').encode()
+            self.assertEqual(run.stdout,wallpaper+f'set color_normal={normal}\nset color_highlight={highlight}\n'.encode())
         # The helper's GRUB output is visual-only; boot entries remain byte-equivalent.
         original=cfg()
         normal,highlight=g.terminal_colors('pars-motion')
@@ -268,12 +288,40 @@ class NativeGrubTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Unrecognized Pars Motion terminal helper'):
             g.ensure_terminal_color_script(self.root)
 
+    def test_previous_v0111_terminal_helper_is_upgraded_exactly(self):
+        path=self.root/'etc/grub.d/06_pars_motion_terminal_colors'
+        path.write_bytes(g.PREVIOUS_TERMINAL_COLOR_SCRIPT)
+        path.chmod(0o755)
+        self.assertEqual(g.ensure_terminal_color_script(self.root),path)
+        self.assertEqual(path.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+
     def test_previous_v0109_terminal_helper_is_upgraded_exactly(self):
         path=self.root/'etc/grub.d/06_pars_motion_terminal_colors'
         path.write_bytes(g.LEGACY_TERMINAL_COLOR_SCRIPT)
         path.chmod(0o755)
         self.assertEqual(g.ensure_terminal_color_script(self.root),path)
         self.assertEqual(path.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+
+    def test_reference_theme_candidate_rejects_missing_textless_terminal_wallpaper(self):
+        for slug in ('pars-motion','pars-motion-secure'):
+            rel=g.slug_path(slug,'standard')
+            good=cfg(rel,'standard')
+            bad=good.replace(
+                f'insmod png\nbackground_image ($root)/boot/grub/themes/{rel}/terminal-background.png\n'.encode(),
+                b'',
+            )
+            with self.assertRaisesRegex(RuntimeError,'missing the text-free terminal wallpaper'):
+                g.validate_candidate(cfg(),bad,rel,'standard',g.terminal_colors(slug))
+
+    def test_reference_theme_terminal_wallpaper_is_added_to_candidate_visual_section(self):
+        for slug in ('pars-motion','pars-motion-secure'):
+            rel=g.slug_path(slug,'standard')
+            data=cfg(rel,'standard')
+            expected=f'background_image ($root)/boot/grub/themes/{rel}/terminal-background.png'.encode()
+            self.assertIn(expected,data)
+            self.assertEqual(g.nonvisual(cfg().decode()),g.nonvisual(data.decode()))
+        other=cfg(g.slug_path('pars-glass','standard'),'standard')
+        self.assertNotIn(b'terminal-background.png',other)
 
     def test_managed_drop_carries_transparent_terminal_palette_for_every_theme(self):
         for slug in g.profiles():

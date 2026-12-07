@@ -70,6 +70,10 @@ class GrubPreviewTests(unittest.TestCase):
         self.assertEqual((self.modes['fullhd']['width'],self.modes['fullhd']['height']),(1920,1080))
         for mode,m,slug,folder in self.themes():
             self.assertEqual(self._png_size(folder/'background.png'),(m['width'],m['height']))
+            if slug in ('pars-motion','pars-motion-secure'):
+                self.assertEqual(self._png_size(folder/'terminal-background.png'),(m['width'],m['height']))
+            else:
+                self.assertFalse((folder/'terminal-background.png').exists())
             icon_size=self.profiles[slug]['layout'][mode]['icon'] if slug in ('pars-motion','pars-motion-secure') else m['icon']
             for path in (folder/'icons').glob('*.png'):
                 self.assertEqual(self._png_size(path),(icon_size,icon_size))
@@ -201,7 +205,17 @@ class GrubPreviewTests(unittest.TestCase):
                 preview=g.preview_text(slug,mode).decode()
                 self.assertIn(f'set color_normal={normal}',preview)
                 self.assertIn(f'set color_highlight={highlight}',preview)
-                self.assertIn(f'background_image "$prefix/themes/{g.slug_path(slug,mode)}/background.png"',preview)
+                wallpaper='terminal-background.png' if slug in ('pars-motion','pars-motion-secure') else 'background.png'
+                wallpaper_line=f'background_image "$prefix/themes/{g.slug_path(slug,mode)}/{wallpaper}"'
+                self.assertIn(wallpaper_line,preview)
+                if slug in ('pars-motion','pars-motion-secure'):
+                    self.assertGreater(preview.index(wallpaper_line),preview.index('export theme'))
+                else:
+                    self.assertLess(preview.index(wallpaper_line),preview.index('set theme='))
+                if slug in ('pars-motion','pars-motion-secure'):
+                    self.assertIn('terminal-background.png',preview)
+                    self.assertIn(f'background_image "$prefix/themes/{g.slug_path(slug,mode)}/background.png"',
+                                  g.preview_text(slug,mode,terminal_background=False).decode())
                 self.assertIn('insmod gfxmenu',preview)
                 self.assertIn('insmod png',preview)
                 theme=(self.root/self.modes[mode]['folder']/slug/'theme.txt').read_text()
@@ -258,7 +272,11 @@ class GrubPreviewTests(unittest.TestCase):
         self.assertIn('set color_normal=$normal_color',script)
         self.assertIn('set color_highlight=$highlight_color',script)
         self.assertIn('insmod gfxmenu',script)
-        self.assertIn('background_image "/boot/grub/themes/$profile/background.png"',script)
+        self.assertIn('terminal_background=terminal-background.png',script)
+        self.assertIn('terminal_theme_lines=$(printf',script)
+        self.assertIn('set theme="/boot/grub/themes/%s/theme.txt"',script)
+        self.assertIn('background_image "/boot/grub/themes/%s/%s"',script)
+        self.assertIn('[[ "$profile" == pars-motion || "$profile" == pars-motion-secure ]]',script)
         self.assertIn('insmod png',script)
         self.assertIn('OVMF_VARS.fd',script)
         self.assertNotRegex(script,r'(?m)^\s*(?:sudo|dd)\b')

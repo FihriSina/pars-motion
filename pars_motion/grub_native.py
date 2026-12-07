@@ -273,7 +273,7 @@ def asset_files(slug,mode):
     manifest=json.loads((BASE/'assets_manifest.json').read_text())
     key=MODES[mode][0]+'/'+slug+'/'
     wanted={p[len(key):]:h for p,h in manifest.items() if p.startswith(key)}
-    expected_count=67
+    expected_count=68 if slug in ('pars-motion','pars-motion-secure') else 67
     if len(wanted)!=expected_count or 'theme.txt' not in wanted:raise RuntimeError('Incomplete GRUB asset manifest.')
     files={}
     for rel,h in wanted.items():
@@ -282,18 +282,24 @@ def asset_files(slug,mode):
         if digest(data)!=h:raise RuntimeError('Modified GRUB theme asset: '+rel)
         if rel.endswith('.png'):
             size=validate_png(data,rel)
-            if rel=='background.png' and size!=((1920,1080) if mode=='fullhd' else (1024,768)):
+            if rel in ('background.png','terminal-background.png') and size!=((1920,1080) if mode=='fullhd' else (1024,768)):
                 raise RuntimeError('GRUB background has wrong native resolution.')
         files[rel]=data
     validate_theme(files['theme.txt'],mode,files)
     return files
 
 
-def preview_text(slug,mode):
+def preview_text(slug,mode,terminal_background=True):
     rel=slug_path(slug,mode);p='$prefix/themes/'+rel
     fonts=' '.join(p+'/'+x for x in FONT_NAMES)
     normal,highlight=terminal_colors(slug)
     colors=f'  set color_normal={normal}\n  set color_highlight={highlight}\n'
+    reference_terminal=terminal_background and slug in ('pars-motion','pars-motion-secure')
+    wallpaper='terminal-background.png' if reference_terminal else 'background.png'
+    if reference_terminal:
+        wallpaper_lines=f'    set theme={p}/theme.txt\\n    export theme\\n    background_image "{p}/{wallpaper}"\\n'
+    else:
+        wallpaper_lines=f'    background_image "{p}/{wallpaper}"\\n    set theme={p}/theme.txt\\n    export theme\\n'
     return f'''# Temporary Pars Motion V9 preview. No saved environment or boot entries.
 if loadfont {fonts}; then
   set timeout=-1
@@ -303,10 +309,7 @@ if loadfont {fonts}; then
   if terminal_output gfxterm; then
     insmod gfxmenu
     insmod png
-    background_image "{p}/background.png"
-{colors}    set theme={p}/theme.txt
-    export theme
-  else
+{colors}{wallpaper_lines}  else
     terminal_output console
     echo 'Graphics mode failed. Reboot to return to the original display.'
   fi
@@ -334,10 +337,20 @@ def stage(slug,mode,root=Path('/')):
     safe(target,'dir',missing=True)
     if target.exists():
         existing={p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}
-        if existing!=set(files):raise RuntimeError('Existing managed theme differs; no overwrite.')
-        for name,data in files.items():
-            p=target/name;safe(p,'file')
-            if p.read_bytes()!=data:raise RuntimeError('Existing managed theme differs: '+name)
+        if existing==set(files):
+            for name,data in files.items():
+                p=target/name;safe(p,'file')
+                if p.read_bytes()!=data:raise RuntimeError('Existing managed theme differs: '+name)
+        elif slug in ('pars-motion','pars-motion-secure') and existing==set(files)-{'terminal-background.png'}:
+            # Narrow in-place migration from the exact v0.1.111 staged reference theme.
+            for name in existing:
+                p=target/name;safe(p,'file')
+                expected=preview_text(slug,mode,terminal_background=False) if name=='preview.cfg' else files[name]
+                if p.read_bytes()!=expected:raise RuntimeError('Existing managed theme differs: '+name)
+            atomic(target/'terminal-background.png',files['terminal-background.png'])
+            atomic(target/'preview.cfg',files['preview.cfg'])
+        else:
+            raise RuntimeError('Existing managed theme differs; no overwrite.')
         native('grub-script-check',target/'preview.cfg')
     else:
         tmp=Path(tempfile.mkdtemp(prefix='.pars-stage-',dir=target.parent))
@@ -469,7 +482,37 @@ def terminal_colors(slug):
 
 LEGACY_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors. Inert unless a reference theme is selected.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ngrep -Fqx 'GRUB_COLOR_NORMAL=\"white/blue\"' \"$drop\" || exit 0\ngrep -Fqx 'GRUB_COLOR_HIGHLIGHT=\"white/light-blue\"' \"$drop\" || exit 0\ngrep -Eq '^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/pars-motion(-secure)?-(standard|fullhd)/theme.txt\"$' \"$drop\" || exit 0\nprintf '%s\\n' 'set color_normal=white/blue' 'set color_highlight=white/light-blue'\n'''
 
-TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors for all V9 themes.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ntheme=$(sed -n 's#^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt\"$#\\1#p' \"$drop\")\ncase \"$theme\" in\n  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;\n  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;\n  pars-glass) normal=white/black; highlight=black/cyan ;;\n  oled-black) normal=white/black; highlight=white/dark-gray ;;\n  forest-mist) normal=white/black; highlight=white/green ;;\n  violet-haze) normal=white/black; highlight=white/magenta ;;\n  amber-dawn) normal=white/black; highlight=black/yellow ;;\n  ember-night) normal=white/black; highlight=white/red ;;\n  lunar-shore) normal=white/black; highlight=white/blue ;;\n  *) exit 0 ;;\nesac\ngrep -Fqx \"GRUB_COLOR_NORMAL=\\\"$normal\\\"\" \"$drop\" || exit 0\ngrep -Fqx \"GRUB_COLOR_HIGHLIGHT=\\\"$highlight\\\"\" \"$drop\" || exit 0\nprintf '%s\\n' \"set color_normal=$normal\" \"set color_highlight=$highlight\"\n'''
+PREVIOUS_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors for all V9 themes.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ntheme=$(sed -n 's#^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt\"$#\\1#p' \"$drop\")\ncase \"$theme\" in\n  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;\n  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;\n  pars-glass) normal=white/black; highlight=black/cyan ;;\n  oled-black) normal=white/black; highlight=white/dark-gray ;;\n  forest-mist) normal=white/black; highlight=white/green ;;\n  violet-haze) normal=white/black; highlight=white/magenta ;;\n  amber-dawn) normal=white/black; highlight=black/yellow ;;\n  ember-night) normal=white/black; highlight=white/red ;;\n  lunar-shore) normal=white/black; highlight=white/blue ;;\n  *) exit 0 ;;\nesac\ngrep -Fqx \"GRUB_COLOR_NORMAL=\\\"$normal\\\"\" \"$drop\" || exit 0\ngrep -Fqx \"GRUB_COLOR_HIGHLIGHT=\\\"$highlight\\\"\" \"$drop\" || exit 0\nprintf '%s\\n' \"set color_normal=$normal\" \"set color_highlight=$highlight\"\n'''
+
+TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh
+# Pars Motion managed terminal colors and text-free terminal wallpapers.
+set -eu
+drop=/etc/default/grub.d/99-pars-motion-theme.cfg
+[ -r "$drop" ] || exit 0
+selection=$(sed -n 's#^GRUB_THEME="/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt"$#\\1 \\2#p' "$drop")
+[ -n "$selection" ] || exit 0
+set -- $selection
+theme=$1
+mode=$2
+case "$theme" in
+  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;
+  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;
+  pars-glass) normal=white/black; highlight=black/cyan ;;
+  oled-black) normal=white/black; highlight=white/dark-gray ;;
+  forest-mist) normal=white/black; highlight=white/green ;;
+  violet-haze) normal=white/black; highlight=white/magenta ;;
+  amber-dawn) normal=white/black; highlight=black/yellow ;;
+  ember-night) normal=white/black; highlight=white/red ;;
+  lunar-shore) normal=white/black; highlight=white/blue ;;
+  *) exit 0 ;;
+esac
+grep -Fqx "GRUB_COLOR_NORMAL=\\"$normal\\"" "$drop" || exit 0
+grep -Fqx "GRUB_COLOR_HIGHLIGHT=\\"$highlight\\"" "$drop" || exit 0
+if [ "$theme" = pars-motion ] || [ "$theme" = pars-motion-secure ]; then
+  printf '%s\\n' 'insmod png' "background_image (\\$root)/boot/grub/themes/pars-motion-v9/$theme-$mode/terminal-background.png"
+fi
+printf '%s\\n' "set color_normal=$normal" "set color_highlight=$highlight"
+'''
 
 
 def ensure_terminal_color_script(root):
@@ -482,7 +525,7 @@ def ensure_terminal_color_script(root):
         if not (stat.S_IMODE(path.stat().st_mode)&0o111):
             raise RuntimeError('Unrecognized Pars Motion terminal helper; no changes made.')
         if existing==TERMINAL_COLOR_SCRIPT:return
-        if existing==LEGACY_TERMINAL_COLOR_SCRIPT:
+        if existing in (PREVIOUS_TERMINAL_COLOR_SCRIPT,LEGACY_TERMINAL_COLOR_SCRIPT):
             atomic(path,TERMINAL_COLOR_SCRIPT,0o755)
             return path
         raise RuntimeError('Unrecognized Pars Motion terminal helper; no changes made.')
@@ -545,6 +588,14 @@ def validate_candidate(old,new,rel,mode=None,colors=None):
         for filename in FONT_NAMES:
             if not any('/grub/themes/'+rel+'/'+filename in line for line in new.splitlines() if line.strip().startswith('loadfont ')):
                 raise RuntimeError('Candidate did not load '+filename)
+        # Reference themes must switch gfxterm to their text-free wallpaper;
+        # their main-menu background remains the original branded artwork.
+        match=re.fullmatch(r'pars-motion-v9/(pars-motion(?:-secure)?)-(standard|fullhd)',rel)
+        if match:
+            theme_slug,theme_mode=match.groups()
+            expected=f'background_image ($root)/boot/grub/themes/{rel}/terminal-background.png'
+            if expected not in new:
+                raise RuntimeError('Candidate is missing the text-free terminal wallpaper; original cfg retained.')
         # The secondary GRUB terminal wallpaper must not refer to an old
         # indexed PNG. Do not accept unknown background commands in headers.
         section=''

@@ -1,3 +1,11 @@
+# Pars Motion 0.1.112 — text-free terminal wallpaper for the two reference themes
+
+- Added `terminal-background.png` in Standard and Full HD for `Pars Motion` and `Pars Motion Secure` only. These images remove the baked-in logo, title/subtitle and keyboard-help strip so GRUB command/edit text cannot overlap wallpaper lettering.
+- Kept the original `background.png` files unchanged for the normal boot-menu screen.
+- QEMU previews use the text-free wallpaper only for those two themes; all other ten themes continue using their existing background in `c` and `e`.
+- The managed live GRUB helper now emits the terminal-only background command for the two reference themes and retains the existing color palettes for every theme.
+- Added exact v0.1.111 helper and staged-theme migrations. Unrecognized files are still rejected without overwrite.
+
 # Pars Motion 0.1.111 — keep the selected theme visible in GRUB terminal modes
 
 - Fixed the QEMU preview configuration: it now explicitly loads the selected theme wallpaper into `gfxterm` and loads `gfxmenu` before entering the menu. Previously, the menu used the theme's `desktop-image`, but leaving it with `c` or `e` returned to a plain black gfxterm screen because the disposable test configuration had no `background_image` command.

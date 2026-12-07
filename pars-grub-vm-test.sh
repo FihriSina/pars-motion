@@ -82,6 +82,13 @@ PYCOLOR
 )
   IFS=$'\t' read -r normal_color highlight_color <<< "$color_pair"
   terminal_colors="set color_normal=$normal_color"$'\n'"set color_highlight=$highlight_color"
+  terminal_background=background.png
+  if [[ "$profile" == pars-motion || "$profile" == pars-motion-secure ]]; then
+    terminal_background=terminal-background.png
+    terminal_theme_lines=$(printf 'set theme="/boot/grub/themes/%s/theme.txt"\nexport theme\nbackground_image "/boot/grub/themes/%s/%s"\n' "$profile" "$profile" "$terminal_background")
+  else
+    terminal_theme_lines=$(printf 'background_image "/boot/grub/themes/%s/%s"\nset theme="/boot/grub/themes/%s/theme.txt"\nexport theme\n' "$profile" "$terminal_background" "$profile")
+  fi
   cat > "$root/boot/grub/grub.cfg" <<CFG
 set timeout=-1
 set default=0
@@ -98,15 +105,12 @@ loadfont /boot/grub/fonts/terminal.pf2
 ${keyboard_cfg}
 set gfxterm_font="Pars V9 Terminal Regular $([[ "$resolution" == fullhd ]] && echo 20 || echo 16)"
 terminal_output gfxterm
-# Keep the selected theme wallpaper on gfxterm after leaving the menu.
-# The theme's terminal-box decorates the c command window; the e editor is
-# GRUB's native editor and can retain the wallpaper and palette, not a theme widget.
+# Select the terminal-only wallpaper after the theme for the two branded reference profiles.
+# Other profiles retain their original wallpaper and command order.
 insmod gfxmenu
 insmod png
-background_image "/boot/grub/themes/$profile/background.png"
 ${terminal_colors}
-set theme="/boot/grub/themes/$profile/theme.txt"
-export theme
+${terminal_theme_lines}
 menuentry 'Pardus GNU/Linux' --class pardus --class gnu-linux --class gnu --class os {
   echo 'Visual test only - no operating system is started.'
   sleep 2

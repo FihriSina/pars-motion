@@ -1,3 +1,14 @@
+# Pars Motion 0.1.112 — yalnızca terminal için yazısız arka plan
+
+Bu bakım sürümü yalnızca ekran görüntüsü referanslı iki temaya yönelik dar kapsamlı bir düzeltmedir.
+
+- `Pars Motion` ve `Pars Motion Secure` için Standart ve Full HD çözünürlüklerinde, gömülü logo, başlık/alt başlık ve klavye yardım yazıları kaldırılmış ayrı `terminal-background.png` dosyaları eklendi.
+- Normal açılış menüleri hiçbir görsel değişiklik olmadan mevcut markalı `background.png` dosyalarını kullanmaya devam eder.
+- Bu iki temanın `c` ve `e` terminal ekranlarında yazısız görsel kullanılır; böylece komut metinleri duvar kâğıdına gömülü yazılarla çakışmaz.
+- Diğer on GRUB teması değiştirilmedi.
+- Canlı GRUB yardımcısı ve QEMU önizlemesi terminal arka planını yalnızca bu iki tema için seçer.
+- Daha önce hazırlanmış v0.1.111 tema klasörleri yalnızca dosyaları birebir doğrulanırsa güvenli biçimde güncellenir; tanınmayan veya değiştirilmiş dosyaların üzerine yazılmaz.
+
 # Pars Motion 0.1.111 — GRUB terminal arka plan düzeltmesi
 
 Bu bakım sürümü, ana menü tasarımlarına dokunmadan geçici GRUB terminal testlerinde tema arka planının kaybolması sorununu giderir.
