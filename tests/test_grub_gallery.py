@@ -13,3 +13,16 @@ class GrubGalleryTests(unittest.TestCase):
                 w,h=struct.unpack('>II',data[16:24]);r=resolutions[mode]
                 self.assertEqual(w*r['height'],h*r['width'])
                 self.assertGreaterEqual(w,1000);self.assertLessEqual(w,1200)
+
+    def test_reference_theme_percentages_are_grub_integer_tokens(self):
+        import re
+        resolutions = json.loads((BASE / "resolutions.json").read_text())
+        for slug in ("pars-motion", "pars-motion-secure"):
+            for mode, spec in resolutions.items():
+                theme = BASE / spec["folder"] / slug / "theme.txt"
+                text = theme.read_text(encoding="utf-8")
+                for prop in ("left", "top", "width", "height"):
+                    self.assertRegex(text, rf"(?m)^\s*{prop}\s*=\s*-?\d+%$")
+                self.assertNotRegex(text, r"(?m)^\s*(?:left|top|width|height)\s*=\s*-?\d+\.\d+%$")
+                self.assertTrue((theme.parent / "background.png").is_file())
+                self.assertTrue((theme.parent / "selected_preview.png").is_file())

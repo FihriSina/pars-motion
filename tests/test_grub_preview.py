@@ -147,7 +147,7 @@ class GrubPreviewTests(unittest.TestCase):
                 layout=self.profiles[slug]['layout'][mode]
                 props=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*(.*?)\s*$',blocks[0]))
                 self.assertAlmostEqual(float(props['left'].rstrip('%'))+float(props['width'].rstrip('%'))/2,50,delta=1.2)
-                self.assertAlmostEqual(float(props['top'].rstrip('%')),layout['top'],delta=0.1)
+                self.assertEqual(float(props['top'].rstrip('%')),round(layout['top']))
                 continue
             main=[]
             for body in blocks[:3]:

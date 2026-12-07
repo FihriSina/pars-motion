@@ -1,3 +1,9 @@
+## v0.1.108 candidate status — GRUB integer-percentage parser fix
+
+The target QEMU run of v0.1.107 showed `error: unrecognized number` for the Pars Motion reference theme and a plain GRUB fallback for Pars Motion Secure. The generated theme files contained decimal percentage tokens (for example `10.4%`); GRUB theme geometry requires integer percentage tokens. The generator now rounds the four geometry values (`left`, `top`, `width`, `height`) to integer percentages for both screenshot-derived themes and both resolutions. A regression test checks all four files for integer-only geometry and required local artwork. The user's screenshots, theme assets, live GRUB menu behavior and existing V9/Azure theme are otherwise unchanged.
+
+Focused GRUB gallery/native/preview regression tests passed: 53 tests and 24 subtests. Python compilation and Bash syntax checks passed. The build environment has no QEMU, GRUB native tools or xorriso, so the corrected themes have not been boot-tested here. Re-run both QEMU profiles on the target before persistent activation. No host GRUB configuration or reboot is performed by installation.
+
 ## v0.1.107 candidate status — two reference-matched GRUB themes
 
 - Add **Pars Motion** and **Pars Motion Secure** as two separate gallery themes, preserving the previous ten themes and the active Azure Modern V9 selection.

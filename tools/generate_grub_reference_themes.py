@@ -72,6 +72,11 @@ def reference_icon(image,box,size):
     return Image.fromarray(rgba,'RGBA').resize((size,size),Image.Resampling.LANCZOS)
 
 
+def percent(value):
+    # GRUB's theme parser accepts integer percentages, not decimal tokens.
+    return f"{int(round(float(value)))}%"
+
+
 def build(slug,mode):
     profile=PROFILES[slug];geo=GEOMETRY[slug];layout=profile['layout'][mode]
     source=ROOT/'tools'/'grub_design_refs'/profile['reference']
@@ -83,18 +88,19 @@ def build(slug,mode):
     selected=clear_text(src.crop(row_boxes[0]),erase_boxes[0])
     normal2=clear_text(src.crop(row_boxes[1]),erase_boxes[1])
     normal3=clear_text(src.crop(row_boxes[2]),erase_boxes[2])
-    background=src.copy()
-    # Replace the old selected row with an expanded, clean unselected row crop.
-    # The margin removes the original cyan selection glow outside the row bounds.
-    margin=8
-    r1=row_boxes[0];r2=row_boxes[1]
-    source_box=(r2[0]-margin,r2[1]-margin,r2[2]+margin,r2[3]+margin)
-    target_box=(r1[0]-margin,r1[1]-margin,r1[2]+margin,r1[3]+margin)
-    patch=src.crop(source_box)
-    patch.paste(normal2,(margin,margin))
-    patch=patch.resize((target_box[2]-target_box[0],target_box[3]-target_box[1]),Image.Resampling.LANCZOS)
-    background.paste(patch,target_box[:2])
-    background.paste(normal2,r2[:2])
+    # Remove the screenshot's static selected-row frame so it is not doubled
+    # with GRUB's live selected-item widget. Inpaint only that row plus its glow,
+    # then place the exact unselected row texture underneath the live menu.
+    rgb=np.asarray(src.convert('RGB')).copy()
+    mask=np.zeros(rgb.shape[:2],dtype=np.uint8)
+    x1,y1,x2,y2=row_boxes[0]
+    margin=20
+    cv2.rectangle(mask,(max(0,x1-margin),max(0,y1-margin)),
+                  (min(rgb.shape[1]-1,x2+margin),min(rgb.shape[0]-1,y2+margin)),255,-1)
+    cleaned=cv2.inpaint(cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR),mask,10,cv2.INPAINT_TELEA)
+    background=Image.fromarray(cv2.cvtColor(cleaned,cv2.COLOR_BGR2RGB),'RGB')
+    background.paste(normal2,row_boxes[0][:2])
+    background.paste(normal2,row_boxes[1][:2])
     background.paste(normal3,row_boxes[2][:2])
 
     # Full HD preserves the supplied 16:9 artwork. Standard uses a centered
@@ -137,7 +143,8 @@ def build(slug,mode):
         shutil.copy2(source_folder/f'{prefix}_preview.png',folder/f'{prefix}_preview.png')
     icon_dir=folder/'icons';icon_dir.mkdir(exist_ok=True)
     for path in (source_folder/'icons').glob('*.png'):
-        shutil.copy2(path,icon_dir/path.name)
+        with Image.open(path) as icon:
+            icon.convert('RGBA').resize((layout['icon'],layout['icon']),Image.Resampling.LANCZOS).save(icon_dir/path.name,optimize=True)
     reference_icon(src,geo['icon'],layout['icon']).save(icon_dir/'pardus.png',optimize=True)
     if profile.get('reserve_icon_slot'):
         blank=Image.new('RGBA',(layout['icon'],layout['icon']),(0,0,0,0))
@@ -162,10 +169,10 @@ terminal-width: "100%"
 terminal-height: "100%"
 terminal-border: "24"
 + boot_menu {{
-  left = {layout['left']}%
-  top = {layout['top']}%
-  width = {layout['width']}%
-  height = {layout['height']}%
+  left = {percent(layout['left'])}
+  top = {percent(layout['top'])}
+  width = {percent(layout['width'])}
+  height = {percent(layout['height'])}
   item_font = "{menu_font}"
   selected_item_font = "{menu_font}"
   item_color = "{profile['ink']}"

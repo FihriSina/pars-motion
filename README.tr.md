@@ -1,4 +1,7 @@
-# Pars Motion 0.1.107 — Kullanıcının iki GRUB referans tasarımının eklenmesi
+# Pars Motion 0.1.108 — GRUB referans temalarında tema ayrıştırma düzeltmesi
+
+Pars Motion ve Pars Motion Secure referans temalarının GRUB konum/yüzde değerleri tam sayıya çevrildi. Böylece v0.1.107 QEMU testinde görülen `unrecognized number` hatası ve düz GRUB ekranına düşme sorunu giderildi. Kullanıcının sağladığı iki ekran görüntüsünün tasarım içeriği korunmuştur. Kalıcı etkinleştirmeden önce iki temayı da QEMU ile yeniden test edin.
+
 
 GRUB tema galerisine iki ayrı tasarım eklendi: **Pars Motion** ve **Pars Motion Secure**. Üst logo, başlık, alt başlık, mavi arka plan ve klavye yardım paneli kullanıcının sağladığı iki ekran görüntüsünden aynen alınmıştır. Dinamik GRUB menüsü yerel `boot_menu` bileşeni olarak kalır; çekirdek/kurtarma girdileri, seçili satır, kaydırma çubuğu ve klavye işlevleri statik görsele dönüştürülmez. Önceki 10 tema korunur; toplam 12 tema ve iki çözünürlük bulunur.
 

@@ -1,3 +1,12 @@
+# Pars Motion 0.1.108
+
+- Fix GRUB theme parser failures in Pars Motion and Pars Motion Secure: convert all four layout percentages to integer tokens, as required by GRUB's theme parser.
+- Add regression coverage to prevent decimal percentage values from entering generated GRUB theme files.
+- Preserve both screenshot-derived designs, all existing themes, and the currently active Azure Modern V9 configuration.
+- Installation still does not activate GRUB or reboot the host.
+
+---
+
 # Pars Motion 0.1.107
 
 - Added two screenshot-matched GRUB themes: Pars Motion and Pars Motion Secure.

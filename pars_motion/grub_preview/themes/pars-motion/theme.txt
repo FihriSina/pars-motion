@@ -14,20 +14,20 @@ terminal-width: "100%"
 terminal-height: "100%"
 terminal-border: "24"
 + boot_menu {
-  left = 10.4%
-  top = 37.1%
-  width = 77.6%
-  height = 27.4%
+  left = 10%
+  top = 37%
+  width = 78%
+  height = 28%
   item_font = "Pars V6 Menu Regular 16"
   selected_item_font = "Pars V6 Menu Regular 16"
   item_color = "#f4fbff"
   selected_item_color = "#f4fbff"
-  icon_width = 20
-  icon_height = 20
-  item_icon_space = 22
-  item_height = 28
-  item_padding = 8
-  item_spacing = 27
+  icon_width = 27
+  icon_height = 27
+  item_icon_space = 13
+  item_height = 34
+  item_padding = 11
+  item_spacing = 20
   menu_pixmap_style = "menu_*.png"
   item_pixmap_style = "row_*.png"
   selected_item_pixmap_style = "selected_*.png"
