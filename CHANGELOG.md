@@ -1,3 +1,11 @@
+# Pars Motion 0.1.120 — GUI, GRUB and window restoration refinements
+
+- Fixed GRUB terminal color helper theme selection.
+- Restored the verified Lunar Shore preview asset.
+- Improved boot splash layout for narrow screens and German translations.
+- Updated GUI regression tests and current feature expectations.
+- Verified system launcher selection for automatic window restoration.
+
 # Pars Motion 0.1.119 — correct system autostart launcher
 
 - System installations now prefer /usr/bin/pars-motion for automatic window restoration.

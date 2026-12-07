@@ -72,7 +72,8 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(self.w.grubAdvancedToggle.icon().isNull())
 
     def test_boot_mascot_picker_updates_preview_and_remembers_selection(self):
-        self.assertEqual([self.w.splashMascotBox.itemData(i) for i in range(self.w.splashMascotBox.count())],['white-line','golden','cream'])
+        from pars_motion.boot_artwork import MASCOTS
+        self.assertEqual([self.w.splashMascotBox.itemData(i) for i in range(self.w.splashMascotBox.count())],list(MASCOTS))
         self.w.splashMascotBox.setCurrentIndex(self.w.splashMascotBox.findData('golden'));self.app.processEvents()
         self.assertEqual(self.w.splash_mascot,'golden')
         self.assertIn('#f9c812',self.w.splashAccentLabel.text())
@@ -93,14 +94,17 @@ class GuiTests(unittest.TestCase):
         self.assertIn('Algılanan parlama rengi',self.w.splashAccentLabel.text())
 
     def test_boot_and_grub_advanced_actions_are_collapsed_not_removed(self):
-        self.w.navButtons[7].click();self.app.processEvents()
-        self.assertTrue(self.w.grubAdvancedPanel.isHidden())
-        self.assertTrue(self.w.grubStageButton.isEnabled() is False)
-        self.w.grubAdvancedToggle.click();self.assertTrue(self.w.grubAdvancedPanel.isVisible())
-        self.assertTrue(self.w.grubStageButton.isVisible())
-        self.w.splashAdvancedToggle.click();self.assertTrue(self.w.splashAdvancedPanel.isVisible())
-        self.assertEqual(self.w.splashCheck.text(),'Sistem durumunu yenile')
-        self.assertTrue(self.w.splashTechnicalLabel.text())
+        from pars_motion import grub_native
+        with patch.object(grub_native,'configured_selection',return_value=None),patch.object(grub_native,'legacy_selection',return_value=None):
+            self.w.refresh_grub_choices(reset=True);self.w.update_controls()
+            self.w.navButtons[7].click();self.app.processEvents()
+            self.assertTrue(self.w.grubAdvancedPanel.isHidden())
+            self.assertFalse(self.w.grubStageButton.isEnabled())
+            self.w.grubAdvancedToggle.click();self.assertTrue(self.w.grubAdvancedPanel.isVisible())
+            self.assertTrue(self.w.grubStageButton.isVisible())
+            self.w.splashAdvancedToggle.click();self.assertTrue(self.w.splashAdvancedPanel.isVisible())
+            self.assertEqual(self.w.splashCheck.text(),'Sistem durumunu yenile')
+            self.assertTrue(self.w.splashTechnicalLabel.text())
 
     def test_sound_page_preview_and_individual_assignment(self):
         import zipfile
@@ -475,7 +479,7 @@ class GuiTests(unittest.TestCase):
         with patch.object(self.w,'ask',return_value=True),patch.object(self.w,'launch') as launch:
             self.w.iconUpdate.click();launch.assert_called_once_with(['refresh-icons','--yes'],preserve_draft=True)
     def test_direct_animation_tab_and_selection(self):
-        self.assertEqual(self.w.tabs.count(),8);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
+        self.assertEqual(self.w.tabs.count(),9);self.assertEqual(self.w.selected(),{'folder','sound'});self.assertEqual(self.w.tabs.tabText(0),'Efektler')
         self.assertFalse(self.w.applyButton.isEnabled());self.w.checks['wifi'].setChecked(True);self.assertTrue(self.w.applyButton.isEnabled());self.assertEqual(self.w.rows['wifi']['status'].text(),'Etkinleştirilecek')
     def test_preview_and_palette(self):
         for key,row in self.w.rows.items():
@@ -599,9 +603,16 @@ class GuiTests(unittest.TestCase):
             self.w.grubClearButton.click();self.assertFalse(self.w.grub_dirty())
 
     def test_boot_spinner_explicit_action_does_not_apply_grub_draft(self):
+        from pathlib import Path
         from pars_motion import boot_splash,grub_native
         info={'ready':True,'theme':'bilge','kernel':'6.12.118','reason':''}
-        with patch.object(boot_splash,'status',return_value=info),patch.object(grub_native,'configured_selection',return_value=None):
+        progress_path=Path('/')/boot_splash.PROGRESS_STATE
+        real_is_dir=Path.is_dir
+        def isolated_is_dir(path):
+            if path==progress_path:return False
+            return real_is_dir(path)
+        with patch.object(Path,'is_dir',autospec=True,side_effect=isolated_is_dir),patch.object(boot_splash,'status',return_value=info),patch.object(grub_native,'configured_selection',return_value=None),patch.object(grub_native,'legacy_selection',return_value=None):
+            self.w.refresh_grub_choices(reset=True);self.w.refresh_boot_splash()
             self.w.navButtons[7].click();self.app.processEvents()
             self.assertTrue(self.w.splashActivate.isEnabled())
             self.assertFalse(self.w.footer.isVisible())
@@ -609,13 +620,19 @@ class GuiTests(unittest.TestCase):
             self.assertFalse(self.w.splashRestore.isVisible())
             self.w.grubThemeBox.setCurrentIndex(self.w.grubThemeBox.findData('azure-modern'))
             with patch.object(self.w,'launch') as launch,patch.object(self.w,'ask',return_value=True):
-                self.w.splashActivate.click();launch.assert_called_once_with(['boot-splash','progress','--yes'],preserve_draft=True)
+                self.w.splashActivate.click()
+                launch.assert_called_once()
+                progress_args=launch.call_args.args[0]
+                self.assertEqual(progress_args[:3],['boot-splash','progress','--yes'])
+                self.assertEqual(progress_args[3],'--artwork-dir')
+                self.assertTrue(Path(progress_args[4]).is_dir())
+                self.assertTrue(launch.call_args.kwargs.get('preserve_draft'))
                 launch.reset_mock();self.w.splash_active=True;self.w.splashRestore.setVisible(True);self.w.splashRestore.setEnabled(True);self.w.splashRestore.click();launch.assert_called_once_with(['boot-splash','restore','--yes'],preserve_draft=True)
                 launch.reset_mock();self.w.grubApplyButton.click();self.assertEqual(launch.call_args.args[0][0],'grub-theme')
             self.assertTrue(self.w.grub_dirty())
-        self.w.grubClearButton.click()
-        with patch.object(boot_splash,'status',return_value={**info,'ready':False,'reason':'Missing spinner'}):
-            self.w.refresh_boot_splash();self.assertFalse(self.w.splashActivate.isEnabled());self.assertIn('Missing spinner',self.w.splashTechnicalLabel.text());self.assertIn('Henüz hazır değil',self.w.splashStatus.text())
+            self.w.grubClearButton.click()
+            with patch.object(boot_splash,'status',return_value={**info,'ready':False,'reason':'Missing spinner'}):
+                self.w.refresh_boot_splash();self.assertFalse(self.w.splashActivate.isEnabled());self.assertIn('Missing spinner',self.w.splashTechnicalLabel.text());self.assertIn('Henüz hazır değil',self.w.splashStatus.text())
 
     def test_effect_footer_applies_both_inline_colors_only(self):
         page=self.w.colorPage;page.values['wifi']='#112233';page.render()

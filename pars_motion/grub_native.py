@@ -489,11 +489,20 @@ TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh
 set -eu
 drop=/etc/default/grub.d/99-pars-motion-theme.cfg
 [ -r "$drop" ] || exit 0
-selection=$(sed -n 's#^GRUB_THEME="/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt"$#\\1 \\2#p' "$drop")
-[ -n "$selection" ] || exit 0
-set -- $selection
-theme=$1
-mode=$2
+theme_line=$(grep -F 'GRUB_THEME="/boot/grub/themes/pars-motion-v9/' "$drop" || exit 0)
+prefix='GRUB_THEME="/boot/grub/themes/pars-motion-v9/'
+case "$theme_line" in
+  'GRUB_THEME="/boot/grub/themes/pars-motion-v9/'*'/theme.txt"') ;;
+  *) exit 0 ;;
+esac
+selection=${theme_line#"$prefix"}
+suffix='/theme.txt"'
+selection=${selection%"$suffix"}
+case "$selection" in
+  *-standard) theme=${selection%-standard}; mode=standard ;;
+  *-fullhd) theme=${selection%-fullhd}; mode=fullhd ;;
+  *) exit 0 ;;
+esac
 case "$theme" in
   ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;
   azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;
