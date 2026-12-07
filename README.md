@@ -1,4 +1,4 @@
-# Pars Motion 0.1.101 — GRUB language preservation
+# Pars Motion 0.1.102 — GRUB language preservation
 
 Plymouth activation preserves an existing native GRUB language block when C.UTF-8 generation omits it. Any unrelated change remains a hard error. No reboot is triggered.
 

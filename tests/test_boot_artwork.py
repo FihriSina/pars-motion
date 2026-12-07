@@ -14,6 +14,8 @@ class BootArtworkTests(unittest.TestCase):
     def test_bundled_mascots_detect_their_own_colors(self):
         expected = {
             'white-line': (255, 255, 255),
+            'white-solid': (255, 255, 255),
+            'white-side': (255, 255, 255),
             'golden': (249, 200, 18),
             'cream': (243, 237, 198),
         }
@@ -33,7 +35,7 @@ class BootArtworkTests(unittest.TestCase):
                     width, height, pixels = read_rgba_png(handle.name)
                 self.assertEqual((width, height), (960, 540))
                 self.assertEqual(len(pixels), width * height * 4)
-                self.assertEqual(color_hex(color), {'white-line': '#ffffff', 'golden': '#f9c812', 'cream': '#f3edc6'}[name])
+                self.assertEqual(color_hex(color), {'white-line': '#ffffff', 'white-solid': '#ffffff', 'white-side': '#ffffff', 'golden': '#f9c812', 'cream': '#f3edc6'}[name])
 
     def test_custom_flat_background_is_removed_and_color_is_sampled(self):
         width, height = 120, 90

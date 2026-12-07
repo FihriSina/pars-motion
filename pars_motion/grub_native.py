@@ -21,7 +21,7 @@ import zlib
 
 BASE=Path(__file__).resolve().parent/'grub_preview'
 MODES={'standard':('themes','1024x768,800x600,640x480,auto'),
-       'fullhd':('themes_hd','1920x1080,1024x768,800x600,640x480,auto')}
+       'fullhd':('themes_hd','2560x1600,2560x1440,2256x1504,1920x1200,1920x1080,1680x1050,1600x900,1536x864,1366x768,1280x800,1280x720,1024x768,800x600,640x480,auto')}
 LEGACY_FONT_NAMES=('terminus-16.pf2','terminus-14.pf2','ashbury_tr.pf2')
 FONT_NAMES=('menu.pf2','title.pf2','caption.pf2','terminal.pf2')
 TAG='pars-motion-v7'

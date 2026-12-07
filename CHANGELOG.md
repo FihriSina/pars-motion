@@ -1,4 +1,4 @@
-# Pars Motion 0.1.101 — Preserve GRUB locale
+# Pars Motion 0.1.102 — Preserve GRUB locale
 
 - Preserve the exact native gettext header when C.UTF-8 regeneration omits it; require byte-for-byte equality after removing only the intended Plymouth arguments. Recheck the final candidate with grub-script-check before publication. All other differences still block activation. No UI, effect, power or recovery changes.
 

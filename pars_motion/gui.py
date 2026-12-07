@@ -574,7 +574,7 @@ class Window(QMainWindow):
         box=self.splashMascotBox;previous=box.blockSignals(True)
         try:
             box.clear()
-            names={'white-line':'splash_mascot_white','golden':'splash_mascot_gold','cream':'splash_mascot_cream'}
+            names={'white-line':'splash_mascot_white','white-solid':'splash_mascot_white_solid','white-side':'splash_mascot_white_side','golden':'splash_mascot_gold','cream':'splash_mascot_cream'}
             for key,path in BOOT_MASCOTS.items():
                 pix=QPixmap(str(path))
                 if not pix.isNull():pix=pix.scaled(42,42,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)

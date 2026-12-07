@@ -1,4 +1,4 @@
-# Pars Motion 0.1.101 — GRUB dil ayarlarını koruma
+# Pars Motion 0.1.102 — GRUB dil ayarlarını koruma
 
 Plymouth etkinleştirmesi sırasında C.UTF-8 ortamında eksilen mevcut GRUB dil bloğu korunur. Bunun dışındaki tüm değişiklikler işlemi durdurur. Otomatik yeniden başlatma yapılmaz.
 

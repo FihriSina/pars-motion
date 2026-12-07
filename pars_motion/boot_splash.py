@@ -412,10 +412,20 @@ def activate(root,kernel):
 PROGRESS_THEME='usr/share/plymouth/themes/pars-progress'
 PROGRESS_STATE='boot/.pars-motion-progress'
 PROGRESS_DROP='etc/default/grub.d/98-pars-motion-plymouth.cfg'
-PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=4','systemd.show_status=error','rd.systemd.show_status=error')
+LEGACY_PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=4','systemd.show_status=error','rd.systemd.show_status=error')
+PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=3','systemd.show_status=auto','rd.systemd.show_status=auto','vt.global_cursor_default=0')
+KNOWN_PROGRESS_ARG_SETS=(PROGRESS_ARGS,LEGACY_PROGRESS_ARGS)
+KNOWN_PROGRESS_ARG_TEXTS=tuple(' '.join(args) for args in KNOWN_PROGRESS_ARG_SETS)
+KNOWN_PROGRESS_KEYS={a.split('=',1)[0] for args in KNOWN_PROGRESS_ARG_SETS for a in args}
 ARG_TEXT=' '.join(PROGRESS_ARGS)
-DROP_BYTES=('# Pars Motion: explicit quiet graphical Plymouth compatibility\n'
-    'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} '+ARG_TEXT+'"\n').encode()
+
+def _drop_bytes(args):
+    text=' '.join(args)
+    return ('# Pars Motion: explicit quiet graphical Plymouth compatibility\n'
+        'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} '+text+'"\n').encode()
+
+DROP_BYTES=_drop_bytes(PROGRESS_ARGS)
+KNOWN_DROP_BYTES=tuple(_drop_bytes(args) for args in KNOWN_PROGRESS_ARG_SETS)
 PROGRESS_ASSETS=Path(__file__).resolve().parent/'boot_progress_assets'
 
 
@@ -519,10 +529,11 @@ def grub_progress_lines(data,remove=False):
             if not is_recovery:
                 if not {'quiet','splash'}<=set(args):raise RuntimeError('Normal Linux entry does not have quiet splash.')
                 normal+=1
-                conflicts=[x for x in args if x.split('=',1)[0] in {a.split('=',1)[0] for a in PROGRESS_ARGS} or x.startswith('plymouth.debug')]
+                conflicts=[x for x in args if x.split('=',1)[0] in KNOWN_PROGRESS_KEYS or x.startswith('plymouth.debug')]
                 if remove:
-                    if conflicts!=list(PROGRESS_ARGS) or line.count(' '+ARG_TEXT)!=1:raise RuntimeError('Unexpected Plymouth command line; refusing to remove other settings.')
-                    line=line.replace(' '+ARG_TEXT,'',1)
+                    matched=[text for text in KNOWN_PROGRESS_ARG_TEXTS if line.count(' '+text)==1]
+                    if conflicts not in [list(argset) for argset in KNOWN_PROGRESS_ARG_SETS] or len(matched)!=1:raise RuntimeError('Unexpected Plymouth command line; refusing to remove other settings.')
+                    line=line.replace(' '+matched[0],'',1)
                 elif conflicts:raise RuntimeError('Existing custom Plymouth or log parameters; not overwritten.')
         out.append(line)
         if s.startswith('### END /etc/grub.d/'):section=''
@@ -630,7 +641,7 @@ def restore_progress(root,state,kernel,*,strict=False):
     for p in (v,image,conf,cfg):safe(p)
     safe(drop,missing=True)
     if sha(v)!=d['kernel_sha'] or sha(image) not in (d['original_image'],d['new_image']) or sha(conf) not in (d['original_config'],d['new_config']):raise RuntimeError('Kernel, initramfs or config changed externally. Progress backup retained.')
-    if drop.exists() and drop.read_bytes()!=DROP_BYTES:raise RuntimeError('Plymouth GRUB override changed externally.')
+    if drop.exists() and drop.read_bytes() not in KNOWN_DROP_BYTES:raise RuntimeError('Plymouth GRUB override changed externally.')
     current=cfg.read_bytes();now_hash=hashlib.sha256(current).hexdigest()
     if strict and now_hash not in (d['grub_before'],d['grub_after']):raise RuntimeError('Concurrent GRUB configuration change; progress backup retained.')
     marker=state/'restore.json';safe(marker,missing=True)
@@ -645,7 +656,7 @@ def restore_progress(root,state,kernel,*,strict=False):
     # Native check before the first live write, even when the theme changed later.
     with tempfile.TemporaryDirectory(prefix='.pars-progress-restore-',dir=cfg.parent) as tmp:
         p=Path(tmp)/'grub.cfg';write_atomic(p,desired,0o600);native('grub-script-check',p,timeout=30)
-    if cfg.read_bytes()!=current or (drop.exists() and drop.read_bytes()!=DROP_BYTES):raise RuntimeError('Concurrent GRUB change; restoration cancelled.')
+    if cfg.read_bytes()!=current or (drop.exists() and drop.read_bytes() not in KNOWN_DROP_BYTES):raise RuntimeError('Concurrent GRUB change; restoration cancelled.')
     write_atomic(marker,(json.dumps({'clean_sha':hashlib.sha256(desired).hexdigest()})+'\n').encode(),0o600)
     if current!=desired:write_atomic(cfg,desired,file_mode(cfg))
     if drop.exists():drop.unlink();sync_dir(drop.parent)
@@ -663,9 +674,9 @@ def activate_progress(root,kernel,artwork_dir=None):
     state=root/PROGRESS_STATE;safe(state,'dir',missing=True)
     if state.exists():
         d=progress_journal(state);v,image=kernel_path(root,d['kernel']);drop=root/PROGRESS_DROP
-        if d['kernel']!=kernel or sha(v)!=d['kernel_sha'] or sha(image)!=d['new_image'] or sha(root/CONF)!=d['new_config'] or not drop.is_file() or drop.read_bytes()!=DROP_BYTES:
+        if d['kernel']!=kernel or sha(v)!=d['kernel_sha'] or sha(image)!=d['new_image'] or sha(root/CONF)!=d['new_config'] or not drop.is_file() or drop.read_bytes() not in KNOWN_DROP_BYTES:
             raise RuntimeError('Existing or interrupted progress operation. Restore before activating again.')
-        if d.get('theme')==theme_name:
+        if d.get('theme')==theme_name and drop.read_bytes()==DROP_BYTES:
             grub_progress_lines((root/GRUB).read_bytes(),remove=True)
             print('Pars Progress already configured with the selected mascot. No changes.');return
         print('Updating the selected boot mascot; restoring the verified previous initramfs first.',flush=True)

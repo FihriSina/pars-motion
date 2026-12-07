@@ -24,6 +24,8 @@ ASSET_DIR = Path(__file__).resolve().parent / "boot_progress_assets"
 MASCOT_DIR = ASSET_DIR / "mascots"
 MASCOTS = {
     "white-line": MASCOT_DIR / "white-line.png",
+    "white-solid": MASCOT_DIR / "white-solid.png",
+    "white-side": MASCOT_DIR / "white-side.png",
     "golden": MASCOT_DIR / "golden.png",
     "cream": MASCOT_DIR / "cream.png",
 }
