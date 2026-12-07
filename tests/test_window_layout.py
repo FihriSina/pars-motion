@@ -69,6 +69,17 @@ class WindowLayoutTests(unittest.TestCase):
         with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
             return self.manager.save()
 
+    def test_system_install_autostart_prefers_system_launcher(self):
+        with patch("pars_motion.window_layout.__file__",
+                   "/usr/lib/pars-motion/pars_motion/window_layout.py"):
+            with patch("pars_motion.window_layout.shutil.which",
+                       return_value="/home/tester/.local/bin/pars-motion"):
+                content = self.manager._autostart_data().decode("utf-8")
+        self.assertIn(
+            'Exec="/usr/bin/pars-motion" window-layout restore-session --yes',
+            content,
+        )
+
     def test_save_creates_snapshot_and_phase_two_autostart_without_kwin_rules(self):
         result = self._save()
         self.assertEqual(result["window_count"], 4)
@@ -105,6 +116,51 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertTrue(first["restored"])
         self.assertEqual(len(first["applied"]), 4)
         self.assertTrue(second["already_restored_this_login"])
+
+    def test_restore_session_retries_until_all_windows_are_applied(self):
+        self._save()
+        runtime = self.root / "runtime"
+        runtime.mkdir()
+        partial = {
+            "applied": ["app.zen_browser.zen"],
+            "missing": ["com.microsoft.VSCode", "org.kde.dolphin", "org.kde.konsole"],
+        }
+        with patch.dict(os.environ, {
+            "XDG_RUNTIME_DIR": str(runtime),
+            "XDG_SESSION_ID": "42",
+            "XDG_SESSION_TYPE": "wayland",
+        }):
+            with patch.object(self.manager, "_apply_once",
+                              side_effect=[partial, self.manager.applied_result]) as apply:
+                with patch("pars_motion.window_layout.time.sleep"):
+                    result = self.manager.restore_session()
+
+        self.assertTrue(result["restored"])
+        self.assertEqual(result["attempts"], 2)
+        self.assertEqual(apply.call_count, 2)
+        self.assertTrue((runtime / "pars-motion-window-layout-restored").exists())
+
+    def test_restore_session_timeout_does_not_mark_partial_restore_complete(self):
+        self._save()
+        runtime = self.root / "runtime"
+        runtime.mkdir()
+        partial = {
+            "applied": [],
+            "missing": [w["app"] for w in self.manager.fixture["windows"]],
+        }
+        with patch.dict(os.environ, {
+            "XDG_RUNTIME_DIR": str(runtime),
+            "XDG_SESSION_ID": "42",
+            "XDG_SESSION_TYPE": "wayland",
+        }):
+            with patch.object(self.manager, "_apply_once", return_value=partial):
+                with patch("pars_motion.window_layout.time.monotonic",
+                           side_effect=[0.0, 91.0]):
+                    result = self.manager.restore_session()
+
+        self.assertFalse(result["restored"])
+        self.assertTrue(result["timed_out"])
+        self.assertFalse((runtime / "pars-motion-window-layout-restored").exists())
 
     def test_restore_removes_only_automatic_restore_entry_and_snapshot(self):
         self._save()

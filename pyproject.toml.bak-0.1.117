@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pars-motion"
+version = "0.1.117"
+description = "Version-gated, state-aware KDE Plasma panel animation manager"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "GPL-3.0-or-later"}
+classifiers = ["Development Status :: 3 - Alpha", "Environment :: X11 Applications :: KDE", "Operating System :: POSIX :: Linux", "Programming Language :: Python :: 3"]
+
+[project.optional-dependencies]
+gui = ["PyQt6>=6.5"]
+
+[project.scripts]
+pars-motion = "pars_motion.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["pars_motion*"]
+
+[tool.setuptools.package-data]
+pars_motion = ["qml/*.qml", "gear_art/*.png", "gear_art/*.svg", "askpass", "capsule_native/*", "shake_native/*", "wind_native/*", "glass_native/*", "rounded_native/*", "sound_packs/*", "wallpaper_names.json", "sddm_bundle/*", "sddm_bundle/themes/*/*", "sddm_bundle/themes/*/assets/*", "boot_progress_assets/*.png", "boot_progress_assets/*.json", "boot_progress_assets/mascots/*.png", "grub_preview/*", "grub_preview/gallery/*.png", "grub_preview/themes/*/*", "grub_preview/themes/*/icons/*", "grub_preview/themes_hd/*/*", "grub_preview/themes_hd/*/icons/*"]

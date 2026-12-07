@@ -433,22 +433,31 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         return self.autostart_file.read_bytes()
 
     def _autostart_data(self) -> bytes:
-        executable = shutil.which("pars-motion")
-        if not executable:
+        module_root = Path(__file__).resolve().parent.parent
+        system_root = Path("/usr/lib/pars-motion")
+        user_root = (self.home / ".local/share/pars-motion/app").resolve()
+
+        if module_root == system_root:
+            candidate = Path("/usr/bin/pars-motion")
+            executable = str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else None
+        elif module_root == user_root:
             candidate = self.home / ".local/bin/pars-motion"
-            if candidate.is_file() and os.access(candidate, os.X_OK):
-                executable = str(candidate)
+            executable = str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else shutil.which("pars-motion")
+        else:
+            executable = shutil.which("pars-motion")
+
         if not executable:
             raise WindowLayoutError("Pars Motion launcher was not found; cannot enable automatic session restoration.")
+
         content = (
-            "[Desktop Entry]\n"
-            "Type=Application\n"
-            "Name=Pars Motion Window Layout Restore\n"
-            "Comment=Restore saved window positions once after KDE restores the previous session\n"
-            f"Exec={_desktop_quote(executable)} window-layout restore-session --yes\n"
-            "OnlyShowIn=KDE;\n"
-            "NoDisplay=true\n"
-            "X-KDE-autostart-phase=2\n"
+            "[Desktop Entry]\\n"
+            "Type=Application\\n"
+            "Name=Pars Motion Window Layout Restore\\n"
+            "Comment=Restore saved window positions once after KDE restores the previous session\\n"
+            f"Exec={_desktop_quote(executable)} window-layout restore-session --yes\\n"
+            "OnlyShowIn=KDE;\\n"
+            "NoDisplay=true\\n"
+            "X-KDE-autostart-phase=2\\n"
         )
         return content.encode("utf-8")
 
@@ -637,26 +646,56 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         return self._apply_once(state["snapshot"])
 
     def restore_session(self) -> dict:
-        """Called by KDE autostart phase 2, after KSMServer restores applications."""
+        """Restore saved windows after KDE session restoration."""
         state = self._load_state()
         if state is None:
             return {"restored": False, "reason": "No saved window layout exists."}
         if self._state_mode(state) != "session":
             return {"restored": False, "reason": "The selected layout mode uses persistent KWin rules, not session restoration."}
+
         runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
         _check_path(runtime)
         marker = runtime / "pars-motion-window-layout-restored"
         session_id = os.environ.get("XDG_SESSION_ID", "")
+
         if marker.is_file():
             try:
                 if marker.read_text(encoding="utf-8").strip() == session_id:
                     return {"restored": False, "already_restored_this_login": True}
             except OSError:
                 pass
-        result = self._apply_once(state["snapshot"])
-        if result["applied"]:
-            _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
-        return {"restored": bool(result["applied"]), "once_per_login": True, **result}
+
+        windows = state["snapshot"].get("windows", [])
+        if not windows:
+            return {"restored": False, "reason": "Saved layout contains no windows."}
+
+        deadline = time.monotonic() + 90.0
+        attempts = 0
+
+        while True:
+            attempts += 1
+            result = self._apply_once(state["snapshot"])
+
+            if len(result["applied"]) == len(windows) and not result["missing"]:
+                _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
+                return {
+                    "restored": True,
+                    "once_per_login": True,
+                    "attempts": attempts,
+                    **result,
+                }
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return {
+                    "restored": False,
+                    "once_per_login": True,
+                    "attempts": attempts,
+                    "timed_out": True,
+                    **result,
+                }
+
+            time.sleep(min(2.0, remaining))
 
     def status(self) -> dict:
         state = self._load_state()

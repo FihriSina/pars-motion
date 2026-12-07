@@ -1,3 +1,15 @@
+# Pars Motion 0.1.119 — correct system autostart launcher
+
+- System installations now prefer /usr/bin/pars-motion for automatic window restoration.
+- Prevents the older user-local launcher from being selected accidentally.
+- Adds regression coverage for system launcher selection.
+
+# Pars Motion 0.1.118 — reliable session window restoration
+
+- Retries KDE window discovery for up to 90 seconds.
+- Marks restoration complete only after all saved windows are applied.
+- Adds regression tests for partial restoration and timeout handling.
+
 # Pars Motion 0.1.117 — exclude Pars Motion from saved window layouts
 
 - Excludes the Pars Motion control window itself from session snapshots and persistent KWin application rules. Saving from the GUI now captures only the user's desktop applications, not the layout-management window.

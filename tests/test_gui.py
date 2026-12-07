@@ -237,8 +237,7 @@ class GuiTests(unittest.TestCase):
             self.w.windowLayoutRulesMode.setChecked(True)
             self.w.window_layout_save()
             launch.assert_called_once_with(['window-layout', 'save', '--mode', 'rules', '--yes'])
-        launch.reset_mock()
-        with patch.object(self.w, 'ask', return_value=True):
+            launch.reset_mock()
             self.w.windowLayoutSessionMode.setChecked(True)
             self.w.window_layout_save()
             launch.assert_called_once_with(['window-layout', 'save', '--mode', 'session', '--yes'])
