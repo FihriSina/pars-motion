@@ -1,3 +1,9 @@
+# Pars Motion 0.1.142 — root-only GRUB status-read fix
+
+- Fixes the remaining unprivileged boot-display status error: the desktop UI no longer opens `/boot/grub/grub.cfg` (mode 0600) or the private Plymouth rollback journal. It derives the saved quiet/normal mode only from the exact recognized root-owned, readable Pars Motion drop-in.
+- Keeps privileged apply/restore strict: the administrator operation still verifies the private transaction journal, generated GRUB Linux-entry arguments, checksums and external-drift guards before writing.
+- Adds regression coverage proving that read-only status works when the generated GRUB configuration is inaccessible, while unknown or modified public drop-ins remain rejected. No file permissions are broadened; no boot settings, theme, mascot, initramfs or EFI files are changed by the app upgrade.
+
 # Pars Motion 0.1.141 — unprivileged boot-display status fix
 
 - Fixes the GRUB / Plymouth display-status control attempting to read the root-only `/boot/.pars-motion-progress/journal.json` from the desktop user session.

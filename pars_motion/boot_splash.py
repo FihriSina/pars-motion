@@ -579,14 +579,12 @@ def display_status(root=Path('/')):
         args=next((item for item in KNOWN_PROGRESS_ARG_SETS if data in (_drop_bytes(item),_drop_bytes(item,comment=False))),None)
         if args is None:
             result['reason']='The Plymouth GRUB override is not a recognized Pars Motion configuration.';return result
-        # The transaction journal is deliberately root-only (0700 directory,
-        # 0600 file). The desktop UI must not read it as the unprivileged user.
-        # For display-only status, validate the public, exact managed drop-in
-        # and generated GRUB arguments. The privileged configure_display path
-        # still reads and verifies the private journal before making changes.
-        cfg=root/GRUB;safe(cfg)
-        if progress_args_in_grub(cfg.read_bytes())[0]!=args:
-            result['reason']='The active GRUB arguments do not match the managed Plymouth setting.';return result
+        # Both the transaction journal and generated /boot/grub/grub.cfg are
+        # deliberately root-only. The desktop UI must not read either one.
+        # The exact root-owned, world-readable drop-in is the persisted source
+        # of truth for this read-only indicator. The privileged configure_display
+        # path still verifies the private journal AND generated GRUB arguments
+        # before making any change, so status rendering does not weaken writes.
         result.update({'managed':True,'active':True,'mode':'quiet' if args==QUIET_PROGRESS_ARGS else 'normal'})
         return result
     except (OSError,ValueError,RuntimeError,TypeError) as exc:

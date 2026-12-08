@@ -186,6 +186,13 @@ class ProgressTests(unittest.TestCase):
         self.assertTrue(result['managed'],result['reason'])
         self.assertEqual(result['mode'],'normal')
 
+    def test_display_status_does_not_read_root_only_grub_config(self):
+        self.activate()
+        with patch.object(b,'progress_args_in_grub',side_effect=PermissionError(13,'Permission denied')):
+            result=b.display_status(self.root)
+        self.assertTrue(result['managed'],result['reason'])
+        self.assertEqual(result['mode'],'normal')
+
     def test_display_status_still_rejects_unknown_public_dropin(self):
         self.activate()
         self.drop.write_bytes(self.drop.read_bytes()+b'# external change\n')
