@@ -50,6 +50,12 @@ assert.ok(detail.length<=800);
 assert.equal(diagnosticError("plain failure"),"plain failure");
 ''')
 
+    def test_disappearing_native_item_blocks_overlay_rebuild_until_pointer_exit(self):
+        self.assertIn('var detail="native item disappeared plugin="+s.plugin+" index="+i',PANEL)
+        self.assertIn('stop(detail); return',PANEL)
+        self.assertIn('if (reason) {\n            blockedUntilExit=true',PANEL)
+        self.assertIn('if (blockedUntilExit) { if (!hit) blockedUntilExit=false; return }',PANEL)
+
     def test_frame_health_diagnostics_report_measured_gaps(self):
         self.assertIn('report("FRAME_DELAY","gap_ms="+Math.round(gap)+" action=native_restore")',PANEL)
         self.assertIn('report("FRAME_HEALTH","slow=true gap_ms="+Math.round(gap)+" late_frames="+lateFrames)',PANEL)

@@ -1,3 +1,9 @@
+# Pars Motion 0.1.122 — stop repeated Dock Wave rebuilds on disappearing native items
+
+- When a native panel delegate disappears during an active Dock Wave, report its plugin and slot index, restore the native panel, and wait for pointer exit before retrying. This prevents repeated overlay create/destroy cycles while Plasma is replacing a delegate.
+- Keep the fallback local to the affected hover interaction; other Pars Motion effects and panel layout remain unchanged.
+- Add a regression test for the pointer-exit retry guard.
+
 # Pars Motion 0.1.121 — panel diagnostics and frame-health reporting
 
 - Panel tray-observer failures now include the bounded QML exception stack instead of the generic "observer sync failed" message.

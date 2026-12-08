@@ -1201,7 +1201,14 @@ Item {
                 }
                 if (syncCopies) a.taskState.syncPanelCopy(s.taskCopy,a.item)
             }
-            if (!s.nativeItem) {report("RESET","native item disappeared");stop("");return}
+            if (!s.nativeItem) {
+                var detail="native item disappeared plugin="+s.plugin+" index="+i
+                report("RESET",detail)
+                // Do not rebuild the overlay repeatedly while the pointer
+                // remains over a delegate that Plasma is destroying/replacing.
+                // Restore native artwork and retry only after pointer exit.
+                stop(detail); return
+            }
             // Small native width jitter (e.g. clock/tray layout) does not
             // repeatedly destroy the whole prepared surface.
             if (s.width!==a.w || s.height!==a.h) {s.width=a.w; s.height=a.h}

@@ -1,3 +1,9 @@
+## v0.1.122 — bounded recovery for disappearing panel delegates
+
+The target v0.1.121 report showed repeated `PARS_MOTION_PANEL_WAVE_RESET native item disappeared` events shortly after the overflow surface was presented. The previous path called `stop("")`, which restored the native panel but did not set the existing `blockedUntilExit` guard. If Plasma continued replacing the delegate while the pointer stayed over the same region, Dock Wave could immediately recreate the overlay. The new path includes the applet/plugin identifier and replica index, uses the existing reasoned fallback, and waits until the pointer leaves before retrying. No timer, background service, GPU setting, or panel-layout mutation is added. This is a targeted mitigation; it does not by itself establish the cause of the separate KWin OpenGL errors.
+
+Focused verification: 10 panel-idle tests, 37 panel-wave tests and 282/282 mixed-panel JavaScript checks passed. Python compilation and Bash syntax checks passed. The full core runner timed out in this build environment and PyQt6 is unavailable, so no full-suite or GUI pass is claimed for this candidate.
+
 ## v0.1.121 — panel diagnostics and frame-health reporting
 
 The panel observer fallback now logs the actual bounded QML exception stack. Active Dock Wave reports measured frame gaps when the existing frame-health guard enters adaptive mode, restores the native panel after a severe/sustained delay, or recovers after 120 healthy frames. This adds no timer, background service, or idle polling. `docs/diagnose-panel.sh` is a read-only target report: it samples Plasma/KWin process CPU/RSS for six seconds, records display/DRM/GPU and compositor details when available, and collects filtered recent user/kernel journal diagnostics. It writes only the requested report file and does not change panel preferences, GRUB, Plymouth, SDDM, KWin rules, or window layout.

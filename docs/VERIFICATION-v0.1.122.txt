@@ -1,0 +1,26 @@
+Pars Motion v0.1.122 verification
+================================
+
+Change
+------
+When a native panel delegate disappears during Dock Wave, the fallback now
+records the plugin and replica index, restores the native panel, and blocks
+rebuilding the overlay until the pointer exits. This avoids repeated
+create/destroy cycles while Plasma replaces a delegate.
+
+Focused automated checks
+------------------------
+- tests/test_panel_idle_performance.py: 10 tests passed.
+- tests/test_panel_wave.py: 37 tests passed.
+- node tests/check_panel_wave.js: 282/282 mixed-panel JavaScript checks passed.
+- Python compileall: passed.
+- Bash syntax checks for build-deb.sh and docs/diagnose-panel.sh: passed.
+
+Limitations
+-----------
+- The full verify.py --core-only run did not complete within the available
+  execution window; no full-suite pass is claimed for this candidate.
+- PyQt6 is unavailable in this build environment, so GUI rendering tests were
+  not run here.
+- Real Plasma/Wayland behavior, CPU/GPU load, and KWin OpenGL diagnostics still
+  require validation on the target machine.
