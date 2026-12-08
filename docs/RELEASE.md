@@ -1,3 +1,16 @@
+# v0.1.126 — active pointer and geometry discovery overhead
+
+The v0.1.125 target report showed plasmashell CPU rising during continuous
+panel hover while KWin CPU remained approximately flat. v0.1.126 avoids
+allocating `Qt.callLater` work for pointer events while the render-clock
+`FrameAnimation` is already active. Moving-pointer full-panel geometry scans
+are spaced at 96 ms instead of 64 ms; the render clock is unchanged, held-click
+recovery remains 32 ms, and settled/slow-frame scan intervals are preserved.
+Panel child and tray delegate topology changes invalidate geometry caches
+immediately. This is a conservative scheduling change, not a promise of a
+specific CPU/FPS improvement. See `VERIFICATION-v0.1.126.txt` for the target
+measurement and build-environment test limits.
+
 ## v0.1.123 — safe tray observer lifecycle and lower scan overhead
 
 The target v0.1.122 trace repeatedly entered `syncTrayObservers` at the stale-handler cleanup line while Plasma replaced system-tray delegates. A `HoverHandler` is parented to its native delegate and may already have been destroyed by Qt when the coordinator next removes the stale observer. Cleanup is now centralized and exception-safe for handlers, mouse-signal bridges and transform effects; a stale QObject no longer aborts the complete observer synchronization pass. The recursive MouseArea walk is skipped while the visible delegate topology is unchanged, retried at a bounded interval, and run immediately when the delegate list changes. Observer polling is reduced to 750 ms while active and 2500 ms while idle. Native pointer events and the existing frame-clock animation remain intact. This is a targeted QML lifecycle/performance correction; it does not change GPU drivers, display modes, panel layout, or other animation preferences.

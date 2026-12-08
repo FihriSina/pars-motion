@@ -1,6 +1,8 @@
 """Panel timing policy and coalescing; JS simulation is not live frame timing."""
+import os
 import re
 import shutil
+import tempfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -28,8 +30,48 @@ class IdlePanelPerformanceTests(unittest.TestCase):
         proc=subprocess.run(['node','-e','const assert=require("node:assert/strict");\n'+funcs+'\n'+script],capture_output=True,text=True,timeout=10)
         self.assertEqual(proc.returncode,0,proc.stderr)
 
+    def test_pointer_activity_uses_cheap_boolean_without_geometry_scan(self):
+        self.assertIn('readonly property bool panelPointerActive: panelPointerIsActive()', STATE)
+        self.assertIn('typeof state.panelPointerActive === "boolean"', PANEL)
+        self.assertIn('typeof state.panelPointerActive !== "boolean" || state.panelPointerActive', PANEL)
+        self.js(STATE, ['panelPointerIsActive'], r'''let waveEligible=true;
+let wavePointer={hovered:false};
+let waveFallbackActive=false;
+let waveArts=[{hovered:false},{hovered:false}];
+assert.equal(panelPointerIsActive(),false);
+wavePointer.hovered=true;assert.equal(panelPointerIsActive(),true);
+wavePointer.hovered=false;waveFallbackActive=true;assert.equal(panelPointerIsActive(),true);
+waveFallbackActive=false;waveArts[1].hovered=true;assert.equal(panelPointerIsActive(),true);
+waveEligible=false;assert.equal(panelPointerIsActive(),false);
+''')
+
+    def test_report_throttles_each_event_code_independently(self):
+        self.assertIn('property var reportThrottle: ({})', PANEL)
+        self.assertNotIn('lastReportAt', PANEL)
+        self.js(PANEL, ['report'], r'''let now=1000;Date.now=()=>now;
+let reportThrottle={};let emitted=[];
+let console={info:(...args)=>emitted.push(args)};
+report("POINTER","native applet observer active");
+report("TRAY_FOCUS","systemtray[0]");
+report("POINTER","native applet observer active");
+assert.equal(emitted.length,2,"interleaved event must not bypass pointer throttle");
+now+=999;report("TRAY_FOCUS","systemtray[1]");
+assert.equal(emitted.length,2,"tray focus is throttled by code, not changing detail");
+now+=1;report("TRAY_FOCUS","systemtray[2]");
+assert.equal(emitted.length,3);
+now+=3999;report("POINTER","native applet observer active");
+assert.equal(emitted.length,3);
+now+=1;report("POINTER","native applet observer active");
+assert.equal(emitted.length,4);
+report("TRAY_OBSERVER_FALLBACK","TypeError: first");
+report("TRAY_OBSERVER_FALLBACK","TypeError: second");
+assert.equal(emitted.length,5,"repeated observer errors are rate limited");
+now+=2000;report("TRAY_OBSERVER_FALLBACK","TypeError: second");
+assert.equal(emitted.length,6,"persistent errors become visible again");
+''')
+
     def test_adaptive_timer_contract(self):
-        for marker in ('interval: wave.wavePollDelay(wave.waveBusy)', 'interval: wave.observerPollDelay(wave.waveBusy)', 'interval: wave.launcherPollDelay(wave.inputActive, launcherArt.opened, launcherArt.progress, !!wave.launcherTargetApplet)', 'readonly property int frameInterval: 16', 'onHoveredChanged: wave.wake()', 'function onExpandedChanged() { wave.syncLauncherExpansion() }', 'running: wave.safe && wave.waveBusy && wave.frameDemand', 'running: wave.safe && !frameClock.running'):
+        for marker in ('interval: wave.wavePollDelay(wave.waveBusy)', 'interval: wave.observerPollDelay(wave.waveBusy)', 'interval: wave.launcherPollDelay(wave.inputActive, launcherArt.opened, launcherArt.progress, !!wave.launcherTargetApplet)', 'readonly property int frameInterval: 16', 'onHoveredChanged: wave.wake()', 'function onExpandedChanged() { wave.syncLauncherExpansion() }', 'running: wave.safe && wave.waveBusy && wave.frameDemand', 'running: wave.safe && !frameClock.running', 'function geometryScanInterval(now, steady, slow)'):
             self.assertIn(marker,PANEL)
         self.js(PANEL,['wavePollDelay','launcherPollDelay','observerPollDelay'],'''
 const frameInterval=16;
@@ -68,9 +110,21 @@ assert.equal(destroyQmlObject(null),false);
 assert.equal(destroyQmlObject({destroy(){return true}}),true);
 ''')
 
+    def test_geometry_discovery_is_throttled_below_render_rate(self):
+        self.js(PANEL, ['geometryScanInterval'], r'''let clickHoldUntil=0;
+assert.equal(geometryScanInterval(1000,false,false),96,"moving pointer geometry scans are reduced to about 10 Hz");
+assert.equal(geometryScanInterval(1000,true,false),192,"settled overlay geometry remains at about 5 Hz");
+assert.equal(geometryScanInterval(1000,false,true),120,"slow-frame recovery remains bounded");
+assert.equal(geometryScanInterval(1000,true,true),320,"slow settled geometry remains low frequency");
+assert.equal(geometryScanInterval(2001,false,false),96);
+clickHoldUntil=2000;assert.equal(geometryScanInterval(1000,false,false),32,"held click keeps fast geometry discovery");
+''')
+
     def test_tray_observer_deep_scan_is_skipped_when_topology_is_stable(self):
         self.assertIn('syncTrayObservers(!!force)', PANEL)
         self.assertIn('trayObserverNeedsScan(targets,trayObservers,!!force,now,lastTrayObserverDeepSync)', PANEL)
+        self.assertIn('trayScanAt=0; cachedTrayItems=[]', PANEL)
+        self.assertIn('wave.groupScanAt=0; wave.cachedGroups=[]', PANEL)
         self.js(PANEL, ['trayObserverNeedsScan'], r'''const a={},b={},c={};
 const targets=[a,b], observers=[{item:a},{item:b}];
 assert.equal(trayObserverNeedsScan(targets,observers,false,1000,0),true);
@@ -115,6 +169,33 @@ assert.ok(reports.some(x=>x[0]==="FRAME_DELAY" && x[1].includes("gap_ms=300")));
 assert.equal(stopped.length,1);
 ''')
 
+    def test_read_only_performance_diagnostic_script_is_included(self):
+        script=Path(__file__).resolve().parent.parent/'docs'/'diagnose-panel-performance.sh'
+        self.assertTrue(script.is_file())
+        text=script.read_text()
+        for marker in ('IDLE_BASELINE', 'PANEL_HOVER', 'IDLE_RECOVERY', '/proc', 'gpu_busy_percent', 'TRAY_FOCUS', 'PARS_DIAG_SAMPLE_SECONDS', 'Report saved to:'):
+            self.assertIn(marker,text)
+        self.assertNotRegex(text,r'(?m)^\s*sudo\b')
+        self.assertNotIn('kwriteconfig',text)
+        self.assertNotIn('systemctl restart',text)
+
+    def test_performance_diagnostic_runs_without_interactive_input(self):
+        script=Path(__file__).resolve().parent.parent/'docs'/'diagnose-panel-performance.sh'
+        with tempfile.TemporaryDirectory() as home:
+            env=os.environ.copy()
+            env.update({
+                'HOME': home,
+                'PARS_DIAG_PREP_SECONDS': '0',
+                'PARS_DIAG_SAMPLE_SECONDS': '1',
+            })
+            proc=subprocess.run(['bash',str(script)],capture_output=True,text=True,env=env,timeout=15)
+            self.assertEqual(proc.returncode,0,proc.stdout+'\n'+proc.stderr)
+            reports=list(Path(home).glob('pars-motion-panel-performance-*.txt'))
+            self.assertEqual(len(reports),1)
+            text=reports[0].read_text()
+            for marker in ('IDLE_BASELINE','PANEL_HOVER','IDLE_RECOVERY','RELEVANT USER JOURNAL','RELEVANT KERNEL / DRM JOURNAL'):
+                self.assertIn(marker,text)
+
     def test_read_only_target_diagnostic_script_is_included(self):
         script=Path(__file__).resolve().parent.parent/'docs'/'diagnose-panel.sh'
         self.assertTrue(script.is_file())
@@ -140,6 +221,25 @@ now+=2;wake();queue.shift()();assert.equal(calls.length,3);
 now+=16;point={x:100,y:50};wake();queue.shift()();assert.deepEqual(calls.slice(3),["launcher","tick"]);
 safe=false;wake();assert.equal(queue.length,0);
 ''')
+    def test_active_frame_clock_skips_queued_pointer_callbacks(self):
+        self.js(PANEL, ['wake'], r'''let safe=true,wakePending=false,group=null,launcherSafe=true,lastWakeAt=0,frameDemand=false,lastFrameAt=0,lastTick=0,trayLocalAmount=0,trayLocalTime=0;
+let frameClock={running:true},queue=[],calls=[],point={x:100,y:50};
+let Qt={callLater(fn){queue.push(fn)}};
+function pointerPosition(){return point}
+function launcherWorkDeferred(){return false}
+function syncLauncher(){calls.push("launcher")}
+function refreshTrayObservers(){calls.push("tray")}
+function runTick(){calls.push("tick")}
+function stop(e){throw Error(e)}
+for(let i=0;i<200;i++) wake();
+assert.equal(frameDemand,true);
+assert.equal(queue.length,0,"active FrameAnimation consumes pointer state without queued callbacks");
+assert.deepEqual(calls,[]);
+frameClock.running=false;
+wake();assert.equal(queue.length,1,"a resting render clock still receives one wake callback");
+queue.shift()();assert.deepEqual(calls,["launcher","tick"]);
+''')
+
     def test_duplicate_ticks_and_tray_scans_are_bounded(self):
         self.js(PANEL,['runTick','refreshTrayObservers'],'''
 let now=1000;Date.now=()=>now;

@@ -1,0 +1,53 @@
+Pars Motion v0.1.126 verification record
+=======================================
+
+Purpose
+-------
+Reduce active pointer-event scheduling and full-panel geometry discovery
+work while preserving the existing render-clock animation cadence and fast
+native-click recovery.
+
+Target-machine evidence from v0.1.125
+-------------------------------------
+The user's Pardus 25.2 / KDE Plasma 6.3.6 Wayland report (1920x1080 at
+144 Hz, AMD Radeon renderer) recorded these short samples:
+
+  Phase             plasmashell avg / peak   KWin avg       AMD GPU busy avg
+  IDLE_BASELINE     15.3% / 18.7%            18.1%          22.3%
+  PANEL_HOVER       41.4% / 49.4%            18.2%          17.2%
+  IDLE_RECOVERY      2.8% /  4.0%            17.8%           1.4%
+
+CPU percentages are relative to one logical CPU. The same applications were
+left open across phases. The sample suggests that pointer-driven panel work
+raises plasmashell CPU while KWin remains nearly flat; GPU busy did not rise
+in the hover phase. This is a short, single run, not a repeatable benchmark or
+proof that the GPU is fault-free.
+
+Changes in v0.1.126
+------------------
+- While FrameAnimation is running, wake() now leaves pointer state for the
+  next render tick instead of allocating another Qt.callLater callback for
+  each MouseArea/HoverHandler event.
+- Moving-pointer full-panel geometry discovery changes from 64 ms to 96 ms.
+  The render-clock animation is not slowed; the 32 ms held-click recovery,
+  192 ms settled scan, and slow-frame backoff remain intact.
+- Panel child and system-tray delegate topology changes invalidate cached
+  geometry immediately, so the slower moving-pointer scan cannot delay a
+  structural update.
+
+Build-environment verification
+------------------------------
+- tests/test_panel_idle_performance.py: 18 passed.
+- tests/test_panel_frame_motion.py: 6 passed.
+- tests/test_panel_wave.py: 37 passed.
+- tests/hotfix_js_checks.py: 6 passed.
+- tests/check_panel_wave.js: 285/285 mixed-panel JavaScript checks passed.
+- Python compileall: passed.
+
+Limitations
+-----------
+PyQt6 is not installed in this build container, so the full verify.sh suite
+and real Qt/QML engine compilation could not be run here. The v0.1.126
+package still requires the user's Plasma 6.3.6 Wayland machine for live
+rendering, CPU/GPU measurements, and visual confirmation. No live FPS or
+performance improvement is claimed until that target test is complete.

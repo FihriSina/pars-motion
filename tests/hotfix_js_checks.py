@@ -41,13 +41,16 @@ restoreSlot(launcher);assert.equal(launcherArt.suppressed,false);assert.equal(la
 ''')
     def test_hover_wake_coalesces_and_refreshes_geometry(self):
         self.js(['wake'],r'''
-let safe=true,wakePending=false,group=null,groupScanAt=100,trayScanAt=100,launcherSafe=true;
+let now=1000;Date.now=()=>now;
+let safe=true,wakePending=false,group=null,groupScanAt=100,trayScanAt=100,launcherSafe=true,lastWakeAt=0,frameDemand=false,lastFrameAt=0,lastTick=0,trayLocalAmount=0,trayLocalTime=0;
+let frameClock={running:false};
 let queue=[],calls=[],point=null;let Qt={callLater(fn){queue.push(fn)}};
 function pointerPosition(){return point}
-function syncTrayObservers(){calls.push("tray")} function syncLauncher(){calls.push("launcher")}
-function runTick(){calls.push("tick")} function stop(e){throw Error(e)}
-wake();wake();assert.equal(queue.length,1);queue.shift()();assert.equal(groupScanAt,0);assert.equal(trayScanAt,0);assert.deepEqual(calls,["launcher","tray","tick"]);
-point={x:100,y:50};calls=[];wake();queue.shift()();assert.deepEqual(calls,["launcher","tick"]);
+function launcherWorkDeferred(){return false}
+function refreshTrayObservers(){calls.push("tray")} function syncLauncher(){calls.push("launcher")}
+function runTick(){calls.push("tick");groupScanAt=0} function stop(e){throw Error(e)}
+wake();wake();assert.equal(queue.length,1);queue.shift()();assert.equal(groupScanAt,0);assert.equal(trayScanAt,100);assert.deepEqual(calls,["launcher","tray","tick"]);
+point={x:100,y:50};calls=[];now+=16;wake();queue.shift()();assert.deepEqual(calls,["launcher","tick"]);
 safe=false;wake();assert.equal(queue.length,0);
 ''')
     def test_first_wave_step_has_nonzero_magnification(self):
@@ -67,10 +70,10 @@ runtimeFeatures="all";runtimeFeatureList=runtimeFeatures.split(",");assert.equal
 parsedColors=parseColors("wifi:#000000");assert.equal(colorFor("wifi","fallback"),"#000000");
 ''',patches.qml('ParsMotionPrefs.qml').decode())
     def test_launcher_idle_geometry_is_bounded_without_open_delay(self):
-        self.js(['launcherExpanded','syncLauncher'],r'''
+        self.js(['launcherExpanded','syncLauncherExpansion','launcherWorkDeferred','syncLauncher'],r'''
 let now=1000;Date.now=()=>now;let geometry=0,discovery=0,paint=0;
 let compact={},app={compactRepresentationItem:compact,plasmoid:{expanded:false,pluginName:"kickoff"}};
-let launcherSafe=true,launcherTargetApplet=app,launcherCompactItem=compact,lastLauncherGeometry=now,lastLauncherScan=now;
+let launcherSafe=true,launcherTargetApplet=app,launcherCompactItem=compact,lastLauncherGeometry=now,lastLauncherScan=now,launcherMotionHot=false,launcherMotionUntil=0;
 let launcherArt={sourceItem:compact,opened:false,progress:0,x:0,y:0,width:32,height:32,artworkRect:{x:0,y:0,width:32,height:32}};
 let pointer={hovered:false},widgetHoverActive=false;
 let Qt={point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height})};
@@ -79,8 +82,8 @@ function launcherArtworkRect(){paint++;return {x:0,y:0,w:32,h:32}}function launc
 function report(){}function resetLauncher(){throw Error("unexpected reset")}
 for(let i=0;i<100;i++){now+=50;syncLauncher()}
 assert.equal(discovery,20);assert.equal(geometry,20);assert(paint<=6);
-let previous=geometry;now+=50;app.plasmoid.expanded=true;syncLauncher();assert.equal(launcherArt.opened,true);assert.equal(geometry,previous+1);
-launcherArt.progress=.5;now+=50;app.plasmoid.expanded=false;syncLauncher();assert.equal(launcherArt.opened,false);
+let previous=geometry;now+=50;app.plasmoid.expanded=true;syncLauncher();assert.equal(launcherArt.opened,true);assert.equal(geometry,previous,"native expansion signal avoids geometry discovery");
+launcherArt.progress=.5;now+=50;app.plasmoid.expanded=false;syncLauncher();assert.equal(launcherArt.opened,false);assert.equal(geometry,previous,"native collapse signal avoids geometry discovery");
 launcherArt.progress=0;now+=50;previous=geometry;syncLauncher(true);assert.equal(geometry,previous+1);
 ''')
     def test_all_six_themes_prefer_real_turkish_q_once(self):

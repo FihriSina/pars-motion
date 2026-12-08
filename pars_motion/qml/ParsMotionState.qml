@@ -46,6 +46,13 @@ Item {
                                          && !(waveRoot.groupDialog && waveRoot.groupDialog.visible)
                                          && (!waveRoot.plasmoid || !waveRoot.plasmoid.userConfiguring)
     readonly property bool waveEligible: waveSafe && waveContainer.rows === 1
+    // A cheap activity signal for the panel-wide coordinator. Do not build a
+    // filtered task-art list or map geometry just to answer a boolean query.
+    function panelPointerIsActive() {
+        return waveEligible && (wavePointer.hovered || waveFallbackActive
+            || waveArts.some(function(v) { return v && v.hovered }))
+    }
+    readonly property bool panelPointerActive: panelPointerIsActive()
     // A momentary rows change during launcher replacement is not an actual
     // drag or menu. Keep the existing surface until the bounded click hold ends.
     readonly property bool waveTracking: !panelWaveOwner && waveSafe && !panelWaveSuspended && (waveEligible || (waveShowing

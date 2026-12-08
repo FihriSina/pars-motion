@@ -79,10 +79,9 @@ function syncLauncher(){calls.push("launcher")}
 function refreshTrayObservers(){calls.push("tray")}
 function runTick(){calls.push("tick")}
 function stop(e){throw Error(e)}
-for(let i=0;i<200;i++)wake();assert.equal(queue.length,1);assert.equal(frameDemand,true);
-queue.shift()();assert.deepEqual(calls,[]);
-now+=20;hot=false;wake();queue.shift()();assert.deepEqual(calls,["launcher","tray"]);
-now+=20;frameClock.running=false;wake();queue.shift()();assert.deepEqual(calls,["launcher","tray","launcher","tray","tick"]);
+for(let i=0;i<200;i++)wake();assert.equal(queue.length,0);assert.equal(frameDemand,true);
+assert.deepEqual(calls,[]);
+now+=20;hot=false;frameClock.running=false;wake();assert.equal(queue.length,1);queue.shift()();assert.deepEqual(calls,["launcher","tray","tick"]);
 ''')
 
     def test_native_expansion_is_immediate_idempotent_and_geometry_free(self):

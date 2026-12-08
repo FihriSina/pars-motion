@@ -1,3 +1,19 @@
+# Pars Motion 0.1.126 — reduce active pointer callback and geometry scan overhead
+
+- Active FrameAnimation now consumes the latest native pointer state directly; repeated HoverHandler/MouseArea events no longer allocate a Qt.callLater callback for every render tick.
+- Moving-pointer full-panel geometry discovery is reduced from 64 ms to 96 ms while the 144 Hz render-clock animation remains unchanged.
+- Held-click recovery remains at 32 ms; settled and slow-frame discovery retain their existing bounded intervals.
+- Native panel child and tray delegate topology changes invalidate cached geometry immediately, so the slower discovery cadence does not delay structural updates.
+- Added regression coverage for callback coalescing, geometry scan cadence, and immediate topology invalidation.
+
+# Pars Motion 0.1.125 — reduce panel hover overhead and add phased diagnostics
+
+- Expose a cheap task-applet pointer-activity boolean so the panel coordinator does not build filtered task-art lists or map geometry just to evaluate hover activity.
+- Use the cheap activity signal before asking for native pointer geometry; retain the existing geometry fallback for older state objects.
+- Throttle high-frequency POINTER and TRAY_FOCUS diagnostics independently by event code, preventing interleaved events from bypassing duplicate suppression and flooding the journal.
+- Add a read-only three-phase panel performance sampler comparing idle baseline, panel hover and idle recovery CPU/GPU usage, plus relevant recent QML/OpenGL and kernel DRM messages.
+- Preserve Dock Wave frame cadence, native KDE artwork, panel layout and user preferences.
+
 # Pars Motion 0.1.124 — include verification support assets in DEB package
 
 - Include the GRUB VM helper and design-reference fixtures beside the installed test suite so packaged verification does not fail on missing source assets.

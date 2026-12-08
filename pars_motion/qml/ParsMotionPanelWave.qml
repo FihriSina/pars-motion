@@ -69,7 +69,11 @@ Item {
         if (!c || c.isAppletContainer !== true) return false
         if (c.parsMotionHover && c.parsMotionHover.hovered) return true
         var state=c.applet ? c.applet.parsMotionState : null
-        return !!state && typeof state.panelPointerPosition === "function" && !!state.panelPointerPosition()
+        if (!state) return false
+        // Prefer a cheap boolean hover signal. Geometry conversion and task-list
+        // filtering stay in pointerPosition(), only when an actual point is needed.
+        if (typeof state.panelPointerActive === "boolean") return state.panelPointerActive
+        return typeof state.panelPointerPosition === "function" && !!state.panelPointerPosition()
     })
     property var trayObservers: []
     // Preserve 16 ms motion and native hover signals; idle checks are only
@@ -99,6 +103,14 @@ Item {
     // Topology is checked frequently, but the recursive MouseArea walk is
     // deliberately less frequent unless the visible delegate list changes.
     function observerPollDelay(busy) { return busy ? 750 : 2500 }
+    // Keep the render clock at native refresh cadence while reducing expensive
+    // full-panel geometry discovery during pointer motion. Click/model recovery
+    // remains fast; stable geometry is already scanned less often.
+    function geometryScanInterval(now, steady, slow) {
+        if (now<clickHoldUntil) return 32
+        if (slow) return steady ? 320 : 120
+        return steady ? 192 : 96
+    }
     property Item launcherTargetApplet: null
     property Item launcherCompactItem: null
     property bool launcherWaveCaptureReported: false
@@ -116,8 +128,9 @@ Item {
     property double startedAt: 0
     property double clickHoldUntil: 0
     property double modelGapAt: 0
-    property string lastReport: ""
-    property double lastReportAt: 0
+    // Per-code throttling prevents interleaved pointer/focus events from
+    // defeating duplicate suppression and flooding the user journal.
+    property var reportThrottle: ({})
     property var replicas: []
     property var group: null
     property var surface: null
@@ -158,6 +171,10 @@ Item {
             if (trayLocalAmount>.012) trayLocalTime=resumedAt
         }
         frameDemand=true
+        // FrameAnimation already consumes the newest native pointer state on
+        // the next render tick. Avoid allocating a Qt.callLater callback for
+        // every MouseArea/HoverHandler event while the render clock is active.
+        if (frameClock.running) return
         if (wakePending) return
         wakePending=true
         Qt.callLater(function() {
@@ -198,9 +215,13 @@ Item {
     }
     function report(code, detail) {
         // Only structural diagnostics; never log applet content or clipboard data.
-        var msg=code+" "+detail, now=Date.now()
-        if (msg===lastReport && now-lastReportAt<2000) return
-        lastReport=msg; lastReportAt=now
+        // Pointer/focus are high-frequency state signals, not errors. Throttle
+        // each code independently so interleaved events cannot bypass the gate.
+        var now=Date.now()
+        var interval=code==="TRAY_FOCUS" ? 1000 : code==="POINTER" ? 5000 : 2000
+        var previous=reportThrottle[code]
+        if (typeof previous==="number" && now>=previous && now-previous<interval) return
+        reportThrottle[code]=now
         console.info("PARS_MOTION_PANEL_WAVE_"+code, detail)
     }
     function diagnosticError(error) {
@@ -321,8 +342,13 @@ Item {
             if (trayEventDelegate===old.item) forgetTrayEvent(trayEventSource)
         }
         // Do not invalidate hover bindings for the same observer list.
-        if (next.length!==trayObservers.length || next.some(function(o,i){return o!==trayObservers[i]}))
+        if (next.length!==trayObservers.length || next.some(function(o,i){return o!==trayObservers[i]})) {
             trayObservers=next
+            // A changed native delegate topology invalidates both geometry
+            // caches so the next render tick discovers the new layout at once.
+            trayScanAt=0; cachedTrayItems=[]
+            groupScanAt=0; cachedGroups=[]
+        }
         // Commit the deep-scan timestamp only after a complete successful pass.
         lastTrayObserverDeepSync=now
     }
@@ -398,7 +424,8 @@ Item {
         // coordinator owns their artwork. Nested handlers may obscure the root.
         for (var j=0;j<children.length;++j) {
             var c2=children[j], state=c2 && c2.applet ? c2.applet.parsMotionState : null
-            if (state && typeof state.panelPointerPosition === "function") {
+            if (state && typeof state.panelPointerPosition === "function"
+                    && (typeof state.panelPointerActive !== "boolean" || state.panelPointerActive)) {
                 var pos2=state.panelPointerPosition()
                 if (pos2) return pos2
             }
@@ -1163,7 +1190,7 @@ Item {
         // A settled hover still checks topology; movement or native clicks
         // return immediately to the original discovery cadence.
         var steady=presented && !!p && strength===1 && Math.abs(p.x-waveFocusX)<.05 && !trayPlacementPending
-        var scanInterval=now<clickHoldUntil ? 32 : (slowFrames?(steady?320:120):(steady?192:64))
+        var scanInterval=geometryScanInterval(now,steady,slowFrames)
         // Let a popup/morph finish without competing with a full subtree scan.
         // Actual task clicks, missing groups and invalid geometry retain the
         // existing fast recovery path.
@@ -1354,6 +1381,10 @@ Item {
         target: wave.panelLayout
         ignoreUnknownSignals: true
         function onChildrenChanged() {
+            // Child topology changes are authoritative invalidation signals;
+            // do not wait for the slower moving-pointer discovery interval.
+            wave.groupScanAt=0; wave.cachedGroups=[]
+            wave.trayScanAt=0; wave.cachedTrayItems=[]
             if (wave.launcherSafe) Qt.callLater(wave.syncLauncher, true)
             if (wave.safe) Qt.callLater(wave.refreshTrayObservers, false)
         }
