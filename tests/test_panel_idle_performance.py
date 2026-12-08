@@ -151,7 +151,7 @@ clickHoldUntil=2000;assert.equal(geometryScanInterval(1000,false,false),32,"held
 
 
     def test_qml_performance_summary_is_bounded_and_resets_counters(self):
-        self.js(PANEL, ['flushPerformanceStats'], r'''let perfStats={windowAt:0,ticks:12,tickMs:8,pointerSamples:12,pointerMs:3,groupScans:2,groupMs:2,placements:8,placementMs:3};
+        self.js(PANEL, ['flushPerformanceStats'], r'''let perfStats={windowAt:0,ticks:12,tickMs:8,pointerSamples:12,pointerMs:3,groupScans:2,groupMs:2,placements:8,placementMs:3,placementSolveMs:2,placementApplyMs:1,placementWrites:24,placementXWrites:12,placementYWrites:2,placementScaleWrites:10,placementSubpixelSkips:5,placementItems:40,trayTransformWrites:3,taskSyncCalls:4,taskSyncMs:1,taskSyncWrites:2};
 let reports=[];function report(code,detail){reports.push([code,detail])}
 flushPerformanceStats(1000);
 assert.equal(reports.length,0);
@@ -161,8 +161,53 @@ flushPerformanceStats(11000);assert.equal(reports.length,1);
 assert.equal(reports[0][0],"PERF");
 assert.ok(reports[0][1].includes("ticks=12"));
 assert.ok(reports[0][1].includes("group_scans=2"));
+assert.ok(reports[0][1].includes("placement_solve_ms=2"));
+assert.ok(reports[0][1].includes("placement_apply_ms=1"));
+assert.ok(reports[0][1].includes("placement_writes=24"));
+assert.ok(reports[0][1].includes("placement_x_writes=12"));
+assert.ok(reports[0][1].includes("placement_y_writes=2"));
+assert.ok(reports[0][1].includes("placement_scale_writes=10"));
+assert.ok(reports[0][1].includes("placement_subpixel_skips=5"));
+assert.ok(reports[0][1].includes("tray_transform_writes=3"));
 assert.equal(perfStats.ticks,0);assert.equal(perfStats.groupScans,0);
+assert.equal(perfStats.placementWrites,0);assert.equal(perfStats.placementSolveMs,0);
+assert.equal(perfStats.placementXWrites,0);assert.equal(perfStats.placementScaleWrites,0);
+assert.equal(perfStats.placementSubpixelSkips,0);
 flushPerformanceStats(21000);assert.equal(reports.length,1,"empty windows do not emit noise");
+''')
+
+    def test_placement_workspace_reuses_records_and_preserves_geometry(self):
+        self.assertIn('property var placementWorkspace:', PANEL)
+        self.assertIn('placementWorkspace)', PANEL)
+        self.js(PANEL, ['weight', 'positions'], r'''const items=Array.from({length:8},(_,i)=>({cx:42+i*46,w:38,pitch:38,extra:i===3?1.12:1}));
+const workspace={result:[],scales:[],centers:[],half:[],weights:[],widths:[],gaps:[],minimums:[]};
+function same(a,b){assert.equal(a.length,b.length);for(let i=0;i<a.length;i++){assert.ok(Math.abs(a[i].scale-b[i].scale)<1e-12);assert.ok(Math.abs(a[i].cx-b[i].cx)<1e-12)}}
+let expected=positions(items,154,.85,0,900);
+let actual=positions(items,154,.85,0,900,workspace);same(actual,expected);
+assert.equal(workspace.weights.length,0,"normal layouts do not populate crowded-fit weights");
+assert.equal(workspace.widths.length,0,"normal layouts do not populate crowded-fit widths");
+const resultRef=workspace.result, records=workspace.result.slice();
+expected=positions(items,260,.65,0,900);actual=positions(items,260,.65,0,900,workspace);same(actual,expected);
+assert.equal(workspace.result,resultRef,"result array is reused");for(let i=0;i<records.length;i++)assert.equal(workspace.result[i],records[i],"result record is reused");
+const crowded=items.map((v,i)=>({...v,cx:35+i*34,w:52,pitch:34}));
+expected=positions(crowded,150,1,0,280);actual=positions(crowded,150,1,0,280,workspace);same(actual,expected);
+assert.equal(workspace.weights.length,crowded.length,"crowded layouts populate reusable fit weights");
+assert.equal(workspace.widths.length,crowded.length,"crowded layouts populate reusable fit widths");
+actual=positions(crowded,150,0,0,280,workspace);for(let i=0;i<crowded.length;i++){assert.equal(actual[i].scale,1);assert.equal(actual[i].cx,crowded[i].cx)}
+''')
+
+    def test_placement_deadband_is_subpixel_and_bounded(self):
+        self.assertIn('placementValueChanged(slot.x,x,1/64)', PANEL)
+        self.assertIn('placementValueChanged(slot.scale,scale,1/4096)', PANEL)
+        self.assertIn('placement_x_writes=', PANEL)
+        self.assertIn('placement_scale_writes=', PANEL)
+        self.js(PANEL, ['placementValueChanged'], r'''
+assert.equal(placementValueChanged(10,10,1/64),false,"identical values do not write");
+assert.equal(placementValueChanged(10,10+1/128,1/64),false,"subpixel position drift is suppressed");
+assert.equal(placementValueChanged(10,10+1/32,1/64),true,"visible position changes are applied");
+assert.equal(placementValueChanged(1,1+1/8192,1/4096),false,"tiny scale drift is suppressed");
+assert.equal(placementValueChanged(1,1+1/2048,1/4096),true,"meaningful scale changes are applied");
+assert.equal(placementValueChanged(NaN,1,1/64),true,"non-finite values fail open and are not hidden");
 ''')
 
     def test_tray_observer_deep_scan_is_skipped_when_topology_is_stable(self):

@@ -1,3 +1,19 @@
+# Pars Motion 0.1.131 — suppress insignificant replica transform writes
+
+- Applies a subpixel deadband to Dock Wave replica X and scale updates, avoiding QML notifications for changes smaller than 1/64 logical pixel and 1/4096 scale units; Y geometry remains exact.
+- Adds separate X, Y and scale write counters plus a bounded subpixel-skip counter so the next live report identifies which replica properties drive apply cost.
+- Keeps the 144 Hz FrameAnimation cadence, placement equations, interaction geometry, native task synchronization and tray transforms unchanged.
+- Avoids populating reusable crowded-layout weight/width arrays on the common non-crowded path; the arrays are filled only when a fit retry is required.
+- Adds regression tests for deadband boundaries, non-finite values, workspace reuse and crowded-layout numerical parity.
+
+# Pars Motion 0.1.130 — reuse Dock Wave placement workspace and profile placement writes
+
+- Reuses the Dock Wave solver arrays and result records across render frames, avoiding repeated per-frame array and object allocation in the active placement path.
+- Reuses the already calculated magnification weights and item widths in the crowded-panel fit path instead of evaluating cosine weights a second time.
+- Extends the bounded 10-second performance summary with solver time, replica-apply time, replica property-write count, processed item count and native tray transform-write count.
+- Keeps the existing placement equations, geometry bounds, task synchronization, native tray behavior and 144 Hz FrameAnimation cadence unchanged.
+- Adds regression coverage for workspace reuse and numerical parity in normal, crowded and idle layouts.
+
 # Pars Motion 0.1.129 — reduce redundant task-replica property updates
 
 - Task-copy synchronization now compares native task and indicator values before assigning replica properties, avoiding redundant QML change notifications while the pointer moves.

@@ -193,7 +193,7 @@ class PanelWaveTests(unittest.TestCase):
         self.assertIn('function surfaceBounds(g, screen)',q)
         self.assertIn('left:Math.max(screen.x,Math.floor(first.x-margin))',q)
         self.assertIn('right:Math.min(screen.x+screen.width,Math.ceil(last.x+last.w+margin))',q)
-        self.assertIn('positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))',q)
+        self.assertIn('positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right),placementWorkspace)',q)
     def test_runtime_diagnostics_distinguish_disabled_and_capture_failure(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('inactiveReason','PARS_MOTION_PANEL_WAVE_READY v17','report("STATE"',

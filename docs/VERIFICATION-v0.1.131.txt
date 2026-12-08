@@ -1,0 +1,32 @@
+Pars Motion v0.1.131 verification record
+Created: 2026-12-08
+
+Source baseline: Pars Motion v0.1.130 source archive.
+Scope: Dock Wave replica subpixel update suppression, per-property profiling,
+and common-path solver metadata writes.
+
+Passed in the available build container:
+- Python compileall for pars_motion and tests.
+- bash -n syntax check for all shell scripts.
+- 90/90 panel-focused Python tests across panel idle performance, frame motion,
+  panel wave and wave behavior.
+- 2,400/2,400 shared QML bridge coordinate checks (geometry only).
+- 14,014 HTML/QML and 14,014 QML/Python control geometry comparisons.
+- 285/285 mixed-panel QML JavaScript checks (mock renderer, not Qt/Wayland).
+- 26/26 simulated QML transition checks.
+- 30,000/30,000 exact geometry comparisons.
+- 28,682 extracted QML JavaScript checks (mock geometry and observers, not live Plasma).
+
+Not verified in this build container:
+- PyQt6 is not installed, so real Qt/QML compilation and offscreen rendering
+  could not be run here.
+- A core-only 595-test verification attempt exceeded the 240-second execution
+  limit. It is not counted as a pass; no full-suite pass is claimed.
+- Live Plasma 6.3.6 / Wayland rendering, 144 Hz visual smoothness and target CPU
+  measurements require the target Pardus computer.
+
+The target upgrade script runs the project's full verification and native panel
+QML preflight before replacing the user-level application. The target computer
+must still verify visual quality and the actual CPU effect. The subpixel deadband
+is bounded to 1/64 logical pixel for X and 1/4096 for scale; Y geometry remains
+exact. The native 144 Hz FrameAnimation cadence is unchanged.

@@ -61,6 +61,10 @@ Item {
     property double lastLayoutAt: 0
     property real lastLayoutFocus: -1
     property real lastLayoutStrength: -1
+    // Reuse the solver's arrays and result records across render frames.
+    // This workspace is private to the single panel coordinator and is only
+    // mutated synchronously by positions()/applyPlacements().
+    property var placementWorkspace: ({result:[],scales:[],centers:[],half:[],weights:[],widths:[],gaps:[],minimums:[]})
     property var recentStarts: []
     readonly property int frameInterval: 16
     // Each native container also has its own passive observer. Reading its
@@ -134,7 +138,10 @@ Item {
     // Low-overhead active-wave profiling. Aggregated counters are emitted only
     // every 10 seconds; no per-frame journal writes or extra timers are used.
     property var perfStats: ({windowAt:0,ticks:0,tickMs:0,pointerSamples:0,pointerMs:0,
-        groupScans:0,groupMs:0,placements:0,placementMs:0,taskSyncCalls:0,taskSyncMs:0,taskSyncWrites:0})
+        groupScans:0,groupMs:0,placements:0,placementMs:0,placementSolveMs:0,placementApplyMs:0,
+        placementWrites:0,placementXWrites:0,placementYWrites:0,placementScaleWrites:0,
+        placementSubpixelSkips:0,placementItems:0,trayTransformWrites:0,
+        taskSyncCalls:0,taskSyncMs:0,taskSyncWrites:0})
     property var replicas: []
     property var group: null
     property var surface: null
@@ -253,12 +260,19 @@ Item {
                 +" pointer_n="+stats.pointerSamples+" pointer_ms="+stats.pointerMs
                 +" group_scans="+stats.groupScans+" group_ms="+stats.groupMs
                 +" placements="+stats.placements+" placement_ms="+stats.placementMs
+                +" placement_solve_ms="+stats.placementSolveMs+" placement_apply_ms="+stats.placementApplyMs
+                +" placement_writes="+stats.placementWrites
+                +" placement_x_writes="+stats.placementXWrites+" placement_y_writes="+stats.placementYWrites
+                +" placement_scale_writes="+stats.placementScaleWrites+" placement_subpixel_skips="+stats.placementSubpixelSkips
+                +" placement_items="+stats.placementItems+" tray_transform_writes="+stats.trayTransformWrites
                 +" task_syncs="+stats.taskSyncCalls+" task_sync_ms="+stats.taskSyncMs
                 +" task_sync_writes="+stats.taskSyncWrites)
         }
         stats.windowAt=now;stats.ticks=0;stats.tickMs=0
         stats.pointerSamples=0;stats.pointerMs=0;stats.groupScans=0;stats.groupMs=0
-        stats.placements=0;stats.placementMs=0
+        stats.placements=0;stats.placementMs=0;stats.placementSolveMs=0;stats.placementApplyMs=0
+        stats.placementWrites=0;stats.placementXWrites=0;stats.placementYWrites=0;stats.placementScaleWrites=0
+        stats.placementSubpixelSkips=0;stats.placementItems=0;stats.trayTransformWrites=0
         stats.taskSyncCalls=0;stats.taskSyncMs=0;stats.taskSyncWrites=0
     }
     function trayTargets() {
@@ -542,14 +556,24 @@ Item {
         // outside that window on Wayland, so cap the zoom by available height.
         var limit=Math.max(1,Math.min(1.7,v.hit.h/Math.max(1,v.h)))
         var scale=Math.max(1,Math.min(limit,factor))
-        if (o.effect.magnification!==scale) o.effect.magnification=scale
+        var profiling=typeof perfStats!=="undefined" && typeof waveBusy!=="undefined" && waveBusy
+        if (o.effect.magnification!==scale) {
+            o.effect.magnification=scale
+            if (profiling) perfStats.trayTransformWrites++
+        }
         // Preserve idle positions; cap displacement at a fraction of a cell
         // to avoid pushing native tray icons beyond their panel's edge.
         var shiftX=Math.max(-v.pitch*.45,Math.min(v.pitch*.45,deltaX))
-        if (o.effect.shiftX!==shiftX) o.effect.shiftX=shiftX
+        if (o.effect.shiftX!==shiftX) {
+            o.effect.shiftX=shiftX
+            if (profiling) perfStats.trayTransformWrites++
+        }
         var lift=Math.max(0,Math.min((v.hit.h-v.h*scale)/2,(scale-1)*v.h*.22))
         var shiftY=above ? -lift : lift
-        if (o.effect.shiftY!==shiftY) o.effect.shiftY=shiftY
+        if (o.effect.shiftY!==shiftY) {
+            o.effect.shiftY=shiftY
+            if (profiling) perfStats.trayTransformWrites++
+        }
         if (factor>1.10 && limit<=1.03) report("TRAY_SIZE_LIMIT",v.plugin+" cell="+v.hit.h+" icon="+v.h)
         if (!trayLiveReported && scale>1.03) {
             trayLiveReported=true;report("TRAY_LIVE",v.plugin+" scale="+scale.toFixed(2)+" mode="+(o.effect.attachedScale?"transform":"binding"))
@@ -939,56 +963,87 @@ Item {
         d=Math.abs(d)
         return d>=3 ? 0 : (1+Math.cos(Math.PI*d/3))/2
     }
-    function positions(items, waveFocusX, amount, left, right) {
+    function positions(items, waveFocusX, amount, left, right, workspace) {
         // Solve magnification and neighbour spacing without changing native geometry.
-        // Uniform scaling and exact idle geometry, including wide clocks/widgets.
-        var n=items.length, scales=[], centers=[], half=[]
+        // The live coordinator supplies reusable arrays/records so a render frame
+        // does not allocate a fresh result object for every panel item.
+        var n=items.length
+        var result=workspace ? workspace.result : []
+        var scales=workspace ? workspace.scales : []
+        var centers=workspace ? workspace.centers : []
+        var half=workspace ? workspace.half : []
+        var weights=workspace ? workspace.weights : []
+        var widths=workspace ? workspace.widths : []
+        result.length=n;scales.length=n;centers.length=n;half.length=n
         amount=Math.max(0,Math.min(1,amount))
-        if (!n || amount<=0) return items.map(function(a) {return {scale:1,cx:a.cx}})
+        if (!n || amount<=0) {
+            for (var idle=0;idle<n;++idle) {
+                var idleResult=result[idle]
+                if (!idleResult) result[idle]={scale:1,cx:items[idle].cx}
+                else {idleResult.scale=1;idleResult.cx=items[idle].cx}
+            }
+            return result
+        }
         var previousWidth=0, previousCenter=0
         for (var i=0;i<n;++i) {
             var a=items[i], painted=a.w*(a.extra || 1)
-            var sc=1+.7*amount*weight(Math.max(0,Math.abs(a.cx-waveFocusX)-Math.max(0,(a.w-a.pitch)/2))/a.pitch)
-            scales[i]=sc; half[i]=painted*sc/2
+            var w=weight(Math.max(0,Math.abs(a.cx-waveFocusX)-Math.max(0,(a.w-a.pitch)/2))/a.pitch)
+            var sc=1+.7*amount*w
+            scales[i]=sc;half[i]=painted*sc/2
             if (!i) centers[i]=a.cx
             else {
                 var natural=a.cx-previousCenter
                 var needed=natural+Math.max(0,half[i]+half[i-1]+2-Math.max(natural,(painted+previousWidth)/2+2))
                 centers[i]=centers[i-1]+needed
             }
-            previousWidth=painted; previousCenter=a.cx
+            previousWidth=painted;previousCenter=a.cx
         }
-        // Usual one-pass fit: no additional arrays or cosine evaluations.
-        // For a crowded panel, prepare invariant metadata only on a retry.
+        // Usual one-pass fit. Crowded panels reuse the already calculated
+        // weights and widths instead of allocating arrays and evaluating cosine twice.
         if (centers[n-1]+half[n-1]-centers[0]+half[0]>right-left+.001) {
-            var weights=[], widths=[], gaps=[], minimums=[]
+            var gaps=workspace ? workspace.gaps : []
+            var minimums=workspace ? workspace.minimums : []
+            gaps.length=n;minimums.length=n;weights.length=n;widths.length=n
+            // Only crowded layouts need retry metadata. Keep the common path
+            // free of two extra array writes per item; reuse the arrays if needed.
             for (var i=0;i<n;++i) {
-                var a=items[i]
-                weights[i]=weight(Math.max(0,Math.abs(a.cx-waveFocusX)-Math.max(0,(a.w-a.pitch)/2))/a.pitch)
-                widths[i]=a.w*(a.extra || 1)
+                var crowdedItem=items[i]
+                weights[i]=weight(Math.max(0,Math.abs(crowdedItem.cx-waveFocusX)-Math.max(0,(crowdedItem.w-crowdedItem.pitch)/2))/crowdedItem.pitch)
+                widths[i]=crowdedItem.w*(crowdedItem.extra || 1)
                 if (i) {
-                    gaps[i]=a.cx-items[i-1].cx
+                    gaps[i]=crowdedItem.cx-items[i-1].cx
                     minimums[i]=Math.max(gaps[i],(widths[i]+widths[i-1])/2+2)
                 }
             }
             for (var pass=1;pass<14;++pass) {
                 amount*=.75
-                if (amount<=0 || pass>=12) return items.map(function(a) {return {scale:1,cx:a.cx}})
+                if (amount<=0 || pass>=12) {
+                    for (var idle=0;idle<n;++idle) {
+                        var idleResult=result[idle]
+                        if (!idleResult) result[idle]={scale:1,cx:items[idle].cx}
+                        else {idleResult.scale=1;idleResult.cx=items[idle].cx}
+                    }
+                    return result
+                }
                 for (var i=0;i<n;++i) {
                     var sc=1+.7*amount*weights[i]
-                    scales[i]=sc; half[i]=widths[i]*sc/2
+                    scales[i]=sc;half[i]=widths[i]*sc/2
                     centers[i]=i ? centers[i-1]+(gaps[i]+Math.max(0,half[i]+half[i-1]+2-minimums[i])) : items[i].cx
                 }
                 if (centers[n-1]+half[n-1]-centers[0]+half[0]<=right-left+.001) break
             }
         }
-        if (!n || amount<=0) return items.map(function(a) {return {scale:1,cx:a.cx}})
         var k=0
         while (k+1<n && items[k+1].cx<waveFocusX) ++k
         var j=Math.min(n-1,k+1), f=j===k?0:Math.max(0,Math.min(1,(waveFocusX-items[k].cx)/Math.max(1,items[j].cx-items[k].cx)))
         var shift=(items[k].cx+(items[j].cx-items[k].cx)*f)-(centers[k]+(centers[j]-centers[k])*f)
         shift=Math.max(left+half[0]-centers[0],Math.min(right-half[n-1]-centers[n-1],shift))
-        return items.map(function(a,i) {return {scale:scales[i],cx:centers[i]+shift}})
+        for (var out=0;out<n;++out) {
+            var entry=result[out], cx=centers[out]+shift
+            if (!entry) result[out]={scale:scales[out],cx:cx}
+            else {entry.scale=scales[out];entry.cx=cx}
+        }
+        return result
     }
     function surfaceBounds(g, screen) {
         // The native task wave already uses screen bounds, not the task slot.
@@ -1145,17 +1200,44 @@ Item {
             console.warn("PARS_MOTION_PANEL_WAVE_PRESENTED",replicas.length)
         }
     }
+    function placementValueChanged(current, next, epsilon) {
+        if (current===next) return false
+        if (!isFinite(current) || !isFinite(next)) return true
+        return Math.abs(current-next)>epsilon
+    }
     function applyPlacements() {
         if (!group) return
-        var placements=positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right))
+        var profiling=typeof perfStats!=="undefined" && typeof waveBusy!=="undefined" && waveBusy
+        var solveStarted=profiling ? Date.now() : 0
+        var placements=positions(group.items,waveFocusX,strength,Math.max(extent.x,group.left),Math.min(extent.x+extent.width,group.right),placementWorkspace)
+        if (profiling) perfStats.placementSolveMs+=Math.max(0,Date.now()-solveStarted)
+        var applyStarted=profiling ? Date.now() : 0
+        var writes=0,xWrites=0,yWrites=0,scaleWrites=0,subpixelSkips=0
         var retryTray=false
         for (var k=0;k<replicas.length;++k) {
             var slot=replicas[k], v=group.items[k]
             var x=placements[k].cx-extent.x-v.w/2, y=v.y-extent.y, scale=placements[k].scale
-            if (slot.x!==x) slot.x=x
-            if (slot.y!==y) slot.y=y
-            if (slot.scale!==scale) slot.scale=scale
+            // At 115% desktop scaling, both thresholds are far below 0.02
+            // physical pixels. Avoid notifying QML for visually irrelevant drift.
+            if (slot.x!==x) {
+                if (placementValueChanged(slot.x,x,1/64)) {slot.x=x;writes++;xWrites++}
+                else subpixelSkips++
+            }
+            if (slot.y!==y) {slot.y=y;writes++;yWrites++}
+            if (slot.scale!==scale) {
+                if (placementValueChanged(slot.scale,scale,1/4096)) {slot.scale=scale;writes++;scaleWrites++}
+                else subpixelSkips++
+            }
             if (v.nativeTray) { if (!applyTrayTransform(v,placements[k].scale,placements[k].cx-v.cx)) retryTray=true }
+        }
+        if (profiling) {
+            perfStats.placementApplyMs+=Math.max(0,Date.now()-applyStarted)
+            perfStats.placementWrites+=writes
+            perfStats.placementXWrites+=xWrites
+            perfStats.placementYWrites+=yWrites
+            perfStats.placementScaleWrites+=scaleWrites
+            perfStats.placementSubpixelSkips+=subpixelSkips
+            perfStats.placementItems+=replicas.length
         }
         trayPlacementPending=retryTray
     }

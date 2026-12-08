@@ -1,7 +1,7 @@
-# v0.1.127 — active panel profiling and lower geometry synchronization overhead
+# v0.1.131 — reduce insignificant Dock Wave replica updates
 
-The v0.1.126 live measurement showed that idle recovery is low, but Plasma CPU rises during continuous panel hover. v0.1.127 adds bounded QML timing counters so the next real-session report can distinguish pointer sampling, group discovery, and placement work. It does not write per-frame journal messages.
+The v0.1.130 target report showed that the placement solver was a small part of placement time, while applying replica properties accounted for most of the measured placement duration. v0.1.131 therefore adds a very small subpixel deadband for animated X and scale properties and reports per-property write counts. Y remains exact so panel geometry changes are not hidden. The 144 Hz FrameAnimation clock and placement equations are unchanged.
 
-Moving-pointer group discovery is spaced at 128 ms, settled discovery at 256 ms, and task-copy synchronization at 96 ms. The native FrameAnimation clock and pointer sampling remain unchanged, preserving the existing 144 Hz motion path. Tray-focus and pointer-observer diagnostics are less chatty.
+The solver also avoids filling cached crowded-layout metadata arrays unless a crowded fit retry is actually needed. This is a common-path allocation/write reduction; it does not alter the fit equations.
 
-The new measurements are diagnostic, not proof of a CPU improvement. Verify with the included three-phase panel performance sampler on the target Plasma 6.3.6 Wayland session.
+The new counters are diagnostic. Verify the actual CPU effect and visual smoothness on the target Plasma 6.3.6 Wayland session with the included read-only three-phase sampler.

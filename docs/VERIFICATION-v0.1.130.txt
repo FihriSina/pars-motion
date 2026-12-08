@@ -1,0 +1,27 @@
+Pars Motion v0.1.130 verification record
+Created: 2026-12-08
+
+Source baseline: Pars Motion v0.1.129 source archive.
+Scope of change: Dock Wave placement workspace reuse and additional placement profiling.
+
+Passed in the available build container:
+- Python compileall for pars_motion and tests.
+- bash -n syntax check for all shell scripts.
+- 89 panel-focused Python tests across panel idle performance, frame motion,
+  panel wave and wave behavior.
+- 285/285 mixed-panel QML JavaScript checks (mock renderer; not Qt/Wayland).
+- 2,400/2,400 shared QML bridge coordinate checks.
+- 14,014 HTML/QML and 14,014 QML/Python control geometry comparisons.
+- 26/26 simulated QML transition checks.
+- 30,000/30,000 geometry comparisons.
+
+Not verified in this build container:
+- Full Qt GUI/QML compile and offscreen rendering, because PyQt6 is not installed.
+- Full project suite: a core-only verification attempt exceeded the container's
+  300-second execution limit and is not counted as a pass.
+- Live Plasma 6.3.6 / Wayland rendering, 144 Hz visual smoothness and target CPU
+  measurements. These require the target Pardus computer.
+
+The target upgrade script runs the project's full verification and native panel
+QML preflight before installing the user-level application. A successful local
+JavaScript simulation is not represented as a live Qt/Wayland test.
