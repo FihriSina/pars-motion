@@ -1,3 +1,10 @@
+# Pars Motion 0.1.128 — identify Plasma CPU consumers by thread
+
+- Extends the read-only phased performance sampler with per-thread CPU measurements for Plasma and KWin, identifying whether the GUI, render or worker threads dominate panel-hover load.
+- Adds a privacy-limited inventory of active Plasma applet plugin IDs only; applet settings and user content are not collected.
+- Retains the three-phase idle/hover/recovery comparison and existing QML work counters.
+- No runtime animation cadence, panel layout, GPU setting or user preference is changed by this diagnostic-focused release.
+
 # Pars Motion 0.1.127 — profile active panel work and reduce repeated geometry synchronization
 
 - Adds a bounded, 10-second active-wave QML profile summary for tick, pointer sampling, group discovery and placement work. It aggregates counters and emits one journal record rather than logging per frame.

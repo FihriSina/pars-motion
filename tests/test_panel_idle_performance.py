@@ -189,7 +189,7 @@ assert.equal(stopped.length,1);
         script=Path(__file__).resolve().parent.parent/'docs'/'diagnose-panel-performance.sh'
         self.assertTrue(script.is_file())
         text=script.read_text()
-        for marker in ('IDLE_BASELINE', 'PANEL_HOVER', 'IDLE_RECOVERY', '/proc', 'gpu_busy_percent', 'TRAY_FOCUS', '|PERF|', 'PARS_DIAG_SAMPLE_SECONDS', 'Report saved to:'):
+        for marker in ('IDLE_BASELINE', 'PANEL_HOVER', 'IDLE_RECOVERY', '/proc', 'gpu_busy_percent', 'TRAY_FOCUS', '|PERF|', 'PARS_DIAG_SAMPLE_SECONDS', 'thread_snapshot', 'Top CPU threads', 'ACTIVE PLASMA APPLETS', 'Report saved to:'):
             self.assertIn(marker,text)
         self.assertNotRegex(text,r'(?m)^\s*sudo\b')
         self.assertNotIn('kwriteconfig',text)
@@ -209,7 +209,7 @@ assert.equal(stopped.length,1);
             reports=list(Path(home).glob('pars-motion-panel-performance-*.txt'))
             self.assertEqual(len(reports),1)
             text=reports[0].read_text()
-            for marker in ('IDLE_BASELINE','PANEL_HOVER','IDLE_RECOVERY','RELEVANT USER JOURNAL','RELEVANT KERNEL / DRM JOURNAL'):
+            for marker in ('IDLE_BASELINE','PANEL_HOVER','IDLE_RECOVERY','Top CPU threads','ACTIVE PLASMA APPLETS','RELEVANT USER JOURNAL','RELEVANT KERNEL / DRM JOURNAL'):
                 self.assertIn(marker,text)
 
     def test_read_only_target_diagnostic_script_is_included(self):
