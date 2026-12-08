@@ -40,6 +40,7 @@ MASCOTS = {
     "whale-origami-geometric": MASCOT_DIR / "whale-origami-geometric.png",
     "whale-origami-blue": MASCOT_DIR / "whale-origami-blue.png",
     "planet-orange": MASCOT_DIR / "planet-orange.png",
+    "planet-golden-orange": MASCOT_DIR / "planet-golden-orange.png",
     "moon-pastel": MASCOT_DIR / "moon-pastel.png",
     "whale-origami-minimal": MASCOT_DIR / "whale-origami-minimal.png",
 }

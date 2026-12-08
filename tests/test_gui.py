@@ -94,7 +94,7 @@ class GuiTests(unittest.TestCase):
         choices = ('moon-realistic', 'whale-classic', 'whale-moon-clouds',
                    'moon-crater-detail', 'whale-origami-geometric',
                    'whale-origami-blue', 'planet-orange', 'moon-pastel',
-                   'whale-origami-minimal')
+                   'whale-origami-minimal', 'planet-golden-orange')
         for choice in choices:
             index = self.w.splashMascotBox.findData(choice)
             self.assertGreaterEqual(index, 0)
@@ -106,6 +106,12 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(self.w.splash_mascot, choice)
         self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'], choice)
         self.assertTrue(self.w.splashAccentLabel.text().startswith('Algılanan parlama rengi'))
+        choice = 'planet-golden-orange'
+        self.w.splashMascotBox.setCurrentIndex(self.w.splashMascotBox.findData(choice))
+        self.app.processEvents()
+        self.assertEqual(self.w.splash_mascot, choice)
+        self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'], choice)
+        self.assertIn('#f7b039', self.w.splashAccentLabel.text())
 
     def test_custom_boot_mascot_upload_is_saved_and_selected(self):
         source=Path(self.tmp.name)/'custom-logo.png'

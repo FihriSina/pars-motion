@@ -1,0 +1,34 @@
+Pars Motion 0.1.136 verification
+===============================
+Scope: one additional user-supplied bright golden-orange planet boot mascot.
+
+Source and asset checks
+----------------------
+- Supplied 1254x1254 WebP converted to a transparent 512x512 RGBA PNG.
+- Only the edge-connected black background was removed; the planet artwork is retained.
+- New mascot ID: planet-golden-orange; existing planet-orange remains a separate option.
+- Localized selector label added in English, Turkish, German, French and Spanish.
+- Existing image preparation pipeline detects #f7b039 as the warm gold-orange accent.
+- Preview rendering and all 61 progress frames were generated successfully; frame manifest contains 61 entries.
+- The glow becomes stronger from progress 0.0 to 1.0.
+
+Executed targeted tests
+-----------------------
+- Bundled mascot catalog and detected-color test: passed.
+- Full-HD preview and detected-glow test: passed.
+- New asset transparency, geometry, independent ID and detected-color test: passed.
+- New asset progress-endpoint glow comparison: passed.
+- i18n tests: 11/11 passed, including five-language completeness and placeholders.
+- Python syntax compilation and safe-upgrade shell syntax check: passed.
+
+Environment limitations
+-----------------------
+- The full verify.sh run was blocked before test discovery because PyQt6 is not installed in this build container. No full-suite pass is claimed here.
+- The safe-upgrade script runs the full target verification and Qt/QML preflight on the Pardus computer before replacing the installed app. If that preflight fails, installation stops.
+- The GUI selection interaction and actual Plymouth boot rendering still require target-machine verification.
+
+Safety scope
+------------
+- App upgrade adds one mascot asset, selector entry, translation and tests only.
+- Active Plymouth theme, initramfs, GRUB parameters, Plymouth services, SDDM, panel QML, Dock Wave, native effects and user preferences are not changed by the app upgrade.
+- The new mascot becomes active only after the user explicitly selects it and confirms Seçili simgeyi güncelle. Existing backup and rollback behavior remains in place; no automatic reboot occurs.

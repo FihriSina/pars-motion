@@ -1,3 +1,11 @@
+# Pars Motion 0.1.136 — additional golden-orange planet mascot
+
+- Adds the user-supplied bright golden-orange planet as a separate selectable boot mascot beside the existing nine Galaxy images, blue whale, white moon and original Parsu choices.
+- Converts the supplied WebP artwork to a transparent 512×512 RGBA PNG, removes only the edge-connected black background, and registers its own selector icon and localized label in English, Turkish, German, French and Spanish.
+- Uses the existing image-aware accent detection and 61-frame Plymouth artwork pipeline; the new mascot has a warm gold-orange glow (#f7b039) that strengthens with boot progress.
+- Preserves all existing mascot IDs, selection preferences, custom-image import, preview layout and explicit Seçili simgeyi güncelle activation.
+- Does not change the active Plymouth theme, initramfs, GRUB parameters, boot timing, SDDM, Dock Wave, panel QML or user preferences during app upgrade.
+
 # Pars Motion 0.1.135 — nine additional Galaxy boot mascots
 
 - Adds the nine supplied Galaxy-style images as separate selectable entries in the existing Açılış animasyonu picker: realistic moon, blue whale, moonlit whale, cratered moon, three origami-whale variants, orange planet and pastel moon.

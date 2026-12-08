@@ -31,6 +31,7 @@ class BootArtworkTests(unittest.TestCase):
             'whale-origami-geometric': (43, 153, 246),
             'whale-origami-blue': (42, 171, 234),
             'planet-orange': (243, 102, 2),
+            'planet-golden-orange': (247, 176, 57),
             'moon-pastel': (245, 216, 173),
             'whale-origami-minimal': (25, 140, 238),
         }
@@ -71,7 +72,7 @@ class BootArtworkTests(unittest.TestCase):
                     'moon-realistic': '#ffffff', 'whale-classic': '#3b6bd1',
                     'whale-moon-clouds': '#8495d1', 'moon-crater-detail': '#ffffff',
                     'whale-origami-geometric': '#2b99f6', 'whale-origami-blue': '#2aabea',
-                    'planet-orange': '#f36602', 'moon-pastel': '#f5d8ad',
+                    'planet-orange': '#f36602', 'planet-golden-orange': '#f7b039', 'moon-pastel': '#f5d8ad',
                     'whale-origami-minimal': '#198cee',
                 }[name])
 
@@ -135,6 +136,31 @@ class BootArtworkTests(unittest.TestCase):
                 first_alpha = sum(first[i + 3] for i in range(0, len(first), 4))
                 last_alpha = sum(last[i + 3] for i in range(0, len(last), 4))
                 self.assertGreater(last_alpha, first_alpha)
+
+    def test_additional_golden_orange_planet_is_a_distinct_transparent_choice(self):
+        self.assertIn('planet-golden-orange', MASCOTS)
+        self.assertNotEqual(MASCOTS['planet-golden-orange'].read_bytes(), MASCOTS['planet-orange'].read_bytes())
+        width, height, pixels = read_rgba_png(MASCOTS['planet-golden-orange'])
+        self.assertEqual((width, height), (512, 512))
+        self.assertEqual(pixels[3], 0)
+        mascot, color = prepare_mascot(MASCOTS['planet-golden-orange'])
+        self.assertEqual(color, (247, 176, 57))
+        self.assertGreater(sum(mascot[i + 3] > 0 for i in range(0, len(mascot), 4)), 20000)
+        gui = (Path(__file__).resolve().parents[1] / 'pars_motion' / 'gui.py').read_text()
+        i18n = (Path(__file__).resolve().parents[1] / 'pars_motion' / 'i18n.py').read_text()
+        self.assertIn("'planet-golden-orange':'splash_mascot_planet_golden_orange'", gui)
+        self.assertIn("'splash_mascot_planet_golden_orange'", i18n)
+
+    def test_golden_orange_planet_glow_strengthens_with_boot_progress(self):
+        mascot, accent = prepare_mascot(MASCOTS['planet-golden-orange'])
+        alpha = bytes(mascot[i + 3] for i in range(0, len(mascot), 4))
+        blur = _box_blur(alpha, MASCOT_SIZE, MASCOT_SIZE, 7, 3)
+        halo = _box_blur(alpha, MASCOT_SIZE, MASCOT_SIZE, 3, 2)
+        first = read_png_bytes(render_frame(mascot, accent, 0.0, blur, halo))[2]
+        last = read_png_bytes(render_frame(mascot, accent, 1.0, blur, halo))[2]
+        first_alpha = sum(first[i + 3] for i in range(0, len(first), 4))
+        last_alpha = sum(last[i + 3] for i in range(0, len(last), 4))
+        self.assertGreater(last_alpha, first_alpha)
 
     def test_custom_flat_background_is_removed_and_color_is_sampled(self):
         width, height = 120, 90

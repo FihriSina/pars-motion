@@ -189,6 +189,7 @@ MESSAGES.update({
     'splash_mascot_whale_origami_geometric': ('Galaxy · Geometric origami whale', 'Galaxy · Geometrik origami balina', 'Galaxy · Geometrischer Origami-Wal', 'Galaxy · Baleine origami géométrique', 'Galaxy · Ballena origami geométrica'),
     'splash_mascot_whale_origami_blue': ('Galaxy · Blue origami whale', 'Galaxy · Mavi origami balina', 'Galaxy · Blauer Origami-Wal', 'Galaxy · Baleine origami bleue', 'Galaxy · Ballena origami azul'),
     'splash_mascot_planet_orange': ('Galaxy · Orange planet', 'Galaxy · Turuncu gezegen', 'Galaxy · Orangefarbener Planet', 'Galaxy · Planète orange', 'Galaxy · Planeta naranja'),
+    'splash_mascot_planet_golden_orange': ('Galaxy · Golden-orange planet', 'Galaxy · Parlak altın turuncu gezegen', 'Galaxy · Goldorangefarbener Planet', 'Galaxy · Planète orange dorée', 'Galaxy · Planeta naranja dorado'),
     'splash_mascot_moon_pastel': ('Galaxy · Pastel moon', 'Galaxy · Pastel ay', 'Galaxy · Pastellmond', 'Galaxy · Lune pastel', 'Galaxy · Luna pastel'),
     'splash_mascot_whale_origami_minimal': ('Galaxy · Minimal origami whale', 'Galaxy · Minimal origami balina', 'Galaxy · Minimalistischer Origami-Wal', 'Galaxy · Baleine origami minimaliste', 'Galaxy · Ballena origami minimalista'),
     'splash_mascot_custom': ('Custom image', 'Özel görsel', 'Eigenes Bild', 'Image personnalisée', 'Imagen personalizada'),
