@@ -135,7 +135,7 @@ with OUT.open("w", encoding="utf-8") as report:
         report.write("\n".join(lines) + "\n\n")
 
     user_journal = command_output(["journalctl", "--user", "-b", "--since", "15 minutes ago", "--no-pager"], timeout=20)
-    user_patterns = re.compile(r"PARS_MOTION_PANEL_WAVE_(TRAY_OBSERVER_FALLBACK|TRAY_FOCUS|POINTER|FRAME_DELAY|FRAME_HEALTH|RESET)|QML.*(?:Error|error)|GL_INVALID_OPERATION")
+    user_patterns = re.compile(r"PARS_MOTION_PANEL_WAVE_(TRAY_OBSERVER_FALLBACK|TRAY_FOCUS|POINTER|PERF|FRAME_DELAY|FRAME_HEALTH|RESET)|QML.*(?:Error|error)|GL_INVALID_OPERATION")
     user_lines = [line for line in user_journal.splitlines() if user_patterns.search(line)]
     report.write("===== RELEVANT USER JOURNAL =====\n")
     report.write("\n".join(user_lines[-200:]) if user_lines else "No matching panel, QML or OpenGL errors found.")

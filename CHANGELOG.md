@@ -1,3 +1,12 @@
+# Pars Motion 0.1.127 — profile active panel work and reduce repeated geometry synchronization
+
+- Adds a bounded, 10-second active-wave QML profile summary for tick, pointer sampling, group discovery and placement work. It aggregates counters and emits one journal record rather than logging per frame.
+- Reduces moving-pointer full-panel geometry discovery from 96 ms to 128 ms; settled discovery moves from 192 ms to 256 ms. Slow-frame backoff is adjusted proportionally, while held-click recovery remains 32 ms.
+- Reduces task-copy synchronization from 64 ms to 96 ms. Native pointer sampling and the 144 Hz FrameAnimation render cadence remain unchanged.
+- Throttles tray-focus diagnostics to one record per 3 seconds and native pointer-observer diagnostics to one per 10 seconds.
+- Includes the new PERF summary in the read-only performance report.
+- Adds regression tests for profiling-window bounds, counter reset, scan cadence and diagnostic throttling.
+
 # Pars Motion 0.1.126 — reduce active pointer callback and geometry scan overhead
 
 - Active FrameAnimation now consumes the latest native pointer state directly; repeated HoverHandler/MouseArea events no longer allocate a Qt.callLater callback for every render tick.

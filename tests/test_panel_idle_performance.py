@@ -55,11 +55,11 @@ report("POINTER","native applet observer active");
 report("TRAY_FOCUS","systemtray[0]");
 report("POINTER","native applet observer active");
 assert.equal(emitted.length,2,"interleaved event must not bypass pointer throttle");
-now+=999;report("TRAY_FOCUS","systemtray[1]");
+now+=2999;report("TRAY_FOCUS","systemtray[1]");
 assert.equal(emitted.length,2,"tray focus is throttled by code, not changing detail");
 now+=1;report("TRAY_FOCUS","systemtray[2]");
 assert.equal(emitted.length,3);
-now+=3999;report("POINTER","native applet observer active");
+now+=6999;report("POINTER","native applet observer active");
 assert.equal(emitted.length,3);
 now+=1;report("POINTER","native applet observer active");
 assert.equal(emitted.length,4);
@@ -112,12 +112,28 @@ assert.equal(destroyQmlObject({destroy(){return true}}),true);
 
     def test_geometry_discovery_is_throttled_below_render_rate(self):
         self.js(PANEL, ['geometryScanInterval'], r'''let clickHoldUntil=0;
-assert.equal(geometryScanInterval(1000,false,false),96,"moving pointer geometry scans are reduced to about 10 Hz");
-assert.equal(geometryScanInterval(1000,true,false),192,"settled overlay geometry remains at about 5 Hz");
-assert.equal(geometryScanInterval(1000,false,true),120,"slow-frame recovery remains bounded");
-assert.equal(geometryScanInterval(1000,true,true),320,"slow settled geometry remains low frequency");
-assert.equal(geometryScanInterval(2001,false,false),96);
+assert.equal(geometryScanInterval(1000,false,false),128,"moving pointer geometry scans are reduced below 8 Hz while frame motion remains native");
+assert.equal(geometryScanInterval(1000,true,false),256,"settled overlay geometry remains below 4 Hz");
+assert.equal(geometryScanInterval(1000,false,true),160,"slow-frame recovery remains bounded");
+assert.equal(geometryScanInterval(1000,true,true),400,"slow settled geometry remains low frequency");
+assert.equal(geometryScanInterval(2001,false,false),128);
 clickHoldUntil=2000;assert.equal(geometryScanInterval(1000,false,false),32,"held click keeps fast geometry discovery");
+''')
+
+
+    def test_qml_performance_summary_is_bounded_and_resets_counters(self):
+        self.js(PANEL, ['flushPerformanceStats'], r'''let perfStats={windowAt:0,ticks:12,tickMs:8,pointerSamples:12,pointerMs:3,groupScans:2,groupMs:2,placements:8,placementMs:3};
+let reports=[];function report(code,detail){reports.push([code,detail])}
+flushPerformanceStats(1000);
+assert.equal(reports.length,0);
+perfStats.ticks=12;perfStats.tickMs=8;perfStats.pointerSamples=12;perfStats.pointerMs=3;perfStats.groupScans=2;perfStats.groupMs=2;perfStats.placements=8;perfStats.placementMs=3;
+flushPerformanceStats(10999);assert.equal(reports.length,0,"summary waits for the bounded window");
+flushPerformanceStats(11000);assert.equal(reports.length,1);
+assert.equal(reports[0][0],"PERF");
+assert.ok(reports[0][1].includes("ticks=12"));
+assert.ok(reports[0][1].includes("group_scans=2"));
+assert.equal(perfStats.ticks,0);assert.equal(perfStats.groupScans,0);
+flushPerformanceStats(21000);assert.equal(reports.length,1,"empty windows do not emit noise");
 ''')
 
     def test_tray_observer_deep_scan_is_skipped_when_topology_is_stable(self):
@@ -173,7 +189,7 @@ assert.equal(stopped.length,1);
         script=Path(__file__).resolve().parent.parent/'docs'/'diagnose-panel-performance.sh'
         self.assertTrue(script.is_file())
         text=script.read_text()
-        for marker in ('IDLE_BASELINE', 'PANEL_HOVER', 'IDLE_RECOVERY', '/proc', 'gpu_busy_percent', 'TRAY_FOCUS', 'PARS_DIAG_SAMPLE_SECONDS', 'Report saved to:'):
+        for marker in ('IDLE_BASELINE', 'PANEL_HOVER', 'IDLE_RECOVERY', '/proc', 'gpu_busy_percent', 'TRAY_FOCUS', '|PERF|', 'PARS_DIAG_SAMPLE_SECONDS', 'Report saved to:'):
             self.assertIn(marker,text)
         self.assertNotRegex(text,r'(?m)^\s*sudo\b')
         self.assertNotIn('kwriteconfig',text)

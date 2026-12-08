@@ -1,0 +1,19 @@
+Pars Motion v0.1.127 verification record
+
+Changes
+- Bounded active-wave QML profile counters for tick, pointer sampling, group discovery and placements.
+- Geometry discovery: 128 ms moving, 256 ms settled, 160/400 ms slow-frame recovery; held-click remains 32 ms.
+- Task-copy synchronization: 96 ms; FrameAnimation remains native refresh-driven.
+- Diagnostic throttles: tray focus 3 seconds, pointer observer 10 seconds.
+- Performance sampler includes the PERF journal record.
+
+Validation performed in the build workspace
+- Targeted Python regression suites for panel idle/performance, panel wave and frame motion.
+- Node-based panel geometry/animation checks.
+- Python syntax compilation and shell syntax validation.
+- DEB metadata and packaged-source comparisons.
+- ZIP CRC integrity validation.
+
+Limitations
+- The build workspace does not provide the target user's live Qt/Wayland session or GPU. Live QML engine compilation and visual behavior must be confirmed on the Pardus host.
+- The QML profile counters use millisecond wall-clock aggregation and are intended to identify relative hot paths, not provide sub-millisecond benchmarking.

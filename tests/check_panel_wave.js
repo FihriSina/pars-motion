@@ -42,8 +42,8 @@ vm.createContext(ctx);
 const names=['launcherWorkDeferred','geometryScanInterval','report','trayTargets','trayNativeMouseAreas','noteTrayEvent','forgetTrayEvent','refreshTrayObservers','destroyQmlObject','releaseTrayObserver','trayObserverNeedsScan','syncTrayObservers','pointInRect','nativeMousePosition','trayPointerPosition','pointerPosition','nativeRect','isTaskManager','trayItems','allLiveTrayItems','liveTrayGeometry','resetTrayTransforms','applyTrayTransform','updateLocalTray','nativeArtwork','isApplicationLauncher','liveIcon','customTrayArtwork','controlArtwork','launcherArtworkRect','launcherShadowRect','groups','hitGroup','sameGroup','sameLayout','claimTasks','releaseTasks','hasTask','noteTaskPress','noteTaskActivation','weight','positions','surfaceBounds','stop','suspendTaskFallback','start','capture','skipCapture','restoreSlot','finishPresentation','applyPlacements','observeFrame','tick'];
 vm.runInContext(names.map(extract).join('\n'),ctx);
 function tick(ms=16,present=true){now+=ms;ctx.tick();if(present&&ctx.showing){ctx.firstFrameSeen=true;ctx.finishPresentation()}}
-check(ctx.geometryScanInterval(1000,false,false)===96,'moving geometry scan interval');
-check(ctx.geometryScanInterval(1000,true,false)===192,'settled geometry scan interval');
+check(ctx.geometryScanInterval(1000,false,false)===128,'moving geometry scan interval');
+check(ctx.geometryScanInterval(1000,true,false)===256,'settled geometry scan interval');
 ctx.clickHoldUntil=1001;check(ctx.geometryScanInterval(1000,false,false)===32,'click geometry scan interval');ctx.clickHoldUntil=0;
 check(ctx.pointerPosition()===null,'idle pointer');
 nativePointer={x:118,y:672};check(ctx.pointerPosition().x===118,'native task hover fallback');
@@ -73,18 +73,18 @@ let scans=0,solves=0;const discover=ctx.groups,place=ctx.applyPlacements;
 ctx.groups=function(...args){scans++;return discover(...args)};
 ctx.applyPlacements=function(...args){solves++;return place(...args)};
 for(let i=0;i<64;i++)tick();
-check(scans>=5&&scans<=6,'stable hover uses 192 ms discovery rather than 64 ms');
+check(scans>=3&&scans<=4,'stable hover uses 256 ms discovery rather than render-rate discovery');
 check(solves===0,'stationary geometry does not rerun the solver');
 // Settled maintenance deliberately uses a 64 ms timer. Its cadence is not a
 // missed render frame and must never put a healthy overlay into overload mode.
 for(let i=0;i<20;i++) {now+=64;ctx.tick(false);ctx.finishPresentation()}
 check(ctx.presented&&!ctx.slowFrames&&ctx.lastFrameAt===0,'settled maintenance does not trigger false overload fallback');
-clock.width+=2;for(let i=0;i<14;i++)tick();
+clock.width+=2;for(let i=0;i<18;i++)tick();
 check(solves>=1&&ctx.replicas[4].width===84,'actual native geometry changes invalidate the layout');
-clock.width-=2;for(let i=0;i<14;i++)tick();
+clock.width-=2;for(let i=0;i<18;i++)tick();
 scans=0;solves=0;
 for(let i=0;i<16;i++){nativePointer={x:118+i*2,y:672};tick()}
-check(scans>=2&&scans<=3&&solves>=10,'moving pointer uses 96 ms geometry discovery while animation remains frame-driven');
+check(scans>=2&&scans<=3&&solves>=10,'moving pointer uses 128 ms geometry discovery while animation remains frame-driven');
 nativePointer={x:118,y:672};for(let i=0;i<50;i++)tick();
 ctx.groups=discover;ctx.applyPlacements=place;
 

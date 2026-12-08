@@ -108,8 +108,8 @@ Item {
     // remains fast; stable geometry is already scanned less often.
     function geometryScanInterval(now, steady, slow) {
         if (now<clickHoldUntil) return 32
-        if (slow) return steady ? 320 : 120
-        return steady ? 192 : 96
+        if (slow) return steady ? 400 : 160
+        return steady ? 256 : 128
     }
     property Item launcherTargetApplet: null
     property Item launcherCompactItem: null
@@ -131,6 +131,10 @@ Item {
     // Per-code throttling prevents interleaved pointer/focus events from
     // defeating duplicate suppression and flooding the user journal.
     property var reportThrottle: ({})
+    // Low-overhead active-wave profiling. Aggregated counters are emitted only
+    // every 10 seconds; no per-frame journal writes or extra timers are used.
+    property var perfStats: ({windowAt:0,ticks:0,tickMs:0,pointerSamples:0,pointerMs:0,
+        groupScans:0,groupMs:0,placements:0,placementMs:0})
     property var replicas: []
     property var group: null
     property var surface: null
@@ -204,9 +208,15 @@ Item {
         if (ticking || (!fromFrame && lastRunAt && gap>=0 && gap<8)) return
         lastRunAt=now
         ticking=true
+        var profiling=typeof waveBusy!=="undefined" && waveBusy, tickStarted=Date.now()
         var oldFocus=waveFocusX, oldTrayX=trayLocalX, oldTrayY=trayLocalY
         try {
             tick(!!fromFrame)
+            if (profiling) {
+                perfStats.ticks++
+                perfStats.tickMs+=Math.max(0,Date.now()-tickStarted)
+            }
+            if (typeof flushPerformanceStats === "function" && typeof perfStats !== "undefined") flushPerformanceStats(Date.now())
             var moved=Math.abs(waveFocusX-oldFocus)>.025 || Math.abs(trayLocalX-oldTrayX)>.025 || Math.abs(trayLocalY-oldTrayY)>.025
             frameDemand=motionNeedsFrame(now,moved)
             if (!frameDemand) lastFrameAt=0
@@ -218,7 +228,7 @@ Item {
         // Pointer/focus are high-frequency state signals, not errors. Throttle
         // each code independently so interleaved events cannot bypass the gate.
         var now=Date.now()
-        var interval=code==="TRAY_FOCUS" ? 1000 : code==="POINTER" ? 5000 : 2000
+        var interval=code==="TRAY_FOCUS" ? 3000 : code==="POINTER" ? 10000 : 2000
         var previous=reportThrottle[code]
         if (typeof previous==="number" && now>=previous && now-previous<interval) return
         reportThrottle[code]=now
@@ -231,6 +241,22 @@ Item {
             var detail=error && error.stack ? String(error.stack).split("\n").slice(0,4).join(" <- ") : String(error)
             return detail.length>800 ? detail.slice(0,800) : detail
         } catch(ignored) { return "QML exception details unavailable" }
+    }
+    function flushPerformanceStats(now) {
+        var stats=perfStats
+        if (!stats.windowAt) {stats.windowAt=now;return}
+        var elapsed=now-stats.windowAt
+        if (elapsed<10000) return
+        if (stats.ticks>0) {
+            report("PERF", "window_ms="+elapsed
+                +" ticks="+stats.ticks+" tick_ms="+stats.tickMs
+                +" pointer_n="+stats.pointerSamples+" pointer_ms="+stats.pointerMs
+                +" group_scans="+stats.groupScans+" group_ms="+stats.groupMs
+                +" placements="+stats.placements+" placement_ms="+stats.placementMs)
+        }
+        stats.windowAt=now;stats.ticks=0;stats.tickMs=0
+        stats.pointerSamples=0;stats.pointerMs=0;stats.groupScans=0;stats.groupMs=0
+        stats.placements=0;stats.placementMs=0
     }
     function trayTargets() {
         var out=[], children=panelLayout ? panelLayout.children : []
@@ -1169,7 +1195,12 @@ Item {
         if (!screen || screen.width<2 || screen.height<2) {
             report("BLOCKED","invalid screen geometry"); if (group) stop(""); return
         }
+        var pointerStarted=Date.now()
         var p=pointerPosition()
+        if (typeof perfStats !== "undefined" && typeof waveBusy!=="undefined" && waveBusy) {
+            perfStats.pointerSamples++
+            perfStats.pointerMs+=Math.max(0,Date.now()-pointerStarted)
+        }
         if (now>=retryAfter) updateLocalTray(p,now)
         if (!p && !group) {
             trayFocus=""; blockedUntilExit=false; lastFrameAt=0; recentStarts=[]
@@ -1196,7 +1227,14 @@ Item {
         // existing fast recovery path.
         if (group && !modelGapAt && now>=clickHoldUntil && launcherWorkDeferred(now)) scanInterval=Math.max(scanInterval,120)
         var scan=!groupScanAt || modelGapAt>0 || now-groupScanAt>=scanInterval
-        if (scan) {cachedGroups=groups(screen);groupScanAt=now}
+        if (scan) {
+            var groupStarted=Date.now()
+            cachedGroups=groups(screen);groupScanAt=now
+            if (typeof perfStats !== "undefined" && typeof waveBusy!=="undefined" && waveBusy) {
+                perfStats.groupScans++
+                perfStats.groupMs+=Math.max(0,Date.now()-groupStarted)
+            }
+        }
         var all=cachedGroups, hit=p?hitGroup(all,p.x,p.y):null
         var focusedTray=hit && hit.items.find(function(v) {
             var r=v.hit || v
@@ -1244,7 +1282,7 @@ Item {
         var active=hitCurrent || (presented && (now-lastHover<110 || now<clickHoldUntil))
         if (!active && !showing && now-lastHover>180) { stop(""); return }
         // If native geometry changes substantially (panel slide, widget resize), restore first.
-        var syncCopies=scan || !lastCopySync || now-lastCopySync>=64
+        var syncCopies=scan || !lastCopySync || now-lastCopySync>=96
         if (syncCopies) lastCopySync=now
         for (var i=0;i<replicas.length;++i) {
             var s=replicas[i], a=group.items[i]
@@ -1311,7 +1349,12 @@ Item {
         if (layoutChanged || (scan && trayPlacementPending) || !lastLayoutAt || Math.abs(lastLayoutFocus-waveFocusX)>.025
                 || Math.abs(lastLayoutStrength-strength)>.0005) {
             lastLayoutAt=now; lastLayoutFocus=waveFocusX; lastLayoutStrength=strength
+            var placementStarted=Date.now()
             applyPlacements()
+            if (typeof perfStats !== "undefined" && typeof waveBusy!=="undefined" && waveBusy) {
+                perfStats.placements++
+                perfStats.placementMs+=Math.max(0,Date.now()-placementStarted)
+            }
         }
         // Geometry runs at frame cadence; content updates are throttled to avoid continuous GPU readbacks.
         // Prefer the hovered widget, with fair refreshes for its neighbours.
