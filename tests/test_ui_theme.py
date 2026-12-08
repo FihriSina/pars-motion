@@ -28,12 +28,23 @@ class UiThemeTests(unittest.TestCase):
                 for selector in (
                     'QComboBox::drop-down', 'QComboBox::down-arrow', 'QToolButton::menu-indicator',
                     'QComboBox:focus', 'QComboBox:hover',
+                    'QComboBox#grubModeBox QAbstractItemView::item:selected',
+                    'QComboBox#grubModeBox QAbstractItemView::item:selected:hover',
                     'QCheckBox::indicator:checked', 'QRadioButton::indicator:checked',
                     'QPushButton#primary', 'QPushButton#secondary', 'QPushButton#danger',
                     'QPushButton#nav:checked', 'QToolButton#grubTile:checked',
                     'QSlider::handle:horizontal:hover', 'QScrollBar::handle:vertical:hover',
                 ):
                     self.assertIn(selector, css)
+
+    def test_grub_resolution_popup_uses_high_contrast_selected_text(self):
+        for name, colors in PALETTES.items():
+            with self.subTest(palette=name):
+                self.assertGreaterEqual(contrast_ratio(colors['accent_ink'], colors['accent']), 4.5)
+                self.assertGreaterEqual(contrast_ratio(colors['accent_ink'], colors['accent_hover']), 4.5)
+                css = stylesheet_for(name == 'dark', Path('/tmp/pars-motion-ui-icons'))
+                self.assertIn('QComboBox#grubModeBox QAbstractItemView::item:selected', css)
+                self.assertIn('color: ' + colors['accent_ink'], css)
 
     def test_all_required_ui_icons_are_packaged(self):
         icon_dir = Path(__file__).resolve().parent.parent / 'assets' / 'ui'

@@ -489,6 +489,7 @@ class Window(QMainWindow):
             self.grubThemeBox.addItem(profile['name'],slug)
         self.grubThemeBox.hide()
         self.grubModeBox=QComboBox(self.grubCard)
+        self.grubModeBox.setObjectName('grubModeBox')
         self.grubModeBox.setAccessibleName(self.t('grub_resolution_label'))
         self.grubModeBox.setToolTip(self.t('grub_resolution_help'))
         self.grubModeBox.addItem(self.t('grub_standard'),'standard')

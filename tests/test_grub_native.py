@@ -171,6 +171,17 @@ class NativeGrubTests(unittest.TestCase):
         self.assertEqual(self.live.read_bytes(),new)
         self.assertEqual(g.configured_selection(self.root),(slug,mode))
         self.assertEqual(self.defaults.read_bytes(),self.original)
+    def test_v9_ice_glass_fullhd_activation_adopts_exact_legacy_terminal_helper(self):
+        helper=self.root/'etc/grub.d/06_pars_motion_terminal_colors'
+        helper.write_bytes(g.V9_TEXTLESS_TERMINAL_COLOR_SCRIPT)
+        helper.chmod(0o755)
+        new=cfg(g.slug_path('ice-glass','fullhd'),'fullhd')
+        with patch.object(g,'candidate',return_value=new):
+            self.activate('ice-glass','fullhd')
+        self.assertEqual(helper.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+        self.assertEqual(g.configured_selection(self.root),('ice-glass','fullhd'))
+        self.assertEqual(self.live.read_bytes(),new)
+        self.assertEqual(self.defaults.read_bytes(),self.original)
     def test_automatic_stage_failure_never_changes_config(self):
         with patch.object(g,'validate_font',side_effect=RuntimeError('bad font')),patch.object(g,'candidate') as generate,self.assertRaises(RuntimeError):self.activate('azure-modern','fullhd')
         generate.assert_not_called();self.assert_unchanged()
@@ -308,6 +319,22 @@ class NativeGrubTests(unittest.TestCase):
         path.chmod(0o755)
         self.assertEqual(g.ensure_terminal_color_script(self.root),path)
         self.assertEqual(path.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+
+    def test_exact_v9_textless_terminal_helper_is_upgraded_to_v10_aware_helper(self):
+        path=self.root/'etc/grub.d/06_pars_motion_terminal_colors'
+        path.write_bytes(g.V9_TEXTLESS_TERMINAL_COLOR_SCRIPT)
+        path.chmod(0o755)
+        self.assertEqual(len(path.read_bytes()),1401)
+        self.assertEqual(g.ensure_terminal_color_script(self.root),path)
+        self.assertEqual(path.read_bytes(),g.TERMINAL_COLOR_SCRIPT)
+        self.assertIn(b'pars-motion-v10',path.read_bytes())
+
+    def test_modified_v9_textless_terminal_helper_is_still_refused(self):
+        path=self.root/'etc/grub.d/06_pars_motion_terminal_colors'
+        path.write_bytes(g.V9_TEXTLESS_TERMINAL_COLOR_SCRIPT+b'echo unexpected\n')
+        path.chmod(0o755)
+        with self.assertRaisesRegex(RuntimeError,'Unrecognized Pars Motion terminal helper'):
+            g.ensure_terminal_color_script(self.root)
 
     def test_reference_theme_candidate_rejects_missing_textless_terminal_wallpaper(self):
         for slug in ('pars-motion','pars-motion-secure'):

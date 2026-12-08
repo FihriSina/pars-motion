@@ -1,0 +1,48 @@
+Pars Motion 0.1.139 verification record
+=======================================
+
+Scope
+-----
+Fixes migration of the exact V9-only terminal-color helper installed on the
+user's target and improves the selected/hover contrast of the Standard / Full
+HD resolution selector. The V9 helper is accepted only when its bytes match
+the known 1,401-byte file; modified or unknown helpers remain refused.
+
+Executed checks
+---------------
+- tests.test_grub_native, tests.test_grub_preview, tests.test_ui_theme and
+  tests.test_i18n: 83 tests passed.
+- Exact legacy helper migration and V9 Ice Glass Full HD activation were
+  exercised with isolated temporary filesystem fixtures.
+- Modified legacy helper rejection was tested.
+- Dark and light resolution-selector selected/hover states and contrast
+  thresholds were tested.
+- Python bytecode compilation for grub_native.py, gui.py and ui_theme.py:
+  passed.
+- Shell syntax check for the safe-upgrade template: passed.
+
+Checks not completed in this build environment
+-----------------------------------------------
+- PyQt6 is not installed in this build environment, so the full Qt/QML
+  preflight and live GUI rendering could not be run here.
+- The complete unittest discovery run exceeded the 300-second environment
+  limit during the boot-artwork frame-generation tests. No full-suite pass is
+  claimed.
+- grub-script-check is not installed in this build environment; the target
+  installer runs verify.sh --panel-qml and the target GRUB tools before
+  replacing the user-level app.
+- No live GRUB activation, reboot, Plymouth, SDDM or shutdown test was
+  performed in this build environment.
+
+Target-system behavior
+----------------------
+The safe-upgrade script requires the target's full verify.sh --panel-qml
+preflight to pass before installing the user-level application. App upgrade
+alone does not modify GRUB, Plymouth, initramfs, the active GRUB theme, the
+selected boot mascot, SDDM, panel effects or GPU settings, and does not reboot.
+
+After upgrade, the user can retry the explicit Ice Glass Full HD V10 theme
+activation. The exact known V9 helper is migrated to the V10-aware helper;
+unknown or modified helper files still stop the operation. The resolution
+selector now has explicit readable selected and hover states in both dark and
+light palettes. Visual confirmation on the target remains required.

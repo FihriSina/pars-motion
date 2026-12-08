@@ -1,3 +1,9 @@
+# Pars Motion 0.1.139 — V9 terminal yardımcısı geçişi ve GRUB çözünürlük kontrastı
+
+- 0.1.138 döneminde kurulan V9'a özgü terminal renk yardımcısının V10 tema etkinleştirmesini engellemesine neden olan geçiş hatasını düzeltir. Yalnızca bilinen 1.401 baytlık dosyanın birebir eşleşmesi kabul edilir; değiştirilmiş veya bilinmeyen dosyalar reddedilir.
+- Standart / Full HD açılır listesindeki seçili satırın hem koyu hem açık arayüzde okunmasını sağlar; seçili ve üzerine gelinmiş durumlar için ön plan/arka plan kontrastı açıkça tanımlanır.
+- Uygulama yükseltmesi mevcut GRUB temasını ve Plymouth simgesini değiştirmez. V10 temasını uygulamak kullanıcı tarafından ayrıca başlatılır; otomatik yeniden başlatma yapılmaz.
+
 # Pars Motion 0.1.138 — GRUB geri sayım çubuğu ve sessiz açılış/kapanış
 
 - Standart ve Full HD çözünürlüklerdeki 12 tema profilinin (10 ana tema ve iki referans tema) tamamına yerel `__timeout__` ilerleme çubuğu eklendi. Çubuk mevcut beş saniyelik otomatik başlatma süresince dolar; süre ve açılış girdileri değiştirilmez.

@@ -1,3 +1,10 @@
+# Pars Motion 0.1.139 — V9 terminal helper migration and GRUB resolution contrast
+
+- Recognizes the exact 1,401-byte V9-only terminal-color helper installed by the 0.1.138-era theme collection and migrates it atomically to the V10-aware helper. The migration is byte-exact; modified or unknown helper files remain blocked.
+- Adds a regression test for activating Ice Glass Full HD from V9 while adopting the exact legacy helper, preserving the selected theme, locale, boot entries and original GRUB defaults.
+- Improves the Standard / Full HD selector: the selected popup row now uses a high-contrast accent background with readable foreground text, while hover and unselected states use the normal field palette.
+- Does not alter GRUB or Plymouth during app upgrade. The V10 theme remains an explicit user action; no automatic reboot is performed.
+
 # Pars Motion 0.1.138 — GRUB timeout bar and quiet boot/shutdown status
 
 - Adds the native GRUB `__timeout__` progress bar to all 12 available theme profiles (10 main themes and two reference themes) in Standard and Full HD layouts. It fills during the existing five-second automatic boot countdown; the timeout value and boot entries are unchanged.

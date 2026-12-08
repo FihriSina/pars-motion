@@ -490,6 +490,10 @@ LEGACY_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only te
 
 PREVIOUS_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors for all V9 themes.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ntheme=$(sed -n 's#^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt\"$#\\1#p' \"$drop\")\ncase \"$theme\" in\n  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;\n  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;\n  pars-glass) normal=white/black; highlight=black/cyan ;;\n  oled-black) normal=white/black; highlight=white/dark-gray ;;\n  forest-mist) normal=white/black; highlight=white/green ;;\n  violet-haze) normal=white/black; highlight=white/magenta ;;\n  amber-dawn) normal=white/black; highlight=black/yellow ;;\n  ember-night) normal=white/black; highlight=white/red ;;\n  lunar-shore) normal=white/black; highlight=white/blue ;;\n  *) exit 0 ;;\nesac\ngrep -Fqx \"GRUB_COLOR_NORMAL=\\\"$normal\\\"\" \"$drop\" || exit 0\ngrep -Fqx \"GRUB_COLOR_HIGHLIGHT=\\\"$highlight\\\"\" \"$drop\" || exit 0\nprintf '%s\\n' \"set color_normal=$normal\" \"set color_highlight=$highlight\"\n'''
 
+
+# Exact V9-only helper installed by the 0.1.138-era theme collection. It is accepted only byte-for-byte for migration; edited helpers remain refused.
+V9_TEXTLESS_TERMINAL_COLOR_SCRIPT=b'#!/bin/sh\n# Pars Motion managed terminal colors and text-free terminal wallpapers.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r "$drop" ] || exit 0\nselection=$(sed -n \'s#^GRUB_THEME="/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt"$#\\1 \\2#p\' "$drop")\n[ -n "$selection" ] || exit 0\nset -- $selection\ntheme=$1\nmode=$2\ncase "$theme" in\n  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;\n  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;\n  pars-glass) normal=white/black; highlight=black/cyan ;;\n  oled-black) normal=white/black; highlight=white/dark-gray ;;\n  forest-mist) normal=white/black; highlight=white/green ;;\n  violet-haze) normal=white/black; highlight=white/magenta ;;\n  amber-dawn) normal=white/black; highlight=black/yellow ;;\n  ember-night) normal=white/black; highlight=white/red ;;\n  lunar-shore) normal=white/black; highlight=white/blue ;;\n  *) exit 0 ;;\nesac\ngrep -Fqx "GRUB_COLOR_NORMAL=\\"$normal\\"" "$drop" || exit 0\ngrep -Fqx "GRUB_COLOR_HIGHLIGHT=\\"$highlight\\"" "$drop" || exit 0\nif [ "$theme" = pars-motion ] || [ "$theme" = pars-motion-secure ]; then\n  printf \'%s\\n\' \'insmod png\' "background_image (\\$root)/boot/grub/themes/pars-motion-v9/$theme-$mode/terminal-background.png"\nfi\nprintf \'%s\\n\' "set color_normal=$normal" "set color_highlight=$highlight"\n'
+
 TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh
 # Pars Motion managed terminal colors and text-free terminal wallpapers.
 set -eu
@@ -543,7 +547,7 @@ def ensure_terminal_color_script(root):
         if not (stat.S_IMODE(path.stat().st_mode)&0o111):
             raise RuntimeError('Unrecognized Pars Motion terminal helper; no changes made.')
         if existing==TERMINAL_COLOR_SCRIPT:return
-        if existing in (PREVIOUS_TERMINAL_COLOR_SCRIPT,LEGACY_TERMINAL_COLOR_SCRIPT):
+        if existing in (PREVIOUS_TERMINAL_COLOR_SCRIPT,LEGACY_TERMINAL_COLOR_SCRIPT,V9_TEXTLESS_TERMINAL_COLOR_SCRIPT):
             atomic(path,TERMINAL_COLOR_SCRIPT,0o755)
             return path
         raise RuntimeError('Unrecognized Pars Motion terminal helper; no changes made.')

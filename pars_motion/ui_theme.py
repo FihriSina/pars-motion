@@ -174,6 +174,12 @@ def stylesheet_for(dark: bool, icon_dir: Path) -> str:
         }}
         QComboBox QAbstractItemView::item {{ min-height: 30px; padding: 5px 9px; border-radius: 5px; }}
         QComboBox QAbstractItemView::item:hover {{ background: {colors['accent_soft']}; color: {colors['accent_text']}; }}
+        QComboBox#grubModeBox {{ background: {colors['field']}; color: {colors['text']}; }}
+        QComboBox#grubModeBox:hover {{ background: {colors['field_hover']}; color: {colors['text']}; }}
+        QComboBox#grubModeBox QAbstractItemView::item {{ background: {colors['surface']}; color: {colors['text']}; }}
+        QComboBox#grubModeBox QAbstractItemView::item:selected {{ background: {colors['accent']}; color: {colors['accent_ink']}; font-weight: 700; }}
+        QComboBox#grubModeBox QAbstractItemView::item:hover {{ background: {colors['field_hover']}; color: {colors['text']}; }}
+        QComboBox#grubModeBox QAbstractItemView::item:selected:hover {{ background: {colors['accent_hover']}; color: {colors['accent_ink']}; }}
 
         QSpinBox, QDoubleSpinBox {{ padding-right: 30px; }}
         QSpinBox::up-button, QDoubleSpinBox::up-button,
