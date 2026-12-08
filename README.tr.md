@@ -1,3 +1,10 @@
+# Pars Motion 0.1.137 — mevcut Plymouth GRUB dosyasını güvenli benimseme
+
+- Açılış simgesi etkinleştirilirken önceden mevcut olan Pars Motion uyumluluk dosyasının, kurtarma sırasında oluşturulan tek satırlı biçimi dâhil, güvenli biçimde tanınmasını sağlar.
+- Yalnızca bayt düzeyinde birebir eşleşen bilinen güncel veya eski dosyalar kabul edilir; değiştirilmiş ya da bilinmeyen dosyalar işlemi durdurur.
+- İşlem günlüğü dosyanın önceden var olup olmadığını ve SHA-256 değerini kaydeder; geri alma önceden var olan açılış parametrelerini ve sonradan yapılan GRUB tema değişikliklerini korur.
+- Uygulama yükseltmesi tek başına GRUB, initramfs veya Plymouth dosyalarını değiştirmez.
+
 # Pars Motion 0.1.121 — Panel tanılama ve kare sağlığı
 
 - Tepsi gözlemcisi hataları artık genel mesaj yerine sınırlı QML hata yığınıyla kaydedilir.

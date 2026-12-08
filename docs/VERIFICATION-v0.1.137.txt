@@ -1,0 +1,31 @@
+Pars Motion 0.1.137 verification record
+=======================================
+
+Scope
+-----
+Fixes safe adoption of the exact existing Plymouth GRUB compatibility drop-in,
+including the one-line no-comment file supplied during the 0.1.136 recovery.
+The transaction records pre-existing ownership and SHA-256, and rollback keeps
+pre-existing boot arguments and later GRUB visual-theme changes.
+
+Executed checks
+---------------
+- tests.test_boot_progress: 29 tests passed.
+- Python bytecode compilation for pars_motion/boot_splash.py and
+  tests/test_boot_progress.py: passed.
+- Shell syntax check for pars-motion-0.1.137-safe-upgrade.sh: passed.
+
+Checks not completed in this build environment
+-----------------------------------------------
+- Full GUI/Qt verification with --panel-qml was blocked because PyQt6 is not
+  installed in this build environment. No full-suite pass is claimed.
+- The --core-only suite exceeded the 300-second execution limit. No full core
+  suite pass is claimed.
+- No live GRUB, initramfs, Plymouth or reboot test was performed here.
+
+Target-system behavior
+----------------------
+The supplied safe-upgrade script runs the full verification and Qt/QML
+preflight on the target before replacing the user-level application. App
+upgrade does not modify GRUB, Plymouth, initramfs or reboot the machine.
+The user must explicitly activate the selected boot mascot afterward.

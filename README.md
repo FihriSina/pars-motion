@@ -572,6 +572,10 @@ License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No o
 Dock Wave v15: 16 ms motion cadence, coalesced click topology scans, adaptive fallback refresh, unchanged resolution and native safety watchdog. Experimental glass D5 remains a separate session-only trial; this upgrade does not replace existing glass binaries.
 
 
+## 0.1.137 — safe adoption of the existing Plymouth GRUB override
+
+Fixes the boot-mascot activation path when the exact Pars Motion compatibility drop-in already exists, including the one-line configuration used during recovery. Only byte-for-byte known current or legacy files are adopted; unknown edits still stop activation. The generated GRUB file must preserve the existing theme, locale, menu entries and all unrelated settings. The transaction records whether the drop-in pre-existed so rollback preserves user-owned boot arguments and later GRUB theme changes. No GRUB, initramfs or Plymouth files are changed merely by upgrading the app.
+
 ## 0.1.136 — golden-orange planet boot mascot
 
 Adds the user-supplied bright golden-orange planet as another independent choice in **GRUB themes → Boot animation**, alongside the nine Galaxy collection images, whale, moon and Parsu mascots. Its transparent 512×512 artwork has its own selector icon and localized label; the existing 61-frame Plymouth pipeline detects a warm gold-orange accent (#f7b039) and strengthens the glow with boot progress. Installing the app does not activate or alter Plymouth; the boot theme changes only after the user explicitly selects **Update**.

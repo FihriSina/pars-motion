@@ -55,6 +55,7 @@ class ProgressTests(unittest.TestCase):
         self.plugin=self.put('usr/lib/x86_64-linux-gnu/plymouth/two-step.so',b'fixture plugin')
         self.assets=[self.put(b.THEME+'/'+name,b'dialog png '+name.encode()) for name in ('throbber-0001.png','throbber-0002.png','bullet.png','entry.png','lock.png','keyboard.png','watermark.png')]
         self.state=self.root/b.PROGRESS_STATE;self.drop=self.root/b.PROGRESS_DROP
+        self.original_grub=CFG;self.original_drop=None
         self.bad_asset=False;self.missing_member=False;self.generated=NEW;self.staged_conf=None
         for name,kw in [('which',{'side_effect':lambda name,**kw:'/usr/bin/'+name})]:
             pp=patch.object(b.shutil,name,**kw);pp.start();self.addCleanup(pp.stop)
@@ -65,10 +66,12 @@ class ProgressTests(unittest.TestCase):
         p=self.root/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data);return p
     def members(self,k):return {'init','usr/lib/modules/'+k+'/kernel/fs/ext4/ext4.ko','scripts/local-top/cryptroot','usr/sbin/cryptsetup','usr/bin/plymouth','usr/sbin/plymouthd','scripts/init-premount/plymouth','etc/plymouth/plymouthd.conf','usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so'}
     def build(self,root,config,image,kernel):
-        self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),CFG);self.assertEqual(self.image.read_bytes(),self.old_image)
+        self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),self.original_grub);self.assertEqual(self.image.read_bytes(),self.old_image)
         self.assertRegex(b.theme_value(config.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.staged_conf=config.read_bytes();image.write_bytes(b'new progress image')
     def generate(self,root,work):
-        self.assertFalse(self.drop.exists());self.assertEqual(self.grub.read_bytes(),CFG);return self.generated
+        self.assertEqual(self.drop.exists(),self.original_drop is not None)
+        if self.original_drop is not None:self.assertEqual(self.drop.read_bytes(),self.original_drop)
+        self.assertEqual(self.grub.read_bytes(),self.original_grub);return self.generated
     def native(self,name,*args,**kw):
         if name=='lsinitramfs':
             p=Path(args[0]);k=F if p==self.fallback else K;members=self.members(k)
@@ -86,7 +89,10 @@ class ProgressTests(unittest.TestCase):
         if name=='grub-script-check':return
         raise AssertionError('Unexpected command: '+name)
     def unchanged(self):
-        self.assertEqual(self.image.read_bytes(),self.old_image);self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),CFG);self.assertFalse(self.drop.exists());self.assertFalse(self.state.exists())
+        self.assertEqual(self.image.read_bytes(),self.old_image);self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),self.original_grub)
+        if self.original_drop is None:self.assertFalse(self.drop.exists())
+        else:self.assertEqual(self.drop.read_bytes(),self.original_drop)
+        self.assertFalse(self.state.exists())
     def activate(self):b.activate_progress(self.root,K)
     def test_payload_complete_and_frame_bytes_valid(self):
         files=b.progress_payload();self.assertEqual(len(files),61);self.assertNotEqual(files['progress-0000.png'],files['progress-0060.png']);self.assertFalse(any('throbber' in name for name in files))
@@ -153,6 +159,77 @@ class ProgressTests(unittest.TestCase):
     def test_migration_and_restore(self):
         self.activate();self.assertRegex(b.theme_value(self.conf.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES);self.assertEqual(self.grub.read_bytes(),NEW);self.assertEqual(self.image.read_bytes(),b'new progress image');self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual((self.state/'initrd.before').read_bytes(),self.old_image)
         self.activate();self.assertEqual(self.build_candidate_mock.call_count,1);b.restore_progress(self.root,self.state,K);self.unchanged()
+    def test_adopts_exact_preexisting_managed_override_and_preserves_it_on_restore(self):
+        self.original_drop=b.DROP_BYTES
+        self.drop.parent.mkdir(parents=True,exist_ok=True)
+        self.drop.write_bytes(self.original_drop)
+        self.original_grub=NEW
+        self.grub.write_bytes(self.original_grub)
+        self.generated=NEW
+        self.activate()
+        record=json.loads((self.state/'journal.json').read_text())
+        self.assertIs(record['drop_preexisting'],True)
+        self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES)
+        self.assertEqual(self.grub.read_bytes(),NEW)
+        b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.image.read_bytes(),self.old_image)
+        self.assertEqual(self.grub.read_bytes(),NEW)
+        self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES)
+        self.assertFalse(self.state.exists())
+
+    def test_adopts_exact_one_line_recovery_drop_in_and_preserves_it_on_restore(self):
+        self.original_drop=b._drop_bytes(b.PROGRESS_ARGS,comment=False)
+        self.drop.parent.mkdir(parents=True,exist_ok=True)
+        self.drop.write_bytes(self.original_drop)
+        self.original_grub=NEW
+        self.grub.write_bytes(self.original_grub)
+        self.generated=NEW
+        self.activate()
+        record=json.loads((self.state/'journal.json').read_text())
+        self.assertIs(record['drop_preexisting'],True)
+        self.assertEqual(record['drop_preexisting_sha'],hashlib.sha256(self.original_drop).hexdigest())
+        self.assertEqual(self.drop.read_bytes(),self.original_drop)
+        b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.grub.read_bytes(),NEW)
+        self.assertEqual(self.drop.read_bytes(),self.original_drop)
+        self.assertEqual(self.image.read_bytes(),self.old_image)
+        self.assertFalse(self.state.exists())
+
+    def test_rejects_modified_preexisting_plymouth_override_without_changes(self):
+        self.drop.parent.mkdir(parents=True,exist_ok=True)
+        self.drop.write_bytes(b.DROP_BYTES+b'# external edit\n')
+        self.original_drop=self.drop.read_bytes()
+        with self.assertRaisesRegex(RuntimeError,'differs from known managed compatibility files'):
+            self.activate()
+        self.unchanged()
+        self.build_candidate_mock.assert_not_called()
+
+    def test_restore_with_preexisting_drop_preserves_later_grub_theme_change(self):
+        self.original_drop=b._drop_bytes(b.PROGRESS_ARGS,comment=False)
+        self.drop.parent.mkdir(parents=True,exist_ok=True)
+        self.drop.write_bytes(self.original_drop)
+        self.original_grub=NEW
+        self.grub.write_bytes(self.original_grub)
+        self.generated=NEW
+        self.activate()
+        changed=NEW.replace(b'pars-motion-v7/azure-modern-fullhd',b'pars-motion-v9/ice-glass-fullhd')
+        self.grub.write_bytes(changed)
+        b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.grub.read_bytes(),changed)
+        self.assertEqual(self.drop.read_bytes(),self.original_drop)
+        self.assertEqual(self.image.read_bytes(),self.old_image)
+        self.assertFalse(self.state.exists())
+
+    def test_preexisting_override_requires_matching_generated_grub_arguments(self):
+        self.original_drop=b.DROP_BYTES
+        self.drop.parent.mkdir(parents=True,exist_ok=True)
+        self.drop.write_bytes(self.original_drop)
+        self.original_grub=CFG
+        with self.assertRaises(RuntimeError):
+            self.activate()
+        self.unchanged()
+        self.build_candidate_mock.assert_not_called()
+
     def test_changing_mascot_restores_and_rebuilds_the_managed_theme(self):
         self.activate()
         original_theme=b.theme_value(self.conf.read_bytes())

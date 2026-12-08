@@ -419,13 +419,15 @@ KNOWN_PROGRESS_ARG_TEXTS=tuple(' '.join(args) for args in KNOWN_PROGRESS_ARG_SET
 KNOWN_PROGRESS_KEYS={a.split('=',1)[0] for args in KNOWN_PROGRESS_ARG_SETS for a in args}
 ARG_TEXT=' '.join(PROGRESS_ARGS)
 
-def _drop_bytes(args):
+def _drop_bytes(args,comment=True):
     text=' '.join(args)
-    return ('# Pars Motion: explicit quiet graphical Plymouth compatibility\n'
-        'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} '+text+'"\n').encode()
+    prefix='# Pars Motion: explicit quiet graphical Plymouth compatibility\n' if comment else ''
+    return (prefix+'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} '+text+'"\n').encode()
 
 DROP_BYTES=_drop_bytes(PROGRESS_ARGS)
-KNOWN_DROP_BYTES=tuple(_drop_bytes(args) for args in KNOWN_PROGRESS_ARG_SETS)
+# The no-comment form is the exact one-line recovery drop-in previously supplied
+# to users for manual repair. Adopt only these byte-for-byte known variants.
+KNOWN_DROP_BYTES=tuple(_drop_bytes(args) for args in KNOWN_PROGRESS_ARG_SETS)+tuple(_drop_bytes(args,comment=False) for args in KNOWN_PROGRESS_ARG_SETS)
 PROGRESS_ASSETS=Path(__file__).resolve().parent/'boot_progress_assets'
 
 
@@ -559,8 +561,11 @@ def generate_progress_grub(root,work,add=True):
     override=stage/Path(PROGRESS_DROP).name
     if add:
         safe(override,missing=True)
-        if override.exists():raise RuntimeError('Existing Plymouth override; not overwritten.')
-        write_atomic(override,DROP_BYTES,0o644)
+        if override.exists():
+            if override.read_bytes() not in KNOWN_DROP_BYTES:
+                raise RuntimeError('Existing Plymouth override differs from known managed compatibility files; not overwritten.')
+        else:
+            write_atomic(override,DROP_BYTES,0o644)
     elif override.exists():
         safe(override)
         if override.read_bytes()!=DROP_BYTES:raise RuntimeError('Unexpected Plymouth override.')
@@ -573,8 +578,25 @@ def generate_progress_grub(root,work,add=True):
     return candidate.read_bytes()
 
 
+def _normalize_optional_progress_grub(data):
+    """Return a clean GRUB config whether the exact managed args are absent or already present.
+
+    Mixed, unknown, or partially edited argument sets remain errors.
+    """
+    try:
+        return grub_progress_lines(data,remove=True)
+    except RuntimeError as with_progress:
+        try:
+            return grub_progress_lines(data)
+        except RuntimeError:
+            raise with_progress
+
+
 def check_progress_grub(old,new):
-    clean,count=grub_progress_lines(old)
+    # The compatibility drop-in may already be present after a user-level recovery.
+    # Normalize it only when every normal entry has the complete recognized set; the
+    # candidate must still contain that set in every normal Linux entry.
+    clean,count=_normalize_optional_progress_grub(old)
     stripped,after_count=grub_progress_lines(new,remove=True)
     if clean!=stripped or count!=after_count:raise RuntimeError('GRUB changed beyond the requested Plymouth parameters. Nothing activated.')
 
@@ -585,7 +607,7 @@ def preserve_grub_locale(old,new):
     The normalized candidate must otherwise match the current GRUB byte for
     byte. Never ignore a changed locale, kernel argument, or other command.
     """
-    clean,count=grub_progress_lines(old)
+    clean,count=_normalize_optional_progress_grub(old)
     stripped,after_count=grub_progress_lines(new,remove=True)
     if clean==stripped and count==after_count:return new
     error='GRUB changed beyond the requested Plymouth parameters. Nothing activated.'
@@ -629,6 +651,8 @@ def progress_journal(state):
         p=state/name;safe(p)
         if not re.fullmatch(r'[0-9a-f]{64}',d.get(key,'')) or sha(p)!=d[key]:raise RuntimeError('GRUB progress backup checksum mismatch.')
     if not isinstance(d.get('grub_mode'),int) or not 0<=d['grub_mode']<=0o777:raise RuntimeError('Invalid GRUB backup mode.')
+    if 'drop_preexisting' in d and not isinstance(d['drop_preexisting'],bool):raise RuntimeError('Invalid Plymouth override ownership record.')
+    if d.get('drop_preexisting',False) and not re.fullmatch(r'[0-9a-f]{64}',d.get('drop_preexisting_sha','')):raise RuntimeError('Invalid pre-existing Plymouth override checksum.')
     check_progress_grub((state/'grub.before').read_bytes(),(state/'grub.after').read_bytes())
     return d
 
@@ -641,11 +665,19 @@ def restore_progress(root,state,kernel,*,strict=False):
     for p in (v,image,conf,cfg):safe(p)
     safe(drop,missing=True)
     if sha(v)!=d['kernel_sha'] or sha(image) not in (d['original_image'],d['new_image']) or sha(conf) not in (d['original_config'],d['new_config']):raise RuntimeError('Kernel, initramfs or config changed externally. Progress backup retained.')
-    if drop.exists() and drop.read_bytes() not in KNOWN_DROP_BYTES:raise RuntimeError('Plymouth GRUB override changed externally.')
+    drop_preexisting=d.get('drop_preexisting',False)
+    if drop_preexisting:
+        if not drop.is_file() or drop.read_bytes() not in KNOWN_DROP_BYTES or sha(drop)!=d['drop_preexisting_sha']:raise RuntimeError('Pre-existing managed Plymouth GRUB override changed externally; progress backup retained.')
+    elif drop.exists() and drop.read_bytes()!=DROP_BYTES:
+        raise RuntimeError('Plymouth GRUB override changed externally.')
     current=cfg.read_bytes();now_hash=hashlib.sha256(current).hexdigest()
     if strict and now_hash not in (d['grub_before'],d['grub_after']):raise RuntimeError('Concurrent GRUB configuration change; progress backup retained.')
     marker=state/'restore.json';safe(marker,missing=True)
-    if now_hash==d['grub_before']:
+    if drop_preexisting:
+        # This exact drop-in existed before the transaction. Preserve it and all
+        # current GRUB visuals/entries instead of removing arguments we do not own.
+        grub_progress_lines(current,remove=True);desired=current
+    elif now_hash==d['grub_before']:
         desired=current
     elif marker.exists() and now_hash==json.loads(marker.read_text()).get('clean_sha'):
         # Resume an interrupted restoration after cfg publication.
@@ -656,13 +688,15 @@ def restore_progress(root,state,kernel,*,strict=False):
     # Native check before the first live write, even when the theme changed later.
     with tempfile.TemporaryDirectory(prefix='.pars-progress-restore-',dir=cfg.parent) as tmp:
         p=Path(tmp)/'grub.cfg';write_atomic(p,desired,0o600);native('grub-script-check',p,timeout=30)
-    if cfg.read_bytes()!=current or (drop.exists() and drop.read_bytes() not in KNOWN_DROP_BYTES):raise RuntimeError('Concurrent GRUB change; restoration cancelled.')
+    drop_unchanged=(drop.is_file() and sha(drop)==d['drop_preexisting_sha']) if drop_preexisting else (not drop.exists() or (drop.is_file() and drop.read_bytes()==DROP_BYTES))
+    if cfg.read_bytes()!=current or not drop_unchanged:raise RuntimeError('Concurrent GRUB change; restoration cancelled.')
     write_atomic(marker,(json.dumps({'clean_sha':hashlib.sha256(desired).hexdigest()})+'\n').encode(),0o600)
     if current!=desired:write_atomic(cfg,desired,file_mode(cfg))
-    if drop.exists():drop.unlink();sync_dir(drop.parent)
+    if not drop_preexisting and drop.exists():drop.unlink();sync_dir(drop.parent)
     if sha(image)!=d['original_image']:copy_atomic(state/'initrd.before',image,d['image_mode'])
     if sha(conf)!=d['original_config']:copy_atomic(state/'config.before',conf,d['config_mode'])
-    if sha(image)!=d['original_image'] or sha(conf)!=d['original_config'] or cfg.read_bytes()!=desired or drop.exists():raise RuntimeError('Progress rollback readback failed; backup retained.')
+    drop_ok=(drop.is_file() and sha(drop)==d['drop_preexisting_sha']) if drop_preexisting else not drop.exists()
+    if sha(image)!=d['original_image'] or sha(conf)!=d['original_config'] or cfg.read_bytes()!=desired or not drop_ok:raise RuntimeError('Progress rollback readback failed; backup retained.')
     shutil.rmtree(state);sync_dir(state.parent)
     print('Previous Plymouth animation and its boot arguments restored. Other GRUB themes preserved. No reboot.')
 
@@ -676,7 +710,9 @@ def activate_progress(root,kernel,artwork_dir=None):
         d=progress_journal(state);v,image=kernel_path(root,d['kernel']);drop=root/PROGRESS_DROP
         if d['kernel']!=kernel or sha(v)!=d['kernel_sha'] or sha(image)!=d['new_image'] or sha(root/CONF)!=d['new_config'] or not drop.is_file() or drop.read_bytes() not in KNOWN_DROP_BYTES:
             raise RuntimeError('Existing or interrupted progress operation. Restore before activating again.')
-        if d.get('theme')==theme_name and drop.read_bytes()==DROP_BYTES:
+        same_owned_drop=(drop.is_file() and drop.read_bytes()==DROP_BYTES and not d.get('drop_preexisting',False))
+        same_adopted_drop=(drop.is_file() and d.get('drop_preexisting',False) and sha(drop)==d.get('drop_preexisting_sha'))
+        if d.get('theme')==theme_name and (same_owned_drop or same_adopted_drop):
             grub_progress_lines((root/GRUB).read_bytes(),remove=True)
             print('Pars Progress already configured with the selected mascot. No changes.');return
         print('Updating the selected boot mascot; restoring the verified previous initramfs first.',flush=True)
@@ -692,9 +728,14 @@ def activate_progress(root,kernel,artwork_dir=None):
     fallback_image=kernel_path(root,fallback[0])[1]
     if not any(re.match(r'(?:usr/)?lib/modules/'+re.escape(fallback[0])+r'/',p) for p in listing(fallback_image)):raise RuntimeError('Fallback image is invalid.')
     drop=root/PROGRESS_DROP;safe(drop,missing=True)
-    if drop.exists():raise RuntimeError('Existing Plymouth GRUB override; not overwritten.')
+    drop_preexisting=drop.exists()
+    drop_preexisting_sha=sha(drop) if drop_preexisting else None
+    if drop_preexisting:
+        if drop.read_bytes() not in KNOWN_DROP_BYTES:raise RuntimeError('Existing Plymouth GRUB override differs from known managed compatibility files; not overwritten.')
     conf=root/CONF;cfg=root/GRUB;defaults=root/'etc/default/grub';safe(defaults)
-    old=conf.read_bytes();new=spinner_config(old,theme_name);old_grub=cfg.read_bytes();grub_progress_lines(old_grub)
+    old=conf.read_bytes();new=spinner_config(old,theme_name);old_grub=cfg.read_bytes()
+    if drop_preexisting:grub_progress_lines(old_grub,remove=True)
+    else:grub_progress_lines(old_grub)
     original_drops=drop_snapshot(root)
     guards={p:sha(p) for p in (v,image,conf,cfg,defaults,fallback_image)}
     if hashlib.sha256(old).hexdigest()!=guards[conf] or hashlib.sha256(old_grub).hexdigest()!=guards[cfg]:raise RuntimeError('Boot configuration changed during preparation.')
@@ -715,16 +756,19 @@ def activate_progress(root,kernel,artwork_dir=None):
         native('grub-script-check',work/'grub.after',timeout=30)
         d={'version':1,'kernel':kernel,'kernel_sha':guards[v],'original_image':guards[image],'new_image':sha(next_image),
            'original_config':guards[conf],'new_config':sha(work/'config.after'),'image_mode':file_mode(image),'config_mode':file_mode(conf),
-           'grub_before':guards[cfg],'grub_after':sha(work/'grub.after'),'grub_mode':file_mode(cfg),'theme':theme_name}
+           'grub_before':guards[cfg],'grub_after':sha(work/'grub.after'),'grub_mode':file_mode(cfg),'theme':theme_name,
+           'drop_preexisting':drop_preexisting,'drop_preexisting_sha':drop_preexisting_sha}
         write_atomic(work/'journal.json',(json.dumps(d,indent=2)+'\n').encode(),0o600);progress_journal(work)
-        if any(sha(p)!=digest for p,digest in guards.items()) or state.exists() or drop.exists() or drop_snapshot(root)!=original_drops:raise RuntimeError('Boot files changed during preparation. Nothing activated.')
+        drop_unchanged=(drop.is_file() and sha(drop)==drop_preexisting_sha) if drop_preexisting else not drop.exists()
+        if any(sha(p)!=digest for p,digest in guards.items()) or state.exists() or not drop_unchanged or drop_snapshot(root)!=original_drops:raise RuntimeError('Boot files changed during preparation. Nothing activated.')
         safe(drop.parent,'dir',missing=True);drop.parent.mkdir(mode=0o755,exist_ok=True)
         work.rename(state);sync_dir(state.parent)
         try:
             copy_atomic(state/'config.after',conf,d['config_mode'])
             os.replace(state/'initrd.next',image);sync_dir(image.parent);sync_dir(state)
-            write_atomic(drop,DROP_BYTES,0o644);copy_atomic(state/'grub.after',cfg,d['grub_mode'])
-            if sha(image)!=d['new_image'] or sha(conf)!=d['new_config'] or sha(cfg)!=d['grub_after'] or drop.read_bytes()!=DROP_BYTES or any(sha(p)!=guards[p] for p in (v,defaults,fallback_image)):raise RuntimeError('Progress activation readback failed.')
+            if not drop_preexisting:write_atomic(drop,DROP_BYTES,0o644)
+            copy_atomic(state/'grub.after',cfg,d['grub_mode'])
+            if sha(image)!=d['new_image'] or sha(conf)!=d['new_config'] or sha(cfg)!=d['grub_after'] or drop.read_bytes() not in KNOWN_DROP_BYTES or (drop_preexisting and sha(drop)!=drop_preexisting_sha) or any(sha(p)!=guards[p] for p in (v,defaults,fallback_image)):raise RuntimeError('Progress activation readback failed.')
             native('grub-script-check',cfg,timeout=30)
         except BaseException:
             restore_progress(root,state,kernel,strict=True);raise

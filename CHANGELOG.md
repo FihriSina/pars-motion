@@ -1,3 +1,12 @@
+# Pars Motion 0.1.137 — adopt the verified Plymouth compatibility drop-in safely
+
+- Fixes boot-splash activation when the exact Plymouth GRUB compatibility drop-in already exists, including the one-line form created during the 0.1.136 recovery steps.
+- Accepts only byte-for-byte known current or legacy Pars Motion argument files; unknown or edited overrides remain blocked. The generated GRUB candidate must still contain the complete recognized arguments in every normal Linux entry, and the normalized candidate must match the prior configuration exactly.
+- Records whether the drop-in pre-existed and its SHA-256 in the root-owned transaction journal. Rollback preserves a pre-existing drop-in and its boot arguments, while removing only a drop-in created by the transaction.
+- Preserves later GRUB visual-theme changes during rollback and retains the existing native `grub-script-check`, initramfs member verification, fallback-kernel protection and no-automatic-reboot behavior.
+- Adds regression tests for adopting the exact one-line recovery file, rejecting modified files, requiring matching GRUB arguments, and preserving pre-existing settings on rollback.
+- App upgrade itself does not modify GRUB, Plymouth, initramfs or boot settings; activation remains an explicit user action.
+
 # Pars Motion 0.1.136 — additional golden-orange planet mascot
 
 - Adds the user-supplied bright golden-orange planet as a separate selectable boot mascot beside the existing nine Galaxy images, blue whale, white moon and original Parsu choices.
