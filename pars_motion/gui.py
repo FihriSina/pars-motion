@@ -765,6 +765,19 @@ class Window(QMainWindow):
         row.addWidget(self.splashActivate,0,Qt.AlignmentFlag.AlignLeft)
         row.addWidget(self.splashRestore,0,Qt.AlignmentFlag.AlignLeft)
         c.addLayout(row)
+        c.addWidget(self.label(self.t('splash_display_title'),13,True))
+        c.addWidget(self.label(self.t('splash_display_intro'),small=True))
+        self.splashQuietCheck=QCheckBox(self.t('splash_display_quiet'))
+        self.splashQuietCheck.setObjectName('splashQuietCheck')
+        self.splashQuietCheck.setToolTip(self.t('splash_display_intro'))
+        self.splashQuietCheck.toggled.connect(self.update_controls)
+        c.addWidget(self.splashQuietCheck)
+        self.splashDisplayStatus=self.label('',small=True)
+        self.splashDisplayStatus.setObjectName('splashDisplayStatus')
+        c.addWidget(self.splashDisplayStatus)
+        self.splashDisplayApply=self.button('splash_display_apply',self.splash_display_action,icon='dialog-ok-apply')
+        self.splashDisplayApply.setToolTip(self.t('splash_display_intro'))
+        c.addWidget(self.splashDisplayApply,0,Qt.AlignmentFlag.AlignLeft)
         self.splashAdvancedToggle=QToolButton();self.splashAdvancedToggle.setObjectName('advancedToggle');self.splashAdvancedToggle.setText(self.t('splash_advanced'))
         self.splashAdvancedToggle.setCheckable(True);self.splashAdvancedToggle.setArrowType(Qt.ArrowType.NoArrow);self.splashAdvancedToggle.setIcon(self.ui_icon('chevron-right'))
         self.splashAdvancedToggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -781,12 +794,20 @@ class Window(QMainWindow):
         layout.addWidget(self.splashCard);self.splash_preview_update();self.refresh_boot_splash()
 
     def refresh_boot_splash(self,*_):
-        from .boot_splash import PROGRESS_STATE,status
-        info=status();self.splash_status_info=info;self.splash_ready=bool(info.get('ready'))
+        from .boot_splash import PROGRESS_STATE,status,display_status
+        info=status();display=display_status();self.splash_status_info=info;self.splash_display_info=display;self.splash_ready=bool(info.get('ready'))
         theme=str(info.get('theme') or '')
         state_dir=Path('/')/PROGRESS_STATE
         self.splash_active=bool(state_dir.is_dir())
         self.splash_configured=bool(self.splash_active and theme.startswith('pars-progress'))
+        self.splash_display_mode=display.get('mode','normal')
+        previous=self.splashQuietCheck.blockSignals(True)
+        self.splashQuietCheck.setChecked(bool(display.get('managed') and self.splash_display_mode=='quiet'))
+        self.splashQuietCheck.blockSignals(previous)
+        if display.get('managed'):
+            self.splashDisplayStatus.setText(self.t('splash_display_status_quiet' if self.splash_display_mode=='quiet' else 'splash_display_status_normal'))
+        else:
+            self.splashDisplayStatus.setText(self.t('splash_display_status_unavailable',reason=display.get('reason') or 'Unknown reason'))
         if self.splash_configured:message=self.t('splash_active_status')
         elif self.splash_active:message=self.t('splash_recovery_status')
         elif self.splash_ready:message=self.t('splash_ready_status')
@@ -802,6 +823,18 @@ class Window(QMainWindow):
         self.splashActivate.setEnabled(not busy and self.splash_ready and (not self.splash_active or self.splash_configured))
         self.splashRestore.setEnabled(not busy and self.splash_active)
         self.splashCheck.setEnabled(not busy)
+        self.splashQuietCheck.setEnabled(not busy and bool(display.get('managed')))
+        self.splashDisplayApply.setEnabled(not busy and bool(display.get('managed')) and self.splashQuietCheck.isChecked()!=(self.splash_display_mode=='quiet'))
+
+    def splash_display_action(self):
+        if self.process is not None or not self.splash_display_info.get('managed'):return
+        mode='quiet' if self.splashQuietCheck.isChecked() else 'normal'
+        if mode==self.splash_display_mode:return
+        key='splash_display_confirm_quiet' if mode=='quiet' else 'splash_display_confirm_normal'
+        if not self.ask(self.t('splash_display_title'),self.t(key)):
+            self.splashQuietCheck.setChecked(self.splash_display_mode=='quiet')
+            return
+        self.launch(['boot-splash','display','--mode',mode,'--yes'],preserve_draft=True)
 
     def splash_action(self,action):
         if self.process is not None or self.wallpaperPage.busy:return
@@ -1485,6 +1518,8 @@ class Window(QMainWindow):
             self.splashActivate.setEnabled(not busy and self.splash_ready and (not self.splash_active or self.splash_configured))
             self.splashRestore.setEnabled(not busy and self.splash_active)
             self.splashCheck.setEnabled(not busy);self.splashAdvancedToggle.setEnabled(not busy)
+            self.splashQuietCheck.setEnabled(not busy and bool(self.splash_display_info.get('managed')))
+            self.splashDisplayApply.setEnabled(not busy and bool(self.splash_display_info.get('managed')) and self.splashQuietCheck.isChecked()!=(self.splash_display_mode=='quiet'))
         if self.tabs.currentIndex()==3:
             sound_dirty=self.soundPage.dirty()
             self.applyButton.setText(self.t('panel_apply')); self.applyButton.setEnabled(not busy and sound_dirty)
@@ -1687,7 +1722,11 @@ class Window(QMainWindow):
             self.refresh_boot_splash()
             if code==0:
                 action=self.operation_args[1]
-                summary=self.t('splash_result_restored' if action=='restore' else 'splash_result_active')
+                if action=='display':
+                    mode=self.operation_args[self.operation_args.index('--mode')+1]
+                    summary=self.t('splash_display_result_quiet' if mode=='quiet' else 'splash_display_result_normal')
+                else:
+                    summary=self.t('splash_result_restored' if action=='restore' else 'splash_result_active')
                 self.operation_result_dialog(self.t('splash_title'),summary,self.last_log or '')
         if self.operation=='grub-theme':
             action=self.operation_args[1]

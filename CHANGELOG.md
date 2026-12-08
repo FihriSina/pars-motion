@@ -1,3 +1,20 @@
+# Pars Motion 0.1.141 — unprivileged boot-display status fix
+
+- Fixes the GRUB / Plymouth display-status control attempting to read the root-only `/boot/.pars-motion-progress/journal.json` from the desktop user session.
+- The read-only UI now derives status from the exact recognized public GRUB drop-in and generated GRUB Linux-entry arguments.
+- Privileged apply and restore operations continue to verify the private transaction journal, adopted-drop checksum and rollback state before changing files.
+- Adds regression tests for inaccessible private journals and rejection of unknown or externally edited public drop-ins.
+
+# Pars Motion 0.1.140 — integrated quiet boot and shutdown display control
+
+- Adds an in-app control on the Boot animation page to hide or restore kernel console errors and all systemd service-status text on screen. Quiet mode uses `loglevel=0`, `systemd.show_status=false` and `rd.systemd.show_status=false`; system journal logging remains enabled.
+- Applies the display mode only to verified normal Linux GRUB entries. Recovery entries, the selected GRUB theme, Turkish locale, Plymouth artwork, initramfs and EFI files are preserved.
+- Adds strict recognition of the exact quiet-mode compatibility drop-in, updates the adopted rollback checksum, and keeps quiet-mode arguments intact when restoring a pre-existing Plymouth override. Unknown or externally edited files are refused.
+- Adds a reversible in-app switch between quiet mode and the previous error-visible mode; no reboot occurs automatically.
+- Preserves quiet display mode when changing the selected Plymouth mascot, including owned and pre-existing compatibility drop-ins.
+- Adds regression coverage for owned and adopted drop-ins, normal/recovery entry preservation, external drift refusal, CLI dispatch, integrated GUI controls and mascot updates.
+- The application upgrade itself does not change current boot settings. The new quiet display option is applied only when the user enables it in Pars Motion.
+
 # Pars Motion 0.1.139 — V9 terminal helper migration and GRUB resolution contrast
 
 - Recognizes the exact 1,401-byte V9-only terminal-color helper installed by the 0.1.138-era theme collection and migrates it atomically to the V10-aware helper. The migration is byte-exact; modified or unknown helper files remain blocked.

@@ -47,6 +47,19 @@ class ProgressTests(unittest.TestCase):
         self.assertIn('rd.systemd.show_status=error', b.ARG_TEXT)
         self.assertNotIn('systemd.show_status=auto', b.ARG_TEXT)
         self.assertIn(b._drop_bytes(b.AUTO_PROGRESS_ARGS,comment=False), b.KNOWN_DROP_BYTES)
+    def test_quiet_mode_hides_kernel_errors_and_all_systemd_status_text(self):
+        self.assertIn('loglevel=0', b.QUIET_PROGRESS_ARGS)
+        self.assertIn('systemd.show_status=false', b.QUIET_PROGRESS_ARGS)
+        self.assertIn('rd.systemd.show_status=false', b.QUIET_PROGRESS_ARGS)
+        self.assertIn(b._drop_bytes(b.QUIET_PROGRESS_ARGS,comment=False), b.KNOWN_DROP_BYTES)
+        self.assertIn(b._drop_bytes(b.QUIET_PROGRESS_ARGS,comment=True), b.KNOWN_DROP_BYTES)
+
+    def test_grub_progress_parser_accepts_quiet_mode_and_preserves_recovery(self):
+        quiet=CFG.replace(b'quiet splash\n',('quiet splash '+' '.join(b.QUIET_PROGRESS_ARGS)+'\n').encode())
+        self.assertEqual(b.progress_args_in_grub(quiet),(b.QUIET_PROGRESS_ARGS,2))
+        self.assertEqual(b.grub_progress_lines(quiet,remove=True),(CFG,2))
+        b.check_progress_grub(NEW,quiet)
+
 
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name)
@@ -74,7 +87,7 @@ class ProgressTests(unittest.TestCase):
     def build(self,root,config,image,kernel):
         self.assertEqual(self.conf.read_bytes(),OLD);self.assertEqual(self.grub.read_bytes(),self.original_grub);self.assertEqual(self.image.read_bytes(),self.old_image)
         self.assertRegex(b.theme_value(config.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.staged_conf=config.read_bytes();image.write_bytes(b'new progress image')
-    def generate(self,root,work):
+    def generate(self,root,work,add=True,drop_bytes=None):
         self.assertEqual(self.drop.exists(),self.original_drop is not None)
         if self.original_drop is not None:self.assertEqual(self.drop.read_bytes(),self.original_drop)
         self.assertEqual(self.grub.read_bytes(),self.original_grub);return self.generated
@@ -100,6 +113,7 @@ class ProgressTests(unittest.TestCase):
         else:self.assertEqual(self.drop.read_bytes(),self.original_drop)
         self.assertFalse(self.state.exists())
     def activate(self):b.activate_progress(self.root,K)
+    def activate_custom(self,folder):b.activate_progress(self.root,K,folder)
     def test_payload_complete_and_frame_bytes_valid(self):
         files=b.progress_payload();self.assertEqual(len(files),61);self.assertNotEqual(files['progress-0000.png'],files['progress-0060.png']);self.assertFalse(any('throbber' in name for name in files))
     def test_selected_mascot_frames_are_staged_without_changing_native_assets(self):
@@ -165,6 +179,73 @@ class ProgressTests(unittest.TestCase):
     def test_migration_and_restore(self):
         self.activate();self.assertRegex(b.theme_value(self.conf.read_bytes()),r'^pars-progress-[0-9a-f]{12}$');self.assertEqual(self.drop.read_bytes(),b.DROP_BYTES);self.assertEqual(self.grub.read_bytes(),NEW);self.assertEqual(self.image.read_bytes(),b'new progress image');self.assertEqual(self.fallback.read_bytes(),self.old_fallback);self.assertEqual((self.state/'initrd.before').read_bytes(),self.old_image)
         self.activate();self.assertEqual(self.build_candidate_mock.call_count,1);b.restore_progress(self.root,self.state,K);self.unchanged()
+    def test_display_status_does_not_read_root_only_private_journal(self):
+        self.activate()
+        with patch.object(b,'progress_journal',side_effect=PermissionError(13,'Permission denied')):
+            result=b.display_status(self.root)
+        self.assertTrue(result['managed'],result['reason'])
+        self.assertEqual(result['mode'],'normal')
+
+    def test_display_status_still_rejects_unknown_public_dropin(self):
+        self.activate()
+        self.drop.write_bytes(self.drop.read_bytes()+b'# external change\n')
+        result=b.display_status(self.root)
+        self.assertFalse(result['managed'])
+        self.assertIn('not a recognized Pars Motion configuration',result['reason'])
+
+    def test_display_status_and_quiet_toggle_are_reversible_for_owned_drop(self):
+        self.activate()
+        self.assertEqual(b.display_status(self.root)['mode'],'normal')
+        quiet=CFG.replace(b'quiet splash\n',('quiet splash '+' '.join(b.QUIET_PROGRESS_ARGS)+'\n').encode())
+        with patch.object(b,'running_kernel',return_value=K),patch.object(b,'generate_progress_grub',return_value=quiet):
+            b.configure_display(self.root,'quiet')
+        self.assertEqual(self.drop.read_bytes(),b._drop_bytes(b.QUIET_PROGRESS_ARGS))
+        self.assertEqual(self.grub.read_bytes(),quiet)
+        self.assertEqual(b.display_status(self.root)['mode'],'quiet')
+        b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.grub.read_bytes(),CFG)
+        self.assertFalse(self.drop.exists())
+        self.assertFalse(self.state.exists())
+
+    def test_display_toggle_updates_adopted_drop_checksum_and_restore_preserves_it(self):
+        self.original_drop=b._drop_bytes(b.PROGRESS_ARGS,comment=False)
+        self.drop.parent.mkdir(parents=True,exist_ok=True);self.drop.write_bytes(self.original_drop)
+        self.original_grub=NEW;self.grub.write_bytes(NEW);self.generated=NEW
+        self.activate()
+        before=json.loads((self.state/'journal.json').read_text())
+        quiet=CFG.replace(b'quiet splash\n',('quiet splash '+' '.join(b.QUIET_PROGRESS_ARGS)+'\n').encode())
+        with patch.object(b,'running_kernel',return_value=K),patch.object(b,'generate_progress_grub',return_value=quiet):
+            b.configure_display(self.root,'quiet')
+        after=json.loads((self.state/'journal.json').read_text())
+        self.assertIs(after['drop_preexisting'],True)
+        self.assertNotEqual(after['drop_preexisting_sha'],before['drop_preexisting_sha'])
+        self.assertEqual(after['drop_preexisting_sha'],hashlib.sha256(self.drop.read_bytes()).hexdigest())
+        self.assertEqual(b.display_status(self.root)['mode'],'quiet')
+        b.restore_progress(self.root,self.state,K)
+        self.assertEqual(self.grub.read_bytes(),quiet)
+        self.assertEqual(self.drop.read_bytes(),b._drop_bytes(b.QUIET_PROGRESS_ARGS,comment=False))
+
+    def test_mascot_update_preserves_quiet_mode_for_owned_drop(self):
+        self.activate()
+        quiet=CFG.replace(b'quiet splash\n',('quiet splash '+' '.join(b.QUIET_PROGRESS_ARGS)+'\n').encode())
+        with patch.object(b,'running_kernel',return_value=K),patch.object(b,'generate_progress_grub',return_value=quiet):
+            b.configure_display(self.root,'quiet')
+        self.original_grub=CFG
+        self.generated=quiet
+        with tempfile.TemporaryDirectory(prefix='pars-art-quiet-update-') as folder:
+            generate_frames(MASCOTS['golden'],folder)
+            self.activate_custom(folder)
+        self.assertEqual(self.drop.read_bytes(),b._drop_bytes(b.QUIET_PROGRESS_ARGS))
+        self.assertEqual(self.grub.read_bytes(),quiet)
+        self.assertEqual(b.display_status(self.root)['mode'],'quiet')
+
+    def test_display_toggle_refuses_external_drop_drift_without_changes(self):
+        self.activate();old_grub=self.grub.read_bytes();self.drop.write_bytes(self.drop.read_bytes()+b'# external\n')
+        changed=self.drop.read_bytes()
+        with patch.object(b,'running_kernel',return_value=K),self.assertRaisesRegex(RuntimeError,'recognized Pars Motion'):
+            b.configure_display(self.root,'quiet')
+        self.assertEqual(self.grub.read_bytes(),old_grub);self.assertEqual(self.drop.read_bytes(),changed)
+
     def test_adopts_exact_preexisting_managed_override_and_preserves_it_on_restore(self):
         self.original_drop=b.DROP_BYTES
         self.drop.parent.mkdir(parents=True,exist_ok=True)
@@ -316,6 +397,26 @@ class ProgressTests(unittest.TestCase):
         self.unchanged()
     def test_progress_action_dispatch(self):
         with patch.object(b,'operation',return_value=0) as op:self.assertEqual(main(['boot-splash','progress','--yes']),0);op.assert_called_once_with('progress')
+    def test_display_action_dispatches_quiet_mode(self):
+        with patch.object(b,'operation',return_value=0) as op:
+            self.assertEqual(main(['boot-splash','display','--mode','quiet','--yes']),0)
+            op.assert_called_once_with('display',display_mode='quiet')
+
+    def test_display_mode_is_passed_only_to_privileged_boot_helper(self):
+        result=type('Result',(),{'returncode':0})()
+        with patch.object(b.os,'geteuid',return_value=1000),patch.dict(b.os.environ,{'PARS_MOTION_GUI_AUTH':'1'}),patch.object(b.subprocess,'run',return_value=result) as run:
+            self.assertEqual(b.operation('display',display_mode='quiet'),0)
+        command=run.call_args.args[0]
+        self.assertIn('display',command)
+        self.assertEqual(command[command.index('--mode')+1],'quiet')
+
+    def test_quiet_screen_control_is_integrated_in_boot_splash_page(self):
+        gui=Path('pars_motion/gui.py').read_text()
+        for token in ('splashQuietCheck','splashDisplayApply','splash_display_action','display_status()'):
+            self.assertIn(token,gui)
+        for key in ('splash_display_title','splash_display_intro','splash_display_quiet','splash_display_result_quiet'):
+            self.assertIn("'"+key+"'",Path('pars_motion/i18n.py').read_text())
+
 
     def test_progress_dispatch_passes_custom_artwork_directory(self):
         with tempfile.TemporaryDirectory(prefix='pars-art-cli-') as folder:

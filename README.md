@@ -1,4 +1,4 @@
-# Pars Motion 0.1.139 — V9 terminal helper migration and GRUB resolution contrast
+# Pars Motion 0.1.140 — integrated quiet boot and shutdown display control
 
 - Fixes the V9-only terminal helper migration that could block a V10 GRUB theme activation after the 0.1.138 theme staging step. Only the exact known 1,401-byte helper is adopted; edited or unknown files remain refused.
 - Makes the selected Standard / Full HD dropdown row readable in both dark and light UI palettes with explicit foreground/background contrast for selected and hover states.

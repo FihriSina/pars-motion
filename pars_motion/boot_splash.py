@@ -415,7 +415,8 @@ PROGRESS_DROP='etc/default/grub.d/98-pars-motion-plymouth.cfg'
 LEGACY_PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=4','systemd.show_status=error','rd.systemd.show_status=error')
 AUTO_PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=3','systemd.show_status=auto','rd.systemd.show_status=auto','vt.global_cursor_default=0')
 PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=3','systemd.show_status=error','rd.systemd.show_status=error','vt.global_cursor_default=0')
-KNOWN_PROGRESS_ARG_SETS=(PROGRESS_ARGS,LEGACY_PROGRESS_ARGS,AUTO_PROGRESS_ARGS)
+QUIET_PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=0','systemd.show_status=false','rd.systemd.show_status=false','vt.global_cursor_default=0')
+KNOWN_PROGRESS_ARG_SETS=(PROGRESS_ARGS,QUIET_PROGRESS_ARGS,LEGACY_PROGRESS_ARGS,AUTO_PROGRESS_ARGS)
 KNOWN_PROGRESS_ARG_TEXTS=tuple(' '.join(args) for args in KNOWN_PROGRESS_ARG_SETS)
 KNOWN_PROGRESS_KEYS={a.split('=',1)[0] for args in KNOWN_PROGRESS_ARG_SETS for a in args}
 ARG_TEXT=' '.join(PROGRESS_ARGS)
@@ -544,6 +545,54 @@ def grub_progress_lines(data,remove=False):
     return ''.join(out).encode(),normal
 
 
+def progress_args_in_grub(data):
+    """Return the exact managed argument set used by every normal Linux entry."""
+    lines=data.decode('utf-8').splitlines();section='';found=[]
+    for raw in lines:
+        line=raw.strip()
+        if line.startswith('### BEGIN /etc/grub.d/'):section=line.split('/')[-1].split(' ')[0]
+        if section=='10_linux' and re.match(r'^(linux|linuxefi)\s',line):
+            tokens=shlex.split(line,comments=False)
+            if len(tokens)<3 or not tokens[1].rsplit('/',1)[-1].startswith('vmlinuz-'):raise RuntimeError('Unsupported Linux boot entry.')
+            args=tokens[2:]
+            recovery=any(x in args for x in ('recovery','single','rescue','emergency','systemd.unit=rescue.target','systemd.unit=emergency.target'))
+            if not recovery:
+                managed=tuple(x for x in args if x.split('=',1)[0] in KNOWN_PROGRESS_KEYS)
+                if managed not in KNOWN_PROGRESS_ARG_SETS:raise RuntimeError('Normal Linux entry has an unknown or incomplete Pars Motion boot argument set.')
+                found.append(managed)
+        if line.startswith('### END /etc/grub.d/'):section=''
+    if not found or len(set(found))!=1:raise RuntimeError('Normal Linux entries do not share one verified Pars Motion argument set.')
+    return found[0],len(found)
+
+
+def display_status(root=Path('/')):
+    """Read the managed boot-console visibility setting without changing the system."""
+    result={'managed':False,'active':False,'mode':'normal','reason':''}
+    state=root/PROGRESS_STATE;drop=root/PROGRESS_DROP
+    try:
+        safe(state,'dir',missing=True);safe(drop,missing=True)
+        if not state.is_dir():
+            result['reason']='Pars Progress is not active.';return result
+        if not drop.is_file():
+            result['reason']='The managed Plymouth GRUB override is missing.';return result
+        data=drop.read_bytes()
+        args=next((item for item in KNOWN_PROGRESS_ARG_SETS if data in (_drop_bytes(item),_drop_bytes(item,comment=False))),None)
+        if args is None:
+            result['reason']='The Plymouth GRUB override is not a recognized Pars Motion configuration.';return result
+        # The transaction journal is deliberately root-only (0700 directory,
+        # 0600 file). The desktop UI must not read it as the unprivileged user.
+        # For display-only status, validate the public, exact managed drop-in
+        # and generated GRUB arguments. The privileged configure_display path
+        # still reads and verifies the private journal before making changes.
+        cfg=root/GRUB;safe(cfg)
+        if progress_args_in_grub(cfg.read_bytes())[0]!=args:
+            result['reason']='The active GRUB arguments do not match the managed Plymouth setting.';return result
+        result.update({'managed':True,'active':True,'mode':'quiet' if args==QUIET_PROGRESS_ARGS else 'normal'})
+        return result
+    except (OSError,ValueError,RuntimeError,TypeError) as exc:
+        result['reason']=str(exc);return result
+
+
 def drop_snapshot(root):
     folder=root/'etc/default/grub.d';safe(folder,'dir',missing=True)
     if not folder.exists():return {}
@@ -554,19 +603,22 @@ def drop_snapshot(root):
     return result
 
 
-def generate_progress_grub(root,work,add=True):
+def generate_progress_grub(root,work,add=True,drop_bytes=None):
     """Generate a native cfg with a private bind of the defaults directory."""
     if root!=Path('/'):raise RuntimeError('Native GRUB generation only on actual system.')
     drops=root/'etc/default/grub.d';safe(drops,'dir',missing=True);drops.mkdir(mode=0o755,exist_ok=True)
     stage=work/'grub-defaults';shutil.copytree(drops,stage,symlinks=True)
     override=stage/Path(PROGRESS_DROP).name
+    if not add and drop_bytes is not None:raise RuntimeError('Cannot supply a Plymouth drop-in while removing it.')
+    if drop_bytes is not None and drop_bytes not in KNOWN_DROP_BYTES:raise RuntimeError('Unrecognized requested Plymouth drop-in.')
     if add:
         safe(override,missing=True)
         if override.exists():
             if override.read_bytes() not in KNOWN_DROP_BYTES:
                 raise RuntimeError('Existing Plymouth override differs from known managed compatibility files; not overwritten.')
+            if drop_bytes is not None:write_atomic(override,drop_bytes,file_mode(override))
         else:
-            write_atomic(override,DROP_BYTES,0o644)
+            write_atomic(override,drop_bytes or DROP_BYTES,0o644)
     elif override.exists():
         safe(override)
         if override.read_bytes()!=DROP_BYTES:raise RuntimeError('Unexpected Plymouth override.')
@@ -669,7 +721,7 @@ def restore_progress(root,state,kernel,*,strict=False):
     drop_preexisting=d.get('drop_preexisting',False)
     if drop_preexisting:
         if not drop.is_file() or drop.read_bytes() not in KNOWN_DROP_BYTES or sha(drop)!=d['drop_preexisting_sha']:raise RuntimeError('Pre-existing managed Plymouth GRUB override changed externally; progress backup retained.')
-    elif drop.exists() and drop.read_bytes()!=DROP_BYTES:
+    elif drop.exists() and drop.read_bytes() not in KNOWN_DROP_BYTES:
         raise RuntimeError('Plymouth GRUB override changed externally.')
     current=cfg.read_bytes();now_hash=hashlib.sha256(current).hexdigest()
     if strict and now_hash not in (d['grub_before'],d['grub_after']):raise RuntimeError('Concurrent GRUB configuration change; progress backup retained.')
@@ -689,7 +741,7 @@ def restore_progress(root,state,kernel,*,strict=False):
     # Native check before the first live write, even when the theme changed later.
     with tempfile.TemporaryDirectory(prefix='.pars-progress-restore-',dir=cfg.parent) as tmp:
         p=Path(tmp)/'grub.cfg';write_atomic(p,desired,0o600);native('grub-script-check',p,timeout=30)
-    drop_unchanged=(drop.is_file() and sha(drop)==d['drop_preexisting_sha']) if drop_preexisting else (not drop.exists() or (drop.is_file() and drop.read_bytes()==DROP_BYTES))
+    drop_unchanged=(drop.is_file() and sha(drop)==d['drop_preexisting_sha']) if drop_preexisting else (not drop.exists() or (drop.is_file() and drop.read_bytes() in KNOWN_DROP_BYTES))
     if cfg.read_bytes()!=current or not drop_unchanged:raise RuntimeError('Concurrent GRUB change; restoration cancelled.')
     write_atomic(marker,(json.dumps({'clean_sha':hashlib.sha256(desired).hexdigest()})+'\n').encode(),0o600)
     if current!=desired:write_atomic(cfg,desired,file_mode(cfg))
@@ -706,12 +758,15 @@ def activate_progress(root,kernel,artwork_dir=None):
     # Validate the selected frame set before touching an already-active setup.
     progress_payload(artwork_dir)
     theme_name=progress_theme_name(artwork_dir)
-    state=root/PROGRESS_STATE;safe(state,'dir',missing=True)
+    state=root/PROGRESS_STATE;safe(state,'dir',missing=True);preferred_drop=None
     if state.exists():
         d=progress_journal(state);v,image=kernel_path(root,d['kernel']);drop=root/PROGRESS_DROP
         if d['kernel']!=kernel or sha(v)!=d['kernel_sha'] or sha(image)!=d['new_image'] or sha(root/CONF)!=d['new_config'] or not drop.is_file() or drop.read_bytes() not in KNOWN_DROP_BYTES:
             raise RuntimeError('Existing or interrupted progress operation. Restore before activating again.')
-        same_owned_drop=(drop.is_file() and drop.read_bytes()==DROP_BYTES and not d.get('drop_preexisting',False))
+        current_drop=drop.read_bytes()
+        current_args=next((item for item in KNOWN_PROGRESS_ARG_SETS if current_drop in (_drop_bytes(item),_drop_bytes(item,comment=False))),None)
+        if current_args==QUIET_PROGRESS_ARGS:preferred_drop=current_drop
+        same_owned_drop=(drop.is_file() and current_drop in KNOWN_DROP_BYTES and not d.get('drop_preexisting',False))
         same_adopted_drop=(drop.is_file() and d.get('drop_preexisting',False) and sha(drop)==d.get('drop_preexisting_sha'))
         if d.get('theme')==theme_name and (same_owned_drop or same_adopted_drop):
             grub_progress_lines((root/GRUB).read_bytes(),remove=True)
@@ -752,7 +807,8 @@ def activate_progress(root,kernel,artwork_dir=None):
         safe(next_image);os.chmod(next_image,file_mode(image))
         with next_image.open('rb') as f:os.fsync(f.fileno())
         verify_candidate(root,next_image,image,kernel,descriptor,plugin,frames,work,theme_name,True)
-        next_grub=preserve_grub_locale(old_grub,generate_progress_grub(root,work));check_progress_grub(old_grub,next_grub)
+        generated_grub=generate_progress_grub(root,work,drop_bytes=preferred_drop) if preferred_drop is not None else generate_progress_grub(root,work)
+        next_grub=preserve_grub_locale(old_grub,generated_grub);check_progress_grub(old_grub,next_grub)
         write_atomic(work/'grub.before',old_grub,0o600);write_atomic(work/'grub.after',next_grub,0o600)
         native('grub-script-check',work/'grub.after',timeout=30)
         d={'version':1,'kernel':kernel,'kernel_sha':guards[v],'original_image':guards[image],'new_image':sha(next_image),
@@ -767,7 +823,7 @@ def activate_progress(root,kernel,artwork_dir=None):
         try:
             copy_atomic(state/'config.after',conf,d['config_mode'])
             os.replace(state/'initrd.next',image);sync_dir(image.parent);sync_dir(state)
-            if not drop_preexisting:write_atomic(drop,DROP_BYTES,0o644)
+            if not drop_preexisting:write_atomic(drop,preferred_drop or DROP_BYTES,0o644)
             copy_atomic(state/'grub.after',cfg,d['grub_mode'])
             if sha(image)!=d['new_image'] or sha(conf)!=d['new_config'] or sha(cfg)!=d['grub_after'] or drop.read_bytes() not in KNOWN_DROP_BYTES or (drop_preexisting and sha(drop)!=drop_preexisting_sha) or any(sha(p)!=guards[p] for p in (v,defaults,fallback_image)):raise RuntimeError('Progress activation readback failed.')
             native('grub-script-check',cfg,timeout=30)
@@ -778,6 +834,63 @@ def activate_progress(root,kernel,artwork_dir=None):
         print('No GPU driver or EFI changes. No reboot. Visual confirmation still required.')
     finally:
         if work.exists():shutil.rmtree(work)
+
+
+def configure_display(root,mode):
+    """Switch only the known normal-entry console visibility arguments, with rollback."""
+    if mode not in ('quiet','normal'):raise RuntimeError('Unknown boot display mode.')
+    state=root/PROGRESS_STATE;safe(state,'dir');d=progress_journal(state)
+    kernel=running_kernel();v,image=kernel_path(root,kernel);drop=root/PROGRESS_DROP;cfg=root/GRUB
+    for path in (v,image,drop,cfg,state/'journal.json'):safe(path)
+    if d['kernel']!=kernel or sha(v)!=d['kernel_sha'] or sha(image)!=d['new_image'] or sha(root/CONF)!=d['new_config']:
+        raise RuntimeError('The active Pars Progress backup does not match the running kernel. No changes made.')
+    defaults=root/'etc/default/grub';safe(defaults)
+    old_drop=drop.read_bytes();old_grub=cfg.read_bytes();old_defaults_sha=sha(defaults);old_drop_snapshot=drop_snapshot(root);journal_path=state/'journal.json';old_journal=journal_path.read_bytes()
+    current_args=next((item for item in KNOWN_PROGRESS_ARG_SETS if old_drop in (_drop_bytes(item),_drop_bytes(item,comment=False))),None)
+    if current_args is None:raise RuntimeError('The Plymouth GRUB override is not a recognized Pars Motion configuration.')
+    if d.get('drop_preexisting',False):
+        if sha(drop)!=d.get('drop_preexisting_sha'):raise RuntimeError('The adopted Plymouth GRUB override changed externally; backup retained.')
+    elif old_drop not in KNOWN_DROP_BYTES:
+        raise RuntimeError('The Pars Motion Plymouth GRUB override changed externally; backup retained.')
+    grub_args,normal_count=progress_args_in_grub(old_grub)
+    if grub_args!=current_args:raise RuntimeError('GRUB arguments do not match the managed Plymouth drop-in. No changes made.')
+    target_args=QUIET_PROGRESS_ARGS if mode=='quiet' else PROGRESS_ARGS
+    new_drop=_drop_bytes(target_args,comment=old_drop.startswith(b'# Pars Motion: explicit quiet graphical Plymouth compatibility\n'))
+    if new_drop==old_drop:
+        print('Boot console visibility is already '+mode+'. No changes.');return
+    backup_root=root/'var/lib/pars-motion-grub';safe(backup_root,'dir',missing=True);backup_root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    backup=Path(tempfile.mkdtemp(prefix='quiet-display-',dir=backup_root));os.chmod(backup,0o700)
+    write_atomic(backup/'plymouth.cfg.before',old_drop,0o600)
+    write_atomic(backup/'grub.cfg.before',old_grub,0o600)
+    write_atomic(backup/'journal.before',old_journal,0o600)
+    with tempfile.TemporaryDirectory(prefix='.pars-display-stage-',dir=root/'boot') as folder:
+        work=Path(folder)
+        candidate=generate_progress_grub(root,work,add=True,drop_bytes=new_drop)
+        candidate=preserve_grub_locale(old_grub,candidate)
+        check_progress_grub(old_grub,candidate)
+        next_args,next_count=progress_args_in_grub(candidate)
+        if next_args!=target_args or next_count!=normal_count:raise RuntimeError('Generated GRUB does not contain the requested console visibility mode.')
+        candidate_path=work/'grub.after';write_atomic(candidate_path,candidate,0o600);native('grub-script-check',candidate_path,timeout=30)
+        if drop.read_bytes()!=old_drop or cfg.read_bytes()!=old_grub or journal_path.read_bytes()!=old_journal or sha(defaults)!=old_defaults_sha or drop_snapshot(root)!=old_drop_snapshot:
+            raise RuntimeError('Boot configuration changed during preparation. Nothing applied.')
+        try:
+            write_atomic(drop,new_drop,file_mode(drop))
+            copy_atomic(candidate_path,cfg,file_mode(cfg))
+            if d.get('drop_preexisting',False):
+                d['drop_preexisting_sha']=hashlib.sha256(new_drop).hexdigest()
+                write_atomic(journal_path,(json.dumps(d,ensure_ascii=False,indent=2)+'\n').encode(),file_mode(journal_path))
+            if drop.read_bytes()!=new_drop or sha(cfg)!=sha(candidate_path) or progress_args_in_grub(cfg.read_bytes())!=(target_args,normal_count):
+                raise RuntimeError('Boot display readback failed.')
+            native('grub-script-check',cfg,timeout=30)
+            progress_journal(state)
+        except BaseException:
+            write_atomic(drop,old_drop,file_mode(drop))
+            write_atomic(cfg,old_grub,file_mode(cfg))
+            write_atomic(journal_path,old_journal,file_mode(journal_path))
+            raise
+    print('Boot console visibility set to '+mode+'.')
+    print('Updated '+str(normal_count)+' normal GRUB entries; recovery entries, theme, locale, Plymouth artwork and initramfs preserved.')
+    print('Kernel and systemd messages remain in the system journal. No reboot.')
 
 
 @contextmanager
@@ -796,10 +909,12 @@ def system_locks(root):
         for fd in reversed(descriptors):os.close(fd)
 
 
-def operation(action,artwork_dir=None):
+def operation(action,artwork_dir=None,display_mode=None):
     if action=='status':print(json.dumps(status(),ensure_ascii=False,indent=2));return 0
-    if action not in ('activate','restore','diagnose','progress'):raise ValueError('Unknown Plymouth action.')
+    if action not in ('activate','restore','diagnose','progress','display'):raise ValueError('Unknown Plymouth action.')
     if artwork_dir is not None and action!='progress':raise ValueError('Custom artwork is only valid for Pars Progress.')
+    if action=='display' and display_mode not in ('quiet','normal'):raise ValueError('Choose quiet or normal boot display mode.')
+    if display_mode is not None and action!='display':raise ValueError('Display mode is only valid for the display action.')
     if os.geteuid()==0:raise RuntimeError('Run Pars Motion as the normal desktop user.')
     args=['sudo','-A'] if os.environ.get('PARS_MOTION_GUI_AUTH')=='1' else ['sudo']
     command=[*args,'--','/usr/bin/python3','-I',str(Path(__file__).resolve()),action]
@@ -807,19 +922,23 @@ def operation(action,artwork_dir=None):
         path=Path(artwork_dir)
         if not path.is_absolute():raise ValueError('Progress artwork directory must be absolute.')
         command.extend(['--artwork-dir',str(path)])
+    if display_mode is not None:command.extend(['--mode',display_mode])
     return subprocess.run(command,check=False).returncode
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=('activate','restore','diagnose','progress'));p.add_argument('--artwork-dir');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=('activate','restore','diagnose','progress','display'));p.add_argument('--artwork-dir');p.add_argument('--mode',choices=('quiet','normal'));a=p.parse_args()
     if a.artwork_dir is not None and a.action!='progress':raise RuntimeError('Custom artwork is only valid for Pars Progress.')
+    if a.action=='display' and a.mode not in ('quiet','normal'):raise RuntimeError('Choose quiet or normal boot display mode.')
+    if a.action!='display' and a.mode is not None:raise RuntimeError('The display mode option is only valid for the display action.')
     if os.geteuid()!=0:raise RuntimeError('Administrator authorization required.')
     root=Path('/')
     if a.action=='diagnose':
         print(json.dumps(diagnose(root),ensure_ascii=False,indent=2));return
     with system_locks(root),shared_grub_lock(root):
         progress=root/PROGRESS_STATE;safe(progress,'dir',missing=True)
-        if a.action=='progress':activate_progress(root,running_kernel(),a.artwork_dir)
+        if a.action=='display':configure_display(root,a.mode)
+        elif a.action=='progress':activate_progress(root,running_kernel(),a.artwork_dir)
         elif a.action=='activate':
             if progress.exists():raise RuntimeError('Restore Pars Progress before selecting the previous spinner.')
             activate(root,running_kernel())

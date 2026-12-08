@@ -1,4 +1,4 @@
-# Pars Motion 0.1.139 — V9 terminal yardımcısı geçişi ve GRUB çözünürlük kontrastı
+# Pars Motion 0.1.140 — sessiz açılış ve kapanış denetimi
 
 - 0.1.138 döneminde kurulan V9'a özgü terminal renk yardımcısının V10 tema etkinleştirmesini engellemesine neden olan geçiş hatasını düzeltir. Yalnızca bilinen 1.401 baytlık dosyanın birebir eşleşmesi kabul edilir; değiştirilmiş veya bilinmeyen dosyalar reddedilir.
 - Standart / Full HD açılır listesindeki seçili satırın hem koyu hem açık arayüzde okunmasını sağlar; seçili ve üzerine gelinmiş durumlar için ön plan/arka plan kontrastı açıkça tanımlanır.

@@ -1,0 +1,21 @@
+Pars Motion 0.1.140 verification record
+
+Implemented:
+- In-app boot/shutdown display visibility control on the Boot animation page.
+- Quiet mode adds loglevel=0, systemd.show_status=false and rd.systemd.show_status=false to the exact managed normal-entry GRUB argument set.
+- Kernel and systemd journal configuration is not modified; messages remain available in the system journal.
+- Recovery entries, the selected GRUB theme, locale, Plymouth artwork and initramfs are guarded and preserved.
+- The exact adopted Plymouth drop-in checksum is updated so later rollback remains valid.
+- Quiet and error-visible modes can be switched back and forth from the app.
+
+Targeted automated verification:
+- 134 tests passed across boot progress, Plymouth boot splash, GRUB theme management, UI theme and verification modules.
+- Python compileall passed for pars_motion and tests.
+- The new owned-drop, adopted-drop, quiet-mode, rollback, external-drift and GUI-control regression tests passed.
+
+Environment limitation:
+- This build environment does not have PyQt6 installed, so the real offscreen Qt/QML preflight could not run here.
+- The full core-only test runner exceeded the available 300-second execution window; no full-suite pass is claimed.
+- The safe upgrade script runs the complete target-side verification and Qt/QML preflight before replacing the user's application. Installation stops if that verification fails.
+
+No live GRUB, Plymouth, initramfs, kernel, EFI, SDDM, GPU or desktop settings were changed during this source build.
