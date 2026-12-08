@@ -1,3 +1,10 @@
+# Pars Motion 0.1.129 — reduce redundant task-replica property updates
+
+- Task-copy synchronization now compares native task and indicator values before assigning replica properties, avoiding redundant QML change notifications while the pointer moves.
+- The standalone task-wave fallback reuses the same changed-only metadata synchronization and avoids rewriting unchanged geometry properties.
+- Adds bounded task-copy synchronization counters (calls, elapsed milliseconds and changed property writes) to the existing 10-second panel performance summary.
+- Preserves native 144 Hz FrameAnimation cadence, pointer sampling, task interaction, indicator state, panel geometry and existing user preferences.
+
 # Pars Motion 0.1.128 — identify Plasma CPU consumers by thread
 
 - Extends the read-only phased performance sampler with per-thread CPU measurements for Plasma and KWin, identifying whether the GUI, render or worker threads dominate panel-hover load.

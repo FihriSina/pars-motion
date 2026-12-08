@@ -179,21 +179,44 @@ Item {
         return a ? a.mapToGlobal(a.width/2,a.height/2) : null
     }
     function syncPanelCopy(slot,a) {
-        slot.sourceArt=a
-        if (waveKeys(a.appKey).length) slot.appKey=a.appKey
-        if (a.decoration && a.decoration !== "unknown") slot.decoration=a.decoration
-        slot.highlighted=a.highlighted
-        slot.launcher=a.launcher; slot.starting=a.starting
-        slot.startupIndicator=a.startupIndicator || null
-        syncIndicator(slot,a)
+        // The panel coordinator refreshes live task state while the pointer is
+        // moving. Avoid emitting QML property changes when the native delegate
+        // still carries the same value; those notifications fan out into the
+        // replica's artwork, indicator and binding graph on the GUI thread.
+        var owner=panelWaveOwner
+        var stats=owner && owner.perfStats ? owner.perfStats : null
+        var started=stats ? Date.now() : 0
+        var writes=0
+        if (slot.sourceArt!==a) {slot.sourceArt=a;writes++}
+        if (slot.appKey!==a.appKey && waveKeys(a.appKey).length) {slot.appKey=a.appKey;writes++}
+        if (a.decoration && a.decoration !== "unknown" && slot.decoration!==a.decoration) {slot.decoration=a.decoration;writes++}
+        if (slot.highlighted!==a.highlighted) {slot.highlighted=a.highlighted;writes++}
+        if (slot.launcher!==a.launcher) {slot.launcher=a.launcher;writes++}
+        if (slot.starting!==a.starting) {slot.starting=a.starting;writes++}
+        var startup=a.startupIndicator || null
+        if (slot.startupIndicator!==startup) {slot.startupIndicator=startup;writes++}
+        writes+=syncIndicator(slot,a)
+        if (stats) {
+            stats.taskSyncCalls=(stats.taskSyncCalls || 0)+1
+            stats.taskSyncWrites=(stats.taskSyncWrites || 0)+writes
+            stats.taskSyncMs=(stats.taskSyncMs || 0)+Math.max(0,Date.now()-started)
+        }
+        return writes
     }
     function syncIndicator(slot,a) {
-        slot.indicatorEnabled=a.indicatorEnabled
-        slot.runningWindow=a.runningWindow; slot.activeWindow=a.activeWindow
-        slot.minimizedWindow=a.minimizedWindow; slot.attentionWindow=a.attentionWindow
-        slot.indicatorAtTop=a.indicatorAtTop; slot.indicatorGap=a.indicatorGap
-        slot.replicaAudioOpacity=a.nativeAudioBadge && a.nativeAudioBadge.visible ? a.nativeAudioBadge.opacity : 0
-        slot.audioMuted=!!a.audioMuted
+        var writes=0
+        if (slot.indicatorEnabled!==a.indicatorEnabled) {slot.indicatorEnabled=a.indicatorEnabled;writes++}
+        if (slot.runningWindow!==a.runningWindow) {slot.runningWindow=a.runningWindow;writes++}
+        if (slot.activeWindow!==a.activeWindow) {slot.activeWindow=a.activeWindow;writes++}
+        if (slot.minimizedWindow!==a.minimizedWindow) {slot.minimizedWindow=a.minimizedWindow;writes++}
+        if (slot.attentionWindow!==a.attentionWindow) {slot.attentionWindow=a.attentionWindow;writes++}
+        if (slot.indicatorAtTop!==a.indicatorAtTop) {slot.indicatorAtTop=a.indicatorAtTop;writes++}
+        if (slot.indicatorGap!==a.indicatorGap) {slot.indicatorGap=a.indicatorGap;writes++}
+        var audioOpacity=a.nativeAudioBadge && a.nativeAudioBadge.visible ? a.nativeAudioBadge.opacity : 0
+        if (slot.replicaAudioOpacity!==audioOpacity) {slot.replicaAudioOpacity=audioOpacity;writes++}
+        var muted=!!a.audioMuted
+        if (slot.audioMuted!==muted) {slot.audioMuted=muted;writes++}
+        return writes
     }
     function makePanelCopy(host,a) {
         var slot=waveCloneComponent.createObject(host)
@@ -329,20 +352,21 @@ Item {
             }
             // Refresh data, not the component itself. Keep the old valid icon
             // through the launcher's brief empty decoration / startup model.
-            slot.sourceArt=a
-            if (waveKeys(a.appKey).length) slot.appKey=a.appKey
-            if (a.decoration && a.decoration !== "unknown") slot.decoration=a.decoration
-            slot.highlighted=a.highlighted
-            slot.launcher=a.launcher; slot.starting=a.starting
-            slot.startupIndicator=a.startupIndicator || null
-            syncIndicator(slot,a)
-            slot.nativeCenter=item.cx; slot.lastSeen=now
-            slot.width=item.w; slot.height=item.h
-            slot.x=placements[j].cx-left-item.w/2; slot.y=item.y-top
-            slot.globalLeft=placements[j].cx-item.w/2; slot.globalTop=item.y
-            slot.scale=placements[j].scale
-            slot.nativeOffsetX=(item.cx-placements[j].cx)/Math.max(1,slot.scale)
-            slot.visible=true
+            syncPanelCopy(slot,a)
+            if (slot.nativeCenter!==item.cx) slot.nativeCenter=item.cx
+            slot.lastSeen=now
+            if (slot.width!==item.w) slot.width=item.w
+            if (slot.height!==item.h) slot.height=item.h
+            var nextX=placements[j].cx-left-item.w/2, nextY=item.y-top
+            if (slot.x!==nextX) slot.x=nextX
+            if (slot.y!==nextY) slot.y=nextY
+            var globalLeft=placements[j].cx-item.w/2
+            if (slot.globalLeft!==globalLeft) slot.globalLeft=globalLeft
+            if (slot.globalTop!==item.y) slot.globalTop=item.y
+            if (slot.scale!==placements[j].scale) slot.scale=placements[j].scale
+            var offset=(item.cx-placements[j].cx)/Math.max(1,slot.scale)
+            if (slot.nativeOffsetX!==offset) slot.nativeOffsetX=offset
+            if (!slot.visible) slot.visible=true
         }
         // During a click, the model can remove a launcher before inserting its
         // startup/window delegate. Retain only the short-lived orphan replica.
@@ -350,10 +374,12 @@ Item {
             var orphan=old[m]
             if (!orphan || used.indexOf(orphan)>=0) continue
             if (hold && now-orphan.lastSeen<1200) {
-                orphan.sourceArt=null
-                orphan.startupIndicator=null
-                orphan.replicaAudioOpacity=0
-                orphan.x=orphan.globalLeft-left; orphan.y=orphan.globalTop-top
+                if (orphan.sourceArt!==null) orphan.sourceArt=null
+                if (orphan.startupIndicator!==null) orphan.startupIndicator=null
+                if (orphan.replicaAudioOpacity!==0) orphan.replicaAudioOpacity=0
+                var orphanX=orphan.globalLeft-left, orphanY=orphan.globalTop-top
+                if (orphan.x!==orphanX) orphan.x=orphanX
+                if (orphan.y!==orphanY) orphan.y=orphanY
                 chosen.push(orphan)
             } else { orphan.visible=false; orphan.destroy() }
         }

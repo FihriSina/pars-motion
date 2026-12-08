@@ -29,7 +29,7 @@ let created=0,destroyed=0;
 const waveCloneComponent={createObject(){created++;return {artworkReady:true,presentedOnce:false,visible:false,appKey:'',sourceArt:null,destroy(){destroyed++;this.destroyed=true}}}};
 Object.assign(ctx,{panelWaveOwner:null,waveRoot:{plasmoid:{containment:{screenGeometry:{x:0,y:0,width:1000,height:700}},location:1}},waveContainer:container,waveArts:[a,b],waveLayout:[],waveSlots:[],waveCloneComponent,waveActivationUntil:0,waveFocusHoldUntil:0,waveTracking:true,waveEligible:true,waveFailed:false,waveShowing:false,waveActive:true,waveX:300,waveStrength:0,waveFocus:300,waveTime:0,waveShownAt:0,wavePressUntil:0,waveClickUntil:0,wavePressedArt:null,waveRect:ctx.Qt.rect(0,0,1,1),waveWindow:wnd,initialized:true,folderOpen:false,terminalOpen:false,settingsOpen:false,folderLaunchPending:false,terminalLaunchPending:false,settingsLaunchPending:false,folderLaunchTimeout:timer(),terminalLaunchTimeout:timer(),settingsLaunchTimeout:timer()});
 vm.createContext(ctx);
-vm.runInContext(['noteWavePress','noteActivation','unregisterWaveArt','cancelWave','waveWeight','wavePositions','placementFor','waveKeys','sameWaveKey','syncIndicator','clearWaveSlots','presentedSlotFor','markWavePresented','syncWaveSlots','updateWave','scan'].map(extract).join('\n'),ctx);
+vm.runInContext(['noteWavePress','noteActivation','unregisterWaveArt','cancelWave','waveWeight','wavePositions','placementFor','waveKeys','sameWaveKey','syncPanelCopy','syncIndicator','clearWaveSlots','presentedSlotFor','markWavePresented','syncWaveSlots','updateWave','scan'].map(extract).join('\n'),ctx);
 function tick(ms=16){now+=ms;ctx.updateWave();if(ctx.waveShowing)ctx.markWavePresented()}
 function check(cond,msg){assert.ok(cond,msg);checks++}
 for(let i=0;i<30;i++)tick();

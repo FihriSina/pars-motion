@@ -30,6 +30,35 @@ class IdlePanelPerformanceTests(unittest.TestCase):
         proc=subprocess.run(['node','-e','const assert=require("node:assert/strict");\n'+funcs+'\n'+script],capture_output=True,text=True,timeout=10)
         self.assertEqual(proc.returncode,0,proc.stderr)
 
+    def test_task_replica_sync_skips_unchanged_property_writes(self):
+        self.assertIn('if (slot.sourceArt!==a) {slot.sourceArt=a;writes++}', STATE)
+        self.assertIn('if (slot.indicatorEnabled!==a.indicatorEnabled)', STATE)
+        self.assertIn('task_sync_writes=', PANEL)
+        self.js(STATE, ['waveKeys', 'syncIndicator', 'syncPanelCopy'], r'''let writes=0;
+let now=1000;Date.now=()=>now;
+let panelWaveOwner={waveBusy:true,perfStats:{taskSyncCalls:0,taskSyncMs:0,taskSyncWrites:0}};
+const slot=new Proxy({sourceArt:null,appKey:"",decoration:"",highlighted:false,launcher:false,starting:false,startupIndicator:null,
+ indicatorEnabled:false,runningWindow:false,activeWindow:false,minimizedWindow:false,attentionWindow:false,indicatorAtTop:false,
+ indicatorGap:0,replicaAudioOpacity:0,audioMuted:false}, {set(target,key,value){writes++;target[key]=value;return true}});
+const art={appKey:"applications:org.kde.dolphin.desktop",decoration:"folder",highlighted:true,launcher:true,starting:false,startupIndicator:null,
+ indicatorEnabled:true,runningWindow:true,activeWindow:false,minimizedWindow:false,attentionWindow:false,indicatorAtTop:true,
+ indicatorGap:2,nativeAudioBadge:{visible:true,opacity:.7},audioMuted:false};
+syncPanelCopy(slot,art);
+const firstWrites=writes;
+assert.ok(firstWrites>0,"initial sync populates the replica");
+assert.equal(panelWaveOwner.perfStats.taskSyncCalls,1);
+assert.equal(panelWaveOwner.perfStats.taskSyncWrites,firstWrites);
+syncPanelCopy(slot,art);
+assert.equal(writes,firstWrites,"unchanged task and indicator values emit no property writes");
+assert.equal(panelWaveOwner.perfStats.taskSyncCalls,2);
+art.activeWindow=true;art.nativeAudioBadge.opacity=.4;now+=10;
+syncPanelCopy(slot,art);
+assert.equal(writes,firstWrites+2,"only the two changed properties are assigned");
+assert.equal(slot.activeWindow,true);
+assert.equal(slot.replicaAudioOpacity,.4);
+assert.equal(panelWaveOwner.perfStats.taskSyncWrites,firstWrites+2);
+''')
+
     def test_pointer_activity_uses_cheap_boolean_without_geometry_scan(self):
         self.assertIn('readonly property bool panelPointerActive: panelPointerIsActive()', STATE)
         self.assertIn('typeof state.panelPointerActive === "boolean"', PANEL)

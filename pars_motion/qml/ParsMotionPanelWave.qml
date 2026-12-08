@@ -134,7 +134,7 @@ Item {
     // Low-overhead active-wave profiling. Aggregated counters are emitted only
     // every 10 seconds; no per-frame journal writes or extra timers are used.
     property var perfStats: ({windowAt:0,ticks:0,tickMs:0,pointerSamples:0,pointerMs:0,
-        groupScans:0,groupMs:0,placements:0,placementMs:0})
+        groupScans:0,groupMs:0,placements:0,placementMs:0,taskSyncCalls:0,taskSyncMs:0,taskSyncWrites:0})
     property var replicas: []
     property var group: null
     property var surface: null
@@ -252,11 +252,14 @@ Item {
                 +" ticks="+stats.ticks+" tick_ms="+stats.tickMs
                 +" pointer_n="+stats.pointerSamples+" pointer_ms="+stats.pointerMs
                 +" group_scans="+stats.groupScans+" group_ms="+stats.groupMs
-                +" placements="+stats.placements+" placement_ms="+stats.placementMs)
+                +" placements="+stats.placements+" placement_ms="+stats.placementMs
+                +" task_syncs="+stats.taskSyncCalls+" task_sync_ms="+stats.taskSyncMs
+                +" task_sync_writes="+stats.taskSyncWrites)
         }
         stats.windowAt=now;stats.ticks=0;stats.tickMs=0
         stats.pointerSamples=0;stats.pointerMs=0;stats.groupScans=0;stats.groupMs=0
         stats.placements=0;stats.placementMs=0
+        stats.taskSyncCalls=0;stats.taskSyncMs=0;stats.taskSyncWrites=0
     }
     function trayTargets() {
         var out=[], children=panelLayout ? panelLayout.children : []

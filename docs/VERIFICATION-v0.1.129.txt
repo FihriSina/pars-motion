@@ -1,0 +1,19 @@
+Pars Motion v0.1.129 verification record
+
+Scope: changed-only task replica synchronization and task-copy profiling.
+
+Completed checks in the build environment:
+- test_panel_idle_performance.py: 20/20 passed
+- test_panel_wave.py: 37/37 passed
+- test_wave.py: 25/25 passed
+- test_panel_frame_motion.py: 6/6 passed
+- test_launcher_motion.py: 5/5 passed
+- Panel JavaScript integration simulation: 285/285 passed
+- Task-wave transition simulation: 26/26 passed
+- Wave geometry comparison: 30,000/30,000 passed
+- Python syntax compilation: passed
+
+Limitations:
+- The complete 612-test core verification did not finish within the 240-second build-environment limit.
+- PyQt6 and Qt QML compiler tools are unavailable in this environment, so a real Qt/QML compile and live Plasma/Wayland test were not performed.
+- The complete verification must be run on the target Pardus system before treating this release as fully verified.
