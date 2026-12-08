@@ -79,6 +79,16 @@ class GuiTests(unittest.TestCase):
         self.assertIn('#f9c812',self.w.splashAccentLabel.text())
         self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'],'golden')
 
+    def test_whale_and_white_moon_boot_mascots_are_selectable_and_persisted(self):
+        for choice, expected_glow in (('whale', '#2c90d1'), ('moon-white', '#ffffff')):
+            with self.subTest(choice=choice):
+                self.w.splashMascotBox.setCurrentIndex(self.w.splashMascotBox.findData(choice))
+                self.app.processEvents()
+                self.assertEqual(self.w.splash_mascot, choice)
+                self.assertEqual(self.w.splashMascotBox.currentData(), choice)
+                self.assertIn(expected_glow, self.w.splashAccentLabel.text())
+                self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'], choice)
+
     def test_custom_boot_mascot_upload_is_saved_and_selected(self):
         source=Path(self.tmp.name)/'custom-logo.png'
         image=QImage(80,80,QImage.Format.Format_RGBA8888);image.fill(QColor(0,0,0,0))

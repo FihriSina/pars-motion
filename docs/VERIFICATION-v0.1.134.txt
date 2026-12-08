@@ -1,0 +1,27 @@
+Pars Motion 0.1.134 verification
+===============================
+Scope: two separately selectable Plymouth mascots: a luminous blue whale and a white full moon.
+
+Source checks
+-------------
+- Python syntax compilation: passed for boot_artwork.py, gui.py, i18n.py and package version module.
+- Both new PNGs: valid 8-bit RGBA images with transparent backgrounds.
+- Whale mascot accent: #2c90d1.
+- White moon mascot accent: #ffffff.
+- The GUI selector maps both IDs to localized labels and stores the selected mascot using the existing preference file.
+- Artwork pipeline revision advanced to 3 so previous generated-frame caches are not reused.
+
+Targeted tests
+--------------
+- Boot artwork tests: all 10 test methods passed when run individually. The combined process hit the build container's execution timeout during the all-mascot preview loop; the preview test passed separately.
+- New whale/moon selection and accent test: passed.
+- New whale/moon 61-frame progress-glow test: passed; final-frame alpha exceeds first-frame alpha for both mascots.
+- Plymouth transaction tests: 25/25 passed.
+- Python GUI test module could not run in this build container because PyQt6 is not installed. The safe upgrade runs the full verification suite and Qt/QML preflight on the target Pardus system before replacing the app.
+
+Safety scope
+------------
+- This app release only adds two mascot choices and their bundled artwork.
+- It does not change the active Plymouth theme, GRUB parameters, initramfs, Plymouth services, SDDM, panel QML, Dock Wave, native effects or user-selected mascot.
+- The new boot artwork becomes active only after the user selects a mascot and explicitly presses the existing "Seçili simgeyi güncelle" action. That operation uses the existing backup and verification path.
+- Galaxy Store artwork is intentionally not included yet; it will be added as separate choices after the user supplies the actual image files.

@@ -1,3 +1,10 @@
+# Pars Motion 0.1.134 — selectable whale and white moon boot mascots
+
+- Adds two separate built-in Plymouth mascot choices to the existing Açılış animasyonu selector: a luminous blue whale and a white full moon.
+- Uses the existing alpha-safe artwork pipeline and fraction-linked 61-frame glow generation; the whale glow follows its detected cyan-blue accent and the moon glow remains white, growing with boot progress.
+- Keeps the current preview layout, custom-image import, selected-mascot preference, Plymouth two-step plugin, progress bar, active theme and boot configuration unchanged until the user explicitly chooses Seçili simgeyi güncelle.
+- Leaves the Galaxy Store reference images out of this release until the user supplies the actual icon files; each supplied image can then be added as its own selectable mascot.
+
 # Pars Motion 0.1.133 — theme-matched SDDM power confirmation panels
 
 - Reworks the shutdown, restart and suspend confirmation overlay in all nine Pars SDDM themes so its surface, border, scrim, corner geometry, divider and secondary button follow the selected theme rather than sharing one hard-coded dark-teal panel.

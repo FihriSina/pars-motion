@@ -180,6 +180,8 @@ MESSAGES.update({
     'splash_mascot_white_side_cheetah': ('Solid white side-profile cheetah', 'Dolu beyaz yandan çita', 'Vollflächiger weißer Gepard im Seitenprofil', 'Guépard blanc plein de profil', 'Guepardo blanco sólido de perfil'),
     'splash_mascot_gold': ('Golden Parsu', 'Altın Parsu', 'Goldener Parsu', 'Parsu doré', 'Parsu dorado'),
     'splash_mascot_cream': ('Cream Parsu', 'Krem Parsu', 'Cremefarbener Parsu', 'Parsu crème', 'Parsu crema'),
+    'splash_mascot_whale': ('Blue whale', 'Mavi balina', 'Blauwal', 'Baleine bleue', 'Ballena azul'),
+    'splash_mascot_moon': ('White moon', 'Beyaz ay', 'Weißer Mond', 'Lune blanche', 'Luna blanca'),
     'splash_mascot_custom': ('Custom image', 'Özel görsel', 'Eigenes Bild', 'Image personnalisée', 'Imagen personalizada'),
     'splash_custom_image': ('Choose your image', 'Kendi görselini seç', 'Eigenes Bild wählen', 'Choisir votre image', 'Elegir imagen'),
     'splash_custom_dialog': ('Choose a boot logo', 'Açılış simgesini seç', 'Startlogo auswählen', 'Choisir un logo de démarrage', 'Elegir logotipo de arranque'),

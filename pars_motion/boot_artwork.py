@@ -19,7 +19,7 @@ WIDTH = 392
 HEIGHT = 296
 MASCOT_SIZE = 208
 FRAME_COUNT = 61
-PIPELINE_VERSION = '2'
+PIPELINE_VERSION = '3'
 ASSET_DIR = Path(__file__).resolve().parent / "boot_progress_assets"
 MASCOT_DIR = ASSET_DIR / "mascots"
 MASCOTS = {
@@ -31,6 +31,8 @@ MASCOTS = {
     "white-side-cheetah": MASCOT_DIR / "white-side-cheetah.png",
     "golden": MASCOT_DIR / "golden.png",
     "cream": MASCOT_DIR / "cream.png",
+    "whale": MASCOT_DIR / "whale.png",
+    "moon-white": MASCOT_DIR / "moon-white.png",
 }
 
 
