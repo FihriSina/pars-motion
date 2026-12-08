@@ -74,7 +74,9 @@ class WindowLayoutTests(unittest.TestCase):
                    "/usr/lib/pars-motion/pars_motion/window_layout.py"):
             with patch("pars_motion.window_layout.shutil.which",
                        return_value="/home/tester/.local/bin/pars-motion"):
-                content = self.manager._autostart_data().decode("utf-8")
+                with patch("pars_motion.window_layout.Path.is_file", return_value=True), \
+                     patch("pars_motion.window_layout.os.access", return_value=True):
+                    content = self.manager._autostart_data().decode("utf-8")
         self.assertIn(
             'Exec="/usr/bin/pars-motion" window-layout restore-session --yes',
             content,

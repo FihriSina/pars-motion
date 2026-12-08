@@ -71,7 +71,7 @@ class PanelWaveTests(unittest.TestCase):
             self.assertIn(marker,q)
     def test_tray_has_direct_hover_and_native_mouse_fallback(self):
         q=patches.qml('ParsMotionPanelWave.qml').decode()
-        for marker in ('function trayTargets()', 'function syncTrayObservers()', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(area,0)', 'item.mouseX', 'cell.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'trayEntry:true', 'trayMouseBridgeComponent.createObject', 'onPositionChanged(mouse)'):
+        for marker in ('function trayTargets()', 'function syncTrayObservers(force)', 'trayHoverComponent.createObject(item)', 'nativeMousePosition(area,0)', 'item.mouseX', 'cell.containsMouse===true', 'var trayPoint=trayPointerPosition()', 'TRAY_FOCUS', 'trayEntry:true', 'trayMouseBridgeComponent.createObject', 'onPositionChanged(mouse)'):
             self.assertIn(marker,q)
         self.assertIn('if (!p && !group)',q)
         self.assertIn('interval: wave.observerPollDelay(wave.waveBusy)',q)

@@ -1,3 +1,11 @@
+# Pars Motion 0.1.123 — safe tray observer lifecycle and lower scan overhead
+
+- Make tray observer cleanup tolerant of QML objects already destroyed by their native delegate parent; stale cleanup can no longer abort the observer synchronization pass.
+- Centralize cleanup of handlers, mouse-signal bridges and transform effects, including component teardown and effect replacement.
+- Skip recursive MouseArea discovery while the visible tray delegate topology is unchanged; repeat the deep walk at a bounded interval and immediately when the delegate list changes.
+- Reduce fallback observer polling from 500/1500 ms to 750/2500 ms while preserving native pointer events and active frame-clock animation.
+- Add regression coverage for already-destroyed QML objects and observer topology scan throttling.
+
 # Pars Motion 0.1.122 — stop repeated Dock Wave rebuilds on disappearing native items
 
 - When a native panel delegate disappears during an active Dock Wave, report its plugin and slot index, restore the native panel, and wait for pointer exit before retrying. This prevents repeated overlay create/destroy cycles while Plasma is replacing a delegate.

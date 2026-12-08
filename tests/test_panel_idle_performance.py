@@ -34,13 +34,53 @@ class IdlePanelPerformanceTests(unittest.TestCase):
         self.js(PANEL,['wavePollDelay','launcherPollDelay','observerPollDelay'],'''
 const frameInterval=16;
 assert.equal(wavePollDelay(false),500);assert.equal(wavePollDelay(true),64);
-assert.equal(observerPollDelay(false),1500);assert.equal(observerPollDelay(true),500);
+assert.equal(observerPollDelay(false),2500);assert.equal(observerPollDelay(true),750);
 assert.equal(launcherPollDelay(false,false,0,true),250);
 assert.equal(launcherPollDelay(false,true,1,true),150);
 assert.equal(launcherPollDelay(false,false,.5,true),50);
 assert.equal(launcherPollDelay(true,false,0,true),50);
 assert.equal(launcherPollDelay(false,false,0,false),1000);
 ''')
+    def test_tray_observer_cleanup_tolerates_parent_destroyed_objects(self):
+        for marker in (
+            'function destroyQmlObject(object)',
+            'function releaseTrayObserver(observer)',
+            'releaseTrayObserver(old)',
+            'releaseTrayObserver(trayObservers[i])',
+            'destroyQmlObject(previous)',
+        ):
+            self.assertIn(marker, PANEL)
+        self.assertNotIn('old.handler.destroy()', PANEL)
+        self.js(PANEL, ['destroyQmlObject', 'releaseTrayObserver'], r'''let events=[];
+let observer={
+  handler:{destroy(){throw new Error("parent already destroyed handler")}},
+  bridges:[{destroy(){events.push("bridge")}}, {destroy(){throw new Error("already destroyed bridge")}}],
+  areas:[1,2],
+  effect:{destroy(){events.push("effect")}}
+};
+releaseTrayObserver(observer);
+assert.deepEqual(events,["bridge","effect"]);
+assert.equal(observer.handler,null);
+assert.deepEqual(observer.bridges,[]);
+assert.deepEqual(observer.areas,[]);
+assert.equal(observer.effect,null);
+assert.equal(destroyQmlObject(null),false);
+assert.equal(destroyQmlObject({destroy(){return true}}),true);
+''')
+
+    def test_tray_observer_deep_scan_is_skipped_when_topology_is_stable(self):
+        self.assertIn('syncTrayObservers(!!force)', PANEL)
+        self.assertIn('trayObserverNeedsScan(targets,trayObservers,!!force,now,lastTrayObserverDeepSync)', PANEL)
+        self.js(PANEL, ['trayObserverNeedsScan'], r'''const a={},b={},c={};
+const targets=[a,b], observers=[{item:a},{item:b}];
+assert.equal(trayObserverNeedsScan(targets,observers,false,1000,0),true);
+assert.equal(trayObserverNeedsScan(targets,observers,false,2000,1000),false);
+assert.equal(trayObserverNeedsScan([a,c],observers,false,2100,1000),true);
+assert.equal(trayObserverNeedsScan(targets,observers,false,4000,1000),true);
+assert.equal(trayObserverNeedsScan(targets,observers,true,1100,1000),true);
+assert.equal(trayObserverNeedsScan(targets,observers,false,900,1000),true);
+''')
+
     def test_qml_observer_error_diagnostic_is_bounded_and_keeps_stack(self):
         self.js(PANEL,['diagnosticError'],r'''const stack="TypeError: observer failed\n at syncTrayObservers (ParsMotionPanelWave.qml:280)\n at refreshTrayObservers (ParsMotionPanelWave.qml:250)\n at Timer.onTriggered (ParsMotionPanelWave.qml:1340)\nextra";
 const detail=diagnosticError({stack});

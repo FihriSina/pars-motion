@@ -1,0 +1,23 @@
+Pars Motion v0.1.123 verification
+================================
+
+Change
+------
+- Tray observer cleanup is now safe when Qt has already destroyed a HoverHandler with its native delegate parent.
+- Cleanup of handlers, signal bridges and transform effects is centralized and cannot abort the full tray observer synchronization pass.
+- Recursive MouseArea discovery is skipped while the visible delegate topology is stable; topology changes trigger an immediate scan, with a bounded three-second deep rescan as a recovery path.
+- Observer polling is reduced from 500/1500 ms to 750/2500 ms (active/idle). Native pointer events and frame-clock animation are retained.
+
+Focused automated checks
+------------------------
+- 252 tests across 10 focused regression modules: passed.
+- tests/test_panel_idle_performance.py: 12 tests passed.
+- tests/test_panel_wave.py: 37 tests passed.
+- node tests/check_panel_wave.js: 282/282 mixed-panel JavaScript checks passed.
+- Python compileall: passed.
+
+Limitations
+-----------
+- Full verify.sh was blocked before test discovery because PyQt6 is not installed in this build container.
+- Qt/QML engine compilation and GUI tests were not run here.
+- Real Plasma 6.3.6 Wayland behavior, CPU usage, and tray hover/cleanup must be confirmed on the target machine before treating the performance improvement as measured.

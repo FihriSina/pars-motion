@@ -49,6 +49,7 @@ Item {
     property double lastRunAt: 0
     property double lastWakeAt: 0
     property double lastTrayObserverSync: 0
+    property double lastTrayObserverDeepSync: 0
     property var cachedGroups: []
     property double groupScanAt: 0
     property var cachedTrayItems: []
@@ -95,7 +96,9 @@ Item {
         if (busy || (progress>.001 && progress<.999)) return 50
         return opened ? 150 : 250
     }
-    function observerPollDelay(busy) { return busy ? 500 : 1500 }
+    // Topology is checked frequently, but the recursive MouseArea walk is
+    // deliberately less frequent unless the visible delegate list changes.
+    function observerPollDelay(busy) { return busy ? 750 : 2500 }
     property Item launcherTargetApplet: null
     property Item launcherCompactItem: null
     property bool launcherWaveCaptureReported: false
@@ -248,17 +251,44 @@ Item {
             wake()
         }
     }
+    function trayObserverNeedsScan(targets, observers, force, now, lastDeepSync) {
+        if (force || !lastDeepSync || now<lastDeepSync || now-lastDeepSync>=3000) return true
+        if (!targets || !observers || targets.length!==observers.length) return true
+        for (var i=0;i<targets.length;++i) if (targets[i]!==observers[i].item) return true
+        return false
+    }
     function refreshTrayObservers(force) {
         if (!safe) return
         var now=Date.now(), gap=now-lastTrayObserverSync
-        // A missing delegate or rapid hover cannot repeatedly traverse the
-        // same tray tree within a frame. A layout change may explicitly force.
+        // Coalesce pointer bursts. Delegate-list changes still trigger an
+        // immediate topology update; nested MouseArea walks are separately throttled.
         if (!force && lastTrayObserverSync && gap>=0 && gap<120) return
         lastTrayObserverSync=now
-        syncTrayObservers()
+        syncTrayObservers(!!force)
     }
-    function syncTrayObservers() {
-        var targets=trayTargets(), next=[]
+    function destroyQmlObject(object) {
+        // QML parent ownership may have destroyed a dynamic child already.
+        // Treat that lifecycle race as a completed cleanup, not a failed sync.
+        try {
+            if (!object) return false
+            object.destroy()
+            return true
+        } catch(e) { return false }
+    }
+    function releaseTrayObserver(observer) {
+        if (!observer) return
+        destroyQmlObject(observer.handler)
+        observer.handler=null
+        var bridges=observer.bridges || []
+        for (var i=0;i<bridges.length;++i) destroyQmlObject(bridges[i])
+        observer.bridges=[]
+        observer.areas=[]
+        destroyQmlObject(observer.effect)
+        observer.effect=null
+    }
+    function syncTrayObservers(force) {
+        var targets=trayTargets(), next=[], now=Date.now()
+        if (!trayObserverNeedsScan(targets,trayObservers,!!force,now,lastTrayObserverDeepSync)) return
         for (var i=0;i<targets.length;++i) {
             var item=targets[i], existing=trayObservers.find(function(o){return o.item===item})
             if (!existing) {
@@ -277,7 +307,7 @@ Item {
             }
             for (var b=0;b<existing.bridges.length;++b) {
                 var previous=existing.bridges[b]
-                if (previous && bridges.indexOf(previous)<0) previous.destroy()
+                if (previous && bridges.indexOf(previous)<0) destroyQmlObject(previous)
             }
             existing.bridges=bridges; existing.areas=areas
             next.push(existing)
@@ -285,14 +315,16 @@ Item {
         for (var j=0;j<trayObservers.length;++j) {
             var old=trayObservers[j]
             if (next.indexOf(old)>=0) continue
-            if (old.handler) old.handler.destroy()
-            for (var k=0;k<old.bridges.length;++k) if (old.bridges[k]) old.bridges[k].destroy()
-            if (old.effect) old.effect.destroy()
+            // A removed delegate may already have destroyed its child handler.
+            // Cleanup is isolated so one stale QObject cannot abort the full sync.
+            releaseTrayObserver(old)
             if (trayEventDelegate===old.item) forgetTrayEvent(trayEventSource)
         }
         // Do not invalidate hover bindings for the same observer list.
         if (next.length!==trayObservers.length || next.some(function(o,i){return o!==trayObservers[i]}))
             trayObservers=next
+        // Commit the deep-scan timestamp only after a complete successful pass.
+        lastTrayObserverDeepSync=now
     }
     function pointInRect(p,r) {
         return !!p && !!r && isFinite(p.x) && isFinite(p.y)
@@ -444,7 +476,7 @@ Item {
             refreshTrayObservers(false); o=trayObservers.find(function(ob){return ob.item===v.trayDelegate})
         }
         if (!o || !v.item || !v.item.visible) return false
-        if (o.effect && o.effect.visualTarget!==v.item) {o.effect.destroy();o.effect=null}
+        if (o.effect && o.effect.visualTarget!==v.item) {destroyQmlObject(o.effect);o.effect=null}
         if (!o.effect && factor>1.005) {
             o.effect=trayTransformComponent.createObject(wave,{visualTarget:v.item,delegateItem:v.trayDelegate})
             if (!o.effect) return false
@@ -1597,11 +1629,6 @@ Item {
         if (group) stop("")
         resetLauncher()
         resetTrayTransforms()
-        for (var i=0;i<trayObservers.length;++i) {
-            var o=trayObservers[i]
-            if (o.handler) o.handler.destroy()
-            for (var j=0;j<o.bridges.length;++j) if (o.bridges[j]) o.bridges[j].destroy()
-            if (o.effect) o.effect.destroy()
-        }
+        for (var i=0;i<trayObservers.length;++i) releaseTrayObserver(trayObservers[i])
     }
 }
