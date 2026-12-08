@@ -42,6 +42,12 @@ menuentry 'UEFI Firmware Settings' {{ fwsetup }}
 NEW=CFG.replace(b'quiet splash\n',('quiet splash '+b.ARG_TEXT+'\n').encode())
 
 class ProgressTests(unittest.TestCase):
+    def test_routine_systemd_status_is_suppressed_and_old_auto_dropins_remain_recognized(self):
+        self.assertIn('systemd.show_status=error', b.ARG_TEXT)
+        self.assertIn('rd.systemd.show_status=error', b.ARG_TEXT)
+        self.assertNotIn('systemd.show_status=auto', b.ARG_TEXT)
+        self.assertIn(b._drop_bytes(b.AUTO_PROGRESS_ARGS,comment=False), b.KNOWN_DROP_BYTES)
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name)
         self.conf=self.put(b.CONF,OLD);self.grub=self.put(b.GRUB,CFG)

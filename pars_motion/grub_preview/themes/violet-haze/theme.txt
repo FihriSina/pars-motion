@@ -64,6 +64,16 @@ terminal-border: "24"
   scrollbar_frame = "scroll_frame_*.png"
   scrollbar_thumb = "scroll_thumb_*.png"
 }
++ progress_bar {
+  id = "__timeout__"
+  left = 31%
+  top = 76%
+  width = 38%
+  height = 12
+  fg_color = "#cdc9ff"
+  bg_color = "#251a4d"
+  border_color = "#978ef0"
+}
 + label {
   left = 4%
   top = 82%

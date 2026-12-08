@@ -1,4 +1,4 @@
-"""GRUB V9 fixture safety tests. No real host GRUB commands or writes."""
+"""GRUB V10 fixture safety tests. No real host GRUB commands or writes."""
 from pathlib import Path
 from unittest.mock import patch
 import io
@@ -20,10 +20,10 @@ def fake_font(name,chars,ascent=14,descent=4):
 def cfg(rel='bilge',mode='standard',kernel='6.12.118'):
     revision=rel.split('/',1)[0] if '/' in rel else None
     gfx_modes=g.MODES[mode][1] if revision in (g.TAG,g.V8_TAG) else g.LEGACY_GFX_MODES[mode]
-    modern=(g.TAG,g.V8_TAG,g.V7_TAG,g.V6_TAG,g.V5_TAG)
+    modern=(g.TAG,g.V9_TAG,g.V8_TAG,g.V7_TAG,g.V6_TAG,g.V5_TAG)
     fonts='\n'.join('loadfont ($root)/boot/grub/themes/'+rel+'/'+f for f in (g.FONT_NAMES if revision in modern else g.LEGACY_FONT_NAMES))
     color_section=''
-    if revision==g.TAG:
+    if revision in (g.TAG,g.V9_TAG):
         slug=next((name for name in g.profiles() for mode in g.MODES if rel==g.slug_path(name,mode)),None)
         if slug:
             normal,highlight=g.terminal_colors(slug)
@@ -100,6 +100,13 @@ class NativeGrubTests(unittest.TestCase):
                 files=g.asset_files(slug,mode)
                 self.assertEqual(len(files),expected)
                 self.assertEqual('terminal-background.png' in files,slug in ('pars-motion','pars-motion-secure'))
+
+    def test_all_themes_include_the_grub_timeout_progress_bar(self):
+        for slug in g.profiles():
+            for mode in g.MODES:
+                text=g.asset_files(slug,mode)['theme.txt'].decode('utf-8')
+                self.assertEqual(text.count('+ progress_bar {'),1)
+                self.assertEqual(text.count('id = \"__timeout__\"'),1)
     def test_v5_unquoted_global_property_is_rejected(self):
         files=g.asset_files('azure-modern','fullhd')
         data=files['theme.txt'].replace(b'terminal-border: "24"',b'terminal-border: 24')
@@ -111,7 +118,7 @@ class NativeGrubTests(unittest.TestCase):
         header[29:33]=struct.pack('>I',zlib.crc32(header[12:29])&0xffffffff)
         with self.assertRaisesRegex(RuntimeError,'8-bit RGB/RGBA'):g.validate_png(bytes(header)+data[33:],'indexed.png')
         with self.assertRaises(RuntimeError):g.validate_png(data[:-8],'truncated.png')
-    def test_v5_to_v9_with_secondary_png_and_restore(self):
+    def test_v5_to_v10_with_secondary_png_and_restore(self):
         slug,mode='azure-modern','fullhd';old_rel=g.slug_path(slug,mode,g.V5_TAG);new_rel=g.slug_path(slug,mode)
         def background(data,path):
             block=f'### BEGIN /etc/grub.d/05_debian_theme ###\ninsmod png\nif background_image {path}; then\n  true\nelse\n  set menu_color_normal=cyan/blue\nfi\n### END /etc/grub.d/05_debian_theme ###\n'.encode()
@@ -273,7 +280,7 @@ class NativeGrubTests(unittest.TestCase):
             normal,highlight=g.terminal_colors(slug)
             wallpaper=b''
             if slug in ('pars-motion','pars-motion-secure'):
-                wallpaper=(f'insmod png\nbackground_image ($root)/boot/grub/themes/pars-motion-v9/{slug}-standard/terminal-background.png\n').encode()
+                wallpaper=(f'insmod png\nbackground_image ($root)/boot/grub/themes/{g.TAG}/{slug}-standard/terminal-background.png\n').encode()
             self.assertEqual(run.stdout,wallpaper+f'set color_normal={normal}\nset color_highlight={highlight}\n'.encode())
         # The helper's GRUB output is visual-only; boot entries remain byte-equivalent.
         original=cfg()
@@ -337,7 +344,7 @@ class NativeGrubTests(unittest.TestCase):
         for slug in g.profiles():
             for mode in g.MODES:
                 legacy=g.legacy_v9_drop(slug,mode)
-                self.assertEqual(g.parse_drop(legacy,with_revision=True),(slug,mode,g.TAG))
+                self.assertEqual(g.parse_drop(legacy,with_revision=True),(slug,mode,g.V9_TAG))
 
     def test_terminal_font_metrics_include_descender_padding(self):
         family,size=g.font_specs('fullhd')['terminal.pf2'];name=f'{family} Regular {size}'
@@ -385,7 +392,7 @@ class NativeGrubTests(unittest.TestCase):
         with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
         self.assert_unchanged()
 
-    def test_v6_to_v9_preserves_menu_fonts_and_native_background(self):
+    def test_v6_to_v10_preserves_menu_fonts_and_native_background(self):
         slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V6_TAG);old=cfg(oldrel,mode)
         drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V6_TAG));self.live.write_bytes(old)
         self.assertIn(b'GRUB_BACKGROUND=',drop.read_bytes())
@@ -396,22 +403,22 @@ class NativeGrubTests(unittest.TestCase):
         self.assertIn(b'Pars V6 Menu Regular 26',g.asset_files(slug,mode)['theme.txt'])
         self.assertIn(b'Pars V9 Terminal Regular 20',g.asset_files(slug,mode)['theme.txt'])
 
-    def test_v9_stage_keeps_existing_v8_theme_files_untouched(self):
-        old=self.root/'boot/grub/themes'/g.slug_path('azure-modern','fullhd',g.V8_TAG)
+    def test_v10_stage_keeps_existing_v9_theme_files_untouched(self):
+        old=self.root/'boot/grub/themes'/g.slug_path('azure-modern','fullhd',g.V9_TAG)
         old.mkdir(parents=True);marker=old/'theme.txt';marker.write_text('previous V8 remains unchanged')
         self.stage('azure-modern','fullhd')
         self.assertEqual(marker.read_text(),'previous V8 remains unchanged')
         self.assertTrue((self.root/'boot/grub/themes'/g.slug_path('azure-modern','fullhd')/'theme.txt').is_file())
 
-    def test_v8_override_migrates_to_v9_and_restores(self):
-        slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V8_TAG);old=cfg(oldrel,mode)
-        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V8_TAG));self.live.write_bytes(old)
+    def test_v9_override_migrates_to_v10_and_restores(self):
+        slug,mode='azure-modern','fullhd';oldrel=g.slug_path(slug,mode,g.V9_TAG);old=cfg(oldrel,mode)
+        drop=g.drop_path(self.root);drop.parent.mkdir();drop.write_bytes(g.managed_drop(slug,mode,g.V9_TAG));self.live.write_bytes(old)
         self.assertEqual(g.legacy_selection(self.root),(slug,mode))
         self.assertIn(g.MODES[mode][1].encode(),drop.read_bytes())
         new=cfg(g.slug_path(slug,mode),mode)
         with patch.object(g,'candidate',return_value=new):self.activate(slug,mode)
         self.assertEqual(g.configured_selection(self.root),(slug,mode))
-        self.assertIn(b'pars-motion-v9',drop.read_bytes())
+        self.assertIn(b'pars-motion-v10',drop.read_bytes())
         with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
         self.assert_unchanged()
 
@@ -428,7 +435,7 @@ class NativeGrubTests(unittest.TestCase):
         with patch.object(g,'candidate',return_value=cfg()):g.change('restore',root=self.root)
         self.assert_unchanged()
 
-    def test_v9_gfxmode_does_not_claim_unbundled_high_res_modes(self):
+    def test_v10_gfxmode_does_not_claim_unbundled_high_res_modes(self):
         modes=g.MODES['fullhd'][1].split(',')
         self.assertEqual(modes[0],'1920x1080')
         for mode in modes:

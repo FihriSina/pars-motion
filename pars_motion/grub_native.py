@@ -33,15 +33,17 @@ LEGACY_GFX_MODES={
 OBSERVED_V6_AZURE_FULLHD_GFX='1920x1080,1024x768,800x600,640x480,auto'
 LEGACY_FONT_NAMES=('terminus-16.pf2','terminus-14.pf2','ashbury_tr.pf2')
 FONT_NAMES=('menu.pf2','title.pf2','caption.pf2','terminal.pf2')
-TAG='pars-motion-v9'
+TAG='pars-motion-v10'
+V9_TAG='pars-motion-v9'
 V8_TAG='pars-motion-v8'
 V7_TAG='pars-motion-v7'
 V6_TAG='pars-motion-v6'
 LEGACY_TAG='pars-motion-v4'
 V5_TAG='pars-motion-v5'
-REVISIONS=(TAG,V8_TAG,V7_TAG,V6_TAG,V5_TAG,LEGACY_TAG)
+REVISIONS=(TAG,V9_TAG,V8_TAG,V7_TAG,V6_TAG,V5_TAG,LEGACY_TAG)
 DROP='99-pars-motion-theme.cfg'
-MARK='# Pars Motion V9 managed visual settings only\n'
+MARK='# Pars Motion V10 managed visual settings only\n'
+V9_MARK='# Pars Motion V9 managed visual settings only\n'
 V8_MARK='# Pars Motion V8 managed visual settings only\n'
 V7_MARK='# Pars Motion V7 managed visual settings only\n'
 V6_MARK='# Pars Motion V6 managed visual settings only\n'
@@ -224,6 +226,7 @@ def validate_theme(data,mode,files):
                  'terminal-left','terminal-top','terminal-width','terminal-height','terminal-border'}
     component_keys={
         'label':{'left','top','width','height','align','text','font','color'},
+        'progress_bar':{'id','left','top','width','height','fg_color','bg_color','border_color'},
         'boot_menu':{'left','top','width','height','item_font','selected_item_font','item_color',
                      'selected_item_color','icon_width','icon_height','item_icon_space','item_height',
                      'item_padding','item_spacing','menu_pixmap_style','item_pixmap_style',
@@ -235,7 +238,7 @@ def validate_theme(data,mode,files):
         line=line.strip()
         if not line or line.startswith('#'):continue
         if kind is None:
-            m=re.fullmatch(r'\+ (label|boot_menu) \{',line)
+            m=re.fullmatch(r'\+ (label|boot_menu|progress_bar) \{',line)
             if m:kind=m[1];props={};continue
             m=re.fullmatch(r'([a-z-]+):\s*"([^"\\]*)"',line)
             if not m or m[1] not in global_keys or m[1] in globals_:
@@ -249,9 +252,12 @@ def validate_theme(data,mode,files):
             if not m or m[1] not in component_keys[kind] or m[1] in props:
                 raise RuntimeError(f'Invalid GRUB component property at theme.txt:{number}')
             props[m[1]]=m[2].strip('"')
-    expected_blocks = ['boot_menu'] if custom_reference else ['label','label','boot_menu','label']
+    expected_blocks = ['boot_menu','progress_bar'] if custom_reference else ['label','label','boot_menu','progress_bar','label']
     if kind is not None or set(globals_)!=global_keys or [k for k,_ in blocks]!=expected_blocks:
         raise RuntimeError('Unexpected GRUB theme structure.')
+    bars=[props for name,props in blocks if name=='progress_bar']
+    if len(bars)!=1 or bars[0].get('id')!='__timeout__' or bars[0].get('left')!='31%' or bars[0].get('top')!='76%' or bars[0].get('width')!='38%' or bars[0].get('height')!='12':
+        raise RuntimeError('GRUB timeout progress bar is missing or misplaced.')
     terminal_geometry=(globals_['terminal-left'],globals_['terminal-top'],globals_['terminal-width'],globals_['terminal-height'],globals_['terminal-border'])
     expected_terminal=('6%','6%','88%','88%','24')
     if terminal_geometry!=expected_terminal:
@@ -300,7 +306,7 @@ def preview_text(slug,mode,terminal_background=True):
         wallpaper_lines=f'    set theme={p}/theme.txt\\n    export theme\\n    background_image "{p}/{wallpaper}"\\n'
     else:
         wallpaper_lines=f'    background_image "{p}/{wallpaper}"\\n    set theme={p}/theme.txt\\n    export theme\\n'
-    return f'''# Temporary Pars Motion V9 preview. No saved environment or boot entries.
+    return f'''# Temporary Pars Motion V10 preview. No saved environment or boot entries.
 if loadfont {fonts}; then
   set timeout=-1
   terminal_output console
@@ -373,14 +379,14 @@ def stage(slug,mode,root=Path('/')):
 
 
 def managed_drop(slug,mode,revision=TAG):
-    mark={TAG:MARK,V8_TAG:V8_MARK,V7_TAG:V7_MARK,V6_TAG:V6_MARK,V5_TAG:V5_MARK,LEGACY_TAG:LEGACY_MARK}[revision]
+    mark={TAG:MARK,V9_TAG:V9_MARK,V8_TAG:V8_MARK,V7_TAG:V7_MARK,V6_TAG:V6_MARK,V5_TAG:V5_MARK,LEGACY_TAG:LEGACY_MARK}[revision]
     rel=slug_path(slug,mode,revision)
-    gfx_modes=MODES[mode][1] if revision in (TAG,V8_TAG) else LEGACY_GFX_MODES[mode]
+    gfx_modes=MODES[mode][1] if revision in (TAG,V9_TAG,V8_TAG) else LEGACY_GFX_MODES[mode]
     text=mark+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{gfx_modes}"\n'
     # 05_debian_theme can independently load an old system PNG even when a
     # theme is active. Give it the same, verified 8-bit RGB background.
-    if revision in (TAG,V8_TAG,V7_TAG,V6_TAG):text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
-    if revision==TAG:
+    if revision in (TAG,V9_TAG,V8_TAG,V7_TAG,V6_TAG):text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
+    if revision in (TAG,V9_TAG):
         normal,highlight=terminal_colors(slug)
         text+=f'GRUB_COLOR_NORMAL="{normal}"\nGRUB_COLOR_HIGHLIGHT="{highlight}"\n'
     return text.encode()
@@ -388,8 +394,8 @@ def managed_drop(slug,mode,revision=TAG):
 
 def legacy_v9_drop(slug,mode):
     """Exact v0.1.109 managed drop-in, accepted only for safe in-place upgrade."""
-    rel=slug_path(slug,mode,TAG)
-    text=MARK+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n'
+    rel=slug_path(slug,mode,V9_TAG)
+    text=V9_MARK+f'GRUB_THEME="/boot/grub/themes/{rel}/theme.txt"\nGRUB_GFXMODE="{MODES[mode][1]}"\n'
     text+=f'GRUB_BACKGROUND="/boot/grub/themes/{rel}/background.png"\n'
     if slug in ('pars-motion','pars-motion-secure'):
         text+='GRUB_COLOR_NORMAL="white/blue"\nGRUB_COLOR_HIGHLIGHT="white/light-blue"\n'
@@ -406,7 +412,7 @@ def parse_drop(data,with_revision=False):
     for slug in profiles():
         for mode in MODES:
             if data==legacy_v9_drop(slug,mode):
-                return (slug,mode,TAG) if with_revision else (slug,mode)
+                return (slug,mode,V9_TAG) if with_revision else (slug,mode)
     # One byte-exact migration exception for the V6 Azure Modern Full HD
     # configuration captured from the target. Every line, path and marker
     # must match; no general relaxation of the managed-drop safety check.
@@ -430,14 +436,14 @@ def configured_state(root=Path('/')):
 
 
 def configured_selection(root=Path('/')):
-    """V9 selection only; previous revisions need explicit upgrade."""
+    """V10 selection only; previous revisions need explicit upgrade."""
     state=configured_state(root)
     return state[:2] if state and state[2]==TAG else None
 
 
 def legacy_selection(root=Path('/')):
     state=configured_state(root)
-    return state[:2] if state and state[2] in (LEGACY_TAG,V5_TAG,V6_TAG,V7_TAG,V8_TAG) else None
+    return state[:2] if state and state[2] in (LEGACY_TAG,V5_TAG,V6_TAG,V7_TAG,V8_TAG,V9_TAG) else None
 
 
 def theme_lines(text):
@@ -450,7 +456,7 @@ def contains_theme(text,rel):
     return len(matches)==1 and bool(re.fullmatch(r'(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/'+re.escape(rel)+r'/theme\.txt', matches[0].strip(' \t"\'')))
 
 
-VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[456789]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
+VISUAL_PATH=re.compile(r'/(?:boot/)?grub/themes/(?:bilge|pars-motion-v(?:4|5|6|7|8|9|10)/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+')
 BACKGROUND_PATH=r'(?:\([A-Za-z0-9$,_-]+\))?/[A-Za-z0-9_./+-]+\.(?i:png|jpe?g|tga)'
 BACKGROUND_ARG=rf'(?:"{BACKGROUND_PATH}"|\'{BACKGROUND_PATH}\'|{BACKGROUND_PATH})'
 BACKGROUND_IF=re.compile(rf'if background_image (?:-m (?:stretch|normal) )?({BACKGROUND_ARG}); then')
@@ -480,7 +486,7 @@ def terminal_colors(slug):
     except KeyError:raise RuntimeError('Unknown GRUB terminal palette: '+str(slug))
 
 
-LEGACY_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors. Inert unless a reference theme is selected.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ngrep -Fqx 'GRUB_COLOR_NORMAL=\"white/blue\"' \"$drop\" || exit 0\ngrep -Fqx 'GRUB_COLOR_HIGHLIGHT=\"white/light-blue\"' \"$drop\" || exit 0\ngrep -Eq '^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/pars-motion(-secure)?-(standard|fullhd)/theme.txt\"$' \"$drop\" || exit 0\nprintf '%s\\n' 'set color_normal=white/blue' 'set color_highlight=white/light-blue'\n'''
+LEGACY_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors. Inert unless a reference theme is selected.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ngrep -Fqx 'GRUB_COLOR_NORMAL=\"white/blue\"' \"$drop\" || exit 0\ngrep -Fqx 'GRUB_COLOR_HIGHLIGHT=\"white/light-blue\"' \"$drop\" || exit 0\ngrep -Eq '^GRUB_THEME=\"/boot/grub/themes/pars-motion-v(9|10)/pars-motion(-secure)?-(standard|fullhd)/theme.txt\"$' \"$drop\" || exit 0\nprintf '%s\\n' 'set color_normal=white/blue' 'set color_highlight=white/light-blue'\n'''
 
 PREVIOUS_TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh\n# Pars Motion managed visual-only terminal colors for all V9 themes.\nset -eu\ndrop=/etc/default/grub.d/99-pars-motion-theme.cfg\n[ -r \"$drop\" ] || exit 0\ntheme=$(sed -n 's#^GRUB_THEME=\"/boot/grub/themes/pars-motion-v9/\\([a-z0-9-]*\\)-\\(standard\\|fullhd\\)/theme.txt\"$#\\1#p' \"$drop\")\ncase \"$theme\" in\n  ice-glass) normal=dark-gray/black; highlight=black/light-gray ;;\n  azure-modern|crystal-blue|pars-motion|pars-motion-secure) normal=white/black; highlight=white/light-blue ;;\n  pars-glass) normal=white/black; highlight=black/cyan ;;\n  oled-black) normal=white/black; highlight=white/dark-gray ;;\n  forest-mist) normal=white/black; highlight=white/green ;;\n  violet-haze) normal=white/black; highlight=white/magenta ;;\n  amber-dawn) normal=white/black; highlight=black/yellow ;;\n  ember-night) normal=white/black; highlight=white/red ;;\n  lunar-shore) normal=white/black; highlight=white/blue ;;\n  *) exit 0 ;;\nesac\ngrep -Fqx \"GRUB_COLOR_NORMAL=\\\"$normal\\\"\" \"$drop\" || exit 0\ngrep -Fqx \"GRUB_COLOR_HIGHLIGHT=\\\"$highlight\\\"\" \"$drop\" || exit 0\nprintf '%s\\n' \"set color_normal=$normal\" \"set color_highlight=$highlight\"\n'''
 
@@ -489,13 +495,16 @@ TERMINAL_COLOR_SCRIPT=b'''#!/bin/sh
 set -eu
 drop=/etc/default/grub.d/99-pars-motion-theme.cfg
 [ -r "$drop" ] || exit 0
-theme_line=$(grep -F 'GRUB_THEME="/boot/grub/themes/pars-motion-v9/' "$drop" || exit 0)
-prefix='GRUB_THEME="/boot/grub/themes/pars-motion-v9/'
+theme_line=$(grep -E 'GRUB_THEME="/boot/grub/themes/pars-motion-v(9|10)/' "$drop" || exit 0)
+prefix='GRUB_THEME="/boot/grub/themes/'
 case "$theme_line" in
-  'GRUB_THEME="/boot/grub/themes/pars-motion-v9/'*'/theme.txt"') ;;
+  'GRUB_THEME="/boot/grub/themes/pars-motion-v9/'*'/theme.txt"'|'GRUB_THEME="/boot/grub/themes/pars-motion-v10/'*'/theme.txt"') ;;
   *) exit 0 ;;
 esac
 selection=${theme_line#"$prefix"}
+revision=${selection%%/*}
+case "$revision" in pars-motion-v9|pars-motion-v10) ;; *) exit 0 ;; esac
+selection=${selection#*/}
 suffix='/theme.txt"'
 selection=${selection%"$suffix"}
 case "$selection" in
@@ -518,7 +527,7 @@ esac
 grep -Fqx "GRUB_COLOR_NORMAL=\\"$normal\\"" "$drop" || exit 0
 grep -Fqx "GRUB_COLOR_HIGHLIGHT=\\"$highlight\\"" "$drop" || exit 0
 if [ "$theme" = pars-motion ] || [ "$theme" = pars-motion-secure ]; then
-  printf '%s\\n' 'insmod png' "background_image (\\$root)/boot/grub/themes/pars-motion-v9/$theme-$mode/terminal-background.png"
+  printf '%s\\n' 'insmod png' "background_image (\\$root)/boot/grub/themes/$revision/$theme-$mode/terminal-background.png"
 fi
 printf '%s\\n' "set color_normal=$normal" "set color_highlight=$highlight"
 '''
@@ -576,7 +585,7 @@ def nonvisual(text):
             if re.fullmatch(r'export theme',s):continue
             if (s.startswith('set theme=') or s.startswith('loadfont ')) and VISUAL_PATH.search(s):
                 # Reject injected trailing commands, variables, pipes or semicolons.
-                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v[456789]/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
+                if re.fullmatch(r'(?:set theme=|loadfont )["\']?(?:\([A-Za-z0-9$,_-]+\))?/(?:boot/)?grub/themes/(?:bilge|pars-motion-v(?:4|5|6|7|8|9|10)/[a-z0-9-]+)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+["\']?',s):continue
         result.append(line)
         if s.startswith('### END /etc/grub.d/'):section=''
     return ''.join(result)
@@ -599,7 +608,7 @@ def validate_candidate(old,new,rel,mode=None,colors=None):
                 raise RuntimeError('Candidate did not load '+filename)
         # Reference themes must switch gfxterm to their text-free wallpaper;
         # their main-menu background remains the original branded artwork.
-        match=re.fullmatch(r'pars-motion-v9/(pars-motion(?:-secure)?)-(standard|fullhd)',rel)
+        match=re.fullmatch(r'pars-motion-v(?:9|10)/(pars-motion(?:-secure)?)-(standard|fullhd)',rel)
         if match:
             theme_slug,theme_mode=match.groups()
             expected=f'background_image ($root)/boot/grub/themes/{rel}/terminal-background.png'

@@ -199,7 +199,7 @@ def build(slug,mode):
 
     menu_font=f"Pars V6 Menu Regular {MODES[mode]['menu_font']}"
     terminal_font=f"Pars V9 Terminal Regular {MODES[mode]['terminal_font']}"
-    theme=f'''# Pars Motion V9 — exact user reference composition: {slug} ({MODES[mode]['width']}x{MODES[mode]['height']})
+    theme=f'''# Pars Motion V10 — exact user reference composition: {slug} ({MODES[mode]['width']}x{MODES[mode]['height']})
 # Supplied screenshot artwork is retained; GRUB renders live entries and selection.
 title-text: ""
 desktop-image: "background.png"
@@ -242,6 +242,16 @@ terminal-border: "24"
   scrollbar_bottom_pad = 4
   scrollbar_frame = "scroll_frame_*.png"
   scrollbar_thumb = "scroll_thumb_*.png"
+}}
++ progress_bar {{
+  id = "__timeout__"
+  left = 31%
+  top = 76%
+  width = 38%
+  height = 12
+  fg_color = "#4de1ff"
+  bg_color = "#07356f"
+  border_color = "#8adfff"
 }}
 '''
     (folder/'theme.txt').write_text(theme,encoding='utf-8')

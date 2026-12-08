@@ -1,3 +1,11 @@
+# Pars Motion 0.1.138 — GRUB timeout bar and quiet boot/shutdown status
+
+- Adds the native GRUB `__timeout__` progress bar to all 12 available theme profiles (10 main themes and two reference themes) in Standard and Full HD layouts. It fills during the existing five-second automatic boot countdown; the timeout value and boot entries are unchanged.
+- Introduces immutable V10 theme assets and a guarded V9-to-V10 migration. Existing V9 themes remain on disk for rollback; the active theme is not changed by the application upgrade.
+- Changes Pars Progress kernel arguments to show only systemd errors (`systemd.show_status=error` and `rd.systemd.show_status=error`) while retaining kernel error visibility and the existing Plymouth splash. Previously issued `auto` arguments remain recognized for safe restore.
+- Adds an explicit, rollback-backed quiet-status helper for the exact previously adopted Plymouth drop-in. It verifies the GRUB diff, preserves the selected theme and Turkish locale, updates the adopted rollback checksum, and never edits initramfs or reboots.
+- Does not change the selected Plymouth mascot, initramfs, boot timeout, SDDM, panel effects or GPU configuration during app upgrade. The user explicitly applies the V10 GRUB theme and quiet-status helper.
+
 # Window layout — session-scoped restoration (0.1.115)
 
 Saving a Pars Motion window layout does not create persistent per-application KWin rules. The snapshot is applied once in KDE autostart phase 2, after KSMServer has restored the previous session. Manually launching Dolphin or another app later will not reposition it.

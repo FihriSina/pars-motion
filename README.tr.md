@@ -1,3 +1,11 @@
+# Pars Motion 0.1.138 — GRUB geri sayım çubuğu ve sessiz açılış/kapanış
+
+- Standart ve Full HD çözünürlüklerdeki 12 tema profilinin (10 ana tema ve iki referans tema) tamamına yerel `__timeout__` ilerleme çubuğu eklendi. Çubuk mevcut beş saniyelik otomatik başlatma süresince dolar; süre ve açılış girdileri değiştirilmez.
+- Değişmez V10 tema varlıkları ve denetimli V9→V10 geçişi eklendi. Geri alma için V9 temaları diskte korunur; uygulama yükseltmesi etkin temayı kendiliğinden değiştirmez.
+- Pars Progress çekirdek parametreleri normal systemd durum satırlarını gizleyip yalnızca hataları gösterecek şekilde düzenlendi (`systemd.show_status=error`, `rd.systemd.show_status=error`). Çekirdek hata görünürlüğü ve Plymouth açılış ekranı korunur; önceki `auto` parametreleri güvenli geri alma için tanınmaya devam eder.
+- Daha önce benimsenmiş tam Plymouth yapılandırma dosyası için yedekli sessiz durum yardımcısı eklendi. GRUB farkını doğrular, seçili temayı ve Türkçe dili korur, geri alma SHA-256 kaydını günceller; initramfs'e veya yeniden başlatmaya dokunmaz.
+- Uygulama yükseltmesi seçili Plymouth simgesini, initramfs'i, GRUB zaman aşımını, SDDM'yi, panel efektlerini veya GPU ayarlarını değiştirmez. V10 GRUB teması ve sessiz durum yardımcısı kullanıcı tarafından ayrıca uygulanır.
+
 # Pars Motion 0.1.137 — mevcut Plymouth GRUB dosyasını güvenli benimseme
 
 - Açılış simgesi etkinleştirilirken önceden mevcut olan Pars Motion uyumluluk dosyasının, kurtarma sırasında oluşturulan tek satırlı biçimi dâhil, güvenli biçimde tanınmasını sağlar.

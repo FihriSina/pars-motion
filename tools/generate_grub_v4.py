@@ -288,6 +288,16 @@ terminal-border: "24"
   scrollbar_frame = "scroll_frame_*.png"
   scrollbar_thumb = "scroll_thumb_*.png"
 }}
++ progress_bar {{
+  id = "__timeout__"
+  left = 31%
+  top = 76%
+  width = 38%
+  height = 12
+  fg_color = "{v['sel_border']}"
+  bg_color = "{v['card']}"
+  border_color = "{v['border']}"
+}}
 + label {{
   left = 4%
   top = 82%

@@ -1,0 +1,46 @@
+Pars Motion 0.1.138 verification record
+=======================================
+
+Scope
+-----
+Adds a GRUB timeout progress bar to all 12 theme profiles in both resolutions,
+introduces the immutable V10 theme revision for safe V9 migration, and changes
+Pars Progress kernel arguments to suppress routine systemd status messages
+while retaining error visibility. A separate rollback-backed helper updates
+the exact previously adopted compatibility drop-in and its journal checksum.
+
+Executed checks
+---------------
+- tests.test_grub_native and tests.test_boot_progress: 73 tests passed.
+- All 24 theme-profile/resolution combinations validated with the native theme
+  validator; each contains exactly one __timeout__ progress_bar.
+- Python bytecode compilation for grub_native.py, boot_splash.py and both
+  GRUB asset generators: passed.
+- Shell syntax checks for the 0.1.138 safe-upgrade, quiet-status helper and
+  generated terminal-color helper: passed.
+- V9/V10 terminal-color helper behavior: passed in isolated temporary fixtures.
+
+Checks not completed in this build environment
+-----------------------------------------------
+- Full Qt/QML preflight was blocked because PyQt6 is not installed for the
+  system Python used by verify.sh. No full-suite pass is claimed.
+- The core-only suite exceeded the 300-second execution limit. No core-suite
+  pass is claimed.
+- grub-script-check is not available in this build environment; the target
+  quiet-status helper runs it after regenerating GRUB.
+- No live GRUB, initramfs, Plymouth, reboot or shutdown test was performed here.
+
+Target-system behavior
+----------------------
+The safe-upgrade script requires the target's full verify.sh --panel-qml
+preflight to pass before installing the user-level application. App upgrade
+alone does not change the active GRUB theme, GRUB timeout, Plymouth mascot,
+initramfs, boot arguments, GPU settings or reboot the machine.
+
+After upgrade, the user explicitly reapplies the current Ice Glass Full HD
+GRUB theme, migrating the managed V9 theme directory to V10 with the timeout
+bar. The separate quiet-status helper then changes only the known adopted
+Plymouth GRUB drop-in from systemd.show_status=auto to error, verifies that
+only those two argument values changed, preserves the theme and Turkish
+locale, and updates the adopted rollback checksum. It does not rebuild
+initramfs or reboot. Visual confirmation on the target remains required.

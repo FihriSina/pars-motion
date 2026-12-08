@@ -413,8 +413,9 @@ PROGRESS_THEME='usr/share/plymouth/themes/pars-progress'
 PROGRESS_STATE='boot/.pars-motion-progress'
 PROGRESS_DROP='etc/default/grub.d/98-pars-motion-plymouth.cfg'
 LEGACY_PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=4','systemd.show_status=error','rd.systemd.show_status=error')
-PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=3','systemd.show_status=auto','rd.systemd.show_status=auto','vt.global_cursor_default=0')
-KNOWN_PROGRESS_ARG_SETS=(PROGRESS_ARGS,LEGACY_PROGRESS_ARGS)
+AUTO_PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=3','systemd.show_status=auto','rd.systemd.show_status=auto','vt.global_cursor_default=0')
+PROGRESS_ARGS=('plymouth.ignore-udev','loglevel=3','systemd.show_status=error','rd.systemd.show_status=error','vt.global_cursor_default=0')
+KNOWN_PROGRESS_ARG_SETS=(PROGRESS_ARGS,LEGACY_PROGRESS_ARGS,AUTO_PROGRESS_ARGS)
 KNOWN_PROGRESS_ARG_TEXTS=tuple(' '.join(args) for args in KNOWN_PROGRESS_ARG_SETS)
 KNOWN_PROGRESS_KEYS={a.split('=',1)[0] for args in KNOWN_PROGRESS_ARG_SETS for a in args}
 ARG_TEXT=' '.join(PROGRESS_ARGS)
