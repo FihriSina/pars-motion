@@ -1,3 +1,9 @@
+# Pars Motion 0.1.124 — include verification support assets in DEB package
+
+- Include the GRUB VM helper and design-reference fixtures beside the installed test suite so packaged verification does not fail on missing source assets.
+- Include the read-only panel diagnostic script at the project-relative docs path expected by the installed regression test, while retaining its user-facing copy under /usr/share/doc.
+- Keep the v0.1.123 tray-observer lifecycle and polling changes unchanged.
+
 # Pars Motion 0.1.123 — safe tray observer lifecycle and lower scan overhead
 
 - Make tray observer cleanup tolerant of QML objects already destroyed by their native delegate parent; stale cleanup can no longer abort the observer synchronization pass.

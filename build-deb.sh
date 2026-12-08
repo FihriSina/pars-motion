@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-VERSION=0.1.123
+VERSION=0.1.124
 OUT=${1:-"$DIR/dist"}
 MAINTAINER=${PARS_MAINTAINER:-'Pars Motion contributors <maintainer@example.invalid>'}
 if [ -z "${PARS_MAINTAINER:-}" ]; then
@@ -11,7 +11,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 ROOT="$TMP/pars-motion"
 mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/lib/pars-motion" "$ROOT/usr/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/icons/hicolor/scalable/apps" "$ROOT/usr/share/doc/pars-motion" "$OUT"
-cp -a "$DIR/pars_motion" "$DIR/assets" "$DIR/launch.py" "$DIR/tests" "$DIR/verify.py" "$DIR/verify.sh" "$ROOT/usr/lib/pars-motion/"
+cp -a "$DIR/pars_motion" "$DIR/assets" "$DIR/launch.py" "$DIR/tests" "$DIR/verify.py" "$DIR/verify.sh" "$DIR/tools" "$DIR/pars-grub-vm-test.sh" "$DIR/install.py" "$DIR/docs" "$ROOT/usr/lib/pars-motion/"
 chmod 755 "$ROOT/usr/lib/pars-motion/pars_motion/askpass"
 find "$ROOT/usr/lib/pars-motion" -type d -name __pycache__ -exec rm -rf {} +
 find "$ROOT/usr/lib/pars-motion" -type f -name '*.pyc' -delete
