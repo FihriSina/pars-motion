@@ -1,0 +1,32 @@
+Pars Motion 0.1.135 verification
+===============================
+Scope: nine user-supplied Galaxy-style images added as independent Plymouth mascot choices.
+
+Source and asset checks
+----------------------
+- Nine supplied images converted to transparent RGBA PNG assets; maximum dimension 512 px.
+- All nine assets are registered in the 19-choice mascot catalog.
+- All nine selector IDs map to localized labels in English, Turkish, German, French and Spanish.
+- All nine assets pass the existing preparation pipeline and produce their expected accent colors.
+- Start/end render checks confirm that the glow alpha increases with progress for all nine new mascots.
+- The existing Parsu, Mavi Balina, Beyaz Ay and custom-image choices remain available.
+
+Executed targeted tests
+-----------------------
+- i18n suite: 11/11 passed.
+- Mascot color, asset catalog and representative preview tests: 3/3 passed.
+- Nine-mascot progress-dependent glow render test: 1/1 passed.
+- Python syntax compilation: passed.
+- Shell syntax check for the safe-upgrade script: passed.
+
+Environment limitations
+-----------------------
+- PyQt6 is not installed in the build container, so live Qt GUI interaction tests could not be run here. The target upgrade script runs the full verification suite and Qt/QML preflight on the Pardus computer before installing.
+- The full artwork test module exceeded the build-container timeout in an existing 61-frame generation test; this was an execution timeout, not an assertion failure. New mascot rendering was separately checked at both progress endpoints for all nine images.
+- Actual Plymouth display, initramfs activation and boot rendering still require target-machine verification.
+
+Safety scope
+------------
+- The app upgrade adds mascot artwork, selector entries and translations only.
+- Active Plymouth theme, initramfs, GRUB parameters, Plymouth services, SDDM, panel QML, Dock Wave, native effects and user preferences are not changed by the app upgrade.
+- A mascot becomes active at boot only after the user explicitly selects it and confirms **Seçili simgeyi güncelle**. The existing backup and rollback path is retained; no automatic reboot occurs.

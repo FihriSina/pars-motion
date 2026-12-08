@@ -89,6 +89,24 @@ class GuiTests(unittest.TestCase):
                 self.assertIn(expected_glow, self.w.splashAccentLabel.text())
                 self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'], choice)
 
+    def test_galaxy_boot_mascots_are_individually_selectable(self):
+        from pars_motion.boot_artwork import MASCOTS
+        choices = ('moon-realistic', 'whale-classic', 'whale-moon-clouds',
+                   'moon-crater-detail', 'whale-origami-geometric',
+                   'whale-origami-blue', 'planet-orange', 'moon-pastel',
+                   'whale-origami-minimal')
+        for choice in choices:
+            index = self.w.splashMascotBox.findData(choice)
+            self.assertGreaterEqual(index, 0)
+            self.assertFalse(self.w.splashMascotBox.itemIcon(index).isNull())
+            self.assertTrue(self.w.splashMascotBox.itemText(index))
+        choice = 'whale-moon-clouds'
+        self.w.splashMascotBox.setCurrentIndex(self.w.splashMascotBox.findData(choice))
+        self.app.processEvents()
+        self.assertEqual(self.w.splash_mascot, choice)
+        self.assertEqual(json.loads(self.w.splash_settings_path.read_text())['mascot'], choice)
+        self.assertTrue(self.w.splashAccentLabel.text().startswith('Algılanan parlama rengi'))
+
     def test_custom_boot_mascot_upload_is_saved_and_selected(self):
         source=Path(self.tmp.name)/'custom-logo.png'
         image=QImage(80,80,QImage.Format.Format_RGBA8888);image.fill(QColor(0,0,0,0))

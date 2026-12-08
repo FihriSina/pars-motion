@@ -570,3 +570,8 @@ License: GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for upstream context. No o
 ### 0.1.71
 
 Dock Wave v15: 16 ms motion cadence, coalesced click topology scans, adaptive fallback refresh, unchanged resolution and native safety watchdog. Experimental glass D5 remains a separate session-only trial; this upgrade does not replace existing glass binaries.
+
+
+## 0.1.135 — Galaxy boot mascot collection
+
+Adds nine user-supplied Galaxy-style images as separate choices in **GRUB themes → Boot animation**: realistic and cratered moons, a blue whale, a moonlit whale, three origami-whale designs, an orange planet and a pastel moon. Each option has its own selector icon, localized label, detected accent color and the existing 61-frame progress-linked glow. Existing Parsu, whale, white-moon and custom-image choices remain available. Installing the app does not activate or alter Plymouth; the boot theme is changed only after the user explicitly selects **Update**.

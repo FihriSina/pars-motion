@@ -33,6 +33,15 @@ MASCOTS = {
     "cream": MASCOT_DIR / "cream.png",
     "whale": MASCOT_DIR / "whale.png",
     "moon-white": MASCOT_DIR / "moon-white.png",
+    "moon-realistic": MASCOT_DIR / "moon-realistic.png",
+    "whale-classic": MASCOT_DIR / "whale-classic.png",
+    "whale-moon-clouds": MASCOT_DIR / "whale-moon-clouds.png",
+    "moon-crater-detail": MASCOT_DIR / "moon-crater-detail.png",
+    "whale-origami-geometric": MASCOT_DIR / "whale-origami-geometric.png",
+    "whale-origami-blue": MASCOT_DIR / "whale-origami-blue.png",
+    "planet-orange": MASCOT_DIR / "planet-orange.png",
+    "moon-pastel": MASCOT_DIR / "moon-pastel.png",
+    "whale-origami-minimal": MASCOT_DIR / "whale-origami-minimal.png",
 }
 
 

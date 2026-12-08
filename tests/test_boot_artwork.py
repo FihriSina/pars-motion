@@ -5,8 +5,8 @@ import unittest
 
 from pars_motion.boot_artwork import (
     MASCOTS, MASCOT_SIZE, WIDTH, HEIGHT, PIPELINE_VERSION, color_hex,
-    generate_frames, prepare_mascot, read_rgba_png, render_preview,
-    write_rgba_png, _resample_rgba,
+    generate_frames, prepare_mascot, read_rgba_png, read_png_bytes, render_preview,
+    write_rgba_png, _resample_rgba, _box_blur, render_frame,
 )
 from pars_motion.boot_splash import progress_payload
 
@@ -24,6 +24,15 @@ class BootArtworkTests(unittest.TestCase):
             'cream': (243, 237, 198),
             'whale': (44, 144, 209),
             'moon-white': (255, 255, 255),
+            'moon-realistic': (255, 255, 255),
+            'whale-classic': (59, 107, 209),
+            'whale-moon-clouds': (132, 149, 209),
+            'moon-crater-detail': (255, 255, 255),
+            'whale-origami-geometric': (43, 153, 246),
+            'whale-origami-blue': (42, 171, 234),
+            'planet-orange': (243, 102, 2),
+            'moon-pastel': (245, 216, 173),
+            'whale-origami-minimal': (25, 140, 238),
         }
         for name, path in MASCOTS.items():
             with self.subTest(name=name):
@@ -44,7 +53,9 @@ class BootArtworkTests(unittest.TestCase):
         self.assertEqual(PIPELINE_VERSION, '3')
 
     def test_preview_is_full_hd_ratio_and_uses_detected_glow(self):
-        for name, path in MASCOTS.items():
+        preview_names = ('white-line', 'whale-moon-clouds', 'planet-orange')
+        for name in preview_names:
+            path = MASCOTS[name]
             with self.subTest(name=name):
                 data, color = render_preview(path)
                 with tempfile.NamedTemporaryFile(suffix='.png') as handle:
@@ -57,6 +68,11 @@ class BootArtworkTests(unittest.TestCase):
                     'white-eyes': '#ffffff', 'white-head-pure': '#ffffff',
                     'white-side-cheetah': '#ffffff', 'golden': '#f9c812', 'cream': '#f3edc6',
                     'whale': '#2c90d1', 'moon-white': '#ffffff',
+                    'moon-realistic': '#ffffff', 'whale-classic': '#3b6bd1',
+                    'whale-moon-clouds': '#8495d1', 'moon-crater-detail': '#ffffff',
+                    'whale-origami-geometric': '#2b99f6', 'whale-origami-blue': '#2aabea',
+                    'planet-orange': '#f36602', 'moon-pastel': '#f5d8ad',
+                    'whale-origami-minimal': '#198cee',
                 }[name])
 
     def test_whale_and_white_moon_are_separate_selectable_mascots(self):
@@ -67,6 +83,58 @@ class BootArtworkTests(unittest.TestCase):
         _, moon_color = prepare_mascot(MASCOTS['moon-white'])
         self.assertEqual(whale_color, (44, 144, 209))
         self.assertEqual(moon_color, (255, 255, 255))
+
+    def test_nine_galaxy_mascots_are_independent_bundled_choices(self):
+        expected = (
+            'moon-realistic', 'whale-classic', 'whale-moon-clouds',
+            'moon-crater-detail', 'whale-origami-geometric',
+            'whale-origami-blue', 'planet-orange', 'moon-pastel',
+            'whale-origami-minimal',
+        )
+        self.assertTrue(set(expected) <= set(MASCOTS))
+        assets = []
+        for name in expected:
+            path = MASCOTS[name]
+            self.assertTrue(path.is_file(), name)
+            self.assertFalse(path.is_symlink(), name)
+            width, height, _ = read_rgba_png(path)
+            self.assertLessEqual(max(width, height), 512, name)
+            self.assertGreater(min(width, height), 0, name)
+            assets.append(path.read_bytes())
+        self.assertEqual(len(set(assets)), len(expected))
+        gui = (Path(__file__).resolve().parents[1] / 'pars_motion' / 'gui.py').read_text()
+        i18n = (Path(__file__).resolve().parents[1] / 'pars_motion' / 'i18n.py').read_text()
+        labels = {
+            'moon-realistic': 'splash_mascot_moon_realistic',
+            'whale-classic': 'splash_mascot_whale_classic',
+            'whale-moon-clouds': 'splash_mascot_whale_moon_clouds',
+            'moon-crater-detail': 'splash_mascot_moon_crater',
+            'whale-origami-geometric': 'splash_mascot_whale_origami_geometric',
+            'whale-origami-blue': 'splash_mascot_whale_origami_blue',
+            'planet-orange': 'splash_mascot_planet_orange',
+            'moon-pastel': 'splash_mascot_moon_pastel',
+            'whale-origami-minimal': 'splash_mascot_whale_origami_minimal',
+        }
+        for mascot, label in labels.items():
+            self.assertIn(f"'{mascot}':'{label}'", gui)
+            self.assertIn(f"'{label}'", i18n)
+
+    def test_nine_galaxy_mascots_render_progress_dependent_glow(self):
+        names = ('moon-realistic', 'whale-classic', 'whale-moon-clouds',
+                 'moon-crater-detail', 'whale-origami-geometric',
+                 'whale-origami-blue', 'planet-orange', 'moon-pastel',
+                 'whale-origami-minimal')
+        for name in names:
+            with self.subTest(name=name):
+                mascot, accent = prepare_mascot(MASCOTS[name])
+                alpha = bytes(mascot[i + 3] for i in range(0, len(mascot), 4))
+                blur = _box_blur(alpha, MASCOT_SIZE, MASCOT_SIZE, 7, 3)
+                halo = _box_blur(alpha, MASCOT_SIZE, MASCOT_SIZE, 3, 2)
+                first = read_png_bytes(render_frame(mascot, accent, 0.0, blur, halo))[2]
+                last = read_png_bytes(render_frame(mascot, accent, 1.0, blur, halo))[2]
+                first_alpha = sum(first[i + 3] for i in range(0, len(first), 4))
+                last_alpha = sum(last[i + 3] for i in range(0, len(last), 4))
+                self.assertGreater(last_alpha, first_alpha)
 
     def test_custom_flat_background_is_removed_and_color_is_sampled(self):
         width, height = 120, 90

@@ -1,3 +1,10 @@
+# Pars Motion 0.1.135 — nine additional Galaxy boot mascots
+
+- Adds the nine supplied Galaxy-style images as separate selectable entries in the existing Açılış animasyonu picker: realistic moon, blue whale, moonlit whale, cratered moon, three origami-whale variants, orange planet and pastel moon.
+- Bundles transparent 512×512 PNG artwork, shows each image as its own selector icon and uses the existing local preview and 61-frame Plymouth glow pipeline. Each image keeps its detected accent color; the glow strengthens with the estimated boot fraction.
+- Preserves the existing Parsu, Mavi Balina, Beyaz Ay and custom-image choices, selected-mascot preference, current preview layout and explicit Seçili simgeyi güncelle activation.
+- Does not change the active Plymouth theme, initramfs, GRUB parameters, boot timing, SDDM, Dock Wave, panel QML or user preferences during app upgrade.
+
 # Pars Motion 0.1.134 — selectable whale and white moon boot mascots
 
 - Adds two separate built-in Plymouth mascot choices to the existing Açılış animasyonu selector: a luminous blue whale and a white full moon.

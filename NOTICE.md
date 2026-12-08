@@ -66,7 +66,7 @@ Uses Qt Quick FrameAnimation (Qt 6.4+) for active imperative panel motion, and e
 
 ## Pars Progress (0.1.95)
 
-Three bundled Parsu artwork variants are based on images supplied for this project. A user-selected custom image is copied to the user configuration directory, converted to RGBA PNG by Qt, and processed locally. The 61 progress frames are generated with the Python standard library; no Pillow or CairoSVG runtime dependency is introduced. Native Plymouth two-step and its dialog artwork are used from the locally installed distribution packages; they are not redistributed in this archive. The preview is illustrative; verify the final theme on the target machine before persistent activation.
+Three bundled Parsu artwork variants and the nine Galaxy-style boot mascot variants are based on images supplied for this project. The nine supplied mascot images are converted to transparent RGBA PNG assets for the selector and Plymouth preview; no unrelated product artwork is fetched from the Galaxy Store. A user-selected custom image is copied to the user configuration directory, converted to RGBA PNG by Qt, and processed locally. The 61 progress frames are generated with the Python standard library; no Pillow or CairoSVG runtime dependency is introduced. Native Plymouth two-step and its dialog artwork are used from the locally installed distribution packages; they are not redistributed in this archive. The preview is illustrative; verify the final theme on the target machine before persistent activation.
 
 The GRUB V9 revision changes only generated theme geometry and locally generated PF2 terminal metrics. It introduces no external fonts, logos, or runtime services. V8 artwork remains unchanged and is retained as a separately managed revision.
 
