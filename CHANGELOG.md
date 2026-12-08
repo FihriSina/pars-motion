@@ -1,3 +1,11 @@
+# Pars Motion 0.1.132 — render-synchronised Control Station click motion
+
+- Drives the Control Station icon's open/close transition with Qt Quick `FrameAnimation`, so progress updates are synchronised to rendered frames instead of the generic `NumberAnimation` timer.
+- Preserves the existing motion styles, duration scaling, geometry equations, exact endpoints, and continuous reversal from the current progress value.
+- Runs the frame clock only while the Control Station icon is opening or closing; it remains stopped when settled and is not instantiated for Dock Wave replicas. Emits one bounded frame-count/elapsed-time summary when a click transition completes, never a per-frame log.
+- Leaves Dock Wave's existing 144 Hz frame clock, placement solver, panel geometry, native task interaction, launcher animation, and user preferences unchanged.
+- Adds regression tests for render-clock use, transient activation, replica isolation, and reversal continuity.
+
 # Pars Motion 0.1.131 — suppress insignificant replica transform writes
 
 - Applies a subpixel deadband to Dock Wave replica X and scale updates, avoiding QML notifications for changes smaller than 1/64 logical pixel and 1/4096 scale units; Y geometry remains exact.

@@ -40,15 +40,35 @@ class ControlGeometryTests(unittest.TestCase):
     def test_no_new_render_timer_canvas_or_shader(self):
         qml=patches.qml('ParsMotionControl.qml').decode()
         for forbidden in ('Canvas {','ShaderEffect {','Timer {','layer.enabled: true','grabToImage('):self.assertNotIn(forbidden,qml)
-        self.assertIn('readControlStyle: true',qml);self.assertIn('motion.stop()',qml)
+        self.assertIn('readControlStyle: true',qml)
+        self.assertIn('FrameAnimation {',qml)
+        self.assertNotIn('NumberAnimation {',qml)
+        self.assertIn('motionClock.running = false',qml)
+        self.assertIn('motionClock.running = true',qml)
+        self.assertIn('elapsedTime * 1000 / duration',qml)
         self.assertIn('Math.abs(target-progress)',qml);self.assertIn('prefs.duration(',qml)
+        self.assertIn('motionFrom = progress',qml);self.assertIn('motionTo = target',qml)
         prefs=patches.qml('ParsMotionPrefs.qml').decode()
         self.assertIn('property bool readControlStyle: false',prefs)
         self.assertIn('readControlStyle && prefs.visible',prefs)
 
+    def test_click_motion_uses_render_clock_and_reverses_from_current_phase(self):
+        qml=patches.qml('ParsMotionControl.qml').decode()
+        self.assertIn('var continuing = motionClock.running',qml)
+        self.assertIn('motionFrom = progress',qml)
+        self.assertIn('motionTo = target',qml)
+        self.assertIn('art.progress = art.motionFrom + (art.motionTo - art.motionFrom) * phase',qml)
+        self.assertIn('if (phase >= 1)',qml)
+        self.assertIn('PARS_MOTION_CONTROL_MOTION frames=',qml)
+        self.assertIn('smoothFrameTime * 1000',qml)
+        self.assertIn('if (!initialized || waveReplica) return',qml)
+        self.assertIn('deferAppearanceRead: motionClock.running',qml)
+        self.assertNotIn('Timer {',qml)
+        self.assertNotIn('NumberAnimation {',qml)
+
     def test_live_replica_reuses_geometry_without_polling(self):
         qml=patches.qml('ParsMotionControl.qml').decode()
-        for marker in ('polling: !art.waveReplica','mirrorSource.upperPose','mirrorSource.lowerPose','mirrorSource.progress','mirrorSource.activeStyle','mirrorSource.mixedInk','if (!initialized || waveReplica) return','scale:row.pose.scale','deferAppearanceRead: motion.running'):
+        for marker in ('polling: !art.waveReplica','mirrorSource.upperPose','mirrorSource.lowerPose','mirrorSource.progress','mirrorSource.activeStyle','mirrorSource.mixedInk','if (!initialized || waveReplica) return','scale:row.pose.scale','deferAppearanceRead: motionClock.running'):
             self.assertIn(marker,qml)
         wave=patches.qml('ParsMotionPanelWave.qml').decode()
         for marker in ('controlSource:v.controlSource || null','slot.controlSource || slot.liveArtwork','q.controlSource || q.liveArtwork','mirrorSource: copy.controlSource','v.controlSource===other.controlSource'):

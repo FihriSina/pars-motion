@@ -12,6 +12,12 @@ Item {
     property real progress: waveReplica && mirrorSource ? mirrorSource.progress : 0
     property string activeStyle: waveReplica && mirrorSource ? mirrorSource.activeStyle : "magnet"
     property bool initialized: false
+    // The click transition is driven by Qt Quick's render-synchronised frame
+    // clock, not the generic animation timer. It runs only while opening or
+    // closing and follows the current display refresh cadence.
+    property real motionFrom: 0
+    property real motionTo: 0
+    property real motionDurationMs: 0
     readonly property real unit: Math.max(0, Math.min(width, height) / 64)
     readonly property string customIconUrl: waveReplica && mirrorSource ? mirrorSource.customIconUrl : prefs.artworkFor("control")
     readonly property bool customArtworkReady: customArt.ready
@@ -34,7 +40,7 @@ Item {
     readonly property color detailInk: explicitColor ? ink : "#d0ad72"
     readonly property var upperPose: waveReplica && mirrorSource ? mirrorSource.upperPose : geometry(activeStyle,progress,0)
     readonly property var lowerPose: waveReplica && mirrorSource ? mirrorSource.lowerPose : geometry(activeStyle,progress,1)
-    ParsMotionPrefs { id: prefs; polling: !art.waveReplica; readControlStyle: true; deferAppearanceRead: motion.running }
+    ParsMotionPrefs { id: prefs; polling: !art.waveReplica; readControlStyle: true; deferAppearanceRead: motionClock.running }
     // The timeline runs only in response to a real expanded-state change.
     // Reverse from the current phase, without resetting the icon or its click area.
     function baseDuration(style) {
@@ -51,8 +57,8 @@ Item {
     function syncMotion(animate) {
         if (!initialized || waveReplica) return
         var target = opened ? 1 : 0
-        var continuing = motion.running
-        motion.stop()
+        var continuing = motionClock.running
+        motionClock.running = false
         if (!continuing || !animate || !visible || !motionEnabled) activeStyle = prefs.controlStyle
         var duration = Math.round(prefs.duration(baseDuration(activeStyle))*Math.abs(target-progress))
         if (!animate || !visible || !motionEnabled || duration <= 0) {
@@ -60,10 +66,13 @@ Item {
             activeStyle = prefs.controlStyle
             return
         }
-        motion.from = progress
-        motion.to = target
-        motion.duration = duration
-        motion.start()
+        // Retarget from the exact last presented phase. elapsedTime resets
+        // when FrameAnimation starts, so rapid open/close reversals remain
+        // continuous without restarting the icon from an endpoint.
+        motionFrom = progress
+        motionTo = target
+        motionDurationMs = duration
+        motionClock.running = true
     }
     onOpenedChanged: syncMotion(true)
     onVisibleChanged: syncMotion(false)
@@ -72,12 +81,31 @@ Item {
     Connections {
         target: prefs
         enabled: !art.waveReplica
-        function onControlStyleChanged() { if (!motion.running) art.activeStyle=prefs.controlStyle }
+        function onControlStyleChanged() { if (!motionClock.running) art.activeStyle=prefs.controlStyle }
     }
-    NumberAnimation {
-        id: motion
-        target: art; property: "progress"; easing.type: Easing.Linear
-        onFinished: art.activeStyle=prefs.controlStyle
+    FrameAnimation {
+        id: motionClock
+        running: false
+        onTriggered: {
+            var duration = art.motionDurationMs
+            if (!isFinite(duration) || duration <= 0) {
+                motionClock.running = false
+                art.progress = art.motionTo
+                art.activeStyle = prefs.controlStyle
+                return
+            }
+            var phase = Math.max(0, Math.min(1, elapsedTime * 1000 / duration))
+            art.progress = art.motionFrom + (art.motionTo - art.motionFrom) * phase
+            if (phase >= 1) {
+                var elapsedMs = elapsedTime * 1000
+                console.info("PARS_MOTION_CONTROL_MOTION frames=" + currentFrame
+                    + " elapsed_ms=" + Math.round(elapsedMs)
+                    + " smooth_frame_ms=" + (smoothFrameTime * 1000).toFixed(2))
+                motionClock.running = false
+                art.progress = art.motionTo
+                art.activeStyle = prefs.controlStyle
+            }
+        }
     }
     // BEGIN CONTROL GEOMETRY (shared equations with the approved HTML prototype)
     function clamp(x) { return Math.max(0,Math.min(1,x)) }

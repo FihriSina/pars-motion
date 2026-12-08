@@ -1,0 +1,22 @@
+Pars Motion v0.1.132 verification record
+
+Scope: Control Station icon click-animation clock only.
+
+Change:
+- Replace the Control Station icon's generic NumberAnimation with a transient Qt Quick FrameAnimation.
+- Keep the existing progress range, style geometry, duration scaling, reduced-motion behavior, and rapid-reversal continuity.
+- Emit one bounded completion summary with frame count and smoothed frame interval; no per-frame journal output.
+- Do not modify Dock Wave, the launcher morph, native task interactions, panel layout, or user settings.
+
+Targeted verification:
+- 91 tests passed across Control Station geometry/modular/rounded, Dock Wave, panel idle performance, panel frame motion, and launcher motion test groups.
+- Python compileall and shell syntax checks passed.
+- ZIP CRC, DEB package metadata, and source/DEB QML parity are checked.
+
+Full-suite status:
+- A full unittest discovery run did not finish within the 300-second build-environment limit; it was stopped while running unrelated boot-progress image tests. No full-suite pass is claimed.
+- The user-side upgrade script runs the project's full verification and Qt/QML preflight before replacing the installed app.
+
+Limitations:
+- PyQt6/Qt Quick is not installed in the build environment; native QML compilation is not claimed.
+- Live Plasma visual smoothness, click-to-frame latency, and actual 144 Hz presentation must be checked on the target Pardus KDE Plasma 6.3.6 session.
