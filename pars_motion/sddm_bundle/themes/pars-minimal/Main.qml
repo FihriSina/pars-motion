@@ -11,6 +11,19 @@ Rectangle {
     property color accent: "#10d5cb"
     property color ink: "#f3f5f4"
     property color muted: "#b0c4c9"
+    // Power confirmation palette follows this login theme rather than a shared generic dialog.
+    readonly property color powerDialogTop: "#f10d1d29"
+    readonly property color powerDialogBottom: "#f10d1d29"
+    readonly property color powerDialogBorder: "#40545d"
+    readonly property color powerCancelTop: "#1c3039"
+    readonly property color powerCancelBottom: "#1c3039"
+    readonly property color powerDivider: "#314650"
+    readonly property color powerIconBackground: "#2010d5cb"
+    readonly property color powerScrim: "#aa07121b"
+    readonly property int powerDialogRadius: 10
+    readonly property int powerButtonRadius: 7
+    readonly property int powerIconRadius: 8
+    readonly property int powerAccentHeight: 1
     property bool manualUser: userModel.count === 0 || !userModel.containsAllUsers
     property bool busy: false
     // Icon-only hover: original bitmap color at full strength, dimmed at rest.
@@ -517,32 +530,123 @@ Rectangle {
                 }
             }
         }
-        // Local modal overlay: a power action requires a separate explicit confirmation.
+        // Theme-matched power confirmation: action icon, palette and geometry follow this SDDM theme.
         Rectangle {
             id: confirmOverlay
-            anchors.fill: parent; z: 30; color: "#b0000000"; visible: false
+            anchors.fill: parent
+            z: 30
+            color: root.powerScrim
+            visible: false
+            focus: visible
             MouseArea { anchors.fill: parent }
             Keys.onEscapePressed: {
                 root.pendingPower = ""; confirmOverlay.visible = false; password.forceActiveFocus()
             }
             Rectangle {
-                anchors.centerIn: parent; width: 500; height: 220; radius: 17
-                color: "#102c35"; border.color: root.accent; border.width: 1
-                Text { x: 26; y: 25; text: qsTr("Güç işlemi"); color: root.ink; font.pixelSize: 21; font.weight: Font.Medium }
-                Text { x: 26; y: 77; width: parent.width-52; text: root.pendingPower === "shutdown" ? qsTr("Bilgisayar kapatılsın mı?") : (root.pendingPower === "restart" ? qsTr("Bilgisayar yeniden başlatılsın mı?") : qsTr("Bilgisayar askıya alınsın mı?")); color: root.ink; wrapMode: Text.WordWrap; font.pixelSize: 19 }
+                id: powerDialog
+                anchors.centerIn: parent
+                width: Math.min(520, parent.width - 40)
+                height: 244
+                radius: root.powerDialogRadius
+                border.color: root.powerDialogBorder
+                border.width: 1
+                clip: true
+                gradient: Gradient {
+                    GradientStop { position: 0; color: root.powerDialogTop }
+                    GradientStop { position: 1; color: root.powerDialogBottom }
+                }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: root.powerAccentHeight
+                    color: root.accent
+                    radius: root.powerDialogRadius
+                }
+                Rectangle {
+                    x: 24; y: 25; width: 56; height: 56
+                    radius: root.powerIconRadius
+                    color: root.powerIconBackground
+                    border.color: root.powerDialogBorder
+                    border.width: 1
+                    Image {
+                        id: powerActionIcon
+                        anchors.centerIn: parent
+                        width: 30; height: 30
+                        source: root.pendingPower === "shutdown" ? "assets/power.svg"
+                              : (root.pendingPower === "restart" ? "assets/reboot.svg" : "assets/sleep.svg")
+                        sourceSize.width: 64; sourceSize.height: 64
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                    }
+                }
+                Text {
+                    x: 98; y: 27; width: parent.width - 124; height: 30
+                    text: qsTr("Güç işlemi")
+                    color: root.ink
+                    font.pixelSize: 21
+                    font.weight: Font.DemiBold
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Text {
+                    x: 98; y: 62; width: parent.width - 124; height: 58
+                    text: root.pendingPower === "shutdown" ? qsTr("Bilgisayar kapatılsın mı?")
+                        : (root.pendingPower === "restart" ? qsTr("Bilgisayar yeniden başlatılsın mı?")
+                        : qsTr("Bilgisayar askıya alınsın mı?"))
+                    color: root.ink
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 18
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Rectangle {
+                    x: 24; y: 143; width: parent.width - 48; height: 1
+                    color: root.powerDivider
+                }
                 C.Button {
                     id: cancelPower
-                    x: 26; y: 153; width: 210; height: 45; text: qsTr("Vazgeç")
-                    contentItem: Text { text: cancelPower.text; color: root.ink; font.pixelSize: 18; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: "#294a53"; radius: 8; border.color: cancelPower.activeFocus ? root.accent : "#4b6870" }
+                    x: 24; y: 170; width: (parent.width - 60) / 2; height: 48
+                    text: qsTr("Vazgeç")
+                    hoverEnabled: true
+                    contentItem: Text {
+                        text: cancelPower.text
+                        color: root.ink
+                        font.pixelSize: 17
+                        font.weight: Font.Medium
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: root.powerButtonRadius
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: cancelPower.down ? Qt.darker(root.powerCancelTop, 1.12) : (cancelPower.hovered ? Qt.lighter(root.powerCancelTop, 1.10) : root.powerCancelTop) }
+                            GradientStop { position: 1; color: root.powerCancelBottom }
+                        }
+                        border.color: cancelPower.activeFocus ? root.accent : root.powerDialogBorder
+                        border.width: cancelPower.activeFocus ? 2 : 1
+                    }
                     KeyNavigation.tab: confirmPower; KeyNavigation.backtab: confirmPower
                     onClicked: { root.pendingPower = ""; confirmOverlay.visible = false; password.forceActiveFocus() }
                 }
                 C.Button {
                     id: confirmPower
-                    x: 250; y: 153; width: 224; height: 45; text: qsTr("Onayla")
-                    contentItem: Text { text: confirmPower.text; color: "#06252a"; font.pixelSize: 16; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    background: Rectangle { color: root.accent; radius: 8; border.color: confirmPower.activeFocus ? "#ffffff" : root.accent }
+                    x: parent.width - width - 24; y: 170
+                    width: (parent.width - 60) / 2; height: 48
+                    text: qsTr("Onayla")
+                    hoverEnabled: true
+                    contentItem: Text {
+                        text: confirmPower.text
+                        color: "#06252a"
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: root.powerButtonRadius
+                        color: confirmPower.down ? Qt.darker(root.accent, 1.10) : (confirmPower.hovered ? Qt.lighter(root.accent, 1.08) : root.accent)
+                        border.color: confirmPower.activeFocus ? "#ffffff" : root.accent
+                        border.width: confirmPower.activeFocus ? 2 : 1
+                    }
                     KeyNavigation.tab: cancelPower; KeyNavigation.backtab: cancelPower
                     onClicked: root.doPower()
                 }

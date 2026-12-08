@@ -1,6 +1,6 @@
-# Pars SDDM 1.0.10 — Dokuz tema
+# Pars SDDM 1.0.11 — Tema uyumlu güç onay panelleri
 
-SVG simgeler, ölçeklenmiş vektör çözümlemesi, kutusuz sabit oturum açılıyor yazısı. `pars-motion sddm-themes install --yes` önce 18 yerel Qt greeter testi (SVG yükleme dahil) çalıştırır. Etkin tema, servis ve oturum ayarları değişmez. Bilinen önceki QML dosyaları `.pars-sddm-1.0.10.bak` olarak saklanır. `pars-motion sddm-themes rollback --yes` ile önceki QML geri gelir; yeni kullanılmayan SVG dosyaları güvenli biçimde kalır. Eski temaların PNG dosyaları korunur. Aşağıdaki eski sürüm notları tarihsel referanstır.
+Dokuz temanın kapatma, yeniden başlatma ve askıya alma onay pencereleri artık ilgili temanın kart rengi, kenarlığı, köşe yarıçapı, vurgu rengi ve düğme dilini kullanır. İşleme göre kapatma, yeniden başlatma veya uyku SVG simgesi gösterilir. Onay ve vazgeç davranışı, klavye odağı ve gerçek SDDM güç çağrıları korunur. `pars-motion sddm-themes install --yes` önce 18 yerel Qt greeter testi (SVG yükleme ve güç onay akışı dahil) çalıştırır. Etkin tema, servis, PAM ve oturum ayarları değişmez. Güncelleme öncesi bilinen QML dosyaları `.pars-sddm-1.0.11.bak` olarak saklanır. `pars-motion sddm-themes rollback --yes` önceki bilinen QML dosyalarını geri yükler; yeni kullanılmayan SVG dosyaları güvenli biçimde kalır. SDDM servisi yeniden başlatılmaz.
 
 # Pars SDDM 1.0.6 — Dokuz tema
 

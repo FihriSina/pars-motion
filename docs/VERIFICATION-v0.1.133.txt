@@ -1,0 +1,29 @@
+Pars Motion v0.1.133 verification record
+Date: 2026-12-08
+Scope: SDDM power confirmation dialog theme matching (nine themes)
+
+Targeted automated tests:
+- tests.test_sddm_power_dialog: 3/3 passed
+- tests.test_sddm_icon_hover: 2/2 passed
+- tests.test_sddm_login_status: 2/2 passed
+- tests.test_sddm_vectors: 1/1 passed
+- tests.test_hotfix: 9/9 passed
+- tests.test_i18n: 11/11 passed
+Total: 28/28 passed; 0 failures; 0 errors; 0 skips.
+
+Additional checks:
+- Python compileall: passed.
+- POSIX shell syntax checks for install.sh, upgrade.sh, verify.sh and build-deb.sh: passed.
+- Bash syntax check for pars-grub-vm-test.sh: passed.
+- SDDM bundle payload verification: 248 files, all SHA256 digests matched.
+- SDDM manifest: 1.0.11; all nine Main.qml files match both manifest.json and payload.json.
+- SDDM install/update/rollback fixture tests: passed within test_hotfix.
+
+Not completed in this build environment:
+- Full project test discovery exceeded the 300-second execution window; it is not reported as passed.
+- sddm-greeter-qt6 and PyQt6 were unavailable, so native Qt/SDDM greeter rendering and QML preflight were not run here.
+
+Required target verification:
+- The upgrade script runs the project's full target verification and Qt/Plasma QML preflight before replacing the user-level app.
+- After app upgrade, explicitly update the SDDM collection from Pars Motion > Login Screen > Install / update collection. This runs the separate 18-run native/mock SDDM greeter preflight before any privileged theme-file write.
+- Active SDDM theme, SDDM service, PAM, login/session settings and current desktop session are not changed by the collection update.

@@ -163,7 +163,7 @@ Normal kullanıcı olarak kurulumdan önce `bash verify.sh --panel-qml` çalış
 
 # Pars Motion 0.1.90 — Plymouth açılış animasyonu
 
-Normal kullanıcı olarak `bash install.sh` çalıştırın. Kurulum GRUB, SDDM, EFI veya initramfs üzerinde değişiklik yapmaz. GRUB V5 ve SDDM 1.0.10 aynen korunur.
+Normal kullanıcı olarak `bash install.sh` çalıştırın. Kurulum GRUB, SDDM, EFI veya initramfs üzerinde değişiklik yapmaz. GRUB V5 ve SDDM 1.0.11 aynen korunur.
 
 **GRUB temaları → Açılış animasyonu · Plymouth → Kontrol et → Dönen simgeyi etkinleştir.** Uygulama, Pardus/Debian paketindeki yerel `spinner` temasını kullanır: koyu zemin ve dönen simge. Bu, GRUB tema seçiminden ayrı ve yönetici onayı gerektiren işlemdir. Çalışan en yeni normal GRUB çekirdeğinin initramfs dosyası için geçerlidir; diğer çekirdeklerin dosyaları değiştirilmez. Paket eksikse işlem durur; paketler otomatik kurulmaz. `quiet splash` / grafik desteği mevcut olmalıdır; çekirdek parametreleri değiştirilmez. Eksik bileşenler varsa önce `pars-motion boot-splash status` çıktısını inceleyin. Distro paketinin adı `plymouth-themes` (ve `plymouth`).
 
@@ -179,7 +179,7 @@ GRUB içindeki Linux/initrd yükleme süresi Plymouth başlamadan öncedir. Bu k
 
 # Pars Motion 0.1.89 — GRUB V5
 
-Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum mevcut GRUB, SDDM, EFI veya initramfs yapılandırmasını değiştirmez. SDDM 1.0.10 aynen korunur; yeniden kurmak gerekmez.
+Normal kullanıcıyla `bash install.sh` çalıştırın. Kurulum mevcut GRUB, SDDM, EFI veya initramfs yapılandırmasını değiştirmez. SDDM 1.0.11 aynen korunur; yeniden kurmak gerekmez.
 
 GRUB Temaları sayfasında çözünürlüğü ve temayı seçin. V4 kullanıyorsanız aynı temayı yeniden seçerek V5'e geçebilirsiniz. Önce **Denemeyi hazırla**, sonra GRUB ekranında `c` tuşu ve hazırlama çıktısındaki `source` komutu, ardından `Esc`. Geçici test başarılıysa uygulamadan kalıcı seçimi onaylayın. `Bilge'ye dön` işlemi ve mevcut otomatik geri alma kontrolleri korunur. V4 ve V5 ayrı dizinlerde saklanır; önceki tema silinmez.
 

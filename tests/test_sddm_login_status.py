@@ -1,4 +1,4 @@
-"""Static status layout and the 1.0.10 migration contract; Qt mock runs on target."""
+"""Static status layout and the 1.0.11 power-dialog contract; Qt mock runs on target."""
 import hashlib,json,re,unittest
 from pars_motion.sddm import BUNDLE,THEMES
 
@@ -16,7 +16,7 @@ class SddmStatusTests(unittest.TestCase):
             self.assertIn('password.clear()',text)
     def test_manifest_and_target_mock_updated(self):
         manifest=json.loads((BUNDLE/'manifest.json').read_text())
-        self.assertEqual(manifest['version'],'1.0.10')
+        self.assertEqual(manifest['version'],'1.0.11')
         for slug in THEMES:
             m=manifest['themes'][slug];self.assertEqual(hashlib.sha256((BUNDLE/'themes'/slug/'Main.qml').read_bytes()).hexdigest(),m['new_sha256'])
         mock=(BUNDLE/'mock-test.qmlpart').read_text()

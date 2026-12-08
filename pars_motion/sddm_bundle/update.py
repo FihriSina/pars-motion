@@ -5,7 +5,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 THEME_ROOT=Path('usr/share/sddm/themes')
 SLUGS=('pars-glass', 'pars-neon', 'pars-anadolu', 'pars-minimal', 'pars-fluent', 'pars-flow', 'pars-flow-signature', 'pars-flow-pure', 'pars-flow-pure-slim')
-SUFFIX='.pars-sddm-1.0.10.bak'
+SUFFIX='.pars-sddm-1.0.11.bak'
 
 def backup_suffix(slug):
     return SUFFIX
@@ -13,7 +13,7 @@ def backup_suffix(slug):
 def sha(data): return hashlib.sha256(data).hexdigest()
 def manifest():
     m=json.loads((HERE/'manifest.json').read_text())
-    if m.get('version')!='1.0.10' or set(m['themes'])!=set(SLUGS): raise RuntimeError('Manifest gecersiz.')
+    if m.get('version')!='1.0.11' or set(m['themes'])!=set(SLUGS): raise RuntimeError('Manifest gecersiz.')
     return m['themes']
 def check_path(p,kind):
     if p.is_symlink() or (kind=='dir' and not p.is_dir()) or (kind=='file' and not p.is_file()):

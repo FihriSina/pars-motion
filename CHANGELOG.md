@@ -1,3 +1,10 @@
+# Pars Motion 0.1.133 — theme-matched SDDM power confirmation panels
+
+- Reworks the shutdown, restart and suspend confirmation overlay in all nine Pars SDDM themes so its surface, border, scrim, corner geometry, divider and secondary button follow the selected theme rather than sharing one hard-coded dark-teal panel.
+- Adds action-specific power, reboot and sleep SVG artwork to the confirmation panel while preserving the existing SDDM power API calls, explicit confirmation, Escape cancellation and keyboard focus flow.
+- Extends the isolated SDDM mock test to verify all three action-to-icon mappings without invoking real shutdown, restart or suspend operations.
+- Keeps the active SDDM theme, SDDM service, PAM, session settings, login flow, Dock Wave, boot splash and user preferences unchanged. SDDM theme files update only after the user explicitly runs the theme collection update.
+
 # Pars Motion 0.1.132 — render-synchronised Control Station click motion
 
 - Drives the Control Station icon's open/close transition with Qt Quick `FrameAnimation`, so progress updates are synchronised to rendered frames instead of the generic `NumberAnimation` timer.

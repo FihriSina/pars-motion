@@ -93,8 +93,12 @@
                     root.openChoices(users); checkMenu(); root.closeChoices(true)
                     checkMock(root.choiceControl===null && users.currentIndex===1, "cancel menu")
                     root.askPower("restart"); checkMock(confirmOverlay.visible && fixtureProxy.powerAction==="", "power confirmation")
+                    checkMock(String(powerActionIcon.source).endsWith("reboot.svg"), "restart action icon")
                     cancelPower.clicked(); checkMock(!confirmOverlay.visible && fixtureProxy.powerAction==="", "cancel power")
-                    root.askPower("sleep"); confirmPower.clicked(); checkMock(fixtureProxy.powerAction==="sleep", "mock power confirm")
+                    root.askPower("shutdown"); checkMock(String(powerActionIcon.source).endsWith("power.svg"), "shutdown action icon")
+                    cancelPower.clicked(); checkMock(!confirmOverlay.visible && fixtureProxy.powerAction==="", "cancel shutdown")
+                    root.askPower("sleep"); checkMock(String(powerActionIcon.source).endsWith("sleep.svg"), "sleep action icon")
+                    confirmPower.clicked(); checkMock(fixtureProxy.powerAction==="sleep", "mock power confirm")
                     fixtureKeyboard.enabled=false
                     checkMock(!root.keyboardAvailable && !layouts.visible, "disabled keyboard hidden")
                     var beforeStatus = [statusLine.x, statusLine.y, statusLine.width, statusLine.height]

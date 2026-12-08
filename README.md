@@ -139,7 +139,7 @@ Verification: 481 core tests and 280 simulated panel JavaScript checks passed. R
 
 # Pars Motion 0.1.90 — Optional native Plymouth spinner
 
-Install as an ordinary user with `bash install.sh`. Installation itself changes no system boot or SDDM configuration. GRUB V5 and SDDM 1.0.10 are unchanged.
+Install as an ordinary user with `bash install.sh`. Installation itself changes no system boot or SDDM configuration. GRUB V5 and SDDM 1.0.11 are unchanged.
 
 Open **GRUB themes → Boot animation · Plymouth → Check → Enable spinner**. This separate, administrator-authorized operation selects the distribution's installed dark `spinner` theme (native two-step plugin, including the password and message artwork). No new daemon, background process, custom animation engine, package installation, GRUB edit, EFI write, kernel argument change or reboot is performed. The native `plymouth` and `plymouth-themes` packages must already be installed, the running kernel must support splash, and a distinct recovery kernel must be available. See `pars-motion boot-splash status` for the initial check. Only the running kernel, which must be the first normal GRUB entry, is updated.
 
@@ -153,7 +153,7 @@ Verification: 475 core tests, including 22 Plymouth fixture tests; actual lsinit
 
 # Pars Motion 0.1.89 — GRUB V5
 
-Run `bash install.sh` as the ordinary desktop user. Installation does not change the active GRUB or SDDM settings. SDDM 1.0.10 is unchanged and does not require reinstalling.
+Run `bash install.sh` as the ordinary desktop user. Installation does not change the active GRUB or SDDM settings. SDDM 1.0.11 is unchanged and does not require reinstalling.
 
 Open GRUB Themes, choose the native resolution and explicitly select a theme (including the same V4 theme to upgrade). Prepare the temporary test and use the printed GRUB console source command before permanent activation. V5 has separate staging directories and recognizes exact V4 overrides for safe migration and restoration. Existing real entries and all nonvisual configuration checks are retained.
 

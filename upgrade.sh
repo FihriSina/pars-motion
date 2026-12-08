@@ -1,5 +1,5 @@
 #!/bin/sh
-# Staged v0.1.88 update. No automatic SDDM, Plymouth or unrelated theme action.
+# Staged user-level app update. SDDM theme files change only after a separate explicit collection update.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BIN="$HOME/.local/bin/pars-motion"
