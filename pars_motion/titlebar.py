@@ -120,15 +120,27 @@ class TitlebarManager(CapsuleController):
         pid=self.command('qdbus6','org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus.GetConnectionUnixProcessID','org.kde.KWin')
         if not pid.isdigit():return False
         try:data=(Path('/proc')/pid/'environ').read_bytes().split(b'\0')
+        except PermissionError:return None  # KWin may be non-dumpable; not evidence of a missing path.
         except OSError:return False
         prefix=b'QT_PLUGIN_PATH='
-        for line in data:
-            if line.startswith(prefix):
-                return str(self.plugin_root()) in os.fsdecode(line[len(prefix):]).split(':')
-        return False
+        return any(str(self.plugin_root()) in os.fsdecode(line[len(prefix):]).split(':')
+                   for line in data if line.startswith(prefix))
+
+    def _path_readiness(self):
+        live=self._plugin_path_live()
+        if live is not None:return 'kwin-process' if live else 'missing'
+        # Session environment is only indirect evidence. An explicit activation
+        # still requires the existing KWin runtime readback and rollback.
+        try:
+            env=self.command('systemctl','--user','show-environment')
+        except RuntimeError:return 'unverified'
+        for line in env.splitlines():
+            if line.startswith('QT_PLUGIN_PATH=') and str(self.plugin_root()) in line.partition('=')[2].split(':'):
+                return 'session-environment-only'
+        return 'unverified'
 
     def status(self):
-        out={'compatible':False,'installed':False,'configured':False,'active':False,'pending_login':False,'recoverable':False,'settings':DEFAULTS.copy(),'error':''}
+        out={'compatible':False,'installed':False,'configured':False,'active':False,'pending_login':False,'plugin_path_verification':'not-checked','recoverable':False,'settings':DEFAULTS.copy(),'error':''}
         try:
             out['settings']=self.preferences()
             out['recoverable']=self._read_json(self.record) is not None
@@ -137,7 +149,9 @@ class TitlebarManager(CapsuleController):
             out['installed']=self._installed()
             out['configured']=self._read_key('library')==PLUGIN
             out['active']=self.runtime()==PLUGIN
-            out['pending_login']=out['installed'] and not self._plugin_path_live()
+            if out['installed']:
+                out['plugin_path_verification']=self._path_readiness()
+                out['pending_login']=out['plugin_path_verification'] not in ('kwin-process','session-environment-only')
         except (OSError,RuntimeError,ValueError) as e:out['error']=str(e)
         return out
 
@@ -200,7 +214,7 @@ class TitlebarManager(CapsuleController):
         settings=validated(**settings)
         with self.lock():
             if not self.compatible() or not self._installed():raise TitlebarError('Build the verified decoration first (KWin 6.3.6 Wayland).')
-            if not self._plugin_path_live():raise TitlebarError('Log out and back in before enabling the new decoration.')
+            if self._path_readiness() not in ('kwin-process','session-environment-only'):raise TitlebarError('The KWin plugin path could not be established. Log out and back in before enabling.')
             if self._read_key('NoPlugin','false').lower()=='true':raise TitlebarError('KWin window decorations are disabled; no change made.')
             original=self._read_key('library');live=self.runtime()
             if original==PLUGIN:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import configparser
+import fcntl
 import hashlib
 import json
 import os
@@ -301,18 +302,29 @@ print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:worksp
     @staticmethod
     def _apply_script(snapshot: dict, token: str) -> str:
         payload = json.dumps(snapshot.get("windows", []), ensure_ascii=False, separators=(",", ":"))
+        screens = json.dumps(snapshot.get("screens", []), ensure_ascii=False, separators=(",", ":"))
+        late_ms = 1200 if snapshot.get("_login_restore") else 0
         return r'''var token = __TOKEN__;
 var targets = __PAYLOAD__;
+var savedScreens = __SCREENS__;
+var lateMs = __LATE_MS__;
+var handledWindows = [];
+var usedTargets = [];
+var applied = [];
+var matched = [];
+var errors = [];
+var initial = true;
+function windowKey(w) {
+    var id = String(w.internalId || "");
+    return /^[{]?[0-9a-fA-F-]{36}[}]?$/.test(id) ? id : w;
+}
+function place() {
 var wins = workspace.stackingOrder;
 var candidates = [];
 var appGroupIndexes = {};
 var classGroupIndexes = {};
 var pairs = [];
-var usedTargets = [];
 var usedCandidates = [];
-var applied = [];
-var missing = [];
-var matched = [];
 function normTitle(value) {
     return String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -339,12 +351,15 @@ for (var j = 0; j < wins.length; j++) {
 // Assign all compatible pairs globally. Exact titles and desktop identities win;
 // saved instance order outranks temporary geometry so one window cannot take another's slot.
 for (var i = 0; i < targets.length; i++) {
+    if (usedTargets.indexOf(i) >= 0) continue;
     var t = targets[i];
     var targetDesktop = String(t.desktopFile || t.desktop_file || "");
     var targetResource = String(t.resourceName || "");
     var targetTitle = normTitle(t.title);
     for (var c = 0; c < candidates.length; c++) {
         var candidate = candidates[c];
+        if (handledWindows.indexOf(windowKey(candidate.window)) >= 0) continue;
+        if (candidate.window.move || candidate.window.resize) continue;
         if (candidate.cls !== String(t.class || "")) continue;
         if (candidate.role !== String(t.role || "")) continue;
         if (targetDesktop && candidate.desktopFile && targetDesktop !== candidate.desktopFile) continue;
@@ -362,6 +377,18 @@ for (var i = 0; i < targets.length; i++) {
         var g = candidate.window.frameGeometry;
         var geometryDelta = Math.abs(Number(g.x) - Number(t.x)) + Math.abs(Number(g.y) - Number(t.y)) +
                             Math.abs(Number(g.width) - Number(t.width)) + Math.abs(Number(g.height) - Number(t.height));
+        // A lone window of a multi-window app must not steal a different title's slot.
+        var sameGroupTargets = targets.filter(function(other) {
+            return String(other.class || "") === String(t.class || "") &&
+                   String(other.role || "") === String(t.role || "") &&
+                   String(other.desktopFile || other.desktop_file || other.app || "") ===
+                   String(t.desktopFile || t.desktop_file || t.app || "");
+        });
+        var sameGroupCandidates = candidates.filter(function(other) {
+            return other.cls === candidate.cls && other.role === candidate.role && other.app === candidate.app;
+        });
+        if (!titleExact && sameGroupTargets.length > 1 &&
+            (!initial || sameGroupCandidates.length < sameGroupTargets.length)) continue;
         var score = 0;
         if (titleExact) score += 100000000;
         if (desktopExact) score += 1000000;
@@ -386,43 +413,102 @@ for (var p = 0; p < pairs.length; p++) {
     var target = targets[pair.targetIndex];
     var found = candidates[pair.candidateIndex].window;
     try {
-        if (target.desktopId) {
-            var matchedDesktop = null;
-            for (var d = 0; d < workspace.desktops.length; d++) {
-                if (String(workspace.desktops[d].id || "") === target.desktopId) { matchedDesktop = workspace.desktops[d]; break; }
+        handledWindows.push(windowKey(found));
+        var desiredDesktop = null;
+        for (var d = 0; d < workspace.desktops.length; d++) {
+            if (target.desktopId && String(workspace.desktops[d].id || "") === target.desktopId) {
+                desiredDesktop = workspace.desktops[d]; break;
             }
-            if (matchedDesktop) found.desktops = [matchedDesktop];
-            else if (target.desktop > 0 && workspace.desktops.length >= target.desktop) found.desktops = [workspace.desktops[target.desktop - 1]];
-        } else if (target.desktop > 0 && workspace.desktops.length >= target.desktop) {
-            found.desktops = [workspace.desktops[target.desktop - 1]];
         }
-        if (target.output) {
-            var outputFound = false;
-            for (var s = 0; s < workspace.screens.length; s++) {
-                if (String(workspace.screens[s].name) === target.output) {
-                    workspace.sendClientToScreen(found, workspace.screens[s]); outputFound = true; break;
-                }
+        if (!desiredDesktop && target.desktop > 0 && workspace.desktops.length >= target.desktop)
+            desiredDesktop = workspace.desktops[target.desktop - 1];
+        if (target.onAllDesktops) {
+            if (!found.onAllDesktops) found.desktops = [];
+        } else if (desiredDesktop && (!found.desktops || found.desktops.length !== 1 || found.desktops[0] !== desiredDesktop)) {
+            found.desktops = [desiredDesktop];
+        }
+        var output = null;
+        for (var si = 0; si < workspace.screens.length; si++) {
+            if (String(workspace.screens[si].name) === target.output) { output = workspace.screens[si]; break; }
+        }
+        if (!output && target.outputIndex >= 0 && target.outputIndex < workspace.screens.length)
+            output = workspace.screens[target.outputIndex];
+        if (!output) output = found.output || workspace.screens[0];
+        if (output && found.output !== output) workspace.sendClientToScreen(found, output);
+        // Map saved logical coordinates to the current output. Fractional scaling changes the logical screen size.
+        var rect = {x:target.x,y:target.y,width:target.width,height:target.height};
+        if (output) {
+            var old = null;
+            for (var ss = 0; ss < savedScreens.length; ss++) {
+                if (savedScreens[ss].name === target.output) { old = savedScreens[ss]; break; }
             }
-            if (!outputFound && target.outputIndex >= 0 && target.outputIndex < workspace.screens.length)
-                workspace.sendClientToScreen(found, workspace.screens[target.outputIndex]);
+            if (!old && Number.isInteger(target.outputIndex)) old = savedScreens[target.outputIndex];
+            var now = output.geometry;
+            if (now && old && old.width > 0 && old.height > 0) {
+                var sx = now.width / old.width, sy = now.height / old.height;
+                rect = {x:Math.round(now.x+(target.x-old.x)*sx), y:Math.round(now.y+(target.y-old.y)*sy),
+                        width:Math.round(target.width*sx), height:Math.round(target.height*sy)};
+            }
+            var area = now;
+            try {
+                if (typeof KWin !== "undefined" && desiredDesktop && workspace.clientArea)
+                    area = workspace.clientArea(KWin.MaximizeArea, output, desiredDesktop);
+            } catch (ignored) { area = now; }
+            if (area && area.width > 0 && area.height > 0) {
+                rect.width = Math.max(1, Math.min(rect.width, Math.floor(area.width)));
+                rect.height = Math.max(1, Math.min(rect.height, Math.floor(area.height)));
+                rect.x = Math.round(Math.max(area.x, Math.min(rect.x, area.x+area.width-rect.width)));
+                rect.y = Math.round(Math.max(area.y, Math.min(rect.y, area.y+area.height-rect.height)));
+            }
         }
-        found.frameGeometry = {x:target.x,y:target.y,width:target.width,height:target.height};
-        if (target.fullScreen) found.fullScreen = true;
-        else if (found.fullScreen) found.fullScreen = false;
-        found.minimized = !!target.minimized;
+        var current = found.frameGeometry;
+        if (Math.abs(current.x-rect.x)>0.5 || Math.abs(current.y-rect.y)>0.5 ||
+            Math.abs(current.width-rect.width)>0.5 || Math.abs(current.height-rect.height)>0.5)
+            found.frameGeometry = rect;
+        if (target.fullScreen && !found.fullScreen) found.fullScreen = true;
+        else if (!target.fullScreen && found.fullScreen) found.fullScreen = false;
+        if (!!found.minimized !== !!target.minimized) found.minimized = !!target.minimized;
         applied.push(target.app);
         matched.push({app:target.app,target_title:String(target.title || ""),window_title:String(found.caption || ""),
                       strategy:pair.titleExact ? "title" : (pair.desktopExact ? "desktop-entry" :
                       (pair.resourceExact ? "resource-name" : "instance-order"))});
     } catch (e) {
-        missing.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
+        errors.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
     }
 }
-for (var m = 0; m < targets.length; m++) {
-    if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
+// Existing windows are never moved a second time, including unmatched ones.
+for (var k = 0; k < candidates.length; k++) {
+    if (handledWindows.indexOf(windowKey(candidates[k].window)) < 0) handledWindows.push(windowKey(candidates[k].window));
 }
-print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
-'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload)
+initial = false;
+}
+var timer = null;
+var endAt = Date.now() + lateMs;
+var finished = false;
+function finish() {
+    if (finished) return;
+    finished = true;
+    if (timer) timer.stop();
+    var missing = errors.slice();
+    for (var m = 0; m < targets.length; m++) {
+        if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
+    }
+    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
+}
+place();
+if (usedTargets.length >= targets.length || !lateMs || typeof QTimer === "undefined") finish();
+else {
+    // A short catch-up for newly mapped windows only. No position enforcement.
+    timer = new QTimer();
+    timer.interval = 100;
+    timer.timeout.connect(function() {
+        if (Date.now() >= endAt) { finish(); return; }
+        place();
+        if (usedTargets.length >= targets.length) finish();
+    });
+    timer.start();
+}
+'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens).replace("__LATE_MS__", str(late_ms))
 
     def _run_kwin_script(self, source: str, marker: str, timeout: int = 20) -> str:
         qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
@@ -817,15 +903,15 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
         """Save either a one-shot session layout or persistent per-app Remember rules.
 
         Session mode is the default: restore once after KDE reopens the previous
-        session. When explicitly enabled, missing applications are launched via
-        their desktop-entry IDs so their own session handlers can restore content.
+        session. KDE and each application own application/content restoration.
+        The legacy launch_missing_apps flag is accepted but disabled for safety.
         Rules mode is opt-in: matching applications use saved geometry whenever
         a matching window is created.
         """
         if mode not in ("session", "rules"):
             raise WindowLayoutError("Unknown window-layout mode. Choose 'session' or 'rules'.")
         snapshot = self.capture(include_duplicate_windows=include_duplicate_windows,
-                                launch_missing_apps=launch_missing_apps)
+                                launch_missing_apps=False)
         if mode == "rules" and snapshot.get("duplicate_window_groups") and include_duplicate_windows:
             raise WindowLayoutError(
                 "Persistent KWin rules cannot safely distinguish multiple windows of the same application. "
@@ -966,82 +1052,46 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
         return self._apply_once(state["snapshot"])
 
     def restore_session(self) -> dict:
-        """Restore saved windows after KDE session restoration."""
+        """One login, one bounded KWin script; KDE alone owns app launching."""
         state = self._load_state()
         if state is None:
             return {"restored": False, "reason": "No saved window layout exists."}
         if self._state_mode(state) != "session":
             return {"restored": False, "reason": "The selected layout mode uses persistent KWin rules, not session restoration."}
-
-        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
-        _check_path(runtime)
-        marker = runtime / "pars-motion-window-layout-restored"
-        session_id = os.environ.get("XDG_SESSION_ID", "")
-
-        if marker.is_file():
-            try:
-                if marker.read_text(encoding="utf-8").strip() == session_id:
-                    return {"restored": False, "already_restored_this_login": True}
-            except OSError:
-                pass
-
         windows = state["snapshot"].get("windows", [])
         if not windows:
             return {"restored": False, "reason": "Saved layout contains no windows."}
-
-        launch_result = {"launched": [], "unavailable": []}
-        # Older session snapshots predate this option. Treat them like the
-        # current GUI default so an app that KDE omitted can still be reopened.
-        if state["snapshot"].get("launch_missing_apps", True):
-            launch_result = self._launch_missing_applications(state["snapshot"])
-
-        deadline = time.monotonic() + 30.0
-        attempts = 0
-        best_result = {"applied": [], "missing": [w.get("app", "") for w in windows]}
-
-        while True:
-            attempts += 1
-            result = self._apply_once(state["snapshot"])
-            if len(result["applied"]) >= len(best_result["applied"]):
-                best_result = result
-
-            if len(result["applied"]) == len(windows) and not result["missing"]:
-                _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
-                return {
-                    "restored": True,
-                    "partial": False,
-                    "once_per_login": True,
-                    "attempts": attempts,
-                    "application_launch": launch_result,
-                    **result,
-                }
-
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                # Do not block login indefinitely when an app intentionally did
-                # not restore a saved window. Apply what exists and report the
-                # unmatched windows instead of retrying for 90 seconds.
-                if best_result.get("applied"):
-                    _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
-                    return {
-                        "restored": True,
-                        "partial": True,
-                        "once_per_login": True,
-                        "attempts": attempts,
-                        "timed_out": True,
-                        "application_launch": launch_result,
-                        **best_result,
-                    }
-                return {
-                    "restored": False,
-                    "once_per_login": True,
-                    "attempts": attempts,
-                    "timed_out": True,
-                    "application_launch": launch_result,
-                    **best_result,
-                }
-
-            time.sleep(min(1.0, remaining))
+        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+        _check_path(runtime)
+        marker = runtime / "pars-motion-window-layout-restored"
+        lock = runtime / "pars-motion-window-layout.lock"
+        session_id = os.environ.get("XDG_SESSION_ID", "")
+        if not session_id:
+            qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
+            if not qdbus:
+                raise WindowLayoutError("Cannot identify the KWin session.")
+            session_id = self.runner([qdbus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                      "org.freedesktop.DBus.GetNameOwner", "org.kde.KWin"], timeout=3).stdout.strip()
+            if not session_id.startswith(":"):
+                raise WindowLayoutError("Cannot identify the KWin session.")
+        _check_path(lock)
+        _check_path(marker)
+        fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return {"restored": False, "already_running": True}
+            if marker.is_file() and marker.read_text(encoding="utf-8").strip() == session_id:
+                return {"restored": False, "already_restored_this_login": True}
+            # Claim before mutation: even a partial/failed restore cannot start a second automatic pass.
+            _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
+            result = self._apply_once({**state["snapshot"], "_login_restore": True})
+            return {"restored": bool(result["applied"]), "partial": bool(result["missing"]),
+                    "once_per_login": True, "attempts": 1, "late_window_budget_ms": 1200,
+                    "application_launch": {"launched": [], "unavailable": [], "managed_by": "KDE"}, **result}
+        finally:
+            os.close(fd)
 
     def status(self) -> dict:
         state = self._load_state()
@@ -1060,7 +1110,9 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
             "windows": state["snapshot"].get("windows", []),
             "duplicate_window_groups": state["snapshot"].get("duplicate_window_groups", []),
             "include_duplicate_windows": bool(state["snapshot"].get("include_duplicate_windows", True)),
-            "launch_missing_apps": bool(state["snapshot"].get("launch_missing_apps", True)),
+            "launch_missing_apps": False,
+            "launch_missing_apps_saved_preference": bool(state["snapshot"].get("launch_missing_apps", False)),
+            "application_launch_managed_by": "KDE",
             "available_modes": ["session", "rules"], "default_mode": "session",
         }
         if mode == "rules":

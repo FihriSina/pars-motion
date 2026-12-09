@@ -1,3 +1,7 @@
+# 0.1.151 — daha güvenli oturum yerleşimi
+
+Uygulamaları ve web uygulamalarını yalnızca KDE/uygulama oturum mekanizması açar. Pars Motion konumu bir kez uygular; kısa ek süre yalnızca yeni açılan pencereler içindir. Kayıtlı yerleşim güncel ekran ölçeğine uyarlanır. Eski kayıtlar korunur. Kapatılan pencereyi unutmak için düzeni yeniden kaydet. Çift açılmaları önlemek için eksik uygulamaları başlatma seçeneği kapatıldı. Pars Reveal, KWin işlem ortamına erişim engellendiğinde oturum eklenti yolunu kontrol eder; açık onayla etkinleştirme sırasında gerçek dekorasyonu doğrular. Deneyseldir.
+
 # Pars Reveal (0.1.150, deneysel)
 
 Görünüm → Pars Reveal: KWin tarafından çizilen pencere başlıklarında kayarak ve saydamlaşarak gizlenme. Modül ayrıca derlenir; varsayılan kapalıdır. İlk testte yalnızca büyütülmüş pencerelerde gizleme seçilidir. Eski dekorasyon bilgisi yedeklenir ve kapatınca geri getirilir. Uygulama kendi başlığını çiziyorsa müdahale edilmez. Ayrıntılar: [docs/TITLEBAR.md](docs/TITLEBAR.md).

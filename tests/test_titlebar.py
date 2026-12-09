@@ -65,6 +65,17 @@ class TitlebarTests(unittest.TestCase):
         self.manager.install();self.manager.live_path=False
         with self.assertRaises(TitlebarError):self.manager.enable()
         self.assertEqual(self.manager.writes,[])
+    def test_protected_proc_with_session_environment_allows_verified_activation(self):
+        self.manager.install();self.manager.live_path=None
+        with patch.object(self.manager, 'command', return_value='QT_PLUGIN_PATH='+str(self.manager.plugin_root())):
+            st=self.manager.status();self.assertEqual(st['plugin_path_verification'],'session-environment-only');self.assertFalse(st['pending_login'])
+            self.assertTrue(self.manager.enable()['active'])
+    def test_protected_proc_without_path_remains_blocked(self):
+        self.manager.install();self.manager.live_path=None
+        with patch.object(self.manager, 'command', return_value='QT_PLUGIN_PATH=/unrelated'):
+            self.assertTrue(self.manager.status()['pending_login'])
+            with self.assertRaises(TitlebarError):self.manager.enable()
+        self.assertEqual(self.manager.writes,[])
     def test_enable_disable_restores_absent_key(self):
         self.manager.install();st=self.manager.enable()
         self.assertTrue(st['active']);self.assertEqual(self.manager.library,PLUGIN);self.assertEqual(json.loads(self.manager.record.read_text())['library'],MISSING)

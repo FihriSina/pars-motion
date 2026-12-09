@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-VERSION=0.1.150
+VERSION=0.1.151
 OUT=${1:-"$DIR/dist"}
 MAINTAINER=${PARS_MAINTAINER:-'Pars Motion contributors <maintainer@example.invalid>'}
 if [ -z "${PARS_MAINTAINER:-}" ]; then

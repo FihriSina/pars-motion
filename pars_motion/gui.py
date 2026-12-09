@@ -572,7 +572,7 @@ class Window(QMainWindow):
         body.addWidget(self.windowLayoutMultiWindow)
         body.addWidget(self.label(self.t('window_layout_multi_window_note'),small=True))
         self.windowLayoutLaunchMissing=QCheckBox(self.t('window_layout_launch_missing'))
-        self.windowLayoutLaunchMissing.setChecked(True)
+        self.windowLayoutLaunchMissing.setChecked(False)
         self.windowLayoutLaunchMissing.setToolTip(self.t('window_layout_launch_missing_note'))
         body.addWidget(self.windowLayoutLaunchMissing)
         body.addWidget(self.label(self.t('window_layout_launch_missing_note'),small=True))
@@ -602,7 +602,7 @@ class Window(QMainWindow):
         if hasattr(self,'windowLayoutMultiWindow'):
             self.windowLayoutMultiWindow.setEnabled(self.windowLayoutSessionMode.isChecked() and self.process is None)
             if hasattr(self,'windowLayoutLaunchMissing'):
-                self.windowLayoutLaunchMissing.setEnabled(self.windowLayoutSessionMode.isChecked() and self.process is None)
+                self.windowLayoutLaunchMissing.setEnabled(False)
 
     def refresh_window_layout_status(self):
         try:
@@ -639,7 +639,6 @@ class Window(QMainWindow):
             args=['window-layout','save','--mode',mode]
             include_duplicates=(mode=='session' and self.windowLayoutMultiWindow.isChecked())
             if not include_duplicates:args.append('--skip-duplicate-windows')
-            if mode=='session' and self.windowLayoutLaunchMissing.isChecked():args.append('--launch-missing-apps')
             args.append('--yes')
             self.launch(args)
 

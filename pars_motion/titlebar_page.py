@@ -65,6 +65,7 @@ class TitlebarPage:
         self.state=TitlebarManager(home=self.window.engine.home,config_dir=self.window.engine.config_dir).status()
         s=self.state;v=s['settings'];self.duration.setValue(v['duration']);self.delay.setValue(v['delay']);self.maximized.setChecked(v['only_maximized']);self.exceptions.setText(v['exceptions'])
         key='titlebar_unsupported' if not s['compatible'] else 'titlebar_active' if s['active'] else 'titlebar_pending' if s['pending_login'] else 'titlebar_ready' if s['installed'] else 'titlebar_not_installed'
+        if key=='titlebar_ready' and s.get('plugin_path_verification')=='session-environment-only':key='titlebar_path_indirect'
         self.status.setText(self.window.t(key)+('\n'+s['error'] if s['error'] else ''));self.controls()
     def controls(self,busy=None):
         if busy is None:busy=self.window.process is not None

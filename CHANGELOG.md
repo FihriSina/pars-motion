@@ -1,3 +1,11 @@
+# Pars Motion 0.1.151 — bounded session restore and Reveal readiness
+
+- Positions existing windows immediately when the login script runs. A maximum 1.2-second catch-up considers only newly mapped windows; each window is handled at most once. A session claim and lock prevent duplicate automatic invocations. Ambiguous incomplete multi-window groups are left alone unless their titles match.
+- Maps saved logical geometry to current output dimensions and clamps to usable screen geometry. Existing snapshots are preserved. This does not guarantee placement before a window is first drawn by KDE.
+- Automatic extra application launch is disabled, including old opt-in snapshots, because KDE and PWA startup can race. KDE/app session restoration owns reopening. Missing windows are reported rather than launched again.
+- Pars Reveal distinguishes a protected KWin process environment from a missing plugin path. If systemd's session environment contains the expected path, an explicit activation may attempt the verified module with existing runtime readback and rollback. This is indirect evidence, not proof of KWin's environment. No native module or active decoration is automatically changed.
+- Optional Node simulation and focused Python regression tests; live KDE testing remains required.
+
 # Pars Motion 0.1.150 — experimental Pars Reveal
 
 Adds a separately built KDecoration3 server-side titlebar module and an independent Appearance card with hover preview, animation duration, idle delay, window-class exceptions and a maximized-only initial test mode. Disabled by default. The previous decoration is recorded before explicit activation and can be restored. Application upgrade does not activate the module or change layout, shortcuts, effects, graphics or boot settings. See docs/TITLEBAR.md for limitations and test requirements.

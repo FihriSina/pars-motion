@@ -132,7 +132,7 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertFalse(status["persistent_kwin_rules"])
         self.assertEqual(status["window_count"], 4)
 
-    def test_restore_session_reports_generic_application_launches(self):
+    def test_restore_session_does_not_launch_apps_even_with_legacy_opt_in(self):
         self._save(launch_missing_apps=True)
         runtime = self.root / "runtime"
         runtime.mkdir()
@@ -140,9 +140,10 @@ class WindowLayoutTests(unittest.TestCase):
             with patch.object(self.manager, "_launch_missing_applications",
                               return_value={"launched": [{"app": "app.zen_browser.zen"}], "unavailable": []}) as launch:
                 result = self.manager.restore_session()
-        launch.assert_called_once()
+        launch.assert_not_called()
         self.assertTrue(result["restored"])
-        self.assertEqual(result["application_launch"]["launched"][0]["app"], "app.zen_browser.zen")
+        self.assertEqual(result["application_launch"]["launched"], [])
+        self.assertEqual(result["application_launch"]["managed_by"], "KDE")
 
     def test_restore_session_runs_once_per_runtime_session(self):
         self._save()
@@ -155,7 +156,7 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertEqual(len(first["applied"]), 4)
         self.assertTrue(second["already_restored_this_login"])
 
-    def test_restore_session_retries_until_all_windows_are_applied(self):
+    def test_restore_session_never_reapplies_already_placed_windows(self):
         self._save()
         runtime = self.root / "runtime"
         runtime.mkdir()
@@ -174,11 +175,13 @@ class WindowLayoutTests(unittest.TestCase):
                     result = self.manager.restore_session()
 
         self.assertTrue(result["restored"])
-        self.assertEqual(result["attempts"], 2)
-        self.assertEqual(apply.call_count, 2)
+        self.assertTrue(result["partial"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertEqual(apply.call_count, 1)
+        self.assertTrue(apply.call_args.args[0]["_login_restore"])
         self.assertTrue((runtime / "pars-motion-window-layout-restored").exists())
 
-    def test_restore_session_timeout_does_not_mark_partial_restore_complete(self):
+    def test_restore_session_empty_result_is_still_claimed_once(self):
         self._save()
         runtime = self.root / "runtime"
         runtime.mkdir()
@@ -197,8 +200,10 @@ class WindowLayoutTests(unittest.TestCase):
                     result = self.manager.restore_session()
 
         self.assertFalse(result["restored"])
-        self.assertTrue(result["timed_out"])
-        self.assertFalse((runtime / "pars-motion-window-layout-restored").exists())
+        self.assertTrue(result["partial"])
+        self.assertTrue((runtime / "pars-motion-window-layout-restored").exists())
+        with patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(runtime), "XDG_SESSION_ID": "42"}):
+            self.assertTrue(self.manager.restore_session()["already_restored_this_login"])
 
     def test_restore_removes_only_automatic_restore_entry_and_snapshot(self):
         self._save()
@@ -332,20 +337,20 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertEqual(groups, [["app.zen_browser.zen", "zen", "", "2"]])
         self.assertEqual(skipped, [])
 
-    def test_legacy_session_snapshot_defaults_to_launch_missing_apps(self):
+    def test_legacy_session_snapshot_disables_extra_app_launches(self):
         self._save()
         state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
         state["snapshot"].pop("launch_missing_apps", None)
         self.manager.state_file.write_text(json.dumps(state), encoding="utf-8")
-        self.assertTrue(self.manager.status()["launch_missing_apps"])
+        self.assertFalse(self.manager.status()["launch_missing_apps"])
 
-    def test_session_snapshot_can_opt_in_to_launch_missing_applications(self):
+    def test_session_snapshot_legacy_launch_flag_is_ignored(self):
         with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
             result = self.manager.save(launch_missing_apps=True)
-        self.assertTrue(result["launch_missing_apps"])
+        self.assertFalse(result["launch_missing_apps"])
         state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
-        self.assertTrue(state["snapshot"]["launch_missing_apps"])
-        self.assertTrue(self.manager.status()["launch_missing_apps"])
+        self.assertFalse(state["snapshot"]["launch_missing_apps"])
+        self.assertFalse(self.manager.status()["launch_missing_apps"])
 
     def test_launch_missing_apps_starts_multiwindow_application_once(self):
         first = dict(self.manager.fixture["windows"][0])
@@ -467,8 +472,9 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertIn("workspace.stackingOrder", script)
         self.assertIn("targetTitle === candidateTitle", script)
         self.assertIn("candidate.groupIndex", script)
-        self.assertIn("found.desktops = [matchedDesktop]", script)
-        self.assertIn("found.frameGeometry = {x:target.x,y:target.y,width:target.width,height:target.height}", script)
+        self.assertIn("found.desktops = [desiredDesktop]", script)
+        self.assertIn("found.frameGeometry = rect", script)
+        self.assertIn("var rect = {x:target.x,y:target.y,width:target.width,height:target.height}", script)
         self.assertNotIn("Qt.rect", script)
         self.assertIn("workspace.sendClientToScreen", script)
 
