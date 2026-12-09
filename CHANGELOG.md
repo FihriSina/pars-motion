@@ -1,3 +1,15 @@
+# Pars Motion 0.1.158 - verified-behavior consolidation
+
+- Packages the 0.1.157 implementation without changing the Reveal animation, geometry bridge, effect code, or session restoration behavior. Version and release documentation only.
+- Development-machine user confirmed that the last corner-contact correction works. This is a single-machine observation, not general live KWin certification.
+- Existing verified Aurorae override, preferences, window snapshots and boot configuration are retained. No explicit reapply, rebuild or logout is required solely for this package update. The opt-in Reveal backend remains experimental; its existing compatibility checks and recovery path are unchanged.
+
+# Pars Motion 0.1.157 - Reveal corner contact
+
+- Borderless Wayland toplevels at two perpendicular physical output edges now qualify for optional titlebar-space reclamation even if KDE has restored only their geometry, not a tile association. A Qt-only read-only QObject bridge observes the owning window and output. It never changes placement, tiling, focus, shortcuts or saved sessions. Floating and single-edge windows retain their client area. Unknown state fails closed.
+- The optional bridge is compiled locally and a separate-process QML import/behavior probe must succeed before installing a verified next-login overlay. No native binary is shipped and the old verified override remains unchanged on build or probe failure. Qt6 Qml development files are required for this mode. Actual KWin visual behavior still needs live testing.
+- Retains the 0.1.156 blur mask fix and original SVG controls. No changes to layout, GPU, boot or other effect modules.
+
 # Pars Motion 0.1.156 - Reveal mask and edge diagnostics
 
 - Clears the non-maximized Aurorae decoration blur mask when a borderless header is fully hidden, restoring the original mask when visible. Content blur and global KWin effects are untouched. Maximized Aurorae uses a rectangular frame mask in C++; a collapsed 3px strip can still be blurred.

@@ -24,7 +24,8 @@ for name in props:
         raise SystemExit('Missing generated property '+name)
     expressions[name] = match.group(1).strip()
 js = '''const assert = require('node:assert/strict');
-function geometry(maximized,edges,borderless,collapse,eligible,collapsed,progress,vertical=false){
+function geometry(maximized,edges,borderless,collapse,eligible,collapsed,progress,vertical=false,corner=false){
+    const parsRevealCorner=corner;
     const Qt={TopEdge:1,LeftEdge:2,RightEdge:4,BottomEdge:8};
     const decoration={client:{maximized,maximizedVertically:vertical,adjacentScreenEdges:edges}};
     const parsRevealEligible=eligible, parsRevealFullTop=26,
@@ -46,6 +47,8 @@ assert.deepEqual(geometry(false,3,true,true,true,false,1),[true,true,true,26,1,0
 assert.deepEqual(geometry(false,0,true,true,true,false,1),[false,true,false,26,1,0,true]);
 assert.deepEqual(geometry(false,0,true,true,true,true,0,true),[true,true,true,3,0,-26,false]);
 assert.deepEqual(geometry(false,0,true,true,true,false,0.5),[false,true,false,26,0.5,-13,true]);
-console.log('11 generated JavaScript geometry scenarios passed (not live QML).');
+assert.deepEqual(geometry(false,0,true,true,true,true,0,false,true),[true,true,true,3,0,-26,false]);
+assert.deepEqual(geometry(false,0,true,false,true,true,0,false,true),[true,true,false,26,0,-26,false]);
+console.log('13 generated JavaScript geometry scenarios passed (not live QML).');
 '''
 subprocess.run(['node','-e',js],check=True)

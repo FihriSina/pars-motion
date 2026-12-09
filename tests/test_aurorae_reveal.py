@@ -84,6 +84,8 @@ class Fake(AuroraeRevealManager):
     def compatible(self):return True
     def _read_key(self,key,default=''):
         return self.library if key=='library' else self.theme if key=='theme' else default
+    def _geometry_payload(self):
+        return {'parsgeometry/qmldir':b'plugin parsgeometry\n','parsgeometry/libparsgeometry.so':b'fixture'}
     def _formatter(self):return '/fake/qmlformat'
     def command(self,*args,timeout=5):
         if args[0]!='/fake/qmlformat':raise AssertionError(args)
@@ -137,6 +139,30 @@ class RevealTests(unittest.TestCase):
         self.assertNotIn('setBlurRegion(',out)
         with self.assertRaises(TitlebarError):
             patch_qml(SOURCE.replace('property alias decorationMask: maskItem.mask','property var decorationMask: maskItem.mask'))
+
+    def test_native_geometry_only_when_needed_and_reversible(self):
+        settings={**DEFAULTS,'only_maximized':False}
+        out=patch_qml(SOURCE,**settings)
+        self.assertIn('import "parsgeometry" as PG',out)
+        self.assertIn('parsRevealCorner: parsGeometry.corner',out)
+        self.assertNotIn('PG.EdgeProbe',patch_qml(SOURCE,**DEFAULTS))
+        self.assertNotIn('PG.EdgeProbe',patch_qml(SOURCE,only_maximized=False,collapse_header=False))
+        self.m.enable(**settings)
+        self.assertTrue((self.m.overlay/'parsgeometry/libparsgeometry.so').is_file())
+        self.assertFalse(self.m.status()['needs_update'])
+        self.m.configure(**DEFAULTS)
+        self.assertFalse((self.m.overlay/'parsgeometry').exists())
+        self.m.disable()
+    def test_failed_geometry_build_preserves_overlay(self):
+        self.m.enable(**DEFAULTS)
+        old=(self.m.overlay/'aurorae.qml').read_bytes()
+        with patch.object(self.m,'_geometry_payload',side_effect=TitlebarError('native build failed')):
+            with self.assertRaises(TitlebarError):self.m.configure(only_maximized=False)
+        self.assertEqual((self.m.overlay/'aurorae.qml').read_bytes(),old)
+    def test_native_overlay_drift_refused(self):
+        self.m.enable(only_maximized=False)
+        (self.m.overlay/'parsgeometry/libparsgeometry.so').write_bytes(b'changed')
+        with self.assertRaises(TitlebarError):self.m.disable()
 
     def test_previous_receipt_explicit_update(self):
         import json

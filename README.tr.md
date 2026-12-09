@@ -1,3 +1,11 @@
+# 0.1.158 - toplu güncelleme
+
+0.1.157 sürümünde çalışan Pars Reveal uygulaması davranış değişikliği olmadan korunmuştur. Serbest kenarlıksız pencerelerde içerik sabit kalır; uygun döşenmiş, büyütülmüş veya ekran köşesine oturan pencereler başlığın boşalttığı alanı kullanır. Orijinal Aurorae teması ve düğmeleri korunur. Paket güncellemesi mevcut doğrulanmış uyarlamayı yeniden derlemez veya değiştirmez; pencere kayıtlarına, grafik ve açılış ayarlarına dokunmaz. Yalnızca bu güncelleme için ayarları tekrar uygulamak veya oturumu kapatmak gerekmez. Pars Reveal deneysel bir özelliktir; ayrıntılar `docs/TITLEBAR.md` dosyasındadır.
+
+# 0.1.157 - Pars Reveal köşe teması
+
+Ekranın iki dik kenarına oturan kenarlıksız Wayland pencereleri, gerçek KWin döşeme kaydı olmasa da başlığın boşalttığı alanı kullanabilir. Serbest pencerelerin içerik alanı sabit kalır. Yalnızca geometriyi okuyan Qt yardımcı modülü, Kaydet ve uygula sırasında yerel olarak derlenir ve ayrı bir QML denetiminden geçer. Derleme başarısız olursa önceki uyarlama korunur. Pencere yerleşimi değişmez. Oturumu kapatıp açmak gerekir. Ayrıntılar: `docs/TITLEBAR.md`.
+
 # 0.1.156 - Reveal bulanıklık maskesi ve kenar teşhisi
 
 Kenarlıksız normal pencerelerde başlık gizlendiğinde dekorasyonun bulanıklık maskesi temizlenir. `pars-motion titlebar inspect` gerçek KWin döşeme durumunu ve kenar temasını yalnızca okur. Görünüm bölümünden Kaydet ve uygula ile güncelle, ardından oturumu kapatıp aç. Ayrıntılar: `docs/TITLEBAR.md`.

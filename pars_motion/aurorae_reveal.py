@@ -20,7 +20,14 @@ from .titlebar import TitlebarManager as LegacyManager, TitlebarError, PLUGIN, D
 
 AURORAE = 'org.kde.kwin.aurorae'
 SYSTEM_SOURCE = Path('/usr/share/kwin/aurorae')
-MARKER = '// Pars Motion: Aurorae reveal v5'
+MARKER = '// Pars Motion: Aurorae reveal v6'
+GEOMETRY_FILES = {'parsgeometry/qmldir', 'parsgeometry/libparsgeometry.so'}
+
+def needs_geometry(settings):
+    return settings['collapse_header'] and not settings['only_maximized']
+
+def overlay_name(name):
+    return isinstance(name, str) and (name in GEOMETRY_FILES or (Path(name).name == name and (name.endswith('.qml') or name == 'qmldir')))
 REVEAL_DEFAULTS = {**DEFAULTS, 'collapse_header': True}
 
 
@@ -64,6 +71,7 @@ def patch_qml(source, **settings):
     regexes = json.dumps(patterns, ensure_ascii=True)
     max_only = 'true' if settings['only_maximized'] else 'false'
     collapse = 'true' if settings['collapse_header'] else 'false'
+    native = needs_geometry(settings)
     code = '''
     %s
     readonly property bool parsRevealOnlyMaximized: %s
@@ -90,12 +98,12 @@ def patch_qml(source, **settings):
     readonly property bool parsRevealBorderless: decoration.client.maximized
         ? (auroraeTheme.borderLeftMaximized <= 0 && auroraeTheme.borderRightMaximized <= 0 && auroraeTheme.borderBottomMaximized <= 0)
         : (auroraeTheme.borderLeft <= 0 && auroraeTheme.borderRight <= 0 && auroraeTheme.borderBottom <= 0)
-    // The decoration API exposes KWin's adjacent-screen-edge flags. A floating
-    // window keeps its client area and its full hover strip. Unknown flags
-    // fail closed; a position merely near an edge is not evidence of tiling.
+    // Real tiles/maximization or verified perpendicular screen-edge contact.
+    // Unknown geometry fails closed; a single touching edge is not enough.
     readonly property bool parsRevealDocked: decoration.client.maximized
         || decoration.client.maximizedVertically
         || ((decoration.client.adjacentScreenEdges & (Qt.TopEdge | Qt.LeftEdge | Qt.RightEdge | Qt.BottomEdge)) !== 0)
+        || parsRevealCorner
     readonly property bool parsRevealCanHideBackground: parsRevealEligible
         && parsRevealFullTop > 3 && parsRevealBorderless
     readonly property bool parsRevealCanCollapse: parsRevealCollapseHeader
@@ -184,6 +192,11 @@ def patch_qml(source, **settings):
         }
     }
 ''' % (MARKER,max_only,collapse,regexes,settings['duration'],settings['delay'])
+    if native:
+        code += "\n    PG.EdgeProbe { id: parsGeometry; sourceDecoration: decoration }\n    readonly property bool parsRevealCorner: parsGeometry.corner\n"
+        source = once(source, 'import QtQuick\n', 'import QtQuick\nimport "parsgeometry" as PG\n')
+    else:
+        code += "\n    readonly property bool parsRevealCorner: false\n"
     result = once(source, '    property bool animate: false\n', '    property bool animate: false\n'+code)
     result = once(result, '    property alias decorationMask: maskItem.mask',
                   '    property var decorationMask: root.parsRevealMaskVisible ? maskItem.mask : undefined')
@@ -280,10 +293,30 @@ class AuroraeRevealManager(LegacyManager):
             raise TitlebarError('An existing Aurorae SVG decoration is required. The current theme is not changed.')
         self._overlay_path()
 
-    def _payload(self, settings):
+    def _geometry_payload(self):
+        # Build and test in a separate process before touching the active overlay.
+        source=Path(__file__).resolve().parent/'reveal_geometry_native'
+        with tempfile.TemporaryDirectory(prefix='pars-reveal-geometry-') as d:
+            tmp=Path(d);build=tmp/'build';module=tmp/'parsgeometry';module.mkdir()
+            try:
+                self.command('cmake','-S',source,'-B',build,'-DCMAKE_BUILD_TYPE=Release',timeout=120)
+                self.command('cmake','--build',build,'--parallel','2',timeout=180)
+            except RuntimeError as exc:
+                raise TitlebarError('Edge detection build failed (matching Qt 6 Qml development files required, e.g. qt6-declarative-dev). Previous Reveal unchanged: '+str(exc)) from exc
+            library=build/'libparsgeometry.so';probe=build/'parsgeometry-probe'
+            if not library.is_file() or not probe.is_file() or not library.read_bytes().startswith(b'\x7fELF'):
+                raise TitlebarError('Geometry module build incomplete.')
+            qmldir=b'plugin parsgeometry\n'
+            (module/'qmldir').write_bytes(qmldir)
+            shutil.copyfile(library,module/'libparsgeometry.so')
+            self.command(probe,tmp,timeout=20)
+            return {'parsgeometry/qmldir':qmldir,'parsgeometry/libparsgeometry.so':library.read_bytes()}
+
+    def _payload(self, settings, include_native=False):
         originals=self._source()
         modified=patch_qml(originals['aurorae.qml'].decode('utf-8'),**settings).encode('utf-8')
-        return {**originals,'aurorae.qml':modified},{n:digest(b) for n,b in originals.items()}
+        native=self._geometry_payload() if include_native and needs_geometry(settings) else {}
+        return {**originals,'aurorae.qml':modified,**native},{n:digest(b) for n,b in originals.items()}
 
     def _verify_overlay(self):
         p=self._overlay_path()
@@ -293,9 +326,19 @@ class AuroraeRevealManager(LegacyManager):
         if not isinstance(receipt,dict) or receipt.get('version')!=1 or not isinstance(receipt.get('files'),dict):
             raise TitlebarError('An existing Aurorae override is not managed; it will not be overwritten.')
         hashes=receipt['files']
-        if not hashes or 'aurorae.qml' not in hashes or any(not isinstance(name,str) or (not name.endswith('.qml') and name!='qmldir') or Path(name).name!=name for name in hashes):
+        if not hashes or 'aurorae.qml' not in hashes or any(not overlay_name(name) for name in hashes):
             raise TitlebarError('Invalid Aurorae override receipt.')
-        if {x.name for x in p.iterdir()} != set(hashes)|{RECEIPT}:
+        expected=set(hashes)|{RECEIPT}
+        if expected & GEOMETRY_FILES:
+            if not GEOMETRY_FILES <= expected:raise TitlebarError('Incomplete geometry module receipt.')
+            expected.add('parsgeometry')
+        actual=set()
+        for entry in p.iterdir():
+            self.safe(entry);actual.add(entry.name)
+            if entry.name=='parsgeometry' and entry.is_dir():
+                for child in entry.iterdir():
+                    self.safe(child);actual.add('parsgeometry/'+child.name)
+        if actual!=expected:
             raise TitlebarError('Aurorae override contains external files; restore manually.')
         for name,wanted in hashes.items():
             f=self.safe(p/name)
@@ -306,7 +349,8 @@ class AuroraeRevealManager(LegacyManager):
     def _syntax_check(self, payload):
         formatter=self._formatter()
         with tempfile.TemporaryDirectory(prefix='pars-reveal-qml-') as d:
-            for name,data in payload.items(): (Path(d)/name).write_bytes(data)
+            for name,data in payload.items():
+                f=Path(d)/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(data)
             # qmlformat parses the QML; this does not instantiate KWin's private context.
             self.command(formatter,Path(d)/'aurorae.qml',timeout=30)
 
@@ -342,7 +386,7 @@ class AuroraeRevealManager(LegacyManager):
         # Retain the CLI action name for compatibility; no filesystem installation.
         self._check_eligible()
         if self._overlay_path().exists():raise TitlebarError('Disable the existing override before checking a new one.')
-        payload,_=self._payload(self.preferences())
+        payload,_=self._payload(self.preferences(),include_native=True)
         self._syntax_check(payload)
         print('Aurorae compatibility and QML syntax check passed. No override installed.')
         return self.status()
@@ -361,7 +405,7 @@ class AuroraeRevealManager(LegacyManager):
         old=self._verify_overlay() if p.exists() else None
         if old is not None and not replace:
             raise TitlebarError('Existing Aurorae override; use configure to update it.')
-        payload,source_files=self._payload(settings)
+        payload,source_files=self._payload(settings,include_native=True)
         if old is not None and old.get('source_files')!=source_files:
             raise TitlebarError('System Aurorae renderer changed. Disable the override before updating.')
         self._syntax_check(payload)
@@ -371,7 +415,8 @@ class AuroraeRevealManager(LegacyManager):
         preferences=self.safe(self.settings_path)
         previous=preferences.read_bytes() if preferences.exists() else None
         try:
-            for name,data in payload.items():(stage/name).write_bytes(data)
+            for name,data in payload.items():
+                f=stage/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(data)
             (stage/RECEIPT).write_text(json.dumps({'version':1,'revision':MARKER,'source_files':source_files,'settings':settings,'files':{n:digest(b) for n,b in payload.items()}},indent=2))
             if old is not None:
                 if self._verify_overlay()!=old:raise TitlebarError('Aurorae override changed during preparation.')

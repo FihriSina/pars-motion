@@ -1,3 +1,11 @@
+# 0.1.158 - consolidated update
+
+The working 0.1.157 implementation is carried forward unchanged. Floating borderless windows retain their content geometry; eligible snapped, maximized or corner-contact windows reclaim the hidden titlebar area. The existing Aurorae SVG theme and controls are retained. Updating the package alone does not rebuild or replace an active verified Reveal overlay, change saved window layouts, or modify graphics and boot settings. No reapply or session restart is needed solely for this update. The optional Reveal backend remains experimental; see `docs/TITLEBAR.md`.
+
+# 0.1.157 - Pars Reveal corner contact
+
+Borderless Wayland windows that meet two perpendicular output edges can reclaim the titlebar area even without a KWin tile association. Floating windows retain fixed geometry. The local Qt-only bridge is built and tested in a separate process before the verified override is replaced. See `docs/TITLEBAR.md`.
+
 # 0.1.156 - Reveal blur mask and edge diagnostics
 
 Hidden non-maximized borderless headers clear the decoration mask. `pars-motion titlebar inspect` reports actual KWin tiling and edge contact without changing windows. Upgrade the existing override with Appearance Save and apply, then log out and in. See `docs/TITLEBAR.md`.
