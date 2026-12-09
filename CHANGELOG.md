@@ -1,3 +1,10 @@
+# Pars Motion 0.1.152 — Aurorae visual-only Reveal prototype
+
+- Preserves the installed Aurorae SVG renderer's original title bar assets, buttons and all border geometry. Animates only the native caption and buttons; the background strip remains.
+- Explicit user-local override, strict source anchors, required local Qt syntax check, hashed recovery receipt, and no KWin config or system QML writes. Logout/login required to activate and restore.
+- Existing legacy native module remains available for recovery only. Exceptions match title text because the installed KDecoration3 QML API does not expose the application class. No automatic migration or activation.
+- Isolated tests and structural check against the supplied renderer passed; real Qt parsing and live desktop testing remain required. No window-layout or boot changes.
+
 # Pars Motion 0.1.151 — bounded session restore and Reveal readiness
 
 - Positions existing windows immediately when the login script runs. A maximum 1.2-second catch-up considers only newly mapped windows; each window is handled at most once. A session claim and lock prevent duplicate automatic invocations. Ambiguous incomplete multi-window groups are left alone unless their titles match.

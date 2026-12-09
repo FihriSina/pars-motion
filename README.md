@@ -1,3 +1,7 @@
+# 0.1.152 — Aurorae visual-only Reveal prototype
+
+Appearance → Pars Reveal now targets the existing Aurorae SVG theme. Only title text and buttons slide/fade; the reserved strip remains to prevent resizing the application. Explicit compatibility and local QML syntax check required; enable/disable takes effect after logout/login. See [docs/TITLEBAR.md](docs/TITLEBAR.md). No automatic theme change.
+
 # 0.1.151 — safer session restore
 
 KDE alone launches applications, including PWAs. Pars Motion applies geometry once with a brief late-window catch-up, adapting saved positions to current logical output sizes. Old snapshots are preserved. A closed window is forgotten when the layout is saved again. The previous launch-missing-apps flag is disabled to avoid duplicates. Reveal permits an explicit verified activation when KWin environment access is protected but the session plugin path is present. It remains experimental.

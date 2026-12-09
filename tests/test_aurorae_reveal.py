@@ -1,0 +1,134 @@
+"""Structural and isolated filesystem tests; live KWin QML is not simulated."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from pars_motion.aurorae_reveal import (AuroraeRevealManager,AURORAE,MARKER,RECEIPT,patch_qml,TitlebarError)
+from pars_motion.titlebar import DEFAULTS,PLUGIN
+
+# Minimal structural fixture of supported source anchors. No external theme assets.
+SOURCE='''import QtQuick
+Decoration {
+    id: root
+    property bool animate: false
+    Component.onCompleted: {
+        borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});
+        maximizedBorders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTopMaximized);});
+        root.animate = true;
+    }
+    Item {
+        id: titleRect
+        Component.onCompleted: {
+            decoration.installTitleItem(titleRect);
+        }
+    }
+    Item {
+        id: decorationActive
+    }
+    Item {
+        id: decorationMaximized
+    }
+    Item {
+        id: leftButtonGroup
+        property string retained: "native SVG"
+    }
+    Item {
+        id: rightButtonGroup
+    }
+    Text {
+        id: caption
+        text: decoration.client.caption
+    }
+    Item {
+        id: maskItem
+    }
+}
+'''
+FILES=('aurorae.qml','Decoration.qml','AuroraeButtonGroup.qml','AuroraeButton.qml','AuroraeMaximizeButton.qml','DecorationButton.qml','MenuButton.qml','AppMenuButton.qml')
+
+class Fake(AuroraeRevealManager):
+    def __init__(self,home):
+        super().__init__(home=home,config_dir=home/'.config',env={'XDG_SESSION_TYPE':'wayland'},source_dir=home/'system')
+        self.source_dir.mkdir()
+        for n in FILES:(self.source_dir/n).write_text(SOURCE if n=='aurorae.qml' else 'import QtQuick\nItem {}\n')
+        self.library=AURORAE;self.theme='__aurorae__svg__Example';self.checks=0;self.fail_check=False
+    def compatible(self):return True
+    def _read_key(self,key,default=''):
+        return self.library if key=='library' else self.theme if key=='theme' else default
+    def _formatter(self):return '/fake/qmlformat'
+    def command(self,*args,timeout=5):
+        if args[0]!='/fake/qmlformat':raise AssertionError(args)
+        self.checks+=1
+        assert MARKER in Path(args[1]).read_text()
+        if self.fail_check:raise TitlebarError('Syntax check failed')
+        return 'syntactically checked by fake test tool'
+
+class RevealTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.home=Path(self.tmp.name);self.m=Fake(self.home)
+        p=patch('pars_motion.titlebar.os.geteuid',return_value=1000);p.start();self.addCleanup(p.stop)
+    def test_geometry_native_controls_and_passive_hover(self):
+        out=patch_qml(SOURCE,**DEFAULTS)
+        for line in SOURCE.splitlines():self.assertIn(line,out)
+        self.assertEqual(out.count('borders.top    ='),1)
+        self.assertEqual(out.count('maximizedBorders.top    ='),1)
+        self.assertEqual(out.count('decoration.installTitleItem(titleRect);'),1)
+        self.assertEqual(out.count('transform: Translate { y: root.parsRevealOffset }'),3)
+        self.assertIn('HoverHandler {',out);self.assertIn('blocking: false',out)
+        self.assertNotIn('setBorders(',out);self.assertNotIn('windowClass',out)
+    def test_settings_and_globs(self):
+        out=patch_qml(SOURCE,duration=400,delay=1200,only_maximized=False,exceptions='*Dolphin*;A.B?')
+        self.assertIn('duration: 400',out);self.assertIn('interval: 1200',out)
+        self.assertIn('parsRevealOnlyMaximized: false',out);self.assertIn('^.*Dolphin.*$',out)
+        self.assertIn('decoration.client.caption',out)
+        self.assertIn('A\\\\.B.',out)
+    def test_unsupported_source_refused(self):
+        for bad in (SOURCE.replace('id: caption','id: other'),SOURCE+MARKER,SOURCE.replace('auroraeTheme.borderTopMaximized','other')):
+            with self.assertRaises(TitlebarError):patch_qml(bad,**DEFAULTS)
+    def test_status_and_preflight_no_writes(self):
+        before=self.m._source();s=self.m.status();self.assertTrue(s['installed']);self.assertFalse(s['configured'])
+        self.assertFalse(self.m.config.exists());self.m.install();self.assertEqual(self.m.checks,1)
+        self.assertFalse(self.m.overlay.exists());self.assertFalse(self.m.config.exists());self.assertEqual(self.m._source(),before)
+    def test_enable_and_restore_preserve_system(self):
+        before=self.m._source();s=self.m.enable(**DEFAULTS)
+        self.assertTrue(s['configured']);self.assertFalse(s['active']);self.assertTrue(s['pending_login']);self.assertEqual(self.m.checks,1)
+        self.assertEqual(self.m.library,AURORAE);self.assertEqual(self.m._source(),before)
+        self.assertTrue((self.m.overlay/RECEIPT).exists())
+        self.assertEqual((self.m.overlay/'Decoration.qml').read_bytes(),before['Decoration.qml'])
+        self.assertFalse(self.m.disable()['configured']);self.assertFalse(self.m.overlay.exists());self.assertEqual(self.m._source(),before)
+        self.assertEqual(len(list(self.m.state.glob('aurorae-disabled-*/aurorae/aurorae.qml'))),1)
+    def test_failed_syntax_never_installs(self):
+        self.m.fail_check=True
+        with self.assertRaises(TitlebarError):self.m.enable(**DEFAULTS)
+        self.assertFalse(self.m.overlay.exists());self.assertFalse(self.m.settings_path.exists())
+    def test_existing_external_override_untouched(self):
+        self.m.overlay.mkdir(parents=True);f=self.m.overlay/'aurorae.qml';f.write_text('external')
+        for op in (lambda:self.m.enable(**DEFAULTS),self.m.disable):
+            with self.assertRaises(TitlebarError):op()
+        self.assertEqual(f.read_text(),'external');self.assertTrue(self.m.status()['error'])
+    def test_changed_override_refuses_removal(self):
+        self.m.enable(**DEFAULTS);f=self.m.overlay/'aurorae.qml';f.write_text('external edit')
+        with self.assertRaises(TitlebarError):self.m.disable()
+        self.assertEqual(f.read_text(),'external edit')
+    def test_unsupported_theme_and_legacy_block(self):
+        self.m.theme='another';self.assertTrue(self.m.status()['error'])
+        with self.assertRaises(TitlebarError):self.m.enable(**DEFAULTS)
+        self.m.library=PLUGIN
+        self.assertTrue(self.m.status()['legacy'])
+        self.assertFalse(self.m.overlay.exists())
+    def test_source_update_reported_and_off_still_available(self):
+        self.m.enable(**DEFAULTS);(self.m.source_dir/'MenuButton.qml').write_text('changed')
+        self.assertIn('changed',self.m.status()['error'])
+        self.assertFalse(self.m.disable()['configured'])
+    def test_configure_while_enabled_requires_disable(self):
+        self.m.enable(**DEFAULTS)
+        with self.assertRaises(TitlebarError):self.m.configure(duration=400,delay=1000)
+        self.assertEqual(self.m.preferences(),DEFAULTS)
+    def test_symlink_refused(self):
+        self.m.overlay.parent.mkdir(parents=True);self.m.overlay.symlink_to(self.m.source_dir)
+        with self.assertRaises(TitlebarError):self.m.enable(**DEFAULTS)
+        self.assertTrue(self.m.overlay.is_symlink())
+
+if __name__=='__main__':unittest.main()

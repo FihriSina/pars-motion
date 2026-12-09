@@ -1,3 +1,7 @@
+# 0.1.152 — Aurorae görsel başlık animasyonu (deneysel)
+
+Görünüm → Pars Reveal, mevcut Aurorae SVG temasını korur. Pencere içeriğinin yeniden boyutlanmaması için başlık yüksekliği sabittir; yalnızca metin ve düğmeler kayarak saydamlaşır, boş arka plan şeridi kalır. Yerel QML söz dizimi denetimi gereklidir. Etkinleştirme ve kapatma sonraki oturumda geçerli olur. Ayrıntılar: [docs/TITLEBAR.md](docs/TITLEBAR.md). Güncelleme kendiliğinden temayı değiştirmez.
+
 # 0.1.151 — daha güvenli oturum yerleşimi
 
 Uygulamaları ve web uygulamalarını yalnızca KDE/uygulama oturum mekanizması açar. Pars Motion konumu bir kez uygular; kısa ek süre yalnızca yeni açılan pencereler içindir. Kayıtlı yerleşim güncel ekran ölçeğine uyarlanır. Eski kayıtlar korunur. Kapatılan pencereyi unutmak için düzeni yeniden kaydet. Çift açılmaları önlemek için eksik uygulamaları başlatma seçeneği kapatıldı. Pars Reveal, KWin işlem ortamına erişim engellendiğinde oturum eklenti yolunu kontrol eder; açık onayla etkinleştirme sırasında gerçek dekorasyonu doğrular. Deneyseldir.
