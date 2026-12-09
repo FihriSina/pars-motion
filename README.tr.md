@@ -1,3 +1,7 @@
+# Pars Reveal (0.1.150, deneysel)
+
+Görünüm → Pars Reveal: KWin tarafından çizilen pencere başlıklarında kayarak ve saydamlaşarak gizlenme. Modül ayrıca derlenir; varsayılan kapalıdır. İlk testte yalnızca büyütülmüş pencerelerde gizleme seçilidir. Eski dekorasyon bilgisi yedeklenir ve kapatınca geri getirilir. Uygulama kendi başlığını çiziyorsa müdahale edilmez. Ayrıntılar: [docs/TITLEBAR.md](docs/TITLEBAR.md).
+
 # Pencere yerleşimi — güvenli çoklu pencere geri yükleme (0.1.149)
 
 Session mode now matches restored windows one-to-one. Exact window titles and desktop-entry identities are preferred; saved instance order is stronger than temporary startup geometry. A single restored browser window is no longer moved into another saved window's slot.

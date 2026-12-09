@@ -298,6 +298,7 @@ class Window(QMainWindow):
             if index==7:self.refresh_grub_choices();self.refresh_boot_splash()
             else:self.grubGallery.stop()
             if index==8:self.refresh_window_layout_status()
+            if index==1:self.titlebarPage.refresh()
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
             if index==5:self.sddmPage.reload()
@@ -473,6 +474,8 @@ class Window(QMainWindow):
         self.themeStatus=self.label('',small=True); self.themeStatus.setToolTip(self.t('theme_apply_help')); self.themeStatus.hide(); c.addWidget(self.themeStatus)
         theme_actions=QHBoxLayout(); self.themeRefreshButton=self.button('theme_short_refresh',lambda:self.refresh_themes(),icon='view-refresh'); self.themeRefreshButton.setToolTip(self.t('theme_refresh')); theme_actions.addWidget(self.themeRefreshButton); self.themeRestoreButton=self.button('theme_short_restore',self.restore_appearance,icon='edit-undo'); self.themeRestoreButton.setToolTip(self.t('theme_restore')); theme_actions.addWidget(self.themeRestoreButton); theme_actions.addStretch(1); c.addLayout(theme_actions)
         v.addWidget(f)
+        from .titlebar_page import TitlebarPage
+        self.titlebarPage=TitlebarPage(self,v)
         v.addStretch(1)
 
     def build_grub(self):
@@ -1463,6 +1466,7 @@ class Window(QMainWindow):
 
     def update_controls(self):
         busy=self.process is not None or self.wallpaperPage.busy; info=self.info; draft=self.draft(); chosen=draft['selected']
+        if hasattr(self,'titlebarPage'):self.titlebarPage.controls(busy)
         grub_page=self.tabs.currentIndex()==7
         layout_page=self.tabs.currentIndex()==8
         self.applyButton.setVisible(not grub_page and not layout_page);self.reviewButton.setVisible(not grub_page and not layout_page)
@@ -1739,6 +1743,7 @@ class Window(QMainWindow):
             self.refresh_themes()
         if self.operation=='sddm-themes' and self.tabs.currentIndex()==5:self.sddmPage.reload(reset=(code==0 and self.operation_args[1]!="install"))
         if self.operation=='window-layout':self.refresh_window_layout_status()
+        if self.operation=='titlebar':self.titlebarPage.refresh()
         desktop_only=self.operation=='all-effects' and '--scope' in self.operation_args and 'desktop' in self.operation_args
         if self.preserved_draft and (code==0 or desktop_only or self.operation=='recommended-effects'):
             if self.operation=='recommended-effects':

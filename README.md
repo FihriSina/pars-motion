@@ -1,3 +1,7 @@
+# Pars Reveal (0.1.150, experimental)
+
+Optional animated titlebar: Appearance → Pars Reveal. Build and check the module before enabling; previous decoration is restorable. See [docs/TITLEBAR.md](docs/TITLEBAR.md). The normal application upgrade does not activate it.
+
 # Window layout — safe multi-window session restoration (0.1.149)
 
 Session mode now matches restored windows one-to-one. Exact window titles and desktop-entry identities are preferred; saved instance order is stronger than temporary startup geometry. A single restored browser window is no longer moved into another saved window's slot.

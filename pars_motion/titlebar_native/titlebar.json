@@ -1,0 +1,1 @@
+{"KPlugin":{"Id":"org.pars.motion.titlebar","Name":"Pars Reveal (experimental)","Name[tr]":"Pars Reveal (deneysel)","Description":"Optional animated server-side title bar","License":"GPL-3.0-or-later","Version":"0.1.0","ServiceTypes":["org.kde.kdecoration3"]},"org.kde.kdecoration3":{"blur":false,"recommendedBorderSize":"Normal"}}

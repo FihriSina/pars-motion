@@ -1,3 +1,7 @@
+# Pars Motion 0.1.150 — experimental Pars Reveal
+
+Adds a separately built KDecoration3 server-side titlebar module and an independent Appearance card with hover preview, animation duration, idle delay, window-class exceptions and a maximized-only initial test mode. Disabled by default. The previous decoration is recorded before explicit activation and can be restored. Application upgrade does not activate the module or change layout, shortcuts, effects, graphics or boot settings. See docs/TITLEBAR.md for limitations and test requirements.
+
 # Pars Motion 0.1.149 — safe multi-window session restoration
 
 - Fixes greedy window matching that could let one restored browser window take another window's saved position. Matching now assigns all target/candidate pairs globally; exact title and desktop identity take priority, and saved instance order outranks temporary geometry.
