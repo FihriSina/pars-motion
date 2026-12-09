@@ -1,3 +1,12 @@
+# Pars Motion 0.1.148 — generic multi-application session restoration
+
+- Generalizes window identity beyond browser-specific IDs: KWin desktop-file ID is preferred, with resource class/resource name as a safe geometry-only fallback. Detached browser windows, installed web apps/PWAs and ordinary KDE applications use the same capture and matching path.
+- Adds an opt-in **Launch applications missing from the restored KDE session** setting. Missing apps are started through their XDG desktop-entry IDs (or their desktop `Exec` entry when `gtk-launch` is unavailable); Pars Motion waits for their KWin windows and restores their saved geometry. No Zen, Brave or other browser-specific branch is used.
+- Preserves separate windows of the same application, including minimized and full-screen normal windows. Window matching uses desktop identity, class, role, resource name, normalized title, instance order and saved geometry.
+- Makes session restoration bounded and reports partial results instead of waiting indefinitely when an app does not restore every saved window. Each app remains responsible for its own documents, browser tabs and URLs; its own previous-session option must be enabled for those contents to return.
+- Clarifies that saving replaces the previous snapshot with currently open windows. Close windows you no longer want restored, then save again to forget them. One-shot session mode does not create permanent placement rules for later manual launches.
+- Adds regression tests for generic desktop-entry launching, multiple same-app windows, field-code expansion, and partial session restoration. No background polling service, browser-specific settings, GRUB, Plymouth or initramfs changes are introduced by the app upgrade.
+
 # Pars Motion 0.1.147 — Çoklu tarayıcı penceresi geri yükleme
 
 - Aynı uygulama sınıfına sahip birden fazla pencere artık oturum modunda ayrı ayrı kaydedilir. Ayrılmış tarayıcı sekmeleri, pencere başlığı, resourceName ve örnek sırasıyla eşleştirilir.

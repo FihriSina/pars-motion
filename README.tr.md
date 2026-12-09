@@ -1,3 +1,15 @@
+# Pencere yerleşimi — tüm uygulamalarda çoklu pencere geri yükleme (0.1.148)
+
+Oturum modu, KWin üzerinden tarayıcılar, ayrılmış sekmeler, yüklenmiş web uygulamaları/PWA'lar ve diğer normal KDE uygulamalarının pencerelerini uygulamadan bağımsız biçimde kaydeder. Öncelikle masaüstü dosyası kimliği, yoksa pencere sınıfı/kaynak adı kullanılır. Aynı uygulamanın birden fazla penceresi ayrı ayrı saklanır.
+
+- **Önceki oturumu geri yükle:** Kaydet düğmesi, o anda açık pencerelerle önceki kaydın yerini alır. Konum, boyut, ekran ve sanal masaüstü KDE oturumundan sonra bir kez uygulanır.
+- **Aynı uygulamanın ayrı pencerelerini kaydet:** Varsayılan olarak açıktır. Ayrılmış tarayıcı sekmeleri ve aynı uygulamanın diğer pencereleri ayrı kaydedilir.
+- **KDE'nin geri açmadığı uygulamaları başlat:** İsteğe bağlıdır. Açık olduğunda eksik uygulamalar XDG masaüstü başlatıcılarıyla açılır ve KWin pencereleri beklenir. Zen/Brave'e özel kod kullanılmaz. `gtk-launch` yoksa doğrulanmış masaüstü `Exec` komutu kabuk kullanmadan çalıştırılır.
+- **Uygulama içeriği:** Pars Motion yalnızca pencere geometrisini yönetir. Belgeler, tarayıcı sekmeleri, URL'ler ve PWA durumu için ilgili uygulamanın kendi önceki oturumu geri yükleme ayarı açık olmalıdır.
+- **Kapatılan pencereleri unut:** Geri gelmesini istemediğin pencereleri kapat, ardından Kaydet düğmesine yeniden bas. Yeni kayıt eski listenin yerini alır. Tek seferlik oturum modu sonradan elle açılan pencerelere eski konumu uygulamaz.
+- **Kalıcı KWin kuralları:** Tekil uygulama kimlikleri için ayrı ve isteğe bağlı bir moddur. Aynı uygulamanın birden fazla penceresi için önerilmez.
+- Uygulama açılışı sınırlı süre beklenir; geri açılamayan uygulama/pencereler giriş işlemini süresiz bekletmek yerine raporlanır. Sürekli arka plan izleme servisi kurulmaz.
+
 # Pars Motion 0.1.140 — sessiz açılış ve kapanış denetimi
 
 - 0.1.138 döneminde kurulan V9'a özgü terminal renk yardımcısının V10 tema etkinleştirmesini engellemesine neden olan geçiş hatasını düzeltir. Yalnızca bilinen 1.401 baytlık dosyanın birebir eşleşmesi kabul edilir; değiştirilmiş veya bilinmeyen dosyalar reddedilir.
@@ -118,17 +130,15 @@ Uygulamayı normal kullanıcı hesabınla `bash install.sh` komutuyla kur veya g
 
 ## Pencere yerleşimi (KDE Wayland)
 
-Mevcut uygulama pencerelerinin konumunu, boyutunu, sanal masaüstünü ve ekranını kaydetmek için:
+Oturum modu, KWin üzerinden tarayıcılar, ayrılmış sekmeler, yüklenmiş web uygulamaları/PWA'lar ve diğer normal KDE uygulamalarının pencerelerini uygulamadan bağımsız biçimde kaydeder. Öncelikle masaüstü dosyası kimliği, yoksa pencere sınıfı/kaynak adı kullanılır. Aynı uygulamanın birden fazla penceresi ayrı ayrı saklanır.
 
-```bash
-pars-motion window-layout save
-pars-motion window-layout status
-pars-motion window-layout apply
-pars-motion window-layout restore
-```
-
-`save`, KWin üzerinden normal uygulama pencerelerini okur ve `kwinrulesrc` içine yalnızca Pars Motion'a ait geri alınabilir **Remember** kuralları ekler. KWin **Remember** kuralları sayesinde uygulama açıldığında kaydedilen konum/masaüstü uygulanır; pencereyi sonradan taşıyıp boyutlandırdığında KWin bu yeni değerleri pencere kapatılırken hatırlar. Böylece sonraki açılışta en son konum kullanılır. Uygulamaları kapatmaz ya da başlatmaz; uygulamaların yeniden açılması KDE oturum yöneticisinin sorumluluğundadır. Aynı uygulama sınıfına ait ayırt edilemeyen birden fazla pencere güvenli biçimde atlanır. `restore`, Pars Motion kurallarını kaldırır ve varsa önceki KWin kurallarını geri yükler; dışarıdan yapılan değişiklikleri korur.
-
+- **Önceki oturumu geri yükle:** Kaydet düğmesi, o anda açık pencerelerle önceki kaydın yerini alır. Konum, boyut, ekran ve sanal masaüstü KDE oturumundan sonra bir kez uygulanır.
+- **Aynı uygulamanın ayrı pencerelerini kaydet:** Varsayılan olarak açıktır. Ayrılmış tarayıcı sekmeleri ve aynı uygulamanın diğer pencereleri ayrı kaydedilir.
+- **KDE'nin geri açmadığı uygulamaları başlat:** İsteğe bağlıdır. Açık olduğunda eksik uygulamalar XDG masaüstü başlatıcılarıyla açılır ve KWin pencereleri beklenir. Zen/Brave'e özel kod kullanılmaz. `gtk-launch` yoksa doğrulanmış masaüstü `Exec` komutu kabuk kullanmadan çalıştırılır.
+- **Uygulama içeriği:** Pars Motion yalnızca pencere geometrisini yönetir. Belgeler, tarayıcı sekmeleri, URL'ler ve PWA durumu için ilgili uygulamanın kendi önceki oturumu geri yükleme ayarı açık olmalıdır.
+- **Kapatılan pencereleri unut:** Geri gelmesini istemediğin pencereleri kapat, ardından Kaydet düğmesine yeniden bas. Yeni kayıt eski listenin yerini alır. Tek seferlik oturum modu sonradan elle açılan pencerelere eski konumu uygulamaz.
+- **Kalıcı KWin kuralları:** Tekil uygulama kimlikleri için ayrı ve isteğe bağlı bir moddur. Aynı uygulamanın birden fazla penceresi için önerilmez.
+- Uygulama açılışı sınırlı süre beklenir; geri açılamayan uygulama/pencereler giriş işlemini süresiz bekletmek yerine raporlanır. Sürekli arka plan izleme servisi kurulmaz.
 
 ## Açılış menüsü (GRUB)
 

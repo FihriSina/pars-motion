@@ -82,7 +82,7 @@ def parser():
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true');allfx.add_argument('--scope',choices=['all','panel','desktop'],default='all'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES);allfx.add_argument('--control-style',choices=patches.CONTROL_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     lock=sub.add_parser('lockscreen-theme',help='Sync, inspect or restore the KDE lock-screen wallpaper for the active Pars SDDM theme');lock.add_argument('action',choices=['status','sync','restore']);lock.add_argument('slug',nargs='?',help='Optional Pars SDDM theme slug; sync uses the current SDDM theme when omitted');lock.add_argument('--yes',action='store_true')
-    layout=sub.add_parser('window-layout',help='Save and restore KDE window layouts');layout.add_argument('action',choices=['save','apply','status','restore','restore-session']);layout.add_argument('--mode',choices=['session','rules'],default='session',help='Session mode restores only windows reopened by KDE; rules mode remembers positions for every matching app window');layout.add_argument('--skip-duplicate-windows',action='store_true',help='Do not save multiple windows sharing the same application identity');layout.add_argument('--yes',action='store_true')
+    layout=sub.add_parser('window-layout',help='Save and restore KDE window layouts');layout.add_argument('action',choices=['save','apply','status','restore','restore-session']);layout.add_argument('--mode',choices=['session','rules'],default='session',help='Session mode restores saved windows and can launch missing apps with --launch-missing-apps; rules mode remembers positions for matching windows');layout.add_argument('--skip-duplicate-windows',action='store_true',help='Do not save multiple windows sharing the same application identity');layout.add_argument('--launch-missing-apps',action='store_true',help='Launch saved applications that KDE did not reopen, using their desktop entries');layout.add_argument('--yes',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -149,12 +149,12 @@ def main(argv=None):
             if args.action=='status':
                 print(json.dumps(manager.status(),indent=2,ensure_ascii=False));return 0
             if args.action=='save':
-                message = ('Save all current application windows, including separate windows from the same browser, for one-time restoration after KDE restores the previous session? Later manual launches use their normal placement.'
+                message = ('Save all current application windows for one-time restoration after KDE restores the previous session? If enabled, applications KDE did not reopen are launched through their desktop entries; each application remains responsible for restoring its own documents and browser tabs.'
                            if args.mode == 'session' else
                            'Create persistent KWin Remember rules for unique application identities? Every matching window opened later may use the saved position and size until this mode is disabled. Separate windows of the same browser cannot be distinguished in this mode.')
                 if not confirm(args, message):
                     return 0
-                result=manager.save(mode=args.mode, include_duplicate_windows=not args.skip_duplicate_windows)
+                result=manager.save(mode=args.mode, include_duplicate_windows=not args.skip_duplicate_windows, launch_missing_apps=args.launch_missing_apps)
                 print(json.dumps(result,indent=2,ensure_ascii=False));return 0
             if args.action=='apply':
                 if not confirm(args,'Apply the saved positions, sizes and virtual desktops to matching windows that are open right now? This is a one-time action.'):

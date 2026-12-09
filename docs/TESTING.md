@@ -222,3 +222,12 @@ Absence of fatal errors or presence of a READY marker alone does not prove corre
 
 The disposable `pars-grub-vm-test.sh` reads the first enabled KDE XKB layout from the current user's `~/.config/kxkbrc`, or falls back to `/etc/default/keyboard`. It builds a temporary `.gkb` file and tests it only inside QEMU. This does not alter the host GRUB configuration or keyboard settings. Check the script's printed `QEMU first system keyboard` label before typing in the GRUB `c`/`e` screens.
 
+
+
+## Window layout session restoration (0.1.148)
+
+- Run `python3 -m unittest tests.test_window_layout tests.test_i18n -v`.
+- Verify multiple same-app windows remain separate, including browser/PWA desktop IDs and class-only fallback identities.
+- Verify the opt-in missing-app launch path uses `gtk-launch` or a validated desktop `Exec` command without a shell.
+- Verify one-shot session restoration reports missing windows and does not block login indefinitely.
+- Live KDE Wayland validation is still required for real browser session restore, PWA launch behavior, and window geometry matching.

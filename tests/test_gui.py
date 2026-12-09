@@ -271,6 +271,8 @@ class GuiTests(unittest.TestCase):
         self.w.navButtons[8].click()
         self.assertTrue(self.w.windowLayoutSessionMode.isChecked())
         self.assertFalse(self.w.windowLayoutRulesMode.isChecked())
+        self.assertTrue(self.w.windowLayoutMultiWindow.isChecked())
+        self.assertTrue(self.w.windowLayoutLaunchMissing.isChecked())
         with patch.object(self.w, 'ask', return_value=True), patch.object(self.w, 'launch') as launch:
             self.w.windowLayoutRulesMode.setChecked(True)
             self.w.window_layout_save()
@@ -278,7 +280,7 @@ class GuiTests(unittest.TestCase):
             launch.reset_mock()
             self.w.windowLayoutSessionMode.setChecked(True)
             self.w.window_layout_save()
-            launch.assert_called_once_with(['window-layout', 'save', '--mode', 'session', '--yes'])
+            launch.assert_called_once_with(['window-layout', 'save', '--mode', 'session', '--launch-missing-apps', '--yes'])
 
     def test_sddm_page_staged_choice(self):
         from pars_motion.sddm import THEMES

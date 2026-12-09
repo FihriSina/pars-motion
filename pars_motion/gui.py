@@ -568,6 +568,11 @@ class Window(QMainWindow):
         self.windowLayoutMultiWindow.setToolTip(self.t('window_layout_multi_window_note'))
         body.addWidget(self.windowLayoutMultiWindow)
         body.addWidget(self.label(self.t('window_layout_multi_window_note'),small=True))
+        self.windowLayoutLaunchMissing=QCheckBox(self.t('window_layout_launch_missing'))
+        self.windowLayoutLaunchMissing.setChecked(True)
+        self.windowLayoutLaunchMissing.setToolTip(self.t('window_layout_launch_missing_note'))
+        body.addWidget(self.windowLayoutLaunchMissing)
+        body.addWidget(self.label(self.t('window_layout_launch_missing_note'),small=True))
         body.addWidget(self.windowLayoutRulesMode)
         body.addWidget(self.label(self.t('window_layout_mode_rules_note'),small=True))
         actions=QGridLayout();actions.setHorizontalSpacing(8);actions.setVerticalSpacing(8)
@@ -593,6 +598,8 @@ class Window(QMainWindow):
     def window_layout_mode_changed(self,*_):
         if hasattr(self,'windowLayoutMultiWindow'):
             self.windowLayoutMultiWindow.setEnabled(self.windowLayoutSessionMode.isChecked() and self.process is None)
+            if hasattr(self,'windowLayoutLaunchMissing'):
+                self.windowLayoutLaunchMissing.setEnabled(self.windowLayoutSessionMode.isChecked() and self.process is None)
 
     def refresh_window_layout_status(self):
         try:
@@ -611,6 +618,8 @@ class Window(QMainWindow):
                 mode=self.window_layout_last_status.get('mode','session')
                 self.windowLayoutSessionMode.setChecked(mode!='rules')
                 self.windowLayoutRulesMode.setChecked(mode=='rules')
+                self.windowLayoutMultiWindow.setChecked(bool(self.window_layout_last_status.get('include_duplicate_windows', True)))
+                self.windowLayoutLaunchMissing.setChecked(bool(self.window_layout_last_status.get('launch_missing_apps', False)))
             self.windowLayoutSessionMode.setEnabled(not busy)
             self.windowLayoutRulesMode.setEnabled(not busy)
             self.windowLayoutApplyButton.setEnabled(not busy and managed)
@@ -627,6 +636,7 @@ class Window(QMainWindow):
             args=['window-layout','save','--mode',mode]
             include_duplicates=(mode=='session' and self.windowLayoutMultiWindow.isChecked())
             if not include_duplicates:args.append('--skip-duplicate-windows')
+            if mode=='session' and self.windowLayoutLaunchMissing.isChecked():args.append('--launch-missing-apps')
             args.append('--yes')
             self.launch(args)
 

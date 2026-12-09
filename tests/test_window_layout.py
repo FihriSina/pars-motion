@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from pars_motion.window_layout import RULE_PREFIX, WindowLayoutError, WindowLayoutManager
 
@@ -39,7 +39,7 @@ class FakeManager(WindowLayoutManager):
         }
         self.applied_result = {"applied": [w["app"] for w in self.fixture["windows"]], "missing": []}
 
-    def capture(self, include_duplicate_windows=True):
+    def capture(self, include_duplicate_windows=True, launch_missing_apps=False):
         windows, duplicate_groups, skipped = self._normalise_captured_windows(
             self.fixture["windows"], include_duplicate_windows=include_duplicate_windows
         )
@@ -48,6 +48,7 @@ class FakeManager(WindowLayoutManager):
         result["duplicate_window_groups"] = duplicate_groups
         result["skipped_duplicate_classes"] = skipped
         result["include_duplicate_windows"] = include_duplicate_windows
+        result["launch_missing_apps"] = launch_missing_apps
         return result
 
     def _apply_once(self, snapshot):
@@ -73,9 +74,9 @@ class WindowLayoutTests(unittest.TestCase):
     def _which(self, name):
         return {"pars-motion": "/home/tester/.local/bin/pars-motion", "qdbus6": "/usr/bin/qdbus6"}.get(name)
 
-    def _save(self):
+    def _save(self, **kwargs):
         with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
-            return self.manager.save()
+            return self.manager.save(**kwargs)
 
     def test_system_install_autostart_prefers_system_launcher(self):
         with patch("pars_motion.window_layout.__file__",
@@ -130,6 +131,18 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertFalse(status["persistent_kwin_rules"])
         self.assertEqual(status["window_count"], 4)
 
+    def test_restore_session_reports_generic_application_launches(self):
+        self._save(launch_missing_apps=True)
+        runtime = self.root / "runtime"
+        runtime.mkdir()
+        with patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(runtime), "XDG_SESSION_ID": "42", "XDG_SESSION_TYPE": "wayland"}):
+            with patch.object(self.manager, "_launch_missing_applications",
+                              return_value={"launched": [{"app": "app.zen_browser.zen"}], "unavailable": []}) as launch:
+                result = self.manager.restore_session()
+        launch.assert_called_once()
+        self.assertTrue(result["restored"])
+        self.assertEqual(result["application_launch"]["launched"][0]["app"], "app.zen_browser.zen")
+
     def test_restore_session_runs_once_per_runtime_session(self):
         self._save()
         runtime = self.root / "runtime"
@@ -179,7 +192,7 @@ class WindowLayoutTests(unittest.TestCase):
         }):
             with patch.object(self.manager, "_apply_once", return_value=partial):
                 with patch("pars_motion.window_layout.time.monotonic",
-                           side_effect=[0.0, 91.0]):
+                           side_effect=[0.0, 0.0, 91.0]):
                     result = self.manager.restore_session()
 
         self.assertFalse(result["restored"])
@@ -317,6 +330,63 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertEqual(groups, [["app.zen_browser.zen", "zen", "", "2"]])
         self.assertEqual(skipped, [])
 
+    def test_legacy_session_snapshot_defaults_to_launch_missing_apps(self):
+        self._save()
+        state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
+        state["snapshot"].pop("launch_missing_apps", None)
+        self.manager.state_file.write_text(json.dumps(state), encoding="utf-8")
+        self.assertTrue(self.manager.status()["launch_missing_apps"])
+
+    def test_session_snapshot_can_opt_in_to_launch_missing_applications(self):
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            result = self.manager.save(launch_missing_apps=True)
+        self.assertTrue(result["launch_missing_apps"])
+        state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
+        self.assertTrue(state["snapshot"]["launch_missing_apps"])
+        self.assertTrue(self.manager.status()["launch_missing_apps"])
+
+    def test_launch_missing_apps_uses_generic_desktop_ids_and_fills_missing_window_count(self):
+        first = dict(self.manager.fixture["windows"][0])
+        first["desktopFile"] = "app.zen_browser.zen"
+        second = dict(first, title="Second Zen window", x=835)
+        snapshot = {"windows": [first, second]}
+        current_one = [dict(first)]
+        current_two = [dict(first), dict(second)]
+        self.manager._probe_current_windows = Mock(side_effect=[[], current_one, current_two])
+        with patch("pars_motion.window_layout.shutil.which", return_value="/usr/bin/gtk-launch"):
+            with patch("pars_motion.window_layout.subprocess.Popen") as popen:
+                result = self.manager._launch_missing_applications(snapshot)
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(popen.call_args_list[0].args[0], ["/usr/bin/gtk-launch", "app.zen_browser.zen"])
+        self.assertEqual(len(result["launched"]), 2)
+        self.assertEqual(result["unavailable"], [])
+
+    def test_desktop_entry_fallback_expands_field_codes_without_a_shell(self):
+        applications = self.home / ".local/share/applications"
+        applications.mkdir(parents=True)
+        desktop = applications / "app.zen_browser.zen.desktop"
+        desktop.write_text(
+            "[Desktop Entry]\nType=Application\nName=Zen Browser\nExec=/usr/bin/true %U --title=%c --desktop=%k\n",
+            encoding="utf-8",
+        )
+        with patch.dict(os.environ, {"XDG_DATA_HOME": str(self.home / ".local/share"), "XDG_DATA_DIRS": "/usr/share"}):
+            command, cwd = self.manager._desktop_entry_command("app.zen_browser.zen")
+        self.assertEqual(command[0], "/usr/bin/true")
+        self.assertIn("--title=Zen Browser", command)
+        self.assertIn(f"--desktop={desktop}", command)
+        self.assertIsNone(cwd)
+
+    def test_launch_missing_apps_skips_windows_without_a_desktop_entry(self):
+        window = dict(self.manager.fixture["windows"][0])
+        window["desktopFile"] = ""
+        snapshot = {"windows": [window]}
+        self.manager._probe_current_windows = Mock(return_value=[])
+        with patch("pars_motion.window_layout.shutil.which", return_value="/usr/bin/gtk-launch"):
+            with patch("pars_motion.window_layout.subprocess.Popen") as popen:
+                result = self.manager._launch_missing_applications(snapshot)
+        popen.assert_not_called()
+        self.assertEqual(result["unavailable"][0]["app"], window["app"])
+
     def test_duplicate_browser_windows_can_be_excluded_by_option(self):
         windows = [
             {"app": "app.zen_browser.zen", "class": "zen", "resourceName": "zen", "role": "",
@@ -351,11 +421,13 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertIn("w.transient", script)
         self.assertIn("w.skipTaskbar", script)
         self.assertIn("resourceName", script)
+        self.assertIn("desktopFile || cls || resourceName", script)
+        self.assertIn("minimized: !!w.minimized", script)
 
     def test_apply_script_uses_plain_geometry_object_not_qt_rect(self):
         script = self.manager._apply_script(self.manager.fixture, "token")
         self.assertIn("workspace.stackingOrder", script)
-        self.assertIn("candidate.title === t.title", script)
+        self.assertIn("candidateTitle === targetTitle", script)
         self.assertIn("candidate.groupIndex", script)
         self.assertIn("found.desktops = [matchedDesktop]", script)
         self.assertIn("found.frameGeometry = {x:t.x,y:t.y,width:t.width,height:t.height}", script)

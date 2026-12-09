@@ -8,11 +8,13 @@ No per-application KWin rules are created, so opening an app later is unaffected
 from __future__ import annotations
 
 import base64
+import configparser
 import hashlib
 import json
 import os
 import re
 import shutil
+import shlex
 import stat
 import subprocess
 import tempfile
@@ -267,9 +269,11 @@ for (var si = 0; si < workspace.screens.length; si++) {{
 for (var i = 0; i < wins.length; i++) {{
     var w = wins[i];
     if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
-    if (w.skipTaskbar || w.skipPager || w.skipSwitcher || w.onAllDesktops || w.fullScreen || w.minimized) continue;
-    var app = String(w.desktopFileName || "");
+    if (w.skipTaskbar || w.skipPager || w.skipSwitcher) continue;
+    var desktopFile = String(w.desktopFileName || "");
     var cls = String(w.resourceClass || "");
+    var resourceName = String(w.resourceName || "");
+    var app = desktopFile || cls || resourceName;
     if (!app || !cls || !w.wantsInput) continue;
     var excluded = {json.dumps(sorted(EXCLUDED_APPS))};
     if (excluded.indexOf(app.toLowerCase()) >= 0 || excluded.indexOf(cls.toLowerCase()) >= 0) continue;
@@ -283,11 +287,12 @@ for (var i = 0; i < wins.length; i++) {{
     var output = w.output ? String(w.output.name) : "";
     var outputIndex = w.output ? workspace.screens.indexOf(w.output) : 0;
     rows.push({{
-        app: app, class: cls, resourceName: String(w.resourceName || ""),
+        app: app, desktopFile: desktopFile, class: cls, resourceName: resourceName,
         role: String(w.windowRole || ""), title: String(w.caption || ""),
         x: Math.round(g.x), y: Math.round(g.y),
         width: Math.round(g.width), height: Math.round(g.height),
-        desktop: desktop, desktopId: desktopId, output: output, outputIndex: outputIndex
+        desktop: desktop, desktopId: desktopId, output: output, outputIndex: outputIndex,
+        minimized: !!w.minimized, fullScreen: !!w.fullScreen, onAllDesktops: !!w.onAllDesktops
     }});
 }}
 print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:workspace.desktops.length,windows:rows,screens:screens}}));
@@ -307,16 +312,17 @@ var groupIndexes = {{}};
 for (var j = 0; j < wins.length; j++) {{
     var w = wins[j];
     if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
-    if (w.skipTaskbar || w.skipPager || w.skipSwitcher || w.onAllDesktops || w.fullScreen || w.minimized) continue;
-    var app = String(w.desktopFileName || "");
+    if (w.skipTaskbar || w.skipPager || w.skipSwitcher) continue;
+    var desktopFile = String(w.desktopFileName || "");
     var cls = String(w.resourceClass || "");
+    var resourceName = String(w.resourceName || "");
+    var app = desktopFile || cls || resourceName;
     if (!app || !cls) continue;
     var role = String(w.windowRole || "");
-    var resourceName = String(w.resourceName || "");
     var groupKey = app + "|" + cls + "|" + role;
     var groupIndex = groupIndexes[groupKey] || 0;
     groupIndexes[groupKey] = groupIndex + 1;
-    candidates.push({{window:w,index:j,app:app,cls:cls,role:role,resourceName:resourceName,
+    candidates.push({{window:w,index:j,app:app,desktopFile:desktopFile,cls:cls,role:role,resourceName:resourceName,
                      title:String(w.caption || ""),groupIndex:groupIndex}});
 }}
 for (var i = 0; i < targets.length; i++) {{
@@ -329,8 +335,11 @@ for (var i = 0; i < targets.length; i++) {{
         if (candidate.app !== t.app || candidate.cls !== t.class) continue;
         if (candidate.role !== String(t.role || "")) continue;
         var score = 0;
-        if (t.title && candidate.title === t.title) score += 100000;
-        if (t.resourceName && candidate.resourceName === t.resourceName) score += 1000;
+        var targetTitle = String(t.title || "").toLowerCase().replace(/\\s+/g, " ").trim();
+        var candidateTitle = String(candidate.title || "").toLowerCase().replace(/\\s+/g, " ").trim();
+        if (targetTitle && candidateTitle === targetTitle) score += 100000;
+        if (t.resourceName && candidate.resourceName === t.resourceName) score += 1500;
+        if (t.desktopFile && candidate.desktopFile === t.desktopFile) score += 500;
         var ordinalDelta = Math.abs(candidate.groupIndex - Number(t.instance_index || 0));
         score += Math.max(0, 200 - ordinalDelta * 40);
         var g = candidate.window.frameGeometry;
@@ -365,6 +374,9 @@ for (var i = 0; i < targets.length; i++) {{
         }}
         // KWin 6 scripting accepts a plain rectangle-like JavaScript object.
         found.frameGeometry = {{x:t.x,y:t.y,width:t.width,height:t.height}};
+        if (t.fullScreen) found.fullScreen = true;
+        else if (found.fullScreen) found.fullScreen = false;
+        found.minimized = !!t.minimized;
         applied.push(t.app);
     }} catch (e) {{ missing.push(t.app + ": " + String(e)); }}
 }}
@@ -454,7 +466,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             result.append(item)
         return result, duplicate_groups, skipped
 
-    def capture(self, include_duplicate_windows: bool = True) -> dict:
+    def capture(self, include_duplicate_windows: bool = True, launch_missing_apps: bool = False) -> dict:
         token = uuid.uuid4().hex
         marker = "PARS_WINDOW_LAYOUT:" + token + ":"
         payload = self._run_kwin_script(self._probe_script(token), marker)
@@ -481,8 +493,183 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             "duplicate_window_groups": duplicate_groups,
             "skipped_duplicate_classes": skipped_duplicates,
             "include_duplicate_windows": bool(include_duplicate_windows),
+            "launch_missing_apps": bool(launch_missing_apps),
             "excluded_apps": sorted(EXCLUDED_APPS),
         }
+
+    def _probe_current_windows(self) -> list[dict]:
+        """Read the current KWin window inventory without requiring any windows."""
+        token = uuid.uuid4().hex
+        marker = "PARS_WINDOW_LAYOUT:" + token + ":"
+        payload = self._run_kwin_script(self._probe_script(token), marker, timeout=12)
+        try:
+            decoded = json.loads(payload)
+        except ValueError as error:
+            raise WindowLayoutError("KWin returned invalid window data during session restoration.") from error
+        if not isinstance(decoded, dict) or not isinstance(decoded.get("windows"), list):
+            raise WindowLayoutError("KWin returned an unexpected window inventory during session restoration.")
+        return decoded["windows"]
+
+    @staticmethod
+    def _window_group_key(window: dict) -> tuple[str, str, str]:
+        return (str(window.get("app", "")), str(window.get("class", "")),
+                str(window.get("role", "")))
+
+    def _desktop_entry_command(self, desktop_id: str) -> tuple[list[str], str | None]:
+        """Resolve a desktop-file ID to an argv list without invoking a shell."""
+        desktop_id = desktop_id.removesuffix(".desktop")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", desktop_id):
+            raise WindowLayoutError("The saved desktop-entry ID is not safe to resolve.")
+        data_home = Path(os.environ.get("XDG_DATA_HOME", self.home / ".local/share"))
+        data_dirs = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+        roots = [data_home, *(Path(item) for item in data_dirs.split(":") if item)]
+        desktop_path = next((root / "applications" / f"{desktop_id}.desktop"
+                             for root in roots
+                             if (root / "applications" / f"{desktop_id}.desktop").is_file()
+                             and not (root / "applications" / f"{desktop_id}.desktop").is_symlink()), None)
+        if desktop_path is None:
+            raise WindowLayoutError("No matching .desktop entry was found in the XDG application directories.")
+        _check_path(desktop_path)
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read(desktop_path, encoding="utf-8")
+        except (OSError, UnicodeError, configparser.Error) as error:
+            raise WindowLayoutError(f"Cannot read desktop entry: {error}") from error
+        if not parser.has_section("Desktop Entry"):
+            raise WindowLayoutError("The desktop entry has no [Desktop Entry] section.")
+        section = parser["Desktop Entry"]
+        if section.get("Type", "Application") != "Application" or section.getboolean("Hidden", fallback=False):
+            raise WindowLayoutError("The saved desktop entry is not a launchable application.")
+        if section.getboolean("Terminal", fallback=False):
+            raise WindowLayoutError("Terminal-only applications are not auto-launched by window restoration.")
+        try_exec = section.get("TryExec", "").strip()
+        if try_exec and not (Path(try_exec).is_absolute() and Path(try_exec).exists()) and not shutil.which(try_exec):
+            raise WindowLayoutError("The desktop entry's TryExec program is unavailable.")
+        exec_line = section.get("Exec", "").strip()
+        if not exec_line:
+            raise WindowLayoutError("The desktop entry has no Exec command and no D-Bus launcher is available.")
+        try:
+            tokens = shlex.split(exec_line, posix=True)
+        except ValueError as error:
+            raise WindowLayoutError(f"Invalid desktop Exec syntax: {error}") from error
+        argv: list[str] = []
+        name = section.get("Name", desktop_id)
+        icon = section.get("Icon", "")
+        for token in tokens:
+            if token == "%i":
+                if icon:
+                    argv.extend(["--icon", icon])
+                continue
+            token = token.replace("%%", "\0")
+            for field in ("%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N", "%v", "%m"):
+                token = token.replace(field, "")
+            token = token.replace("%c", name).replace("%k", str(desktop_path)).replace("\0", "%")
+            if re.search(r"%[A-Za-z]", token):
+                raise WindowLayoutError("The desktop Exec command contains an unsupported field code.")
+            if token:
+                argv.append(token)
+        if not argv:
+            raise WindowLayoutError("The desktop entry's Exec command is empty after field-code expansion.")
+        executable = argv[0]
+        if not (Path(executable).is_absolute() and Path(executable).exists()) and not shutil.which(executable):
+            raise WindowLayoutError("The desktop entry's executable is unavailable.")
+        working_directory = section.get("Path", "").strip() or None
+        if working_directory and (not Path(working_directory).is_dir() or Path(working_directory).is_symlink()):
+            working_directory = None
+        return argv, working_directory
+
+    def _launch_missing_applications(self, snapshot: dict) -> dict:
+        """Launch missing saved applications through their desktop-entry IDs.
+
+        This is deliberately desktop-entry based and application-agnostic. The
+        application remains responsible for restoring its own documents, tabs,
+        and internal session. Pars Motion only waits for KWin windows to appear
+        and then restores their geometry.
+        """
+        targets = snapshot.get("windows", [])
+        target_counts: dict[tuple[str, str, str], int] = {}
+        launch_ids: dict[tuple[str, str, str], str] = {}
+        for window in targets:
+            key = self._window_group_key(window)
+            target_counts[key] = target_counts.get(key, 0) + 1
+            if "desktopFile" in window or "desktop_file" in window:
+                desktop_id = str(window.get("desktopFile") or window.get("desktop_file") or "")
+            else:
+                # Backward compatibility: pre-0.1.148 snapshots stored the
+                # desktop-file ID directly in the `app` identity field.
+                desktop_id = str(window.get("app") or "")
+            if desktop_id and key not in launch_ids:
+                launch_ids[key] = desktop_id
+
+        try:
+            current_raw = self._probe_current_windows()
+        except WindowLayoutError as error:
+            return {"launched": [], "unavailable": [], "probe_error": str(error)}
+        current, _, _ = self._normalise_captured_windows(current_raw, include_duplicate_windows=True)
+        current_counts: dict[tuple[str, str, str], int] = {}
+        for window in current:
+            key = self._window_group_key(window)
+            current_counts[key] = current_counts.get(key, 0) + 1
+
+        launcher = shutil.which("gtk-launch")
+        launcher_kind = "gtk-launch" if launcher else "desktop-exec"
+
+        launched: list[dict] = []
+        unavailable: list[dict] = []
+        launch_deadline = time.monotonic() + 30.0
+        for key, target_count in target_counts.items():
+            if time.monotonic() >= launch_deadline:
+                unavailable.append({"app": key[0], "reason": "The shared application-launch time budget was reached."})
+                continue
+            current_count = current_counts.get(key, 0)
+            if current_count >= target_count:
+                continue
+            desktop_id = launch_ids.get(key, "")
+            if not desktop_id or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:\.desktop)?", desktop_id):
+                unavailable.append({"app": key[0], "reason": "No safe desktop-entry ID was reported by KWin."})
+                continue
+            desktop_id = desktop_id.removesuffix(".desktop")
+            try:
+                if launcher_kind == "gtk-launch":
+                    command, working_directory = [launcher, desktop_id], None
+                else:
+                    command, working_directory = self._desktop_entry_command(desktop_id)
+            except WindowLayoutError as error:
+                unavailable.append({"app": key[0], "reason": str(error)})
+                continue
+            attempts = target_count - current_count
+            for _ in range(attempts):
+                if current_count >= target_count:
+                    break
+                before = current_count
+                try:
+                    subprocess.Popen(command, cwd=working_directory, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True, close_fds=True)
+                except OSError as error:
+                    unavailable.append({"app": key[0], "reason": f"Could not launch desktop entry: {error}"})
+                    break
+
+                deadline = min(time.monotonic() + 8.0, launch_deadline)
+                while time.monotonic() < deadline:
+                    time.sleep(0.5)
+                    try:
+                        refreshed_raw = self._probe_current_windows()
+                        refreshed, _, _ = self._normalise_captured_windows(
+                            refreshed_raw, include_duplicate_windows=True
+                        )
+                    except WindowLayoutError:
+                        continue
+                    current_count = sum(1 for item in refreshed if self._window_group_key(item) == key)
+                    if current_count > before:
+                        launched.append({"app": key[0], "desktop_id": desktop_id,
+                                         "windows_seen": current_count - before})
+                        break
+                if current_count <= before:
+                    unavailable.append({"app": key[0],
+                                         "reason": "The desktop launcher did not produce a new KWin window; the app may require its own session-restore setting."})
+                    break
+        return {"launched": launched, "unavailable": unavailable}
 
     def _read_autostart(self) -> bytes | None:
         _check_path(self.autostart_file)
@@ -564,16 +751,20 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         else:
             _atomic_write(path, data, mode)
 
-    def save(self, mode: str = "session", include_duplicate_windows: bool = True) -> dict:
+    def save(self, mode: str = "session", include_duplicate_windows: bool = True,
+             launch_missing_apps: bool = False) -> dict:
         """Save either a one-shot session layout or persistent per-app Remember rules.
 
         Session mode is the default: restore once after KDE reopens the previous
-        session. Rules mode is opt-in: matching applications use the saved
-        geometry whenever a matching window is created.
+        session. When explicitly enabled, missing applications are launched via
+        their desktop-entry IDs so their own session handlers can restore content.
+        Rules mode is opt-in: matching applications use saved geometry whenever
+        a matching window is created.
         """
         if mode not in ("session", "rules"):
             raise WindowLayoutError("Unknown window-layout mode. Choose 'session' or 'rules'.")
-        snapshot = self.capture(include_duplicate_windows=include_duplicate_windows)
+        snapshot = self.capture(include_duplicate_windows=include_duplicate_windows,
+                                launch_missing_apps=launch_missing_apps)
         if mode == "rules" and snapshot.get("duplicate_window_groups") and include_duplicate_windows:
             raise WindowLayoutError(
                 "Persistent KWin rules cannot safely distinguish multiple windows of the same application. "
@@ -628,7 +819,9 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             "saved": True, "mode": "session", "window_count": len(snapshot["windows"]),
             "windows": snapshot["windows"], "duplicate_window_groups": snapshot.get("duplicate_window_groups", []),
             "skipped_duplicate_classes": snapshot["skipped_duplicate_classes"],
-            "excluded_apps": snapshot["excluded_apps"], "automatic_restore": str(self.autostart_file),
+            "excluded_apps": snapshot["excluded_apps"],
+            "launch_missing_apps": bool(snapshot.get("launch_missing_apps", False)),
+            "automatic_restore": str(self.autostart_file),
             "restore_phase": 2, "persistent_kwin_rules": False,
             "legacy_rules_removed": bool(rules_changed), "external_kwin_edits_preserved": external_edits,
         }
@@ -735,33 +928,59 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         if not windows:
             return {"restored": False, "reason": "Saved layout contains no windows."}
 
-        deadline = time.monotonic() + 90.0
+        launch_result = {"launched": [], "unavailable": []}
+        # Older session snapshots predate this option. Treat them like the
+        # current GUI default so an app that KDE omitted can still be reopened.
+        if state["snapshot"].get("launch_missing_apps", True):
+            launch_result = self._launch_missing_applications(state["snapshot"])
+
+        deadline = time.monotonic() + 30.0
         attempts = 0
+        best_result = {"applied": [], "missing": [w.get("app", "") for w in windows]}
 
         while True:
             attempts += 1
             result = self._apply_once(state["snapshot"])
+            if len(result["applied"]) >= len(best_result["applied"]):
+                best_result = result
 
             if len(result["applied"]) == len(windows) and not result["missing"]:
                 _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
                 return {
                     "restored": True,
+                    "partial": False,
                     "once_per_login": True,
                     "attempts": attempts,
+                    "application_launch": launch_result,
                     **result,
                 }
 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                # Do not block login indefinitely when an app intentionally did
+                # not restore a saved window. Apply what exists and report the
+                # unmatched windows instead of retrying for 90 seconds.
+                if best_result.get("applied"):
+                    _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
+                    return {
+                        "restored": True,
+                        "partial": True,
+                        "once_per_login": True,
+                        "attempts": attempts,
+                        "timed_out": True,
+                        "application_launch": launch_result,
+                        **best_result,
+                    }
                 return {
                     "restored": False,
                     "once_per_login": True,
                     "attempts": attempts,
                     "timed_out": True,
-                    **result,
+                    "application_launch": launch_result,
+                    **best_result,
                 }
 
-            time.sleep(min(2.0, remaining))
+            time.sleep(min(1.0, remaining))
 
     def status(self) -> dict:
         state = self._load_state()
@@ -779,6 +998,8 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             "window_count": len(state["snapshot"].get("windows", [])),
             "windows": state["snapshot"].get("windows", []),
             "duplicate_window_groups": state["snapshot"].get("duplicate_window_groups", []),
+            "include_duplicate_windows": bool(state["snapshot"].get("include_duplicate_windows", True)),
+            "launch_missing_apps": bool(state["snapshot"].get("launch_missing_apps", True)),
             "available_modes": ["session", "rules"], "default_mode": "session",
         }
         if mode == "rules":

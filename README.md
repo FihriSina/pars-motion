@@ -12,17 +12,17 @@
 - Adds an explicit, rollback-backed quiet-status helper for the exact previously adopted Plymouth drop-in. It verifies the GRUB diff, preserves the selected theme and Turkish locale, updates the adopted rollback checksum, and never edits initramfs or reboots.
 - Does not change the selected Plymouth mascot, initramfs, boot timeout, SDDM, panel effects or GPU configuration during app upgrade. The user explicitly applies the V10 GRUB theme and quiet-status helper.
 
-# Window layout — multi-window session restoration (0.1.147)
+# Window layout — generic multi-application session restoration (0.1.148)
 
-Session mode restores the positions of normal windows once, after KDE has reopened the previous session. Separate windows from the same browser are now captured independently and matched using the window title, application identity, resource name and per-application instance order. Two detached browser tabs no longer collapse into one saved window.
+Session mode captures all eligible normal KDE application windows through KWin. It is application-agnostic: browser windows, detached tabs, installed web apps/PWAs and ordinary desktop applications are identified by desktop-file ID, with window class/resource identity as a fallback. Multiple windows from the same application are saved separately.
 
-- **Session mode:** restores only windows KDE or the application reopens at the next login. Pars Motion does not launch closed windows; windows opened manually later keep their normal placement.
-- **Save separate windows from the same app:** enabled by default. Detached browser tabs are saved as distinct top-level windows. This option can be disabled.
-- **Persistent application rules:** applies a saved position to every matching future window until disabled. Closing a window does not remove its app rule; this mode is not recommended for multiple detached windows from one browser.
-- Browser tab contents and URLs are restored by the browser's own previous-session setting. Pars Motion manages window geometry, output and virtual desktop, not tab contents.
-- Apply now: apply the snapshot once to matching windows currently open.
-- Disable automatic restore: remove the autostart entry and saved layout.
-- Flameshot, Spectacle and similar screen-capture utilities are excluded; unrelated KWin rules are preserved.
+- **Session mode:** replaces the previous snapshot with the windows open when Save is clicked, then applies their positions once after KDE session restoration.
+- **Save separate windows from the same app:** enabled by default; detached browser tabs and other same-app windows are stored independently.
+- **Launch applications missing from the restored KDE session:** optional. When enabled, Pars Motion starts missing applications through their XDG desktop entries and waits for their KWin windows. It uses no Zen/Brave-specific code. If `gtk-launch` is unavailable, a validated desktop `Exec` entry is used without a shell.
+- **Application content:** Pars Motion restores window geometry only. Each application must have its own previous-session restore enabled to recover documents, browser tabs, URLs and PWA state.
+- **Forget closed windows:** close windows you no longer want restored, then click Save again. The new snapshot replaces the old one. One-shot session mode does not apply old positions to later manual launches.
+- **Persistent KWin rules:** remains a separate opt-in mode for unique app identities. It is not recommended for multiple detached windows from the same application.
+- Restoration is bounded; missing applications/windows are reported rather than blocking login indefinitely. No continuous background polling service is installed.
 
 # Pars Motion 0.1.114 — Wayland window layout
 
