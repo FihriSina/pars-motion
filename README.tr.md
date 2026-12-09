@@ -1,3 +1,11 @@
+# 0.1.156 - Reveal bulanıklık maskesi ve kenar teşhisi
+
+Kenarlıksız normal pencerelerde başlık gizlendiğinde dekorasyonun bulanıklık maskesi temizlenir. `pars-motion titlebar inspect` gerçek KWin döşeme durumunu ve kenar temasını yalnızca okur. Görünüm bölümünden Kaydet ve uygula ile güncelle, ardından oturumu kapatıp aç. Ayrıntılar: `docs/TITLEBAR.md`.
+
+# 0.1.155 - uyarlanabilir Reveal ve sade arayüz
+
+Serbest duran kenarlıksız pencerelerde başlık animasyonla gizlenir; içerik alanı sabit kalır. Kenara sabitlenmiş veya büyütülmüş pencereler boşalan alanı kullanabilir. Görünüm bölümünde tek etkinleştirme kutusu ve Kaydet ve uygula düğmesi kullanılır. Uyumluluk ve QML söz dizimi otomatik denetlenir; eski doğrulanmış uyarlama yedeklenir. Oturumu kapatıp açmak gerekir. Ayrıntılar: [docs/TITLEBAR.md](docs/TITLEBAR.md).
+
 # 0.1.154 - Reveal ayarlari ve oturum yerlesimi
 
 Etkin Aurorae uyarlamasinin ayarlari sonraki oturum icin degistirilebilir. Yalnizca buyutulmus pencere secenegi kaldirildiginda uygun kenarliksiz normal pencerelerde de tam gizleme denenebilir. KDE uygulamalari baslatir; 3,5 saniyelik sinirli ek yerlesim daha once yerlestirilen pencereyi yeniden tasimaz. Canli masaustu testi gereklidir.

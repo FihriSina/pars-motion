@@ -20,7 +20,7 @@ from .titlebar import TitlebarManager as LegacyManager, TitlebarError, PLUGIN, D
 
 AURORAE = 'org.kde.kwin.aurorae'
 SYSTEM_SOURCE = Path('/usr/share/kwin/aurorae')
-MARKER = '// Pars Motion: Aurorae reveal v3'
+MARKER = '// Pars Motion: Aurorae reveal v5'
 REVEAL_DEFAULTS = {**DEFAULTS, 'collapse_header': True}
 
 
@@ -42,7 +42,7 @@ def once(text, anchor, replacement):
 
 
 def patch_qml(source, **settings):
-    """Preserve native controls; optionally collapse maximized top border once per transition."""
+    """Preserve native controls; collapse the top border only when snapped or maximized."""
     settings = reveal_settings(**settings)
     if MARKER in source or 'parsReveal' in source:
         raise TitlebarError('Aurorae source is already modified.')
@@ -50,6 +50,7 @@ def patch_qml(source, **settings):
     for anchor in ('borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});',
                    'maximizedBorders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTopMaximized);});',
                    'decoration.installTitleItem(titleRect);', 'property bool animate: false',
+                   'property alias decorationMask: maskItem.mask',
                    'id: decorationActive\n', 'id: decorationMaximized\n', 'id: maskItem\n'):
         if source.count(anchor) != 1:
             raise TitlebarError('Unsupported Aurorae renderer; no override created.')
@@ -89,17 +90,31 @@ def patch_qml(source, **settings):
     readonly property bool parsRevealBorderless: decoration.client.maximized
         ? (auroraeTheme.borderLeftMaximized <= 0 && auroraeTheme.borderRightMaximized <= 0 && auroraeTheme.borderBottomMaximized <= 0)
         : (auroraeTheme.borderLeft <= 0 && auroraeTheme.borderRight <= 0 && auroraeTheme.borderBottom <= 0)
+    // The decoration API exposes KWin's adjacent-screen-edge flags. A floating
+    // window keeps its client area and its full hover strip. Unknown flags
+    // fail closed; a position merely near an edge is not evidence of tiling.
+    readonly property bool parsRevealDocked: decoration.client.maximized
+        || decoration.client.maximizedVertically
+        || ((decoration.client.adjacentScreenEdges & (Qt.TopEdge | Qt.LeftEdge | Qt.RightEdge | Qt.BottomEdge)) !== 0)
+    readonly property bool parsRevealCanHideBackground: parsRevealEligible
+        && parsRevealFullTop > 3 && parsRevealBorderless
     readonly property bool parsRevealCanCollapse: parsRevealCollapseHeader
-        && parsRevealEligible && parsRevealFullTop > 3 && parsRevealBorderless
+        && parsRevealCanHideBackground && parsRevealDocked
     property bool parsRevealCollapsed: false
     property bool parsRevealShown: true
     readonly property int parsRevealTop: parsRevealCanCollapse && parsRevealCollapsed ? 3 : parsRevealFullTop
     readonly property int parsRevealNormalTop: !decoration.client.maximized ? parsRevealTop : parsRevealNormalFullTop
     readonly property int parsRevealMaxTop: decoration.client.maximized ? parsRevealTop : parsRevealMaxFullTop
     property real parsRevealProgress: (!parsRevealEligible || parsRevealShown) ? 1.0 : 0.0
-    readonly property real parsRevealOffset: -(parsRevealCanCollapse ? parsRevealFullTop : Math.min(12, titleRect.height * 0.5)) * (1.0 - parsRevealProgress)
-    readonly property real parsRevealBackgroundOpacity: parsRevealCanCollapse ? parsRevealProgress : 1.0
-    readonly property real parsRevealBackgroundOffset: parsRevealCanCollapse ? parsRevealOffset : 0
+    readonly property real parsRevealOffset: -(parsRevealCanHideBackground ? parsRevealFullTop : Math.min(12, titleRect.height * 0.5)) * (1.0 - parsRevealProgress)
+    readonly property real parsRevealBackgroundOpacity: parsRevealCanHideBackground ? parsRevealProgress : 1.0
+    readonly property real parsRevealBackgroundOffset: parsRevealCanHideBackground ? parsRevealOffset : 0
+    // KWin's Aurorae C++ reads this mask independently of the SVG opacity.
+    // Clear it when the entire borderless header is hidden. For non-maximized
+    // windows updateBlur() converts an undefined QVariant into an empty QRegion.
+    // On maximized windows the stock C++ ignores the mask and uses the frame rect;
+    // the collapsed 3px strip may therefore still receive a little blur.
+    readonly property bool parsRevealMaskVisible: !parsRevealCanHideBackground || parsRevealProgress > 0.001
     function parsRevealShow() {
         parsRevealCollapsed = false;
         parsRevealShown = true;
@@ -113,6 +128,14 @@ def patch_qml(source, **settings):
     onParsRevealProgressChanged: parsRevealCommitHidden()
     onParsRevealCanCollapseChanged: {
         if (!parsRevealCanCollapse) parsRevealCollapsed = false;
+    }
+    // Changing snap state while hidden must never inherit a collapsed border.
+    // Show briefly and start a fresh delay using the new geometry.
+    onParsRevealDockedChanged: {
+        if (root.animate) {
+            parsRevealShow();
+            parsRevealRefresh();
+        }
     }
     Behavior on parsRevealProgress {
         enabled: root.animate
@@ -162,6 +185,8 @@ def patch_qml(source, **settings):
     }
 ''' % (MARKER,max_only,collapse,regexes,settings['duration'],settings['delay'])
     result = once(source, '    property bool animate: false\n', '    property bool animate: false\n'+code)
+    result = once(result, '    property alias decorationMask: maskItem.mask',
+                  '    property var decorationMask: root.parsRevealMaskVisible ? maskItem.mask : undefined')
     result = once(result, '        root.animate = true;\n', '        root.animate = true;\n        root.parsRevealRefresh();\n')
     result = once(result,
                   'borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});',
@@ -191,7 +216,7 @@ def patch_qml(source, **settings):
                      '        opacity: ('+expression+') * root.parsRevealBackgroundOpacity\n'
                      '        transform: Translate { y: root.parsRevealBackgroundOffset }\n')
         block = once(block, '            enabled: root.animate\n',
-                     '            enabled: root.animate && !root.parsRevealCanCollapse\n')
+                     '            enabled: root.animate && !root.parsRevealCanHideBackground\n')
         result = result[:start]+block+result[end:]
     for name in ('leftButtonGroup','rightButtonGroup','caption'):
         anchor = '        id: '+name+'\n'
@@ -289,7 +314,7 @@ class AuroraeRevealManager(LegacyManager):
         out={'compatible':False,'installed':False,'configured':False,'active':False,
              'pending_login':False,'recoverable':False,'legacy':False,
              'backend':'aurorae-reveal','live_confirmation':'not-measured',
-             'settings':REVEAL_DEFAULTS.copy(),'error':''}
+             'settings':REVEAL_DEFAULTS.copy(),'needs_update':False,'error':''}
         try:
             out['settings']=self.preferences()
             out['legacy']=self._legacy()
@@ -301,7 +326,7 @@ class AuroraeRevealManager(LegacyManager):
             if p.exists():
                 out['recoverable']=True
                 r=self._verify_overlay()
-                out.update(configured=True,installed=True,pending_login=True,applied_settings={**r.get('settings', {}), 'collapse_header': r.get('settings', {}).get('collapse_header', False)})
+                out.update(configured=True,installed=True,pending_login=True,needs_update=r.get('revision')!=MARKER,applied_settings={**r.get('settings', {}), 'collapse_header': r.get('settings', {}).get('collapse_header', False)})
             out['compatible']=self.compatible()
             if not out['compatible']:return out
             self._check_eligible()
@@ -347,7 +372,7 @@ class AuroraeRevealManager(LegacyManager):
         previous=preferences.read_bytes() if preferences.exists() else None
         try:
             for name,data in payload.items():(stage/name).write_bytes(data)
-            (stage/RECEIPT).write_text(json.dumps({'version':1,'source_files':source_files,'settings':settings,'files':{n:digest(b) for n,b in payload.items()}},indent=2))
+            (stage/RECEIPT).write_text(json.dumps({'version':1,'revision':MARKER,'source_files':source_files,'settings':settings,'files':{n:digest(b) for n,b in payload.items()}},indent=2))
             if old is not None:
                 if self._verify_overlay()!=old:raise TitlebarError('Aurorae override changed during preparation.')
                 backup=Path(tempfile.mkdtemp(prefix='aurorae-before-update-',dir=self.state))/'aurorae'

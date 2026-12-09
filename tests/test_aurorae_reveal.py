@@ -13,6 +13,7 @@ SOURCE='''import QtQuick
 Decoration {
     id: root
     property bool animate: false
+    property alias decorationMask: maskItem.mask
     Component.onCompleted: {
         borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});
         maximizedBorders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTopMaximized);});
@@ -108,7 +109,8 @@ class RevealTests(unittest.TestCase):
         self.assertNotIn('Behavior on maximizedBorders',out)
         self.assertIn('parsRevealProgress <= 0.0',out)
         self.assertIn('parsRevealCollapsed = false;\n        parsRevealShown = true;',out)
-        self.assertIn('parsRevealEligible && parsRevealFullTop > 3 && parsRevealBorderless',out)
+        self.assertIn('parsRevealCanHideBackground && parsRevealDocked',out)
+        self.assertIn('&& parsRevealFullTop > 3 && parsRevealBorderless',out)
         self.assertIn('auroraeTheme.borderLeft <= 0 && auroraeTheme.borderRight <= 0 && auroraeTheme.borderBottom <= 0',out)
         self.assertIn('Easing.OutCubic : Easing.InOutCubic',out)
         self.assertEqual(out.count('borders.top    ='),1)
@@ -117,6 +119,34 @@ class RevealTests(unittest.TestCase):
         self.assertEqual(out.count('transform: Translate { y: root.parsRevealOffset }'),3)
         self.assertIn('HoverHandler {',out);self.assertIn('blocking: false',out)
         self.assertNotIn('setBorders(',out);self.assertNotIn('windowClass',out)
+    def test_floating_keeps_geometry_but_hides_background(self):
+        out=patch_qml(SOURCE,only_maximized=False,collapse_header=True)
+        self.assertIn('decoration.client.adjacentScreenEdges & (Qt.TopEdge | Qt.LeftEdge | Qt.RightEdge | Qt.BottomEdge)',out)
+        self.assertIn('|| decoration.client.maximizedVertically',out)
+        self.assertIn('parsRevealCanHideBackground && parsRevealDocked',out)
+        self.assertIn('parsRevealBackgroundOpacity: parsRevealCanHideBackground ? parsRevealProgress : 1.0',out)
+        self.assertIn('parsRevealBackgroundOffset: parsRevealCanHideBackground ? parsRevealOffset : 0',out)
+        self.assertIn('onParsRevealDockedChanged: {',out)
+        self.assertIn('if (!parsRevealCanCollapse) parsRevealCollapsed = false;',out)
+    def test_hidden_decoration_mask_is_cleared_without_changing_client_blur(self):
+        out=patch_qml(SOURCE,only_maximized=False)
+        self.assertIn('property var decorationMask: root.parsRevealMaskVisible ? maskItem.mask : undefined',out)
+        self.assertIn('parsRevealMaskVisible: !parsRevealCanHideBackground || parsRevealProgress > 0.001',out)
+        self.assertNotIn('property alias decorationMask: maskItem.mask',out)
+        self.assertIn('id: maskItem',out)
+        self.assertNotIn('setBlurRegion(',out)
+        with self.assertRaises(TitlebarError):
+            patch_qml(SOURCE.replace('property alias decorationMask: maskItem.mask','property var decorationMask: maskItem.mask'))
+
+    def test_previous_receipt_explicit_update(self):
+        import json
+        status=self.m.enable(**DEFAULTS)
+        self.assertFalse(status['needs_update'])
+        receipt=self.m.overlay/RECEIPT
+        record=json.loads(receipt.read_text());record.pop('revision');receipt.write_text(json.dumps(record))
+        self.assertTrue(self.m.status()['needs_update'])
+        self.assertFalse(self.m.configure(**DEFAULTS)['needs_update'])
+        self.assertEqual(len(list(self.m.state.glob('aurorae-before-update-*/aurorae/aurorae.qml'))),1)
     def test_visual_only_and_migration(self):
         self.assertTrue(self.m.preferences()['collapse_header'])
         self.m.config.mkdir()

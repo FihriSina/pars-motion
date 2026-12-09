@@ -1,3 +1,11 @@
+# 0.1.156 - Reveal blur mask and edge diagnostics
+
+Hidden non-maximized borderless headers clear the decoration mask. `pars-motion titlebar inspect` reports actual KWin tiling and edge contact without changing windows. Upgrade the existing override with Appearance Save and apply, then log out and in. See `docs/TITLEBAR.md`.
+
+# 0.1.155 - adaptive Reveal and simpler controls
+
+Floating borderless windows retain their content geometry while the entire header fades/slides. Snapped or maximized windows may reclaim the titlebar space. In Appearance, use one enable checkbox and Save and apply; the previous staged version is backed up and local QML parsing is automatic. Logout/login required. See [docs/TITLEBAR.md](docs/TITLEBAR.md).
+
 # 0.1.154 - Reveal settings and session placement
 
 Active managed Aurorae settings can now be edited and staged for next login. Normal borderless windows can use full collapse when maximized-only is disabled. KDE owns launching applications; the short 3.5-second layout catch-up never moves an already placed window again. See docs/TITLEBAR.md and CHANGELOG.md. Live testing is required.

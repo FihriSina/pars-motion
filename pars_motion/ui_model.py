@@ -126,10 +126,30 @@ def footer_choices(page, panel, *, appearance_changes=0, grub_changed=False,
     return count, dirty, enabled
 
 
-def apply_appearance_footer(window):
-    """Apply only desktop appearance; never commit a hidden GRUB draft."""
-    if window.theme_dirty():
-        window.apply_appearance()
+def reveal_draft_action(state, desired):
+    """Return a single explicit next-login action, or None for an unchanged draft.
+
+    Keep recovery available even if a renderer update or legacy plugin blocks
+    normal activation. Never overwrite unverified files; the manager rechecks.
+    """
+    configured = bool(state.get('configured') or state.get('legacy') or state.get('recoverable'))
+    if not desired['enabled']:
+        return 'off' if configured else None
+    if not state.get('compatible') or state.get('error') or state.get('legacy') or not state.get('installed'):
+        return None
+    if not configured:
+        return 'on'
+    if state.get('needs_update') or desired['settings'] != state.get('settings'):
+        return 'configure'
+    return None
+
+
+def apply_appearance_footer(window, *, reveal_changed=False):
+    """Apply visible appearance settings, including an explicit Reveal draft."""
+    if window.theme_dirty() and not window.apply_appearance():
+        return
+    if reveal_changed:
+        window.titlebarPage.apply()
 
 
 def apply_grub_footer(window):

@@ -1,3 +1,15 @@
+# Pars Motion 0.1.156 - Reveal mask and edge diagnostics
+
+- Clears the non-maximized Aurorae decoration blur mask when a borderless header is fully hidden, restoring the original mask when visible. Content blur and global KWin effects are untouched. Maximized Aurorae uses a rectangular frame mask in C++; a collapsed 3px strip can still be blurred.
+- Checks actual KWin edge flags and vertical maximization. Pixel-aligned floating windows remain fixed; the decoration API cannot establish their tile identity. No changes to session restoration or automatic tiling.
+- Adds `titlebar inspect`, a read-only temporary KWin script to compare actual tile state, padding, frame/client geometry and edge contact. No layout snapshot changes. Live KWin/QML testing remains required.
+
+# Pars Motion 0.1.155 - adaptive Reveal and single apply
+
+- Decouples visual header hiding from geometry reclamation. Floating borderless windows retain full top-border height; only KWin-reported edge-snapped or maximized borderless windows can collapse it. Bordered windows keep their frame. Reset reveal state when snap state changes.
+- Replaces separate Reveal install/enable/save/disable/refresh buttons with one master checkbox and the Appearance Save and apply footer. Local syntax checks, verified backup/recovery and explicit next-login staging remain. Old receipts are recognized and marked for an explicit update.
+- Does not alter window-layout, GPU, boot, or other effect implementations. Live Qt/KWin validation remains required.
+
 # Pars Motion 0.1.154 - Reveal and late-window recovery
 
 - Allows editing enabled, verified Aurorae overrides for the next login. Syntax-checks the replacement, saves the previous verified directory and rolls back on a write failure. No automatic theme switch.

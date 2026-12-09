@@ -200,7 +200,7 @@ class Window(QMainWindow):
         if self.process is not None or self.wallpaperPage.busy:return
         page=self.tabs.currentIndex()
         if page==8:return
-        if page==1:ui_model.apply_appearance_footer(self)
+        if page==1:ui_model.apply_appearance_footer(self,reveal_changed=self.titlebarPage.dirty())
         elif page==3:self.soundPage.apply()
         elif page==4:self.colorPage.apply()
         elif page==5:self.sddmPage.apply()
@@ -231,6 +231,7 @@ class Window(QMainWindow):
     def discard_current_page(self):
         page=self.tabs.currentIndex()
         if page==1:
+            self.titlebarPage.refresh()
             self.refresh_themes(preserve=False)
         elif page==3:self.soundPage.discard()
         elif page==4:self.colorPage.discard()
@@ -298,7 +299,7 @@ class Window(QMainWindow):
             if index==7:self.refresh_grub_choices();self.refresh_boot_splash()
             else:self.grubGallery.stop()
             if index==8:self.refresh_window_layout_status()
-            if index==1:self.titlebarPage.refresh()
+            if index==1:self.titlebarPage.refresh(preserve=True)
             if index==3:self.soundPage.reload()
             else:self.soundPage.stop()
             if index==5:self.sddmPage.reload()
@@ -1421,7 +1422,7 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData(),control_style=self.controlStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData(),'window_layout_mode':'rules' if self.windowLayoutRulesMode.isChecked() else 'session','window_layout_multi_window':self.windowLayoutMultiWindow.isChecked()}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData(),'window_layout_mode':'rules' if self.windowLayoutRulesMode.isChecked() else 'session','window_layout_multi_window':self.windowLayoutMultiWindow.isChecked(),'reveal':self.titlebarPage.snapshot()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -1449,6 +1450,7 @@ class Window(QMainWindow):
         self.windowLayoutSessionMode.setChecked(layout_mode!='rules')
         self.windowLayoutMultiWindow.setChecked(draft.get('window_layout_multi_window',True))
         self.window_layout_mode_changed()
+        self.titlebarPage.restore_snapshot(draft.get('reveal'))
         self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
@@ -1494,9 +1496,9 @@ class Window(QMainWindow):
         effects=self.tabs.currentIndex()==0
         glass_pending=effects and self.glass_dirty()
         inline_count=len(self.inline_color_keys()) if effects else 0
-        count,dirty,can_apply=ui_model.footer_choices(self.tabs.currentIndex(),draft,appearance_changes=len(self.theme_changes()) if appearance else 0,grub_changed=self.grub_dirty() if self.tabs.currentIndex()==7 else False,inline_colors=inline_count,glass_changed=glass_pending,busy=busy,safe=safe)
+        count,dirty,can_apply=ui_model.footer_choices(self.tabs.currentIndex(),draft,appearance_changes=(len(self.theme_changes())+int(self.titlebarPage.dirty())) if appearance else 0,grub_changed=self.grub_dirty() if self.tabs.currentIndex()==7 else False,inline_colors=inline_count,glass_changed=glass_pending,busy=busy,safe=safe)
         self.applyButton.setText(self.t('panel_apply' if appearance or not setup_mode or not draft['dirty'] else 'panel_setup'))
-        self.applyButton.setEnabled(can_apply); self.reviewButton.setVisible(not appearance); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and dirty)
+        self.applyButton.setEnabled(can_apply); self.reviewButton.setVisible(not appearance); self.reviewButton.setEnabled(bool(safe and draft['dirty'])); self.discardButton.setEnabled(not busy and (self.theme_dirty() or self.titlebarPage.has_edits() if appearance else dirty))
         self.footerText.setText(self.t('changes_count',count=count) if count else self.t('no_changes'))
         self.footerHint.setText(self.t('footer_appearance_scope' if appearance else 'footer_effect_scope' if effects and (inline_count or glass_pending) else 'layout_hint' if draft['layout'] else 'setup_hint' if draft['setup'] else 'live_hint')); self.footerText.setToolTip(self.footerHint.text())
         self.applyButton.setToolTip(self.t('footer_page_scope'))
@@ -1742,7 +1744,7 @@ class Window(QMainWindow):
             self.refresh_themes()
         if self.operation=='sddm-themes' and self.tabs.currentIndex()==5:self.sddmPage.reload(reset=(code==0 and self.operation_args[1]!="install"))
         if self.operation=='window-layout':self.refresh_window_layout_status()
-        if self.operation=='titlebar':self.titlebarPage.refresh()
+        if self.operation=='titlebar':self.titlebarPage.refresh(preserve=code!=0)
         desktop_only=self.operation=='all-effects' and '--scope' in self.operation_args and 'desktop' in self.operation_args
         if self.preserved_draft and (code==0 or desktop_only or self.operation=='recommended-effects'):
             if self.operation=='recommended-effects':
@@ -1750,6 +1752,7 @@ class Window(QMainWindow):
                 for key,default in (('control_style',patches.CONTROL_DEFAULT),('terminal_style',patches.TERMINAL_DEFAULT)):
                     self.preserved_draft[key]=self.info.get(key,default)
             if code==0 and self.operation=='control-glass':self.preserved_draft['glass_profile']=self.glass_saved_profile
+            if code==0 and self.operation=='titlebar':self.preserved_draft['reveal']=self.titlebarPage.snapshot()
             self.load_draft(self.preserved_draft)
         if self.operation=='boot-splash':
             self.refresh_boot_splash()
@@ -1780,7 +1783,7 @@ class Window(QMainWindow):
             else:self.error(self.last_log or 'No operation result received.')
         if code==0 and self.operation=='upgrade-shake':
             QMessageBox.information(self,self.t('shake_upgrade'),self.t('shake_upgrade_login'))
-        self.preserved_draft=None; self.update_banner()
+        self.preserved_draft=None; self.update_controls(); self.update_banner()
         if followup and code==0:self.apply_inline_effects()
 
     def changeEvent(self,event):
@@ -1792,7 +1795,7 @@ class Window(QMainWindow):
     def closeEvent(self,event):
         if self.process is not None or self.wallpaperPage.busy:
             QMessageBox.information(self,'Pars Motion',self.t('close_busy')); event.ignore();return
-        if (self.draft()['dirty'] or self.theme_dirty() or self.grub_dirty() or self.glass_dirty() or self.soundPage.dirty() or self.colorPage.dirty() or self.sddmPage.dirty() or self.wallpaperPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
+        if (self.draft()['dirty'] or self.theme_dirty() or self.titlebarPage.has_edits() or self.grub_dirty() or self.glass_dirty() or self.soundPage.dirty() or self.colorPage.dirty() or self.sddmPage.dirty() or self.wallpaperPage.dirty()) and not self.ask('Pars Motion',self.t('close_unsaved')):event.ignore();return
         self.soundPage.stop(); self.sddmPage.stop(); self.wallpaperPage.stop(); self.grubGallery.stop(); event.accept()
 
 
