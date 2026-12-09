@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from pars_motion.aurorae_reveal import (AuroraeRevealManager,AURORAE,MARKER,RECEIPT,patch_qml,TitlebarError)
-from pars_motion.titlebar import DEFAULTS,PLUGIN
+from pars_motion.aurorae_reveal import (AuroraeRevealManager,AURORAE,MARKER,RECEIPT,patch_qml,TitlebarError,REVEAL_DEFAULTS,reveal_settings)
+from pars_motion.titlebar import PLUGIN
+DEFAULTS = REVEAL_DEFAULTS
 
 # Minimal structural fixture of supported source anchors. No external theme assets.
 SOURCE='''import QtQuick
@@ -25,9 +26,35 @@ Decoration {
     }
     Item {
         id: decorationActive
+        opacity: shown ? 1 : 0
+        Behavior on opacity {
+            enabled: root.animate
+            NumberAnimation { duration: 150 }
+        }
+    }
+    Item {
+        id: decorationInactive
+        opacity: (!decoration.client.active && backgroundSvg.supportsInactive) ? 1 : 0
+        Behavior on opacity {
+            enabled: root.animate
+            NumberAnimation { duration: 150 }
+        }
     }
     Item {
         id: decorationMaximized
+        opacity: shown ? 1 : 0
+        Behavior on opacity {
+            enabled: root.animate
+            NumberAnimation { duration: 150 }
+        }
+    }
+    Item {
+        id: decorationMaximizedInactive
+        opacity: (!decoration.client.active && decoration.client.maximized && backgroundSvg.supportsMaximizedInactive) ? 1 : 0
+        Behavior on opacity {
+            enabled: root.animate
+            NumberAnimation { duration: 150 }
+        }
     }
     Item {
         id: leftButtonGroup
@@ -71,13 +98,37 @@ class RevealTests(unittest.TestCase):
         p=patch('pars_motion.titlebar.os.geteuid',return_value=1000);p.start();self.addCleanup(p.stop)
     def test_geometry_native_controls_and_passive_hover(self):
         out=patch_qml(SOURCE,**DEFAULTS)
-        for line in SOURCE.splitlines():self.assertIn(line,out)
+        self.assertIn('borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});',out)
+        self.assertIn('maximizedBorders.top    = Qt.binding(function() { return root.parsRevealTop;});',out)
+        self.assertIn('parsRevealCanCollapse && parsRevealCollapsed ? 3 : parsRevealFullTop',out)
+        self.assertIn('property string retained: "native SVG"',out)
+        self.assertEqual(out.count('transform: Translate { y: root.parsRevealBackgroundOffset }'),4)
+        self.assertEqual(out.count('* root.parsRevealBackgroundOpacity'),4)
+        self.assertNotIn('Behavior on parsRevealTop',out)
+        self.assertNotIn('Behavior on maximizedBorders',out)
+        self.assertIn('parsRevealProgress <= 0.0',out)
+        self.assertIn('parsRevealCollapsed = false;\n        parsRevealShown = true;',out)
+        self.assertIn('parsRevealCollapseHeader && decoration.client.maximized',out)
         self.assertEqual(out.count('borders.top    ='),1)
         self.assertEqual(out.count('maximizedBorders.top    ='),1)
         self.assertEqual(out.count('decoration.installTitleItem(titleRect);'),1)
         self.assertEqual(out.count('transform: Translate { y: root.parsRevealOffset }'),3)
         self.assertIn('HoverHandler {',out);self.assertIn('blocking: false',out)
         self.assertNotIn('setBorders(',out);self.assertNotIn('windowClass',out)
+    def test_visual_only_and_migration(self):
+        self.assertTrue(self.m.preferences()['collapse_header'])
+        self.m.config.mkdir()
+        self.m.settings_path.write_text('[Reveal]\nduration=300\ndelay=800\nonly_maximized=true\nexceptions=""\n')
+        self.assertTrue(self.m.preferences()['collapse_header'])
+        self.m.configure(collapse_header=False)
+        self.assertFalse(self.m.preferences()['collapse_header'])
+        self.assertIn('parsRevealCollapseHeader: false',patch_qml(SOURCE,**self.m.preferences()))
+        self.assertFalse(self.m.enable(**self.m.preferences())['applied_settings']['collapse_header'])
+        self.m.disable()
+        with self.assertRaises(TitlebarError):reveal_settings(collapse_header='true')
+    def test_all_background_variants_required(self):
+        for name in ('decorationActive','decorationInactive','decorationMaximized','decorationMaximizedInactive'):
+            with self.assertRaises(TitlebarError):patch_qml(SOURCE.replace('id: '+name+'\n','id: other\n'),**DEFAULTS)
     def test_settings_and_globs(self):
         out=patch_qml(SOURCE,duration=400,delay=1200,only_maximized=False,exceptions='*Dolphin*;A.B?')
         self.assertIn('duration: 400',out);self.assertIn('interval: 1200',out)

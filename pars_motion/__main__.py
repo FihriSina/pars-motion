@@ -82,7 +82,7 @@ def parser():
     allfx=sub.add_parser('all-effects',help='Apply all compatible effects'); allfx.add_argument('action',choices=['on','off']); allfx.add_argument('--yes',action='store_true');allfx.add_argument('--scope',choices=['all','panel','desktop'],default='all'); allfx.add_argument('--migrate-legacy',action='store_true');allfx.add_argument('--gear-style',choices=patches.GEAR_STYLES);allfx.add_argument('--palette',choices=list(patches.PALETTES));allfx.add_argument('--wave-style',choices=patches.WAVE_STYLES);allfx.add_argument('--launcher-style',choices=patches.LAUNCHER_STYLES);allfx.add_argument('--control-style',choices=patches.CONTROL_STYLES);allfx.add_argument('--terminal-style',choices=patches.TERMINAL_STYLES)
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     lock=sub.add_parser('lockscreen-theme',help='Sync, inspect or restore the KDE lock-screen wallpaper for the active Pars SDDM theme');lock.add_argument('action',choices=['status','sync','restore']);lock.add_argument('slug',nargs='?',help='Optional Pars SDDM theme slug; sync uses the current SDDM theme when omitted');lock.add_argument('--yes',action='store_true')
-    titlebar=sub.add_parser('titlebar',help='Experimental Aurorae visual-only reveal');titlebar.add_argument('action',choices=['status','install','on','off','configure']);titlebar.add_argument('--duration',type=int,default=240);titlebar.add_argument('--delay',type=int,default=750);titlebar.add_argument('--only-maximized',action=argparse.BooleanOptionalAction,default=True);titlebar.add_argument('--exceptions',default='');titlebar.add_argument('--yes',action='store_true')
+    titlebar=sub.add_parser('titlebar',help='Experimental Aurorae titlebar reveal');titlebar.add_argument('action',choices=['status','install','on','off','configure']);titlebar.add_argument('--duration',type=int,default=240);titlebar.add_argument('--delay',type=int,default=750);titlebar.add_argument('--only-maximized',action=argparse.BooleanOptionalAction,default=True);titlebar.add_argument('--exceptions',default='');titlebar.add_argument('--collapse-header',action=argparse.BooleanOptionalAction,default=True);titlebar.add_argument('--yes',action='store_true')
     layout=sub.add_parser('window-layout',help='Save and restore KDE window layouts');layout.add_argument('action',choices=['save','apply','status','restore','restore-session']);layout.add_argument('--mode',choices=['session','rules'],default='session',help='Session mode restores saved geometry once; KDE launches applications; rules mode remembers positions for matching windows');layout.add_argument('--skip-duplicate-windows',action='store_true',help='Do not save multiple windows sharing the same application identity');layout.add_argument('--launch-missing-apps',action='store_true',help='Legacy option (disabled to prevent duplicate launches)');layout.add_argument('--yes',action='store_true')
     return p
 
@@ -147,12 +147,12 @@ def main(argv=None):
         try:
             manager=AuroraeRevealManager()
             if args.action=='status':result=manager.status()
-            elif not confirm(args,'Experimental Aurorae visual-only reveal. Proceed with the explicit action?'):
+            elif not confirm(args,'Experimental Aurorae titlebar reveal. Proceed with the explicit action?'):
                 return 0
             elif args.action=='install':result=manager.install()
             elif args.action=='off':result=manager.disable()
             else:
-                settings={'duration':args.duration,'delay':args.delay,'only_maximized':args.only_maximized,'exceptions':args.exceptions}
+                settings={'duration':args.duration,'delay':args.delay,'only_maximized':args.only_maximized,'exceptions':args.exceptions,'collapse_header':args.collapse_header}
                 result=manager.enable(**settings) if args.action=='on' else manager.configure(**settings)
             print(json.dumps(result,ensure_ascii=False,indent=2));return 0
         except (RuntimeError,OSError,ValueError) as e:

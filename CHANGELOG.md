@@ -1,3 +1,9 @@
+# Pars Motion 0.1.153 - experimental full titlebar collapse
+
+- Adds opt-in full collapse within the already opt-in Aurorae Reveal feature. Maximized windows retain the original theme and native buttons. Background and controls fade and slide together. Only the maximized top border is reduced, to a 3 logical pixel hover zone after the hide animation, and restored before reveal. No frame-by-frame geometry animation. One client-area change per completed transition remains unavoidable and may be visible.
+- Fixed-geometry visual-only mode remains selectable. Non-maximized windows use visual-only behavior if included. No automatic activation or change to saved layout, boot or GPU settings.
+- Requires local QML syntax check and real desktop testing. Old verified overrides can still be disabled.
+
 # Pars Motion 0.1.152 — Aurorae visual-only Reveal prototype
 
 - Preserves the installed Aurorae SVG renderer's original title bar assets, buttons and all border geometry. Animates only the native caption and buttons; the background strip remains.

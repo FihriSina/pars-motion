@@ -1,4 +1,4 @@
-"""Experimental Aurorae visual-only reveal. Never change decoration geometry or kwinrc.
+"""Experimental Aurorae reveal. Optional discrete top-border collapse; no kwinrc writes.
 
 The stock SVG renderer is copied from the installed KWin package, not bundled.
 KWin 6.3.6 resolves this renderer using QStandardPaths::GenericDataLocation.
@@ -6,6 +6,7 @@ A user-local override is staged only by explicit opt-in, and is removed on opt-o
 """
 from __future__ import annotations
 
+import configparser
 import hashlib
 import json
 import os
@@ -18,7 +19,14 @@ from .titlebar import TitlebarManager as LegacyManager, TitlebarError, PLUGIN, D
 
 AURORAE = 'org.kde.kwin.aurorae'
 SYSTEM_SOURCE = Path('/usr/share/kwin/aurorae')
-MARKER = '// Pars Motion: visual-only Aurorae reveal v1'
+MARKER = '// Pars Motion: Aurorae reveal v2'
+REVEAL_DEFAULTS = {**DEFAULTS, 'collapse_header': True}
+
+
+def reveal_settings(duration=240, delay=750, only_maximized=True, exceptions='', collapse_header=True):
+    if type(collapse_header) is not bool:
+        raise TitlebarError('Invalid collapse-header setting.')
+    return {**validated(duration, delay, only_maximized, exceptions), 'collapse_header': collapse_header}
 RECEIPT = '.pars-motion-reveal.json'
 
 
@@ -33,8 +41,8 @@ def once(text, anchor, replacement):
 
 
 def patch_qml(source, **settings):
-    """Change only the visual controls. Keep the native hit rectangle and all borders."""
-    settings = validated(**settings)
+    """Preserve native controls; optionally collapse maximized top border once per transition."""
+    settings = reveal_settings(**settings)
     if MARKER in source or 'parsReveal' in source:
         raise TitlebarError('Aurorae source is already modified.')
     # The actual KWin 6.3.6 SVG source must have these unmodified border bindings.
@@ -53,9 +61,11 @@ def patch_qml(source, **settings):
             patterns.append('^'+regex+'$')
     regexes = json.dumps(patterns, ensure_ascii=True)
     max_only = 'true' if settings['only_maximized'] else 'false'
+    collapse = 'true' if settings['collapse_header'] else 'false'
     code = '''
     %s
     readonly property bool parsRevealOnlyMaximized: %s
+    readonly property bool parsRevealCollapseHeader: %s
     readonly property var parsRevealPatterns: %s
     readonly property bool parsRevealExcluded: parsRevealMatches(decoration.client.caption)
     function parsRevealMatches(captionText) {
@@ -68,9 +78,34 @@ def patch_qml(source, **settings):
         && !decoration.client.shaded && !decoration.client.modal
         && decoration.client.width >= 240 && decoration.client.height >= 120
         && !parsRevealExcluded
+    // The full border is restored before revealing, and reduced only after
+    // the hide animation completes. Do not animate the integer border size.
+    readonly property int parsRevealFullTop: Math.max(0, auroraeTheme.borderTopMaximized)
+    readonly property bool parsRevealCanCollapse: parsRevealCollapseHeader && decoration.client.maximized
+        && parsRevealEligible && parsRevealFullTop > 3
+        && auroraeTheme.borderLeftMaximized <= 0 && auroraeTheme.borderRightMaximized <= 0
+        && auroraeTheme.borderBottomMaximized <= 0
+    property bool parsRevealCollapsed: false
     property bool parsRevealShown: true
+    readonly property int parsRevealTop: parsRevealCanCollapse && parsRevealCollapsed ? 3 : parsRevealFullTop
     property real parsRevealProgress: (!parsRevealEligible || parsRevealShown) ? 1.0 : 0.0
-    readonly property real parsRevealOffset: -Math.min(12, titleRect.height * 0.5) * (1.0 - parsRevealProgress)
+    readonly property real parsRevealOffset: -(parsRevealCanCollapse ? parsRevealFullTop : Math.min(12, titleRect.height * 0.5)) * (1.0 - parsRevealProgress)
+    readonly property real parsRevealBackgroundOpacity: parsRevealCanCollapse ? parsRevealProgress : 1.0
+    readonly property real parsRevealBackgroundOffset: parsRevealCanCollapse ? parsRevealOffset : 0
+    function parsRevealShow() {
+        parsRevealCollapsed = false;
+        parsRevealShown = true;
+    }
+    function parsRevealCommitHidden() {
+        if (root.animate && parsRevealCanCollapse && !parsRevealShown && parsRevealProgress <= 0.0
+                && parsRevealHover && !parsRevealHover.hovered && !decoration.client.applicationMenuActive) {
+            parsRevealCollapsed = true;
+        }
+    }
+    onParsRevealProgressChanged: parsRevealCommitHidden()
+    onParsRevealCanCollapseChanged: {
+        if (!parsRevealCanCollapse) parsRevealCollapsed = false;
+    }
     Behavior on parsRevealProgress {
         enabled: root.animate
         NumberAnimation { duration: %d; easing.type: Easing.InOutCubic }
@@ -79,7 +114,7 @@ def patch_qml(source, **settings):
         if (!parsRevealTimer || !parsRevealHover) return;
         if (!parsRevealEligible || parsRevealHover.hovered || decoration.client.applicationMenuActive) {
             parsRevealTimer.stop();
-            parsRevealShown = true;
+            parsRevealShow();
         } else {
             parsRevealTimer.restart();
         }
@@ -88,6 +123,10 @@ def patch_qml(source, **settings):
     Connections {
         target: decoration.client
         function onApplicationMenuActiveChanged() { root.parsRevealRefresh(); }
+        function onMaximizedChanged() {
+            root.parsRevealShow();
+            root.parsRevealRefresh();
+        }
     }
     Timer {
         id: parsRevealTimer
@@ -99,7 +138,7 @@ def patch_qml(source, **settings):
         }
     }
     // Passive pointer observation: the existing title and buttons still own presses.
-    // This zone never moves when the buttons animate; no resize feedback loop.
+    // Its top edge remains fixed; in collapsed mode the 3px strip still receives hover.
     Item {
         id: parsRevealZone
         z: 100
@@ -113,9 +152,36 @@ def patch_qml(source, **settings):
             onHoveredChanged: root.parsRevealRefresh()
         }
     }
-''' % (MARKER,max_only,regexes,settings['duration'],settings['delay'])
+''' % (MARKER,max_only,collapse,regexes,settings['duration'],settings['delay'])
     result = once(source, '    property bool animate: false\n', '    property bool animate: false\n'+code)
     result = once(result, '        root.animate = true;\n', '        root.animate = true;\n        root.parsRevealRefresh();\n')
+    result = once(result,
+                  'maximizedBorders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTopMaximized);});',
+                  'maximizedBorders.top    = Qt.binding(function() { return root.parsRevealTop;});')
+    # Retain each original theme's own active/inactive opacity binding. Only
+    # maximized full-collapse mode animates these background layers. The two
+    # ordinary frame layers also cover themes without a maximized SVG prefix.
+    for name, expression in (
+        ('decorationActive', 'shown ? 1 : 0'),
+        ('decorationInactive', '(!decoration.client.active && backgroundSvg.supportsInactive) ? 1 : 0'),
+        ('decorationMaximized', 'shown ? 1 : 0'),
+        ('decorationMaximizedInactive', '(!decoration.client.active && decoration.client.maximized && backgroundSvg.supportsMaximizedInactive) ? 1 : 0'),
+    ):
+        start = result.index('        id: '+name+'\n') if result.count('        id: '+name+'\n') == 1 else -1
+        if start < 0:
+            raise TitlebarError('Unsupported Aurorae background: '+name)
+        end = result.find('\n    }',start)
+        if end < 0:
+            raise TitlebarError('Unsupported Aurorae background block: '+name)
+        block = result[start:end]
+        # The native active/inactive opacity Behavior is retained for normal
+        # windows. It must not double-ease the already animated reveal phase.
+        block = once(block, '        opacity: '+expression+'\n',
+                     '        opacity: ('+expression+') * root.parsRevealBackgroundOpacity\n'
+                     '        transform: Translate { y: root.parsRevealBackgroundOffset }\n')
+        block = once(block, '            enabled: root.animate\n',
+                     '            enabled: root.animate && !root.parsRevealCanCollapse\n')
+        result = result[:start]+block+result[end:]
     for name in ('leftButtonGroup','rightButtonGroup','caption'):
         anchor = '        id: '+name+'\n'
         controls = ('        opacity: root.parsRevealProgress\n'
@@ -135,6 +201,17 @@ class AuroraeRevealManager(LegacyManager):
         self.source_dir=Path(source_dir or SYSTEM_SOURCE)
         data=Path(self.env.get('XDG_DATA_HOME') or self.home/'.local/share')
         self.overlay=data/'kwin/aurorae'
+
+    def preferences(self):
+        base = super().preferences()
+        if not self.settings_path.exists():
+            return {**base, 'collapse_header': True}
+        c = configparser.ConfigParser(interpolation=None)
+        try:
+            c.read(self.settings_path, encoding='utf-8')
+            return reveal_settings(**base, collapse_header=c['Reveal'].getboolean('collapse_header', True))
+        except (ValueError, KeyError, configparser.Error) as exc:
+            raise TitlebarError('Invalid Aurorae reveal preferences.') from exc
 
     def _legacy(self):
         return self._read_json(self.record) is not None or self._read_key('library')==PLUGIN
@@ -200,8 +277,8 @@ class AuroraeRevealManager(LegacyManager):
     def status(self):
         out={'compatible':False,'installed':False,'configured':False,'active':False,
              'pending_login':False,'recoverable':False,'legacy':False,
-             'backend':'aurorae-visual-only','live_confirmation':'not-measured',
-             'settings':DEFAULTS.copy(),'error':''}
+             'backend':'aurorae-reveal','live_confirmation':'not-measured',
+             'settings':REVEAL_DEFAULTS.copy(),'error':''}
         try:
             out['settings']=self.preferences()
             out['legacy']=self._legacy()
@@ -213,7 +290,7 @@ class AuroraeRevealManager(LegacyManager):
             if p.exists():
                 out['recoverable']=True
                 r=self._verify_overlay()
-                out.update(configured=True,installed=True,pending_login=True,applied_settings=r.get('settings'))
+                out.update(configured=True,installed=True,pending_login=True,applied_settings={**r.get('settings', {}), 'collapse_header': r.get('settings', {}).get('collapse_header', False)})
             out['compatible']=self.compatible()
             if not out['compatible']:return out
             self._check_eligible()
@@ -235,7 +312,7 @@ class AuroraeRevealManager(LegacyManager):
         return self.status()
 
     def configure(self,**settings):
-        settings=validated(**settings)
+        settings=reveal_settings(**settings)
         with self.lock():
             if self._overlay_path().exists():raise TitlebarError('Disable the overlay before changing settings; then enable again and log in.')
             if self._legacy():raise TitlebarError('Disable previous native Reveal first.')
@@ -243,7 +320,7 @@ class AuroraeRevealManager(LegacyManager):
             return self.status()
 
     def enable(self,**settings):
-        settings=validated(**settings)
+        settings=reveal_settings(**settings)
         with self.lock():
             self._check_eligible();p=self._overlay_path()
             if p.exists():raise TitlebarError('Existing Aurorae override; disable first. Nothing overwritten.')

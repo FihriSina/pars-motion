@@ -1,3 +1,7 @@
+# 0.1.153 - deneysel tam başlık gizleme
+
+Görünüm > Pars Reveal: büyütülmüş Aurorae pencerelerinde orijinal düğmeler ve tema korunarak başlığın tamamı gizlenebilir. 3 mantıksal piksel fare algılama alanı kalır; içerik her geçişte bir kez yeniden boyutlanır. Sabit yükseklikli mod da seçilebilir. Yerel QML denetimi ve oturum kapatıp açma gerekir. [docs/TITLEBAR.md](docs/TITLEBAR.md).
+
 # 0.1.152 — Aurorae görsel başlık animasyonu (deneysel)
 
 Görünüm → Pars Reveal, mevcut Aurorae SVG temasını korur. Pencere içeriğinin yeniden boyutlanmaması için başlık yüksekliği sabittir; yalnızca metin ve düğmeler kayarak saydamlaşır, boş arka plan şeridi kalır. Yerel QML söz dizimi denetimi gereklidir. Etkinleştirme ve kapatma sonraki oturumda geçerli olur. Ayrıntılar: [docs/TITLEBAR.md](docs/TITLEBAR.md). Güncelleme kendiliğinden temayı değiştirmez.

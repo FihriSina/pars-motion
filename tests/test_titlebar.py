@@ -106,5 +106,7 @@ class TitlebarTests(unittest.TestCase):
         a=parser().parse_args(['titlebar','on','--yes','--duration','400','--no-only-maximized','--exceptions=*foo*'])
         self.assertEqual(a.duration,400);self.assertFalse(a.only_maximized);self.assertEqual(a.exceptions,'*foo*')
         self.assertTrue(parser().parse_args(['titlebar','on']).only_maximized)
+        self.assertTrue(parser().parse_args(['titlebar','on']).collapse_header)
+        self.assertFalse(parser().parse_args(['titlebar','on','--no-collapse-header']).collapse_header)
 
 if __name__=='__main__':unittest.main()

@@ -1,3 +1,7 @@
+# 0.1.153 - experimental full titlebar collapse
+
+Appearance > Pars Reveal adds a full-header option for maximized Aurorae windows, retaining original buttons and artwork. A 3 logical pixel hover strip remains, and content changes size once at each transition. The fixed-height mode remains available. Logout/login and local QML compatibility checks required. See [docs/TITLEBAR.md](docs/TITLEBAR.md).
+
 # 0.1.152 — Aurorae visual-only Reveal prototype
 
 Appearance → Pars Reveal now targets the existing Aurorae SVG theme. Only title text and buttons slide/fade; the reserved strip remains to prevent resizing the application. Explicit compatibility and local QML syntax check required; enable/disable takes effect after logout/login. See [docs/TITLEBAR.md](docs/TITLEBAR.md). No automatic theme change.
