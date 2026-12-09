@@ -1,0 +1,6 @@
+Pars Motion 0.1.164 verification
+Based on 0.1.163. 86 targeted Python/Node window-layout tests passed (79 existing, 7 added).
+The new tests cover both generic Zen windows, missed caption notification, a single delayed checkpoint,
+user-move preservation, no repeated geometry writes, unchanged manual/unique-window behavior and deadline.
+No live KDE/Wayland/Zen or full application test suite executed. A single-shot KWin timer is introduced;
+this is not a repeating timer or geometry enforcement loop. Ambiguous generic captions stay unresolved.

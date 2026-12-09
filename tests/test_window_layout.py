@@ -229,10 +229,12 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertTrue(apply.call_args.args[0]["_login_restore"])
         self.assertTrue((runtime / "pars-motion-window-layout-restored").exists())
 
-    def test_generated_script_has_no_automatic_timer(self):
+    def test_generated_script_has_only_bounded_single_shot_timer(self):
         source = self.manager._apply_script({**self.manager.fixture, "_login_restore": True}, "token")
-        self.assertNotIn("QTimer", source)
-        self.assertNotIn("timeout.connect", source)
+        self.assertIn("settleTimer.singleShot=true", source)
+        self.assertIn("if (observing && hasUnmatchedDuplicates())", source)
+        self.assertEqual(source.count("settleTimer.start()"), 1)
+        self.assertNotIn("setInterval", source)
         self.assertIn("subscribe(workspace.windowAdded", source)
         self.assertIn("retire(found)", source)
         self.assertIn("Date.now() >= deadline", source)

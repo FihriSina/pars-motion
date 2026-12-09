@@ -1,0 +1,7 @@
+Pars Motion 0.1.163 verification
+Based on 0.1.162. Targeted window-layout tests: 79 passed (69 previous, 10 new).
+New tests reproduce both Zen windows beginning on the first desktop with one exact
+caption, reject ambiguity and wrong output/desktop, preserve user movement, and
+simulate delayed geometry commits and subsequent drift without a second write.
+No live KDE/Wayland/Zen test and no full application test suite executed.
+The geometry signal is read-only; startup transient motion may still occur.

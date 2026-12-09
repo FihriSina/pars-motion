@@ -1,0 +1,10 @@
+Pars Motion 0.1.162 verification
+Based on the 0.1.161 source tree.
+Targeted window-layout tests: 69 passed (61 existing, 8 new Node window-double tests).
+Reproduced compatible external desktop change before the first exact title resolves.
+Checked one-shot placement, manual movement, subsequent different desktop assignment,
+multiple unresolved candidates, conflicting title, different output, failed sibling placement,
+proportional screen mapping and diagnostic fields.
+No live KDE Wayland/Zen Flatpak session test. Node window doubles do not model asynchronous
+Wayland configure/ack or KWin tiling constraints. Full suite not rerun for this targeted fix.
+Browser content and session creation remain owned by KDE/the browser.

@@ -28,7 +28,8 @@ SCHEMA = 3
 SESSION_SCHEMA = 2
 LEGACY_SCHEMA = 1
 RULE_REMEMBER = 4
-LATE_WINDOW_BUDGET_MS = 30000  # Passive login-only window announcements; no KWin polling timer.
+LATE_WINDOW_BUDGET_MS = 30000  # Login-only window observation; no polling timer.
+DUPLICATE_SETTLE_CHECK_MS = 8000  # One deferred check of unmatched duplicate windows.
 RESTORE_STRATEGY = "window-events-once-per-window"
 RULE_PREFIX = "Pars Motion Window Layout: "
 EXCLUDED_APPS = {
@@ -310,6 +311,8 @@ print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:worksp
 var targets = __PAYLOAD__;
 var savedScreens = __SCREENS__;
 var usedTargets = [];
+var successfulTargets = [];
+var placedKeys = [];
 var retired = [];
 var observing = __OBSERVE__;
 var started = Date.now();
@@ -319,15 +322,143 @@ var subscriptions = [];
 var watched = [];
 var applied = [];
 var matched = [];
+var matchedKeys = [];
+var exactTargets = [];
+var verificationEvents = [];
 var errors = [];
 var observedKeys = [];
 var observedWindows = [];
+var alignedKeys = [];
+var alignedTargets = [];
+var settleTimer = null;
+var settleCheckStatus = "not-needed";
+var reportEvent = "initial";
 function windowKey(w) {
     // Keep the live QObject reference as fallback on versions without internalId.
     var id = String(w.internalId || "");
     return /^[{]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[}]?$/i.test(id) ? id : w;
 }
 function retiredWindow(w) { return retired.indexOf(windowKey(w)) >= 0; }
+function targetGroup(t) {
+    return JSON.stringify([String(t.class || ""),String(t.role || ""),String(t.desktopFile || t.desktop_file || t.app || "")]);
+}
+function liveGroup(w) {
+    return JSON.stringify([String(w.resourceClass || ""),String(w.windowRole || ""),String(w.desktopFileName || w.resourceClass || "")]);
+}
+function normTitle(value) {
+    // Notification counts change without changing the identity of a window.
+    return String(value || "").toLowerCase().replace(/^\s*\(\d+\+?\)\s*/, "").replace(/\s+/g, " ").trim();
+}
+function genericCaption(w,group) {
+    // A browser can expose only its common application suffix during startup.
+    // Do not infer identity from an unrelated nonempty page title.
+    var title=normTitle(w.caption), count=0;
+    if (!title) return false;
+    for (var i=0;i<targets.length;i++) {
+        if (targetGroup(targets[i])!==group) continue;
+        var parts=normTitle(targets[i].title).split(/\s+[-\u2013\u2014]\s+/);
+        if (parts.length<2 || parts[parts.length-1]!==title) return false;
+        count++;
+    }
+    return count>=2;
+}
+function onSiblingDesktop(w,group,slot) {
+    for (var i=0;i<targets.length;i++) {
+        if (i!==slot && targetGroup(targets[i])===group && exactTargets.indexOf(i)>=0 &&
+            isOnTargetDesktop(w,targets[i])) return true;
+    }
+    return false;
+}
+function readyForPlacement(w) {
+    // An explicit false readiness flag means the Wayland surface is not ready yet.
+    // Older KWin versions may not expose it, so fall back to a valid frame.
+    var g=geometryOf(w);
+    return w.readyForPainting!==false && !!(g && g.width>0 && g.height>0);
+}
+function desiredDesktopFor(t) {
+    for (var d=0;d<workspace.desktops.length;d++) {
+        if (t.desktopId && String(workspace.desktops[d].id || "") === t.desktopId) return workspace.desktops[d];
+    }
+    return t.desktop > 0 && workspace.desktops.length >= t.desktop ? workspace.desktops[t.desktop-1] : null;
+}
+function isOnTargetDesktop(w,t) {
+    var d=desiredDesktopFor(t);
+    return !!(d && !t.onAllDesktops && !w.onAllDesktops && w.desktops && w.desktops.length===1 &&
+              String(w.desktops[0].id || "")===String(d.id || ""));
+}
+function isOnTargetOutput(w,t) {
+    // Geometry-only fallback never moves a window between outputs.
+    if (t.output && w.output && String(w.output.name)===String(t.output)) return true;
+    return !t.output && w.output && workspace.screens.indexOf(w.output)===t.outputIndex;
+}
+function alignedTarget(w) {
+    var i=alignedKeys.indexOf(windowKey(w));
+    return i<0 ? -1 : alignedTargets[i];
+}
+function compatibleDesktopChange(w) {
+    // KWin's signal does not distinguish session restoration from a user desktop move.
+    // Only retain an unambiguous destination already belonging to the same duplicate group.
+    // A subsequent different desktop move still wins; never rewrite an external assignment.
+    if (!w || w.deleted || w.move || w.resize) return -1;
+    var group=liveGroup(w), count=0, slot=-1, matchingDesktopCount=0;
+    var title=normTitle(w.caption);
+    for (var i=0;i<targets.length;i++) {
+        var t=targets[i];
+        if (targetGroup(t)!==group) continue;
+        count++;
+        if (isOnTargetDesktop(w,t)) {
+            matchingDesktopCount++;
+            if (usedTargets.indexOf(i)<0) slot=i;
+        }
+    }
+    if (count<2 || matchingDesktopCount!==1 || slot<0) return -1;
+    for (var j=0;j<targets.length;j++) {
+        if (j!==slot && targetGroup(targets[j])===group && title && title===normTitle(targets[j].title)) return -1;
+    }
+    return slot;
+}
+function geometryOf(w) {
+    var g=w.frameGeometry;
+    return g ? {x:Number(g.x),y:Number(g.y),width:Number(g.width),height:Number(g.height)} : null;
+}
+function geometryMatches(a,b) {
+    return !!(a && b && Math.abs(a.x-b.x)<=0.5 && Math.abs(a.y-b.y)<=0.5 &&
+        Math.abs(a.width-b.width)<=0.5 && Math.abs(a.height-b.height)<=0.5);
+}
+function refreshVerification(w,reason) {
+    var i=matchedKeys.indexOf(windowKey(w));
+    if (i<0) return false;
+    var row=matched[i];
+    if (row.geometry_status==="user-controlled" || row.geometry_status==="closed") return false;
+    var g=geometryOf(w), before=row.geometry_status;
+    var changed=!geometryMatches(row.geometry_latest,g);
+    row.geometry_latest=g;
+    if (reason==="interactive-move" || reason==="external-desktop-change") row.geometry_status="user-controlled";
+    else if (reason==="removed") row.geometry_status="closed";
+    else if (geometryMatches(g,row.requested_geometry)) {
+        row.geometry_status="confirmed";
+        if (row.geometry_confirmed_ms===undefined) row.geometry_confirmed_ms=Date.now()-started;
+    } else row.geometry_status=row.geometry_confirmed_ms===undefined ? "pending" : "changed-after-confirmation";
+    row.geometry_verified=row.geometry_status==="confirmed";
+    var observed=observedKeys.indexOf(windowKey(w));
+    if (observed>=0) {
+        observedWindows[observed].retired_reason=row.geometry_verified ? "placed" :
+            (row.geometry_status==="pending" ? "assignment-issued" : row.geometry_status);
+    }
+    if (changed || before!==row.geometry_status) {
+        row.geometry_last_change_ms=Date.now()-started;
+        return true;
+    }
+    return false;
+}
+function screensNow() {
+    var result=[];
+    for (var i=0;i<workspace.screens.length;i++) {
+        var screen=workspace.screens[i], g=screen.geometry;
+        if (g) result.push({name:String(screen.name),index:i,x:Number(g.x),y:Number(g.y),width:Number(g.width),height:Number(g.height)});
+    }
+    return result;
+}
 function relevant(w) {
     var cls=String(w.resourceClass || ""), entry=String(w.desktopFileName || "");
     for (var n=0;n<targets.length;n++) {
@@ -356,6 +487,16 @@ function observe(w, event) {
         !w.skipTaskbar && !w.skipPager && !w.skipSwitcher && w.wantsInput &&
         String(w.resourceClass || ""));
     row.interactive=!!(w.move || w.resize);
+    row.ready_for_placement=readyForPlacement(w);
+    row.ready_for_painting=typeof w.readyForPainting==="boolean" ? w.readyForPainting : null;
+    row.output_name=w.output ? String(w.output.name || "") : "";
+    row.desktop_ids=[];
+    if (w.desktops) for (var d=0;d<w.desktops.length;d++) row.desktop_ids.push(String(w.desktops[d].id || ""));
+    row.geometry=geometryOf(w);
+    refreshVerification(w, "scan");
+    if (event==="desktop-change") row.desktop_change_ms=Date.now()-started;
+    var slot=alignedTarget(w);
+    if (slot>=0) row.aligned_target_title=String(targets[slot].title || "");
     row.retired=retiredWindow(w);
 }
 function retire(w, reason) {
@@ -363,7 +504,34 @@ function retire(w, reason) {
     var i=observedKeys.indexOf(windowKey(w));
     if (i>=0) { observedWindows[i].retired=true; observedWindows[i].retired_reason=reason || "placed"; }
 }
-function place(announced) {
+function pendingDuplicate(w) {
+    if (!w || w.deleted || retiredWindow(w)) return false;
+    var count=0, missing=0, group=liveGroup(w);
+    for (var k=0;k<targets.length;k++) {
+        if (targetGroup(targets[k])!==group) continue;
+        count++;
+        if (usedTargets.indexOf(k)<0) missing++;
+    }
+    return count>1 && missing>0;
+}
+function pendingStateChanged(w) {
+    if (!pendingDuplicate(w)) return false;
+    var i=observedKeys.indexOf(windowKey(w));
+    if (i<0) return true;
+    var row=observedWindows[i];
+    return row.title!==String(w.caption || "") || row.ready_for_placement!==readyForPlacement(w) ||
+        row.output_name!==(w.output ? String(w.output.name || "") : "");
+}
+function hasUnmatchedDuplicates() {
+    for (var i=0;i<targets.length;i++) {
+        if (usedTargets.indexOf(i)>=0) continue;
+        var group=targetGroup(targets[i]), count=0;
+        for (var j=0;j<targets.length;j++) if (targetGroup(targets[j])===group) count++;
+        if (count>1) return true;
+    }
+    return false;
+}
+function place(announced, duplicatesOnly) {
 var wins = [];
 for (var wi=0;wi<workspace.stackingOrder.length;wi++) wins.push(workspace.stackingOrder[wi]);
 if (announced && wins.indexOf(announced) < 0) wins.push(announced);
@@ -373,16 +541,9 @@ var classGroupIndexes = {};
 var pairs = [];
 var usedCandidates = [];
 var targetGroupCounts = Object.create(null);
-function targetGroup(t) {
-    return JSON.stringify([String(t.class || ""),String(t.role || ""),String(t.desktopFile || t.desktop_file || t.app || "")]);
-}
 for (var ti = 0; ti < targets.length; ti++) {
     var tg = targetGroup(targets[ti]);
     targetGroupCounts[tg] = (targetGroupCounts[tg] || 0) + 1;
-}
-function normTitle(value) {
-    // Notification counts change without changing the identity of a window.
-    return String(value || "").toLowerCase().replace(/^\s*\(\d+\+?\)\s*/, "").replace(/\s+/g, " ").trim();
 }
 for (var j = 0; j < wins.length; j++) {
     var w = wins[j];
@@ -410,12 +571,15 @@ for (var j = 0; j < wins.length; j++) {
 for (var i = 0; i < targets.length; i++) {
     if (usedTargets.indexOf(i) >= 0) continue;
     var t = targets[i];
+    if (duplicatesOnly && (targetGroupCounts[targetGroup(t)] || 0)<2) continue;
     var targetDesktop = String(t.desktopFile || t.desktop_file || "");
     var targetResource = String(t.resourceName || "");
     var targetTitle = normTitle(t.title);
     for (var c = 0; c < candidates.length; c++) {
         var candidate = candidates[c];
         if (retiredWindow(candidate.window) || candidate.window.move || candidate.window.resize) continue;
+        var lockedSlot=alignedTarget(candidate.window);
+        if (lockedSlot>=0 && (lockedSlot!==i || !isOnTargetDesktop(candidate.window,t))) continue;
         // A verified exact desktop-entry ID may survive a resource-class change,
         // particularly for installed web apps. Never confuse distinct desktop IDs.
         var exactEntry = !!targetDesktop && targetDesktop === candidate.desktopFile;
@@ -442,7 +606,7 @@ for (var i = 0; i < targets.length; i++) {
         if (sameGroupTargetCount > 1) {
             // At login avoid assigning an ambiguous or not-yet-loaded browser title.
             // Exact unique titles can be placed even before sibling windows appear.
-            if (observing && !titleExact) continue;
+            if (observing && (!titleExact || !readyForPlacement(candidate.window))) continue;
             if (!titleExact && sameGroupCandidateCount < sameGroupTargetCount) continue;
             if (observing && titleExact && sameGroupCandidateCount < sameGroupTargetCount) {
                 var equalTitles = 0;
@@ -468,6 +632,49 @@ pairs.sort(function(a, b) {
     if (a.targetIndex !== b.targetIndex) return a.targetIndex - b.targetIndex;
     return a.candidateIndex - b.candidateIndex;
 });
+for (var phase=0;phase<2;phase++) {
+if (phase===1) {
+    // Exact matches have claimed their slots. Recover a uniquely remaining duplicate
+    // after a compatible external assignment, or from a generic shared caption on
+    // a saved sibling desktop. Never infer identity from an unrelated page title.
+    if (!observing) break;
+    pairs=[];
+    for (var i=0;i<targets.length;i++) {
+        if (usedTargets.indexOf(i)>=0) continue;
+        var t=targets[i], group=targetGroup(t);
+        if ((targetGroupCounts[group] || 0)<2) continue;
+        var remaining=0;
+        for (var k=0;k<targets.length;k++) {
+            if (targetGroup(targets[k])===group && successfulTargets.indexOf(k)<0) remaining++;
+        }
+        if (remaining!==1) continue;
+        var candidateIndex=-1, candidateCount=0;
+        for (var c=0;c<candidates.length;c++) {
+            var w=candidates[c].window;
+            if (liveGroup(w)!==group || placedKeys.indexOf(windowKey(w))>=0 || w.deleted) continue;
+            candidateCount++; candidateIndex=c;
+        }
+        if (candidateCount!==1) continue;
+        var w=candidates[candidateIndex].window;
+        if (retiredWindow(w) || w.move || w.resize || w.fullScreen || w.minimized || t.fullScreen || t.minimized ||
+            w.onAllDesktops || t.onAllDesktops || !readyForPlacement(w) || !isOnTargetOutput(w,t)) continue;
+        var aligned=alignedTarget(w)===i && compatibleDesktopChange(w)===i;
+        if (aligned) {
+            pairs.push({targetIndex:i,candidateIndex:candidateIndex,desktopAligned:true});
+            continue;
+        }
+        // Only after all sibling slots were positively identified by exact caption.
+        // A manually moved/externally reassigned candidate is never recovered here.
+        if (alignedTarget(w)>=0 || !genericCaption(w,group) || !desiredDesktopFor(t) ||
+            !(isOnTargetDesktop(w,t) || onSiblingDesktop(w,group,i))) continue;
+        var exactSiblings=true;
+        for (var k=0;k<targets.length;k++) {
+            if (k!==i && targetGroup(targets[k])===group && exactTargets.indexOf(k)<0) exactSiblings=false;
+        }
+        if (!exactSiblings) continue;
+        pairs.push({targetIndex:i,candidateIndex:candidateIndex,genericRemaining:true});
+    }
+}
 for (var p = 0; p < pairs.length; p++) {
     var pair = pairs[p];
     if (usedTargets.indexOf(pair.targetIndex) >= 0 || usedCandidates.indexOf(pair.candidateIndex) >= 0) continue;
@@ -481,14 +688,7 @@ for (var p = 0; p < pairs.length; p++) {
             errors.push(target.app + ": interactive or closed window left untouched");
             continue;
         }
-        var desiredDesktop = null;
-        for (var d = 0; d < workspace.desktops.length; d++) {
-            if (target.desktopId && String(workspace.desktops[d].id || "") === target.desktopId) {
-                desiredDesktop = workspace.desktops[d]; break;
-            }
-        }
-        if (!desiredDesktop && target.desktop > 0 && workspace.desktops.length >= target.desktop)
-            desiredDesktop = workspace.desktops[target.desktop - 1];
+        var desiredDesktop = desiredDesktopFor(target);
         if (target.onAllDesktops) {
             if (!found.onAllDesktops) found.desktops = [];
         } else if (desiredDesktop && (!found.desktops || found.desktops.length !== 1 || String(found.desktops[0].id || "") !== String(desiredDesktop.id || ""))) {
@@ -501,7 +701,8 @@ for (var p = 0; p < pairs.length; p++) {
         if (!output && target.outputIndex >= 0 && target.outputIndex < workspace.screens.length)
             output = workspace.screens[target.outputIndex];
         if (!output) output = found.output || workspace.screens[0];
-        if (output && (!found.output || String(found.output.name) !== String(output.name))) workspace.sendClientToScreen(found, output);
+        if (!pair.desktopAligned && output && (!found.output || String(found.output.name) !== String(output.name))) workspace.sendClientToScreen(found, output);
+        if (pair.desktopAligned) output=found.output;
         // Map saved logical coordinates to the current output. Fractional scaling changes the logical screen size.
         var rect = {x:target.x,y:target.y,width:target.width,height:target.height};
         if (output) {
@@ -528,31 +729,49 @@ for (var p = 0; p < pairs.length; p++) {
                 rect.y = Math.round(Math.max(area.y, Math.min(rect.y, area.y+area.height-rect.height)));
             }
         }
-        var current = found.frameGeometry;
+        var current = geometryOf(found);
         if (Math.abs(current.x-rect.x)>0.5 || Math.abs(current.y-rect.y)>0.5 ||
             Math.abs(current.width-rect.width)>0.5 || Math.abs(current.height-rect.height)>0.5)
             found.frameGeometry = rect;
-        if (target.fullScreen && !found.fullScreen) found.fullScreen = true;
-        else if (!target.fullScreen && found.fullScreen) found.fullScreen = false;
-        if (!!found.minimized !== !!target.minimized) found.minimized = !!target.minimized;
+        // A desktop-aligned fallback changes geometry only; do not override visibility or fullscreen state.
+        if (!pair.desktopAligned) {
+            if (target.fullScreen && !found.fullScreen) found.fullScreen = true;
+            else if (!target.fullScreen && found.fullScreen) found.fullScreen = false;
+            if (!!found.minimized !== !!target.minimized) found.minimized = !!target.minimized;
+        }
+        successfulTargets.push(pair.targetIndex);
+        if (pair.titleExact) exactTargets.push(pair.targetIndex);
+        placedKeys.push(windowKey(found));
         applied.push(target.app);
         matched.push({app:target.app,target_title:String(target.title || ""),window_title:String(found.caption || ""),
                       target_desktop:Number(target.desktop || 0),
                       desktop_id_after_assignment:found.desktops && found.desktops.length ? String(found.desktops[0].id || "") : "",
-                      strategy:pair.titleExact ? "title" : (pair.desktopExact ? "desktop-entry" :
-                      (pair.resourceExact ? "resource-name" : "instance-order"))});
+                      strategy:pair.titleExact ? "title" : (pair.desktopAligned ? "desktop-aligned-remaining-slot" : (pair.genericRemaining ? "generic-caption-remaining-slot" : (pair.desktopExact ? "desktop-entry" :
+                      (pair.resourceExact ? "resource-name" : "instance-order")))),
+                      saved_geometry:{x:target.x,y:target.y,width:target.width,height:target.height},
+                      requested_geometry:rect,geometry_before:current,geometry_after_assignment:geometryOf(found)});
+        matchedKeys.push(windowKey(found));
+        verificationEvents.push(0);
+        refreshVerification(found,"assignment");
     } catch (e) {
         errors.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
     }
 }
-// The current pass is bounded; claimed windows and target slots are never reused.
+}
+// Two bounded matching phases; claimed windows and target slots are never reused.
 }
 function report() {
     var missing = errors.slice();
     for (var m = 0; m < targets.length; m++) {
         if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
     }
-    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched,observed_windows:observedWindows}));
+    var unverified=[];
+    for (var i=0;i<matched.length;i++) {
+        var row=matched[i];
+        if (row.geometry_status!=="confirmed" && row.geometry_status!=="user-controlled")
+            unverified.push(row.app + ": " + row.target_title);
+    }
+    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched,unverified_geometry:unverified,observed_windows:observedWindows,saved_screens:savedScreens,current_screens:screensNow(),elapsed_ms:Date.now()-started,report_event:reportEvent,settle_check_status:settleCheckStatus,settle_check_ms:__SETTLE__}));
 }
 function subscribe(signal, callback) {
     try {
@@ -564,6 +783,7 @@ function subscribe(signal, callback) {
 }
 function stopObserving() {
     observing=false;
+    if (settleTimer) { try { settleTimer.stop(); } catch (ignored) {} }
     for (var n=0;n<subscriptions.length;n++) {
         try { subscriptions[n][0].disconnect(subscriptions[n][1]); } catch (ignored) {}
     }
@@ -572,19 +792,19 @@ function stopObserving() {
 }
 function permitted() {
     if (!observing) return false;
-    if (Date.now() >= deadline || usedTargets.length >= targets.length) {
+    if (Date.now() >= deadline) {
         stopObserving(); return false;
     }
     return true;
 }
 function onChange(w, event) {
-    if (!permitted() || running || retiredWindow(w) || !w || w.deleted) return;
+    if (!permitted() || running || !w || w.deleted || retiredWindow(w) || usedTargets.length>=targets.length) return;
     // A window may become eligible after it is announced, or its real title may arrive later.
     if (!relevant(w)) return;
     observe(w, event || "identity");
+    reportEvent=event || "identity";
     running=true;
     try { place(w); report(); } finally { running=false; }
-    if (usedTargets.length >= targets.length) stopObserving();
 }
 function watch(w) {
     if (!w || w.deleted || !w.normalWindow || w.specialWindow) return;
@@ -592,16 +812,51 @@ function watch(w) {
     if (watched.indexOf(key)>=0 || retiredWindow(w)) return;
     watched.push(key);
     observe(w, "announced");
-    // A user-started move or any external desktop reassignment wins over a pending restore.
+    // Interactive movement always wins. External desktop reassignment is preserved;
+    // a unique, compatible duplicate slot may still receive one geometry-only placement.
     subscribe(w.interactiveMoveResizeStarted,function(){
-        if (!permitted() || running || retiredWindow(w)) return;
+        if (!permitted() || running) return;
+        if (retiredWindow(w)) {
+            if (refreshVerification(w,"interactive-move")) report();
+            return;
+        }
         observe(w,"interactive-move"); retire(w,"interactive-move"); if (relevant(w)) report();
     });
     subscribe(w.desktopsChanged,function(){
-        if (!permitted() || running || retiredWindow(w)) return;
-        observe(w,"desktop-change"); retire(w,"external-desktop-change"); if (relevant(w)) report();
+        if (!permitted() || running) return;
+        if (retiredWindow(w)) {
+            if (refreshVerification(w,"external-desktop-change")) report();
+            return;
+        }
+        observe(w,"desktop-change");
+        var slot=compatibleDesktopChange(w), previous=alignedTarget(w);
+        if (slot<0 || (previous>=0 && previous!==slot)) {
+            retire(w,"external-desktop-change"); if (relevant(w)) report(); return;
+        }
+        if (previous<0) { alignedKeys.push(windowKey(w)); alignedTargets.push(slot); }
+        onChange(w,"desktop-change");
+    });
+    subscribe(w.frameGeometryChanged,function(){
+        if (!permitted() || running) return;
+        if (!retiredWindow(w)) {
+            // A pending duplicate may have become ready or changed title without
+            // a usable identity signal. Do not rescan for ordinary geometry changes.
+            if (pendingStateChanged(w)) onChange(w,"pending-geometry");
+            return;
+        }
+        var i=matchedKeys.indexOf(windowKey(w));
+        if (i<0) return;
+        // Observe asynchronous commits, never enforce geometry again. Limit log volume.
+        var previous=matched[i].geometry_status;
+        if (refreshVerification(w,"geometry")) {
+            observe(w,"geometry");
+            if (verificationEvents[i]++<12 || previous!==matched[i].geometry_status) { reportEvent="geometry"; report(); }
+        }
     });
     subscribe(w.captionChanged,function(){onChange(w,"caption");});
+    subscribe(w.clientGeometryChanged,function(){if (permitted() && !running && pendingStateChanged(w)) onChange(w,"pending-client-geometry");});
+    subscribe(w.activeChanged,function(){if (permitted() && !running && pendingStateChanged(w)) onChange(w,"pending-active");});
+    subscribe(w.outputChanged,function(){if (permitted() && !running && pendingStateChanged(w)) onChange(w,"pending-output");});
     subscribe(w.desktopFileNameChanged,function(){onChange(w,"desktop-entry");});
     subscribe(w.windowClassChanged,function(){onChange(w,"class");});
     subscribe(w.windowRoleChanged,function(){onChange(w,"role");});
@@ -616,19 +871,57 @@ function watch(w) {
 if (observing) {
     for (var z=0;z<workspace.stackingOrder.length;z++) watch(workspace.stackingOrder[z]);
     if (!subscribe(workspace.windowAdded,function(w){
-        if (!permitted()) return;
+        if (!permitted() || usedTargets.length>=targets.length) return;
         watch(w); onChange(w,"added");
     })) stopObserving();
     if (observing) subscribe(workspace.windowRemoved,function(w){
-        if (w && permitted() && !retiredWindow(w)) {
+        if (!w || !permitted()) return;
+        if (retiredWindow(w)) {
+            if (refreshVerification(w,"removed")) report();
+        } else {
             observe(w,"removed"); retire(w,"removed"); if (relevant(w)) report();
         }
     });
 }
 running=true;
 try { place(); report(); } finally { running=false; }
-if (observing && usedTargets.length >= targets.length) stopObserving();
-'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens).replace("__OBSERVE__", "true" if snapshot.get("_login_restore") else "false").replace("__BUDGET__", str(LATE_WINDOW_BUDGET_MS))
+// A single bounded startup checkpoint, only when duplicate targets are missing.
+// It recovers a missed identity/readiness signal without touching placed or retired windows.
+// Never guess the identity of two windows with the same generic caption.
+if (observing && hasUnmatchedDuplicates()) {
+    try {
+        settleTimer=new QTimer();
+        settleTimer.singleShot=true;
+        settleTimer.interval=__SETTLE__;
+        if (!subscribe(settleTimer.timeout,function(){
+            if (!permitted() || running) return;
+            settleCheckStatus="completed";
+            reportEvent="duplicate-settle-check";
+            running=true;
+            try {
+                if (hasUnmatchedDuplicates()) {
+                    // Watch only pending windows already discovered or newly visible.
+                    for (var z=0;z<workspace.stackingOrder.length;z++) {
+                        var w=workspace.stackingOrder[z];
+                        if (pendingDuplicate(w)) watch(w);
+                    }
+                    place(null,true);
+                }
+                report();
+            } finally { running=false; }
+        })) throw new Error("single-shot timer signal unavailable");
+        settleCheckStatus="scheduled";
+        settleTimer.start();
+    } catch (error) {
+        settleCheckStatus="unavailable: "+String(error);
+        if (settleTimer) { try { settleTimer.stop(); } catch (ignored) {} }
+    }
+    reportEvent="duplicate-settle-schedule";
+    report();
+}
+// The Python owner unloads this script at the original deadline. Claimed windows
+// are never placed again; their geometry signals are read-only diagnostics.
+'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens).replace("__OBSERVE__", "true" if snapshot.get("_login_restore") else "false").replace("__BUDGET__", str(LATE_WINDOW_BUDGET_MS)).replace("__SETTLE__", str(DUPLICATE_SETTLE_CHECK_MS))
 
     def _run_kwin_script(self, source: str, marker: str, timeout: int = 20, observe_ms: int = 0) -> str:
         qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
@@ -1273,7 +1566,7 @@ if (observing && usedTargets.length >= targets.length) stopObserving();
             # Claim before mutation: even a partial/failed restore cannot start a second automatic observer.
             _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
             result = self._apply_once({**state["snapshot"], "_login_restore": True})
-            return {"restored": bool(result["applied"]), "partial": bool(result["missing"]),
+            return {"restored": bool(result["applied"]), "partial": bool(result["missing"] or result.get("unverified_geometry")),
                     "once_per_login": True, "attempts": 1, "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
                     "restore_strategy": RESTORE_STRATEGY,
                     "application_launch": {"launched": [], "unavailable": [], "managed_by": "KDE"}, **result}
@@ -1295,6 +1588,7 @@ if (observing && usedTargets.length >= targets.length) stopObserving();
             "captured_at": state["snapshot"].get("captured_at"),
             "window_count": len(state["snapshot"].get("windows", [])),
             "windows": state["snapshot"].get("windows", []),
+            "saved_screens": state["snapshot"].get("screens", []),
             "duplicate_window_groups": state["snapshot"].get("duplicate_window_groups", []),
             "include_duplicate_windows": bool(state["snapshot"].get("include_duplicate_windows", True)),
             "launch_missing_apps": False,
@@ -1318,6 +1612,7 @@ if (observing && usedTargets.length >= targets.length) stopObserving();
                 "automatic_restore_enabled": autostart_ok, "restore_phase": 2,
                 "autostart_format_valid": bool(autostart_data is not None and self._valid_autostart(autostart_data)),
                 "restore_strategy": RESTORE_STRATEGY, "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
+                "duplicate_settle_check_ms": DUPLICATE_SETTLE_CHECK_MS,
                 "unexpected_legacy_rules": legacy_rules,
                 "autostart_file": str(self.autostart_file)}
 
