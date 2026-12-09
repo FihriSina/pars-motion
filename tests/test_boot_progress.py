@@ -137,6 +137,7 @@ class ProgressTests(unittest.TestCase):
         desc,assets=b.stage_progress(self.root,self.desc,self.assets)
         p=b.parser_conf(desc.read_bytes())
         self.assertEqual(p['two-step']['ShowAnimationPercent'],'1.0')
+        self.assertEqual(p['two-step']['ProgressFunction'],'wwoods')
         for mode in ('boot-up','shutdown','reboot'):
             self.assertEqual(p[mode]['UseAnimation'],'true')
             self.assertEqual(p[mode]['UseEndAnimation'],'false')

@@ -1,3 +1,18 @@
+# Pars Motion 0.1.146 — isolated Plymouth helper import fix
+
+- Fixes the privileged Plymouth helper when it runs `boot_splash.py` directly under Python isolated mode (`-I`). The helper now resolves the installed package root and imports the shared artwork frame count with a valid package context.
+- Adds a regression test that executes the exact direct, isolated helper entry point and verifies that the command-line parser loads successfully.
+- Preserves the 0.1.145 per-element mascot/progress illumination, `wwoods` progress smoothing, 61-frame artwork, selected mascot, existing boot transaction, rollback records, GRUB configuration and active initramfs. App/package upgrade alone does not alter boot files; **Seçili simgeyi güncelle** remains an explicit action.
+
+# Pars Motion 0.1.145 — progressive mascot and progress-bar illumination
+
+- The Plymouth mascot core now fades from a restrained initial opacity to full brightness as the boot fraction advances; the detected-color halo grows on the same eased curve.
+- The progress track stays dim and stable while the filled segment brightens progressively in sync with its fill position. The PNG background remains transparent, so the effect is confined to the mascot and progress bar rather than applying a screen-wide brightness overlay.
+- Generated Pars Progress themes now use Plymouth's built-in `wwoods` asymptotic progress function instead of direct linear mapping, reducing abrupt jumps when systemd reports progress in discrete service updates. `ShowAnimationPercent=1.0` remains in place to preserve the safe 0–1 range.
+- Bumps the artwork pipeline and immutable theme descriptor revisions so existing generated theme directories are preserved and the updated frames stage into a new content-addressed directory.
+- Retains the 61-frame memory footprint, selected mascot, black background, native `two-step` plugin, dialogs, update mode, GRUB theme, and existing rollback transaction. The app upgrade alone does not modify active boot files; users explicitly choose **Seçili simgeyi güncelle** to apply the new effect.
+- Adds regression tests for per-element alpha ramping, stable transparent background, progress-bar brightness, and the `wwoods` descriptor setting.
+
 # Pars Motion 0.1.144 — system-wide launcher consistency
 
 - The packaged desktop entry now invokes `/usr/bin/pars-motion gui` by absolute path. All accounts launching from the shared application menu therefore use the root-owned system package even if a per-user `~/.local/bin/pars-motion` shadows the shell PATH.

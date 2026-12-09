@@ -1,0 +1,20 @@
+Pars Motion 0.1.146 verification record
+
+Fix:
+- The privileged Plymouth operation invokes boot_splash.py directly with Python isolated mode (-I).
+- boot_splash.py now resolves the installed package root and imports the shared artwork frame count through pars_motion.boot_artwork when no package context exists.
+- Added a regression test that runs the direct isolated helper entry point with --help.
+
+Checks completed in the build workspace:
+- Direct isolated helper invocation: passed.
+- tests/test_boot_splash.py: 26/26 passed, including the new regression test.
+- tests/test_boot_progress.py: all 44 test cases reported OK; the surrounding command session later reached its execution timeout, so no clean process-exit claim is made for that run.
+- Python compilation and package/archive integrity checks are performed during release packaging.
+
+Not claimed:
+- The full application/Qt suite was not completed in this build environment.
+- Live Plymouth/initramfs activation has not been performed on a target machine.
+
+Safety:
+- Application/package upgrade does not itself modify GRUB, Plymouth, initramfs, EFI, or the active theme.
+- Applying the new progress artwork remains an explicit user action through "Seçili simgeyi güncelle".

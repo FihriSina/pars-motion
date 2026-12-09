@@ -51,7 +51,7 @@ class BootArtworkTests(unittest.TestCase):
         self.assertGreater(resized[11], 0)
 
     def test_alpha_safe_pipeline_revision_is_versioned(self):
-        self.assertEqual(PIPELINE_VERSION, '3')
+        self.assertEqual(PIPELINE_VERSION, '4')
 
     def test_preview_is_full_hd_ratio_and_uses_detected_glow(self):
         preview_names = ('white-line', 'whale-moon-clouds', 'planet-orange')
@@ -209,6 +209,41 @@ class BootArtworkTests(unittest.TestCase):
                 width, height, rgba = read_rgba_png(handle.name)
             self.assertEqual((width, height), (WIDTH, HEIGHT))
             self.assertEqual(len(rgba), WIDTH * HEIGHT * 4)
+
+    def test_mascot_core_and_glow_brighten_only_the_transparent_art_region(self):
+        mascot = bytearray(MASCOT_SIZE * MASCOT_SIZE * 4)
+        center = ((MASCOT_SIZE // 2) * MASCOT_SIZE + (MASCOT_SIZE // 2)) * 4
+        mascot[center:center + 4] = bytes((255, 255, 255, 255))
+        empty_blur = bytes(MASCOT_SIZE * MASCOT_SIZE)
+        empty_halo = bytes(MASCOT_SIZE * MASCOT_SIZE)
+        frames = [read_png_bytes(render_frame(bytes(mascot), (40, 160, 240), p, empty_blur, empty_halo))[2]
+                  for p in (0.0, 0.5, 1.0)]
+        x = (WIDTH - MASCOT_SIZE) // 2 + MASCOT_SIZE // 2
+        y = 16 + MASCOT_SIZE // 2
+        pixel = (y * WIDTH + x) * 4
+        core_alpha = [frame[pixel + 3] for frame in frames]
+        self.assertGreater(core_alpha[0], 0)
+        self.assertLess(core_alpha[0], core_alpha[1])
+        self.assertLess(core_alpha[1], core_alpha[2])
+        self.assertEqual(core_alpha[2], 255)
+        # The PNG remains transparent outside the mascot and progress bar;
+        # no full-screen brightness overlay is introduced.
+        self.assertEqual([frame[3] for frame in frames], [0, 0, 0])
+
+    def test_progress_bar_fill_brightness_rises_with_progress(self):
+        mascot = bytes(MASCOT_SIZE * MASCOT_SIZE * 4)
+        empty = bytes(MASCOT_SIZE * MASCOT_SIZE)
+        frames = [read_png_bytes(render_frame(mascot, (255, 255, 255), p, empty, empty))[2]
+                  for p in (0.0, 0.25, 0.5, 1.0)]
+        y = 242
+        fill_x = 40
+        track_x = 340
+        fill_alpha = [frame[(y * WIDTH + fill_x) * 4 + 3] for frame in frames]
+        track_alpha = [frame[(y * WIDTH + track_x) * 4 + 3] for frame in frames[:3]]
+        self.assertEqual(fill_alpha[0], track_alpha[0])
+        self.assertLess(fill_alpha[1], fill_alpha[2])
+        self.assertLess(fill_alpha[2], fill_alpha[3])
+        self.assertEqual(track_alpha, [28, 28, 28])
 
     def test_whale_and_moon_generate_progressive_glow_frames(self):
         for name in ('whale', 'moon-white'):

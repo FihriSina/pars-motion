@@ -3,6 +3,8 @@ from pathlib import Path
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -69,6 +71,16 @@ class SplashTests(unittest.TestCase):
     def unchanged(self):
         self.assertEqual(self.image.read_bytes(),self.old_image);self.assertEqual(self.fallback.read_bytes(),self.old_fallback)
         self.assertEqual(self.grub.read_bytes(),CFG);self.assertEqual(self.conf.read_bytes(),OLD);self.assertFalse(self.state.exists())
+    def test_direct_isolated_helper_entrypoint_imports_package_artwork(self):
+        # The privileged helper invokes boot_splash.py directly under -I.
+        # This must retain access to the package's shared artwork constants.
+        script=Path(b.__file__).resolve()
+        result=subprocess.run([sys.executable,'-I',str(script),'--help'],
+            capture_output=True,text=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('usage:',result.stdout.lower())
+        self.assertIn('progress',result.stdout)
+
     def test_config_preserves_other_keys_and_comments(self):
         data=b.spinner_config(OLD);self.assertIn(b'# local settings',data);self.assertIn(b'DeviceTimeout=8',data);self.assertIn(b'[Other]\nFlag=yes',data);self.assertEqual(b.theme_value(data),'spinner');self.assertIn(b'ShowDelay=0\n',data)
         self.assertEqual(b.spinner_config(data),data)

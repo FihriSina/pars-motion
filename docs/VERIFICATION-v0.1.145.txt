@@ -1,0 +1,22 @@
+Pars Motion 0.1.145 verification record
+
+Plymouth progress-art changes:
+- Mascot core alpha follows a smoothstep curve from 14% to 100%.
+- Detected-color halo follows the same progress curve.
+- Progress-bar track remains at a fixed low alpha; the filled portion brightens with progress while its edge follows the progress fraction.
+- The generated RGBA frames remain transparent outside the mascot and progress bar.
+- The native two-step theme selects Plymouth's built-in wwoods progress function and retains ShowAnimationPercent=1.0.
+- The artwork remains 61 frames to retain the established early-boot memory budget.
+- Artwork pipeline and immutable theme descriptor revisions are incremented, so old generated theme directories are not overwritten.
+
+Automated checks executed in the build workspace:
+- 44/44 tests in tests/test_boot_progress.py passed.
+- 3/3 focused per-pixel alpha and progress-bar tests passed.
+- 4 additional mascot/frame-generation tests passed before the broader artwork test command exceeded its 300-second execution limit; no assertion failure was reported in those tests.
+- Python bytecode compilation passed.
+- DEB archive inspection and SHA-256 generation completed.
+
+Not performed:
+- No live boot, GRUB, Plymouth or initramfs operation was run in the build workspace.
+- Full Qt/QML and full repository test suite were not certified by this record.
+- A physical panel-backlight transition remains a firmware/kernel/driver-level behavior, outside the transparent Plymouth artwork.

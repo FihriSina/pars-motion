@@ -19,7 +19,7 @@ WIDTH = 392
 HEIGHT = 296
 MASCOT_SIZE = 208
 FRAME_COUNT = 61
-PIPELINE_VERSION = '3'
+PIPELINE_VERSION = '4'
 ASSET_DIR = Path(__file__).resolve().parent / "boot_progress_assets"
 MASCOT_DIR = ASSET_DIR / "mascots"
 MASCOTS = {
@@ -392,10 +392,20 @@ def _over_pixel(canvas: bytearray, index: int, color: tuple[int, int, int], alph
     canvas[index + 3] = out_a
 
 
+def _smoothstep(progress: float) -> float:
+    """Ease visual intensity without changing the measured fill position."""
+    p = max(0.0, min(1.0, float(progress)))
+    return p * p * (3.0 - 2.0 * p)
+
+
 def _rounded_bar(canvas: bytearray, progress: float) -> None:
     x0, y0, width, height = 36, 239, 320, 6
+    progress = max(0.0, min(1.0, float(progress)))
+    intensity = _smoothstep(progress)
     center_y, radius = y0 + height / 2.0, height / 2.0
     fill_end = x0 + width * progress
+    track_alpha = 28
+    fill_alpha = round(track_alpha + (255 - track_alpha) * intensity)
     for y in range(y0, y0 + height):
         py = y + 0.5
         dy = abs(py - center_y)
@@ -404,7 +414,7 @@ def _rounded_bar(canvas: bytearray, progress: float) -> None:
             dx = max(abs(px - (x0 + width / 2.0)) - (width / 2.0 - radius), 0.0)
             if dx * dx + dy * dy > radius * radius:
                 continue
-            alpha = 255 if progress > 0 and px <= fill_end else 48
+            alpha = fill_alpha if progress > 0 and px <= fill_end else track_alpha
             _over_pixel(canvas, (y * WIDTH + x) * 4, (255, 255, 255), alpha)
 
 
@@ -412,30 +422,31 @@ def render_frame(mascot: bytes, accent: tuple[int, int, int], progress: float,
                  blur: bytes | None = None, halo: bytes | None = None) -> bytes:
     if len(mascot) != MASCOT_SIZE * MASCOT_SIZE * 4:
         raise ValueError("Unexpected mascot dimensions.")
+    progress = max(0.0, min(1.0, float(progress)))
+    intensity = _smoothstep(progress)
     alpha = bytes(mascot[i + 3] for i in range(0, len(mascot), 4))
     blur = blur if blur is not None else _box_blur(alpha, MASCOT_SIZE, MASCOT_SIZE, 7, 3)
     halo = halo if halo is not None else _box_blur(alpha, MASCOT_SIZE, MASCOT_SIZE, 3, 2)
     canvas = bytearray(WIDTH * HEIGHT * 4)
     ox, oy = (WIDTH - MASCOT_SIZE) // 2, 16
+    # Keep the artwork itself dim at the first frame; its core and matching
+    # halo then brighten together with Plymouth's smoothed progress fraction.
+    core_opacity = 0.14 + 0.86 * intensity
     for y in range(MASCOT_SIZE):
         for x in range(MASCOT_SIZE):
             src = (y * MASCOT_SIZE + x) * 4
-            a1 = round(blur[y * MASCOT_SIZE + x] * (0.08 + 0.80 * progress))
-            a2 = round(halo[y * MASCOT_SIZE + x] * (0.03 + 0.28 * progress))
-            glow_alpha = min(255, a1 + round(a2 * (255 - a1) / 255))
+            blur_alpha = round(blur[y * MASCOT_SIZE + x] * (0.015 + 0.82 * intensity))
+            halo_alpha = round(halo[y * MASCOT_SIZE + x] * (0.005 + 0.30 * intensity))
+            glow_alpha = min(255, blur_alpha + round(halo_alpha * (255 - blur_alpha) / 255))
             dst = ((oy + y) * WIDTH + ox + x) * 4
             _over_pixel(canvas, dst, accent, glow_alpha)
-            logo_alpha = mascot[src + 3]
+            logo_alpha = round(mascot[src + 3] * core_opacity)
             if logo_alpha:
                 if logo_alpha == 255:
                     canvas[dst:dst + 4] = mascot[src:src + 4]
                 else:
-                    base_alpha = canvas[dst + 3]
-                    out_alpha = logo_alpha + round(base_alpha * (255 - logo_alpha) / 255)
-                    for channel in range(3):
-                        canvas[dst + channel] = max(0, min(255, round((mascot[src + channel] * logo_alpha + canvas[dst + channel] * base_alpha * (255 - logo_alpha) / 255) / out_alpha)))
-                    canvas[dst + 3] = out_alpha
-    _rounded_bar(canvas, max(0.0, min(1.0, progress)))
+                    _over_pixel(canvas, dst, tuple(mascot[src:src + 3]), logo_alpha)
+    _rounded_bar(canvas, progress)
     return write_rgba_png(WIDTH, HEIGHT, canvas)
 
 

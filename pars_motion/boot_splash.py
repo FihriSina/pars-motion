@@ -19,7 +19,19 @@ import shlex
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
+
+# The privileged helper intentionally executes this file directly with
+# ``python3 -I``. In that mode there is no package context, so resolve the
+# installed package root explicitly before importing the shared frame count.
+if __package__:
+    from .boot_artwork import FRAME_COUNT as PROGRESS_FRAME_COUNT
+else:
+    package_root = str(Path(__file__).resolve().parent.parent)
+    if package_root not in sys.path:
+        sys.path.insert(0, package_root)
+    from pars_motion.boot_artwork import FRAME_COUNT as PROGRESS_FRAME_COUNT
 
 SYSTEM_PATH='/usr/sbin:/usr/bin:/sbin:/bin'
 CONF='etc/plymouth/plymouthd.conf'
@@ -432,18 +444,18 @@ DROP_BYTES=_drop_bytes(PROGRESS_ARGS)
 KNOWN_DROP_BYTES=tuple(_drop_bytes(args) for args in KNOWN_PROGRESS_ARG_SETS)+tuple(_drop_bytes(args,comment=False) for args in KNOWN_PROGRESS_ARG_SETS)
 PROGRESS_ASSETS=Path(__file__).resolve().parent/'boot_progress_assets'
 # Bump when generated Plymouth descriptor behavior changes; theme folders are immutable.
-PROGRESS_THEME_DESCRIPTOR_REVISION=b'pars-progress-descriptor-v2-show-animation-percent-1.0'
+PROGRESS_THEME_DESCRIPTOR_REVISION=b'pars-progress-descriptor-v3-wwoods-per-pixel-fade'
 
 
 def progress_payload(artwork_dir=None):
-    """Validate all 61 RGBA frames without a Python image dependency."""
+    """Validate the complete RGBA frame set without a Python image dependency."""
     import struct,zlib
     source=Path(artwork_dir) if artwork_dir is not None else PROGRESS_ASSETS
     if not source.is_absolute():raise RuntimeError('Progress artwork directory must be an absolute path.')
     safe(source,'dir')
     manifest_path=source/'manifest.json';safe(manifest_path)
     manifest=json.loads(manifest_path.read_text())
-    expected={f'progress-{i:04d}.png' for i in range(61)}
+    expected={f'progress-{i:04d}.png' for i in range(PROGRESS_FRAME_COUNT)}
     if set(manifest)!=expected:raise RuntimeError('Incomplete progress artwork.')
     result={}
     for name,h in manifest.items():
@@ -475,7 +487,7 @@ def progress_descriptor(spinner,theme_path=PROGRESS_THEME):
     general=p['two-step'];general.update({'ImageDir':'/'+theme_path,'HorizontalAlignment':'.5','VerticalAlignment':'.5',
         'BackgroundStartColor':'0x000000','BackgroundEndColor':'0x000000','Transition':'none','TransitionDuration':'0.0',
         'ProgressBarForegroundColor':'0xffffff','ProgressBarBackgroundColor':'0x303030','MessageBelowAnimation':'false',
-        'DialogClearsFirmwareBackground':'true','ProgressFunction':'linear','ShowAnimationPercent':'1.0'})
+        'DialogClearsFirmwareBackground':'true','ProgressFunction':'wwoods','ShowAnimationPercent':'1.0'})
     for mode in ('boot-up','shutdown','reboot'):
         p[mode].update({'UseAnimation':'true','UseProgressBar':'false','UseEndAnimation':'false',
             'UseFirmwareBackground':'false','SuppressMessages':'true','ProgressBarShowPercentComplete':'false'})
