@@ -1,3 +1,7 @@
+# 0.1.160 - olay tabanli oturum yerlesimi
+
+KDE otomatik baslatma dosyasindaki hatali satir sonlari duzeltildi. Mevcut kurulumda `pars-motion window-layout repair-autostart --yes` komutu kayitli duzeni koruyarak dosyayi ve dogrulama ozetini onarir. Sekiz saniyelik acilis gozleminde KWin pencere ve kimlik olaylariyla her eslesen pencere en fazla bir kez yerlestirilir. KWin zamanlayicisi, tekrarlanan konum dayatmasi, uygulama baslatma veya kalici kural yoktur. Bekleme ayri Python surecindedir. Belirsiz coklu pencere basliklari atlanir. Bu kisa sure icinde elle acilan eslesen pencereler de tasinabilir; sonrasinda tasinmaz. Tarayici oturum icerigi tarayicinin sorumlulugundadir. Canli test gereklidir.
+
 # 0.1.159 - tek geçişli oturum yerleşimi
 
 Oturum modu KDE açılışında yalnızca bir kez yerleştirir; ek zamanlayıcı, yeniden deneme ve uygulama başlatma yoktur. Zaten doğru masaüstü/ekran atamaları tekrar yazılmaz. KWin betiği işi biter bitmez kaldırılır. Geç açılan pencereler gerekirse `pars-motion window-layout apply --yes` ile elle yerleştirilebilir. Kayıtlı yerleşim ve Pars Reveal korunur. Uygulamalar kendi oturum içeriklerini geri yükler. Canlı KDE testi gereklidir.

@@ -1,3 +1,7 @@
+# Pars Motion 0.1.160 - valid autostart and bounded event placement
+
+Fix literal escaped newlines in the managed KDE autostart file. Existing installations must run `pars-motion window-layout repair-autostart --yes` to repair the owned file and update its digest without recapturing the layout. During an eight-second login observation, KWin window and identity events can place a matching window at most once. No KWin timer, repeated geometry enforcement, application launch, or persistent rules. The observation wait is in a separate Python process; manual Apply is still one pass. Ambiguous duplicate titles are left alone. Matching manual launches inside this brief login interval may also be placed; after the interval they are not. Browser session restoration remains the browser/KDE responsibility. Live testing remains required.
+
 # Pars Motion 0.1.159 - one-pass login placement
 
 - Removes the 3.5-second automatic catch-up timer after a user reported that disabling the layout autostart eliminated a startup movement delay. This is a targeted mitigation, not a verified root-cause fix.

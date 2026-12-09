@@ -1,3 +1,7 @@
+# 0.1.160 - event-based login placement
+
+Fix literal escaped newlines in the managed KDE autostart file. Existing installations must run `pars-motion window-layout repair-autostart --yes` to repair the owned file and update its digest without recapturing the layout. During an eight-second login observation, KWin window and identity events can place a matching window at most once. No KWin timer, repeated geometry enforcement, application launch, or persistent rules. The observation wait is in a separate Python process; manual Apply is still one pass. Ambiguous duplicate titles are left alone. Matching manual launches inside this brief login interval may also be placed; after the interval they are not. Browser session restoration remains the browser/KDE responsibility. Live testing remains required.
+
 # 0.1.159 - one-pass login placement
 
 Session mode now runs a single synchronous placement pass at KDE phase 2, with no catch-up timer, no second automatic attempt and no application launching. Already correct desktop/output assignments are not rewritten. Temporary KWin scripts are unloaded immediately after evaluation; at most one short journal delivery retry follows. Late windows can be placed explicitly with `pars-motion window-layout apply --yes`. Existing layouts and the Reveal implementation are unchanged. Zen and other applications remain responsible for restoring their own windows and content. Live KDE validation is required.

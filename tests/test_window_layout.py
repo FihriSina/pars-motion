@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from pars_motion.window_layout import RULE_PREFIX, WindowLayoutError, WindowLayoutManager
+from pars_motion.window_layout import RULE_PREFIX, LATE_WINDOW_BUDGET_MS, RESTORE_STRATEGY, WindowLayoutError, WindowLayoutManager
 
 
 class FakeManager(WindowLayoutManager):
@@ -99,11 +99,57 @@ class WindowLayoutTests(unittest.TestCase):
         desktop = self.manager.autostart_file.read_text(encoding="utf-8")
         self.assertIn("window-layout restore-session --yes", desktop)
         self.assertIn("X-KDE-autostart-phase=2", desktop)
+        self.assertEqual(desktop.splitlines()[0], "[Desktop Entry]")
+        self.assertEqual(len(desktop.splitlines()), 8)
+        self.assertNotIn(r"\n", desktop)
+        self.assertTrue(self.manager._valid_autostart(desktop.encode()))
         state = json.loads(self.manager.state_file.read_text(encoding="utf-8"))
         self.assertEqual(state["schema"], 3)
         self.assertEqual(state["mode"], "session")
         self.assertEqual(state["restore_mode"], "once-after-ksmserver-session-restore")
 
+
+    def _legacy_escaped_entry(self):
+        self._save()
+        original = self.manager.autostart_file.read_bytes()
+        state = json.loads(self.manager.state_file.read_text())
+        bad = original.replace(b"\n", b"\\n")
+        state["autostart_sha256"] = hashlib.sha256(bad).hexdigest()
+        self.manager.autostart_file.write_bytes(bad)
+        self.manager.state_file.write_text(json.dumps(state))
+        return original, state, bad
+
+    def test_repair_escaped_autostart_preserves_snapshot_and_is_idempotent(self):
+        correct, previous, bad = self._legacy_escaped_entry()
+        self.assertFalse(self.manager.status()["automatic_restore_enabled"])
+        self.assertFalse(self.manager.status()["autostart_format_valid"])
+        with patch("pars_motion.window_layout.shutil.which", side_effect=self._which):
+            result = self.manager.repair_autostart()
+            again = self.manager.repair_autostart()
+        self.assertTrue(result["snapshot_preserved"])
+        self.assertFalse(again["repaired"])
+        self.assertEqual(self.manager.autostart_file.read_bytes(), correct)
+        self.assertEqual(Path(result["backup"], "autostart.desktop").read_bytes(), bad)
+        state = json.loads(self.manager.state_file.read_text())
+        self.assertEqual(state["snapshot"], previous["snapshot"])
+        self.assertEqual(state["autostart_sha256"], hashlib.sha256(correct).hexdigest())
+        self.assertTrue(self.manager.status()["automatic_restore_enabled"])
+
+    def test_repair_refuses_externally_changed_autostart(self):
+        correct, previous, bad = self._legacy_escaped_entry()
+        changed = bad + b"# changed"
+        self.manager.autostart_file.write_bytes(changed)
+        with self.assertRaisesRegex(WindowLayoutError, "differs"):
+            self.manager.repair_autostart()
+        self.assertEqual(self.manager.autostart_file.read_bytes(), changed)
+        self.assertEqual(json.loads(self.manager.state_file.read_text()), previous)
+
+    def test_repair_does_not_reenable_missing_autostart(self):
+        self._save()
+        self.manager.autostart_file.unlink()
+        with self.assertRaisesRegex(WindowLayoutError, "missing or disabled"):
+            self.manager.repair_autostart()
+        self.assertFalse(self.manager.autostart_file.exists())
 
     def test_session_save_records_multiple_browser_windows_separately(self):
         self.manager.fixture["windows"].append({
@@ -177,8 +223,8 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertTrue(result["restored"])
         self.assertTrue(result["partial"])
         self.assertEqual(result["attempts"], 1)
-        self.assertEqual(result["late_window_budget_ms"], 0)
-        self.assertEqual(result["restore_strategy"], "single-pass-no-retry")
+        self.assertEqual(result["late_window_budget_ms"], LATE_WINDOW_BUDGET_MS)
+        self.assertEqual(result["restore_strategy"], RESTORE_STRATEGY)
         self.assertEqual(apply.call_count, 1)
         self.assertTrue(apply.call_args.args[0]["_login_restore"])
         self.assertTrue((runtime / "pars-motion-window-layout-restored").exists())
@@ -187,8 +233,9 @@ class WindowLayoutTests(unittest.TestCase):
         source = self.manager._apply_script({**self.manager.fixture, "_login_restore": True}, "token")
         self.assertNotIn("QTimer", source)
         self.assertNotIn("timeout.connect", source)
-        self.assertNotIn("windowAdded.connect", source)
-        self.assertEqual(source.count("place();"), 1)
+        self.assertIn("subscribe(workspace.windowAdded", source)
+        self.assertIn("retire(found)", source)
+        self.assertIn("Date.now() >= deadline", source)
 
     def test_kwin_script_unloads_before_reading_journal(self):
         marker = "PARS_WINDOW_LAYOUT_APPLY:token:"

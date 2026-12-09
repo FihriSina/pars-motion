@@ -2,8 +2,9 @@
 
 Pars Motion stores a snapshot and installs one KDE autostart entry in phase 2,
 which runs after KSMServer restores the previous application session. A KWin
-script then applies the snapshot once to the windows already restored by KDE.
-No per-application KWin rules are created, so opening an app later is unaffected.
+script places each matching window at most once, including windows announced
+within a short login-only observation period. No KWin polling timer, app launch,
+or persistent per-application rules are installed.
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ SCHEMA = 3
 SESSION_SCHEMA = 2
 LEGACY_SCHEMA = 1
 RULE_REMEMBER = 4
-LATE_WINDOW_BUDGET_MS = 0  # No automatic late-window catch-up.
+LATE_WINDOW_BUDGET_MS = 8000  # Passive login-only window announcements; no KWin polling timer.
+RESTORE_STRATEGY = "window-events-once-per-window"
 RULE_PREFIX = "Pars Motion Window Layout: "
 EXCLUDED_APPS = {
     "flameshot", "org.kde.spectacle", "spectacle", "ksnip",
@@ -308,11 +310,26 @@ print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:worksp
 var targets = __PAYLOAD__;
 var savedScreens = __SCREENS__;
 var usedTargets = [];
+var retired = [];
+var observing = __OBSERVE__;
+var deadline = Date.now() + __BUDGET__;
+var running = false;
+var subscriptions = [];
+var watched = [];
 var applied = [];
 var matched = [];
 var errors = [];
-function place() {
-var wins = workspace.stackingOrder;
+function windowKey(w) {
+    // Keep the live QObject reference as fallback on versions without internalId.
+    var id = String(w.internalId || "");
+    return /^[{]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[}]?$/i.test(id) ? id : w;
+}
+function retiredWindow(w) { return retired.indexOf(windowKey(w)) >= 0; }
+function retire(w) { if (!retiredWindow(w)) retired.push(windowKey(w)); }
+function place(announced) {
+var wins = [];
+for (var wi=0;wi<workspace.stackingOrder.length;wi++) wins.push(workspace.stackingOrder[wi]);
+if (announced && wins.indexOf(announced) < 0) wins.push(announced);
 var candidates = [];
 var appGroupIndexes = {};
 var classGroupIndexes = {};
@@ -360,7 +377,7 @@ for (var i = 0; i < targets.length; i++) {
     var targetTitle = normTitle(t.title);
     for (var c = 0; c < candidates.length; c++) {
         var candidate = candidates[c];
-        if (candidate.window.move || candidate.window.resize) continue;
+        if (retiredWindow(candidate.window) || candidate.window.move || candidate.window.resize) continue;
         // A verified exact desktop-entry ID may survive a resource-class change,
         // particularly for installed web apps. Never confuse distinct desktop IDs.
         var exactEntry = !!targetDesktop && targetDesktop === candidate.desktopFile;
@@ -384,7 +401,19 @@ for (var i = 0; i < targets.length; i++) {
         // A lone window of a multi-window app must not steal a different title's slot.
         var sameGroupTargetCount = targetGroupCounts[targetGroup(t)] || 0;
         var sameGroupCandidateCount = appGroupIndexes[candidate.app + "|" + candidate.cls + "|" + candidate.role] || 0;
-        if (!titleExact && sameGroupTargetCount > 1 && sameGroupCandidateCount < sameGroupTargetCount) continue;
+        if (sameGroupTargetCount > 1) {
+            // At login avoid assigning an ambiguous or not-yet-loaded browser title.
+            // Exact unique titles can be placed even before sibling windows appear.
+            if (observing && !titleExact) continue;
+            if (!titleExact && sameGroupCandidateCount < sameGroupTargetCount) continue;
+            if (observing && titleExact && sameGroupCandidateCount < sameGroupTargetCount) {
+                var equalTitles = 0;
+                for (var k=0;k<targets.length;k++) {
+                    if (targetGroup(targets[k]) === targetGroup(t) && normTitle(targets[k].title) === targetTitle) equalTitles++;
+                }
+                if (equalTitles > 1) continue;
+            }
+        }
         var score = 0;
         if (titleExact) score += 100000000;
         if (desktopExact) score += 1000000;
@@ -408,6 +437,7 @@ for (var p = 0; p < pairs.length; p++) {
     usedCandidates.push(pair.candidateIndex);
     var target = targets[pair.targetIndex];
     var found = candidates[pair.candidateIndex].window;
+    retire(found); // Before any setter can emit another signal.
     try {
         if (found.deleted || found.move || found.resize) {
             errors.push(target.app + ": interactive or closed window left untouched");
@@ -477,17 +507,81 @@ for (var p = 0; p < pairs.length; p++) {
         errors.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
     }
 }
-// End of the only placement pass. No signals, timers, or enforcement remain.
+// The current pass is bounded; claimed windows and target slots are never reused.
 }
-place();
-var missing = errors.slice();
-for (var m = 0; m < targets.length; m++) {
-    if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
+function report() {
+    var missing = errors.slice();
+    for (var m = 0; m < targets.length; m++) {
+        if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
+    }
+    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
 }
-print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
-'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens)
+function subscribe(signal, callback) {
+    try {
+        if (!signal || typeof signal.connect !== "function") return false;
+        signal.connect(callback);
+        subscriptions.push([signal,callback]);
+        return true;
+    } catch (e) { return false; }
+}
+function stopObserving() {
+    observing=false;
+    for (var n=0;n<subscriptions.length;n++) {
+        try { subscriptions[n][0].disconnect(subscriptions[n][1]); } catch (ignored) {}
+    }
+    subscriptions=[];
+    watched=[];
+}
+function permitted() {
+    if (!observing) return false;
+    if (Date.now() >= deadline || usedTargets.length >= targets.length) {
+        stopObserving(); return false;
+    }
+    return true;
+}
+function onChange(w) {
+    if (!permitted() || running || retiredWindow(w)) return;
+    // Ignore unrelated identity events. A not-yet-identified window can be
+    // reconsidered when its class or desktop entry becomes available.
+    var cls=String(w.resourceClass || ""), entry=String(w.desktopFileName || "");
+    var possible=false;
+    for (var n=0;n<targets.length;n++) {
+        if (usedTargets.indexOf(n)>=0) continue;
+        var t=targets[n], de=String(t.desktopFile || t.desktop_file || "");
+        if ((cls && cls===String(t.class || "")) || (entry && entry===de)) {possible=true;break;}
+    }
+    if (!possible) return;
+    // Only identity/addition events initiate placement, never geometry or timer ticks.
+    running=true;
+    try { place(w); report(); } finally { running=false; }
+    if (usedTargets.length >= targets.length) stopObserving();
+}
+function watch(w) {
+    if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) return;
+    var key=windowKey(w);
+    if (watched.indexOf(key)>=0 || retiredWindow(w)) return;
+    watched.push(key);
+    // A user-started move or desktop reassignment wins over a pending restore.
+    subscribe(w.interactiveMoveResizeStarted,function(){retire(w);});
+    subscribe(w.desktopsChanged,function(){if(!running) retire(w);});
+    subscribe(w.captionChanged,function(){onChange(w);});
+    subscribe(w.desktopFileNameChanged,function(){onChange(w);});
+    subscribe(w.windowClassChanged,function(){onChange(w);});
+}
+if (observing) {
+    for (var z=0;z<workspace.stackingOrder.length;z++) watch(workspace.stackingOrder[z]);
+    if (!subscribe(workspace.windowAdded,function(w){
+        if (!permitted()) return;
+        watch(w); onChange(w);
+    })) stopObserving();
+    if (observing) subscribe(workspace.windowRemoved,function(w){if(w) retire(w);});
+}
+running=true;
+try { place(); report(); } finally { running=false; }
+if (observing && usedTargets.length >= targets.length) stopObserving();
+'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens).replace("__OBSERVE__", "true" if snapshot.get("_login_restore") else "false").replace("__BUDGET__", str(LATE_WINDOW_BUDGET_MS))
 
-    def _run_kwin_script(self, source: str, marker: str, timeout: int = 20) -> str:
+    def _run_kwin_script(self, source: str, marker: str, timeout: int = 20, observe_ms: int = 0) -> str:
         qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
         journalctl = shutil.which("journalctl")
         if not qdbus:
@@ -511,15 +605,19 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
             object_path = "/Scripting/Script" + match.group(1)
             try:
                 self.runner([qdbus, "org.kde.KWin", object_path, "org.kde.kwin.Script.run"], timeout=timeout)
+                # Wait only in this separate Python process. KWin.run has returned;
+                # the compositor can service input, rendering and window events.
+                if observe_ms:
+                    time.sleep(observe_ms / 1000.0)
             finally:
                 # In KWin 6.3.6 Script.run replies after initial JS evaluation.
-                # All our temporary scripts are synchronous; unload immediately.
-                # Journal delivery can lag independently of the compositor.
+                # Unload the temporary script after its observation budget (immediately for manual actions).
+                # The script also guards its own deadline if cleanup fails.
                 try:
                     self.runner([qdbus, "org.kde.KWin", "/Scripting",
                                  "org.kde.kwin.Scripting.unloadScript", script_name], timeout=timeout)
                 except WindowLayoutError:
-                    # All scripts are one-shot, so cleanup failure cannot trigger re-placement.
+                    # All placements are one-shot and the event handler has a hard deadline.
                     pass
             # Read only this invocation's marker, not the entire recent journal.
             # At most one short log-delivery retry, after the script was unloaded.
@@ -833,16 +931,63 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
             raise WindowLayoutError("Pars Motion launcher was not found; cannot enable automatic session restoration.")
 
         content = (
-            "[Desktop Entry]\\n"
-            "Type=Application\\n"
-            "Name=Pars Motion Window Layout Restore\\n"
-            "Comment=Restore saved window positions once after KDE restores the previous session\\n"
-            f"Exec={_desktop_quote(executable)} window-layout restore-session --yes\\n"
-            "OnlyShowIn=KDE;\\n"
-            "NoDisplay=true\\n"
-            "X-KDE-autostart-phase=2\\n"
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=Pars Motion Window Layout Restore\n"
+            "Comment=Restore saved window positions once after KDE restores the previous session\n"
+            f"Exec={_desktop_quote(executable)} window-layout restore-session --yes\n"
+            "OnlyShowIn=KDE;\n"
+            "NoDisplay=true\n"
+            "X-KDE-autostart-phase=2\n"
         )
         return content.encode("utf-8")
+
+    @staticmethod
+    def _valid_autostart(data: bytes) -> bool:
+        try:
+            config = configparser.ConfigParser(interpolation=None, strict=True)
+            config.read_string(data.decode("utf-8"))
+            entry = config["Desktop Entry"]
+            return (data.startswith(b"[Desktop Entry]\n") and
+                    entry.get("Type") == "Application" and
+                    entry.get("Name") == "Pars Motion Window Layout Restore" and
+                    entry.get("Exec", "").endswith(" window-layout restore-session --yes") and
+                    entry.get("X-KDE-autostart-phase") == "2" and
+                    entry.get("OnlyShowIn") == "KDE;")
+        except (UnicodeError, configparser.Error, KeyError):
+            return False
+
+    def repair_autostart(self) -> dict:
+        """Repair our historical escaped-newline desktop entry without recapture."""
+        state = self._load_state()
+        if self._state_mode(state) != "session":
+            raise WindowLayoutError("No managed session layout to repair.")
+        old = self._read_autostart()
+        if old is None:
+            raise WindowLayoutError("Autostart file is missing or disabled; not recreated implicitly.")
+        expected = state["autostart_sha256"]
+        old_hash = hashlib.sha256(old).hexdigest()
+        if old_hash == expected and self._valid_autostart(old):
+            return {"repaired": False, "valid": True, "window_count": len(state["snapshot"].get("windows", []))}
+        corrected = old.replace(b"\\n", b"\n")
+        # Accept only an exact previous generator output with the recorded digest.
+        if old_hash != expected or corrected == old or not self._valid_autostart(corrected) or corrected != self._autostart_data():
+            raise WindowLayoutError("Autostart differs from the owned legacy entry; no files were changed.")
+        old_state = self.state_file.read_bytes()
+        backup = self.state_file.parent / ("layout-autostart-backup-" + uuid.uuid4().hex)
+        backup.mkdir(mode=0o700)
+        _atomic_write(backup / "autostart.desktop", old)
+        _atomic_write(backup / "window-layout.json", old_state)
+        new_state = dict(state, autostart_sha256=hashlib.sha256(corrected).hexdigest())
+        try:
+            _atomic_write(self.autostart_file, corrected)
+            _atomic_write(self.state_file, json.dumps(new_state, ensure_ascii=False, indent=2).encode("utf-8"))
+        except BaseException:
+            _atomic_write(self.autostart_file, old)
+            _atomic_write(self.state_file, old_state)
+            raise
+        return {"repaired": True, "valid": True, "backup": str(backup),
+                "window_count": len(state["snapshot"].get("windows", [])), "snapshot_preserved": True}
 
     def _legacy_rules_cleaned(self, current: str, state: dict | None) -> tuple[str | None, bool]:
         """Remove only v0.1.114-managed Remember rules, preserving user edits."""
@@ -1025,7 +1170,10 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
     def _apply_once(self, snapshot: dict) -> dict:
         token = uuid.uuid4().hex
         marker = "PARS_WINDOW_LAYOUT_APPLY:" + token + ":"
-        payload = self._run_kwin_script(self._apply_script(snapshot, token), marker)
+        if snapshot.get("_login_restore"):
+            payload = self._run_kwin_script(self._apply_script(snapshot, token), marker, observe_ms=LATE_WINDOW_BUDGET_MS)
+        else:
+            payload = self._run_kwin_script(self._apply_script(snapshot, token), marker)
         try:
             result = json.loads(payload)
         except ValueError as error:
@@ -1041,7 +1189,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
         return self._apply_once(state["snapshot"])
 
     def restore_session(self) -> dict:
-        """One login, one bounded KWin script; KDE alone owns app launching."""
+        """One login, bounded event observation; KDE alone owns app launching."""
         state = self._load_state()
         if state is None:
             return {"restored": False, "reason": "No saved window layout exists."}
@@ -1073,12 +1221,12 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
                 return {"restored": False, "already_running": True}
             if marker.is_file() and marker.read_text(encoding="utf-8").strip() == session_id:
                 return {"restored": False, "already_restored_this_login": True}
-            # Claim before mutation: even a partial/failed restore cannot start a second automatic pass.
+            # Claim before mutation: even a partial/failed restore cannot start a second automatic observer.
             _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
             result = self._apply_once({**state["snapshot"], "_login_restore": True})
             return {"restored": bool(result["applied"]), "partial": bool(result["missing"]),
                     "once_per_login": True, "attempts": 1, "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
-                    "restore_strategy": "single-pass-no-retry",
+                    "restore_strategy": RESTORE_STRATEGY,
                     "application_launch": {"launched": [], "unavailable": [], "managed_by": "KDE"}, **result}
         finally:
             os.close(fd)
@@ -1115,10 +1263,12 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applie
         autostart_data = self._read_autostart()
         expected = state.get("autostart_sha256")
         autostart_ok = (autostart_data is not None and isinstance(expected, str)
-                        and hashlib.sha256(autostart_data).hexdigest() == expected)
+                        and hashlib.sha256(autostart_data).hexdigest() == expected
+                        and self._valid_autostart(autostart_data))
         return {**common, "persistent_kwin_rules": False,
                 "automatic_restore_enabled": autostart_ok, "restore_phase": 2,
-                "restore_strategy": "single-pass-no-retry", "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
+                "autostart_format_valid": bool(autostart_data is not None and self._valid_autostart(autostart_data)),
+                "restore_strategy": RESTORE_STRATEGY, "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
                 "unexpected_legacy_rules": legacy_rules,
                 "autostart_file": str(self.autostart_file)}
 
