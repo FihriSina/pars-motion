@@ -1,3 +1,10 @@
+# Pars Motion 0.1.154 - Reveal and late-window recovery
+
+- Allows editing enabled, verified Aurorae overrides for the next login. Syntax-checks the replacement, saves the previous verified directory and rolls back on a write failure. No automatic theme switch.
+- Enables full collapse for eligible normal borderless windows when maximized-only is disabled. Side/bottom-bordered windows retain their frames in visual-only mode. Keeps original SVG assets, three logical pixels of hover area and discrete border changes; uses a faster-starting OutCubic reveal and InOutCubic hide. Actual client resize and hover behavior need live testing.
+- Bounded 3.5-second login catch-up: desktop-file identity may match a changed window class; notification count prefixes are ignored. Deferred windows must acquire a new identity without changing geometry or desktop, and already placed windows are never moved again. KDE still owns app launching; no blank replacement browser or duplicate PWA is launched.
+- `window-layout inspect` reads the current eligible windows without touching the stored snapshot. Assignment log records the requested desktop and immediately observed desktop ID. This does not prove subsequent app-side placement or session restoration.
+
 # Pars Motion 0.1.153 - experimental full titlebar collapse
 
 - Adds opt-in full collapse within the already opt-in Aurorae Reveal feature. Maximized windows retain the original theme and native buttons. Background and controls fade and slide together. Only the maximized top border is reduced, to a 3 logical pixel hover zone after the hide animation, and restored before reveal. No frame-by-frame geometry animation. One client-area change per completed transition remains unavoidable and may be visible.

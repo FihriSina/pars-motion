@@ -27,6 +27,7 @@ SCHEMA = 3
 SESSION_SCHEMA = 2
 LEGACY_SCHEMA = 1
 RULE_REMEMBER = 4
+LATE_WINDOW_BUDGET_MS = 3500
 RULE_PREFIX = "Pars Motion Window Layout: "
 EXCLUDED_APPS = {
     "flameshot", "org.kde.spectacle", "spectacle", "ksnip",
@@ -303,7 +304,7 @@ print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:worksp
     def _apply_script(snapshot: dict, token: str) -> str:
         payload = json.dumps(snapshot.get("windows", []), ensure_ascii=False, separators=(",", ":"))
         screens = json.dumps(snapshot.get("screens", []), ensure_ascii=False, separators=(",", ":"))
-        late_ms = 1200 if snapshot.get("_login_restore") else 0
+        late_ms = LATE_WINDOW_BUDGET_MS if snapshot.get("_login_restore") else 0
         return r'''var token = __TOKEN__;
 var targets = __PAYLOAD__;
 var savedScreens = __SCREENS__;
@@ -314,10 +315,18 @@ var applied = [];
 var matched = [];
 var errors = [];
 var initial = true;
+var deferredWindows = [];
 function windowKey(w) {
     var id = String(w.internalId || "");
     return /^[{]?[0-9a-fA-F-]{36}[}]?$/.test(id) ? id : w;
 }
+function geometryKey(w) {
+    var g = w.frameGeometry;
+    var ds = w.desktops || [], ids = [];
+    for (var d = 0; d < ds.length; d++) ids.push(String(ds[d].id || ""));
+    return [g.x,g.y,g.width,g.height,String(w.output ? w.output.name : ""),ids.join(",")].join("|");
+}
+function identityKey(c) { return [c.desktopFile,c.cls,c.role,c.resourceName,c.title].join("|"); }
 function place() {
 var wins = workspace.stackingOrder;
 var candidates = [];
@@ -326,7 +335,8 @@ var classGroupIndexes = {};
 var pairs = [];
 var usedCandidates = [];
 function normTitle(value) {
-    return String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
+    // Notification counts change without changing the identity of a window.
+    return String(value || "").toLowerCase().replace(/^\s*\(\d+\+?\)\s*/, "").replace(/\s+/g, " ").trim();
 }
 for (var j = 0; j < wins.length; j++) {
     var w = wins[j];
@@ -358,9 +368,17 @@ for (var i = 0; i < targets.length; i++) {
     var targetTitle = normTitle(t.title);
     for (var c = 0; c < candidates.length; c++) {
         var candidate = candidates[c];
-        if (handledWindows.indexOf(windowKey(candidate.window)) >= 0) continue;
-        if (candidate.window.move || candidate.window.resize) continue;
-        if (candidate.cls !== String(t.class || "")) continue;
+        var key = windowKey(candidate.window);
+        if (handledWindows.indexOf(key) >= 0) continue;
+        var deferred = deferredWindows.filter(function(item) { return item.key === key; })[0];
+        if (candidate.window.move || candidate.window.resize || (deferred && deferred.geometry !== geometryKey(candidate.window))) {
+            handledWindows.push(key); continue;
+        }
+        if (deferred && deferred.identity === identityKey(candidate)) continue;
+        // A verified exact desktop-entry ID may survive a resource-class change,
+        // particularly for installed web apps. Never confuse distinct desktop IDs.
+        var exactEntry = !!targetDesktop && targetDesktop === candidate.desktopFile;
+        if (candidate.cls !== String(t.class || "") && !exactEntry) continue;
         if (candidate.role !== String(t.role || "")) continue;
         if (targetDesktop && candidate.desktopFile && targetDesktop !== candidate.desktopFile) continue;
         if (targetResource && candidate.resourceName && targetResource !== candidate.resourceName &&
@@ -470,15 +488,23 @@ for (var p = 0; p < pairs.length; p++) {
         if (!!found.minimized !== !!target.minimized) found.minimized = !!target.minimized;
         applied.push(target.app);
         matched.push({app:target.app,target_title:String(target.title || ""),window_title:String(found.caption || ""),
+                      target_desktop:Number(target.desktop || 0),
+                      desktop_id_after_assignment:found.desktops && found.desktops.length ? String(found.desktops[0].id || "") : "",
                       strategy:pair.titleExact ? "title" : (pair.desktopExact ? "desktop-entry" :
                       (pair.resourceExact ? "resource-name" : "instance-order"))});
     } catch (e) {
         errors.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
     }
 }
-// Existing windows are never moved a second time, including unmatched ones.
+// A placed window is never moved twice. An unmatched window is eligible again
+// only when its reported identity changes AND its geometry/desktop is untouched.
+// That permits an application still loading its real title or desktop ID to match.
 for (var k = 0; k < candidates.length; k++) {
-    if (handledWindows.indexOf(windowKey(candidates[k].window)) < 0) handledWindows.push(windowKey(candidates[k].window));
+    var c = candidates[k]; var key = windowKey(c.window);
+    if (handledWindows.indexOf(key) >= 0) continue;
+    var old = deferredWindows.filter(function(item) { return item.key === key; })[0];
+    if (old) old.identity = identityKey(c);
+    else deferredWindows.push({key:key,geometry:geometryKey(c.window),identity:identityKey(c)});
 }
 initial = false;
 }
@@ -498,7 +524,7 @@ function finish() {
 place();
 if (usedTargets.length >= targets.length || !lateMs || typeof QTimer === "undefined") finish();
 else {
-    // A short catch-up for newly mapped windows only. No position enforcement.
+    // A bounded catch-up for newly mapped or newly identified untouched windows. No position enforcement.
     timer = new QTimer();
     timer.interval = 100;
     timer.timeout.connect(function() {
@@ -1088,7 +1114,7 @@ else {
             _atomic_write(marker, (session_id + "\n").encode("utf-8"), 0o600)
             result = self._apply_once({**state["snapshot"], "_login_restore": True})
             return {"restored": bool(result["applied"]), "partial": bool(result["missing"]),
-                    "once_per_login": True, "attempts": 1, "late_window_budget_ms": 1200,
+                    "once_per_login": True, "attempts": 1, "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
                     "application_launch": {"launched": [], "unavailable": [], "managed_by": "KDE"}, **result}
         finally:
             os.close(fd)

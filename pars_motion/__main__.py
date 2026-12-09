@@ -83,7 +83,7 @@ def parser():
     sd=sub.add_parser('sddm-themes',help='Install, select or restore Pars SDDM themes');sd.add_argument('action',choices=['install','activate','restore','rollback']);sd.add_argument('slug',nargs='?');sd.add_argument('--yes',action='store_true')
     lock=sub.add_parser('lockscreen-theme',help='Sync, inspect or restore the KDE lock-screen wallpaper for the active Pars SDDM theme');lock.add_argument('action',choices=['status','sync','restore']);lock.add_argument('slug',nargs='?',help='Optional Pars SDDM theme slug; sync uses the current SDDM theme when omitted');lock.add_argument('--yes',action='store_true')
     titlebar=sub.add_parser('titlebar',help='Experimental Aurorae titlebar reveal');titlebar.add_argument('action',choices=['status','install','on','off','configure']);titlebar.add_argument('--duration',type=int,default=240);titlebar.add_argument('--delay',type=int,default=750);titlebar.add_argument('--only-maximized',action=argparse.BooleanOptionalAction,default=True);titlebar.add_argument('--exceptions',default='');titlebar.add_argument('--collapse-header',action=argparse.BooleanOptionalAction,default=True);titlebar.add_argument('--yes',action='store_true')
-    layout=sub.add_parser('window-layout',help='Save and restore KDE window layouts');layout.add_argument('action',choices=['save','apply','status','restore','restore-session']);layout.add_argument('--mode',choices=['session','rules'],default='session',help='Session mode restores saved geometry once; KDE launches applications; rules mode remembers positions for matching windows');layout.add_argument('--skip-duplicate-windows',action='store_true',help='Do not save multiple windows sharing the same application identity');layout.add_argument('--launch-missing-apps',action='store_true',help='Legacy option (disabled to prevent duplicate launches)');layout.add_argument('--yes',action='store_true')
+    layout=sub.add_parser('window-layout',help='Save and restore KDE window layouts');layout.add_argument('action',choices=['save','apply','status','inspect','restore','restore-session']);layout.add_argument('--mode',choices=['session','rules'],default='session',help='Session mode restores saved geometry once; KDE launches applications; rules mode remembers positions for matching windows');layout.add_argument('--skip-duplicate-windows',action='store_true',help='Do not save multiple windows sharing the same application identity');layout.add_argument('--launch-missing-apps',action='store_true',help='Legacy option (disabled to prevent duplicate launches)');layout.add_argument('--yes',action='store_true')
     return p
 
 def show_plan(engine,args):
@@ -164,6 +164,8 @@ def main(argv=None):
             manager=WindowLayoutManager()
             if args.action=='status':
                 print(json.dumps(manager.status(),indent=2,ensure_ascii=False));return 0
+            if args.action=='inspect':
+                print(json.dumps(manager.capture(),indent=2,ensure_ascii=False));return 0
             if args.action=='save':
                 message = ('Save all current application windows for one-time restoration after KDE restores the previous session? KDE launches applications; each app remains responsible for restoring its additional windows, documents and browser tabs.'
                            if args.mode == 'session' else

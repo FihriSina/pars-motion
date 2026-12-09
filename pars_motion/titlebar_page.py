@@ -17,6 +17,7 @@ class RevealPreview(QWidget):
         self.animation.stop()
         old=self.animation.blockSignals(True)
         self.animation.setStartValue(self.phase);self.animation.setEndValue(target)
+        self.animation.setEasingCurve(QEasingCurve.Type.OutCubic if target>self.phase else QEasingCurve.Type.InOutCubic)
         self.animation.setDuration(max(1,round(self.duration*abs(target-self.phase))));self.animation.setCurrentTime(0)
         self.animation.blockSignals(old);self.animation.start()
     def pointer(self,pos):
@@ -77,7 +78,7 @@ class TitlebarPage:
         s=self.state;ok=not busy and s.get('compatible') and not s.get('error');
         self.build.setEnabled(bool(ok and s.get('installed') and not s.get('configured') and not s.get('recoverable')))
         self.on.setEnabled(bool(ok and s.get('installed') and not s.get('configured') and not s.get('recoverable')))
-        editable=not busy and not s.get('recoverable') and not s.get('configured')
+        editable=bool(ok and not s.get('legacy') and (not s.get('recoverable') or s.get('configured')))
         self.save.setEnabled(editable);self.off.setEnabled(not busy and bool(s.get('recoverable') or s.get('configured')))
         self.refresh_button.setEnabled(not busy)
         for item in (self.duration,self.delay,self.maximized,self.exceptions,self.collapse):item.setEnabled(editable)

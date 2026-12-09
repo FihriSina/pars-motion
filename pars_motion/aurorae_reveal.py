@@ -15,11 +15,12 @@ import re
 import shutil
 import tempfile
 
+from .engine import atomic
 from .titlebar import TitlebarManager as LegacyManager, TitlebarError, PLUGIN, DEFAULTS, validated
 
 AURORAE = 'org.kde.kwin.aurorae'
 SYSTEM_SOURCE = Path('/usr/share/kwin/aurorae')
-MARKER = '// Pars Motion: Aurorae reveal v2'
+MARKER = '// Pars Motion: Aurorae reveal v3'
 REVEAL_DEFAULTS = {**DEFAULTS, 'collapse_header': True}
 
 
@@ -80,14 +81,21 @@ def patch_qml(source, **settings):
         && !parsRevealExcluded
     // The full border is restored before revealing, and reduced only after
     // the hide animation completes. Do not animate the integer border size.
-    readonly property int parsRevealFullTop: Math.max(0, auroraeTheme.borderTopMaximized)
-    readonly property bool parsRevealCanCollapse: parsRevealCollapseHeader && decoration.client.maximized
-        && parsRevealEligible && parsRevealFullTop > 3
-        && auroraeTheme.borderLeftMaximized <= 0 && auroraeTheme.borderRightMaximized <= 0
-        && auroraeTheme.borderBottomMaximized <= 0
+    readonly property int parsRevealNormalFullTop: Math.max(0, auroraeTheme.borderTop)
+    readonly property int parsRevealMaxFullTop: Math.max(0, auroraeTheme.borderTopMaximized)
+    readonly property int parsRevealFullTop: decoration.client.maximized ? parsRevealMaxFullTop : parsRevealNormalFullTop
+    // Never slide away a theme's functional side/bottom borders. On bordered
+    // normal windows use visual-only animation instead of damaging the frame.
+    readonly property bool parsRevealBorderless: decoration.client.maximized
+        ? (auroraeTheme.borderLeftMaximized <= 0 && auroraeTheme.borderRightMaximized <= 0 && auroraeTheme.borderBottomMaximized <= 0)
+        : (auroraeTheme.borderLeft <= 0 && auroraeTheme.borderRight <= 0 && auroraeTheme.borderBottom <= 0)
+    readonly property bool parsRevealCanCollapse: parsRevealCollapseHeader
+        && parsRevealEligible && parsRevealFullTop > 3 && parsRevealBorderless
     property bool parsRevealCollapsed: false
     property bool parsRevealShown: true
     readonly property int parsRevealTop: parsRevealCanCollapse && parsRevealCollapsed ? 3 : parsRevealFullTop
+    readonly property int parsRevealNormalTop: !decoration.client.maximized ? parsRevealTop : parsRevealNormalFullTop
+    readonly property int parsRevealMaxTop: decoration.client.maximized ? parsRevealTop : parsRevealMaxFullTop
     property real parsRevealProgress: (!parsRevealEligible || parsRevealShown) ? 1.0 : 0.0
     readonly property real parsRevealOffset: -(parsRevealCanCollapse ? parsRevealFullTop : Math.min(12, titleRect.height * 0.5)) * (1.0 - parsRevealProgress)
     readonly property real parsRevealBackgroundOpacity: parsRevealCanCollapse ? parsRevealProgress : 1.0
@@ -108,7 +116,7 @@ def patch_qml(source, **settings):
     }
     Behavior on parsRevealProgress {
         enabled: root.animate
-        NumberAnimation { duration: %d; easing.type: Easing.InOutCubic }
+        NumberAnimation { duration: %d; easing.type: root.parsRevealShown ? Easing.OutCubic : Easing.InOutCubic }
     }
     function parsRevealRefresh() {
         if (!parsRevealTimer || !parsRevealHover) return;
@@ -145,7 +153,7 @@ def patch_qml(source, **settings):
         x: 0
         y: decoration.client.maximized ? 0 : root.padding.top
         width: root.width
-        height: Math.max(0, titleRect.height)
+        height: Math.max(0, decoration.client.maximized ? root.parsRevealMaxTop : root.parsRevealNormalTop)
         HoverHandler {
             id: parsRevealHover
             blocking: false
@@ -156,8 +164,11 @@ def patch_qml(source, **settings):
     result = once(source, '    property bool animate: false\n', '    property bool animate: false\n'+code)
     result = once(result, '        root.animate = true;\n', '        root.animate = true;\n        root.parsRevealRefresh();\n')
     result = once(result,
+                  'borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});',
+                  'borders.top    = Qt.binding(function() { return root.parsRevealNormalTop;});')
+    result = once(result,
                   'maximizedBorders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTopMaximized);});',
-                  'maximizedBorders.top    = Qt.binding(function() { return root.parsRevealTop;});')
+                  'maximizedBorders.top    = Qt.binding(function() { return root.parsRevealMaxTop;});')
     # Retain each original theme's own active/inactive opacity binding. Only
     # maximized full-collapse mode animates these background layers. The two
     # ordinary frame layers also cover themes without a maximized SVG prefix.
@@ -314,31 +325,57 @@ class AuroraeRevealManager(LegacyManager):
     def configure(self,**settings):
         settings=reveal_settings(**settings)
         with self.lock():
-            if self._overlay_path().exists():raise TitlebarError('Disable the overlay before changing settings; then enable again and log in.')
             if self._legacy():raise TitlebarError('Disable previous native Reveal first.')
+            if self._overlay_path().exists():
+                return self._prepare_overlay(settings, replace=True)
             self._write_preferences(settings)
             return self.status()
+
+    def _prepare_overlay(self,settings,replace=False):
+        self._check_eligible();p=self._overlay_path()
+        old=self._verify_overlay() if p.exists() else None
+        if old is not None and not replace:
+            raise TitlebarError('Existing Aurorae override; use configure to update it.')
+        payload,source_files=self._payload(settings)
+        if old is not None and old.get('source_files')!=source_files:
+            raise TitlebarError('System Aurorae renderer changed. Disable the override before updating.')
+        self._syntax_check(payload)
+        p.parent.mkdir(parents=True,exist_ok=True)
+        stage=Path(tempfile.mkdtemp(prefix='.pars-reveal-',dir=p.parent))
+        backup=None;installed=False
+        preferences=self.safe(self.settings_path)
+        previous=preferences.read_bytes() if preferences.exists() else None
+        try:
+            for name,data in payload.items():(stage/name).write_bytes(data)
+            (stage/RECEIPT).write_text(json.dumps({'version':1,'source_files':source_files,'settings':settings,'files':{n:digest(b) for n,b in payload.items()}},indent=2))
+            if old is not None:
+                if self._verify_overlay()!=old:raise TitlebarError('Aurorae override changed during preparation.')
+                backup=Path(tempfile.mkdtemp(prefix='aurorae-before-update-',dir=self.state))/'aurorae'
+                os.rename(p,backup)
+            elif p.exists() or p.is_symlink():
+                raise TitlebarError('Aurorae override appeared during preparation.')
+            os.rename(stage,p);installed=True
+            self._write_preferences(settings)
+        except BaseException:
+            if installed:
+                # Only remove the verified staged copy, not an external replacement.
+                self._verify_overlay()
+                os.rename(p,stage)
+            if backup is not None and backup.exists() and not p.exists() and not p.is_symlink():
+                os.rename(backup,p)
+            if installed:
+                if previous is None:preferences.unlink(missing_ok=True)
+                else:atomic(preferences,previous)
+            raise
+        finally:
+            if stage.exists():shutil.rmtree(stage)
+        print('Aurorae override prepared for next login. Live animation not verified. No current theme changed.')
+        return self.status()
 
     def enable(self,**settings):
         settings=reveal_settings(**settings)
         with self.lock():
-            self._check_eligible();p=self._overlay_path()
-            if p.exists():raise TitlebarError('Existing Aurorae override; disable first. Nothing overwritten.')
-            payload,source_files=self._payload(settings)
-            self._syntax_check(payload)
-            p.parent.mkdir(parents=True,exist_ok=True)
-            stage=Path(tempfile.mkdtemp(prefix='.pars-reveal-',dir=p.parent))
-            try:
-                for name,data in payload.items():(stage/name).write_bytes(data)
-                (stage/RECEIPT).write_text(json.dumps({'version':1,'source_files':source_files,'settings':settings,'files':{n:digest(b) for n,b in payload.items()}},indent=2))
-                self._write_preferences(settings)
-                # Refuse externally created overrides, including empty directories.
-                if p.exists() or p.is_symlink():raise TitlebarError('Aurorae override appeared during preparation.')
-                os.rename(stage,p)
-            finally:
-                if stage.exists():shutil.rmtree(stage)
-            print('Aurorae override prepared for next login. Live animation not verified. No current theme changed.')
-            return self.status()
+            return self._prepare_overlay(settings)
 
     def disable(self):
         if self._legacy():

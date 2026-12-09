@@ -1,3 +1,7 @@
+# 0.1.154 - Reveal settings and session placement
+
+Active managed Aurorae settings can now be edited and staged for next login. Normal borderless windows can use full collapse when maximized-only is disabled. KDE owns launching applications; the short 3.5-second layout catch-up never moves an already placed window again. See docs/TITLEBAR.md and CHANGELOG.md. Live testing is required.
+
 # 0.1.153 - experimental full titlebar collapse
 
 Appearance > Pars Reveal adds a full-header option for maximized Aurorae windows, retaining original buttons and artwork. A 3 logical pixel hover strip remains, and content changes size once at each transition. The fixed-height mode remains available. Logout/login and local QML compatibility checks required. See [docs/TITLEBAR.md](docs/TITLEBAR.md).

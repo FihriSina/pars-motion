@@ -1,3 +1,7 @@
+# 0.1.154 - Reveal ayarlari ve oturum yerlesimi
+
+Etkin Aurorae uyarlamasinin ayarlari sonraki oturum icin degistirilebilir. Yalnizca buyutulmus pencere secenegi kaldirildiginda uygun kenarliksiz normal pencerelerde de tam gizleme denenebilir. KDE uygulamalari baslatir; 3,5 saniyelik sinirli ek yerlesim daha once yerlestirilen pencereyi yeniden tasimaz. Canli masaustu testi gereklidir.
+
 # 0.1.153 - deneysel tam başlık gizleme
 
 Görünüm > Pars Reveal: büyütülmüş Aurorae pencerelerinde orijinal düğmeler ve tema korunarak başlığın tamamı gizlenebilir. 3 mantıksal piksel fare algılama alanı kalır; içerik her geçişte bir kez yeniden boyutlanır. Sabit yükseklikli mod da seçilebilir. Yerel QML denetimi ve oturum kapatıp açma gerekir. [docs/TITLEBAR.md](docs/TITLEBAR.md).

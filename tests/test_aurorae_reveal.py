@@ -98,8 +98,8 @@ class RevealTests(unittest.TestCase):
         p=patch('pars_motion.titlebar.os.geteuid',return_value=1000);p.start();self.addCleanup(p.stop)
     def test_geometry_native_controls_and_passive_hover(self):
         out=patch_qml(SOURCE,**DEFAULTS)
-        self.assertIn('borders.top    = Qt.binding(function() { return Math.max(0, auroraeTheme.borderTop);});',out)
-        self.assertIn('maximizedBorders.top    = Qt.binding(function() { return root.parsRevealTop;});',out)
+        self.assertIn('borders.top    = Qt.binding(function() { return root.parsRevealNormalTop;});',out)
+        self.assertIn('maximizedBorders.top    = Qt.binding(function() { return root.parsRevealMaxTop;});',out)
         self.assertIn('parsRevealCanCollapse && parsRevealCollapsed ? 3 : parsRevealFullTop',out)
         self.assertIn('property string retained: "native SVG"',out)
         self.assertEqual(out.count('transform: Translate { y: root.parsRevealBackgroundOffset }'),4)
@@ -108,7 +108,9 @@ class RevealTests(unittest.TestCase):
         self.assertNotIn('Behavior on maximizedBorders',out)
         self.assertIn('parsRevealProgress <= 0.0',out)
         self.assertIn('parsRevealCollapsed = false;\n        parsRevealShown = true;',out)
-        self.assertIn('parsRevealCollapseHeader && decoration.client.maximized',out)
+        self.assertIn('parsRevealEligible && parsRevealFullTop > 3 && parsRevealBorderless',out)
+        self.assertIn('auroraeTheme.borderLeft <= 0 && auroraeTheme.borderRight <= 0 && auroraeTheme.borderBottom <= 0',out)
+        self.assertIn('Easing.OutCubic : Easing.InOutCubic',out)
         self.assertEqual(out.count('borders.top    ='),1)
         self.assertEqual(out.count('maximizedBorders.top    ='),1)
         self.assertEqual(out.count('decoration.installTitleItem(titleRect);'),1)
@@ -173,10 +175,32 @@ class RevealTests(unittest.TestCase):
         self.m.enable(**DEFAULTS);(self.m.source_dir/'MenuButton.qml').write_text('changed')
         self.assertIn('changed',self.m.status()['error'])
         self.assertFalse(self.m.disable()['configured'])
-    def test_configure_while_enabled_requires_disable(self):
+    def test_configure_while_enabled_stages_next_login(self):
         self.m.enable(**DEFAULTS)
-        with self.assertRaises(TitlebarError):self.m.configure(duration=400,delay=1000)
+        previous=(self.m.overlay/'aurorae.qml').read_bytes()
+        status=self.m.configure(duration=400,delay=1000,only_maximized=False)
+        self.assertTrue(status['configured']); self.assertTrue(status['pending_login'])
+        self.assertFalse(status['applied_settings']['only_maximized'])
+        self.assertEqual(self.m.preferences()['duration'],400)
+        self.assertIn('parsRevealOnlyMaximized: false',(self.m.overlay/'aurorae.qml').read_text())
+        backups=list(self.m.state.glob('aurorae-before-update-*/aurorae/aurorae.qml'))
+        self.assertEqual(len(backups),1);self.assertEqual(backups[0].read_bytes(),previous)
+    def test_configure_bad_syntax_preserves_previous_overlay(self):
+        self.m.enable(**DEFAULTS); previous=(self.m.overlay/'aurorae.qml').read_bytes()
+        self.m.fail_check=True
+        with self.assertRaises(TitlebarError):self.m.configure(only_maximized=False)
+        self.assertEqual((self.m.overlay/'aurorae.qml').read_bytes(),previous)
         self.assertEqual(self.m.preferences(),DEFAULTS)
+    def test_configure_write_failure_restores_previous_overlay(self):
+        self.m.enable(**DEFAULTS); previous=(self.m.overlay/'aurorae.qml').read_bytes()
+        with patch.object(self.m,'_write_preferences',side_effect=OSError('injected')):
+            with self.assertRaises(OSError):self.m.configure(only_maximized=False)
+        self.assertEqual((self.m.overlay/'aurorae.qml').read_bytes(),previous)
+        self.assertEqual(self.m.preferences(),DEFAULTS)
+    def test_configure_drift_refuses_update(self):
+        self.m.enable(**DEFAULTS); f=self.m.overlay/'aurorae.qml';f.write_text('external')
+        with self.assertRaises(TitlebarError):self.m.configure(only_maximized=False)
+        self.assertEqual(f.read_text(),'external')
     def test_symlink_refused(self):
         self.m.overlay.parent.mkdir(parents=True);self.m.overlay.symlink_to(self.m.source_dir)
         with self.assertRaises(TitlebarError):self.m.enable(**DEFAULTS)
