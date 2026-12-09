@@ -1,3 +1,11 @@
+# Pars Motion 0.1.149 — safe multi-window session restoration
+
+- Fixes greedy window matching that could let one restored browser window take another window's saved position. Matching now assigns all target/candidate pairs globally; exact title and desktop identity take priority, and saved instance order outranks temporary geometry.
+- Adds a class-wide instance ordinal fallback for cases where KWin temporarily omits a desktop-file ID. Distinct desktop-entry IDs remain separate, so installed web apps/PWAs are not confused with their parent browser.
+- Changes missing-app launch behavior: Pars Motion launches an application only when KDE restored none of that application's windows, and launches it once. If one or more windows already exist, Pars Motion never starts the same app again just to fill a window count; the application's own session restore is responsible for its remaining windows and tab contents.
+- Reports match strategy and partial application-window restoration. Does not alter KWin shortcuts, Super-key bindings, virtual-desktop definitions, GRUB, Plymouth, initramfs, or browser profiles.
+- Adds regression coverage for the global-pairing strategy, ordinal-over-geometry precedence, missing desktop-file fallback, and no duplicate app launch when a matching window already exists.
+
 # Pars Motion 0.1.148 — generic multi-application session restoration
 
 - Generalizes window identity beyond browser-specific IDs: KWin desktop-file ID is preferred, with resource class/resource name as a safe geometry-only fallback. Detached browser windows, installed web apps/PWAs and ordinary KDE applications use the same capture and matching path.

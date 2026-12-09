@@ -224,10 +224,11 @@ The disposable `pars-grub-vm-test.sh` reads the first enabled KDE XKB layout fro
 
 
 
-## Window layout session restoration (0.1.148)
+## Window layout session restoration (0.1.149)
 
 - Run `python3 -m unittest tests.test_window_layout tests.test_i18n -v`.
 - Verify multiple same-app windows remain separate, including browser/PWA desktop IDs and class-only fallback identities.
-- Verify the opt-in missing-app launch path uses `gtk-launch` or a validated desktop `Exec` command without a shell.
+- Verify global one-to-one matching: exact titles beat stacking order, saved instance order beats temporary startup geometry, and a single candidate cannot be moved into a later duplicate window's slot.
+- Verify the opt-in missing-app launch path starts each app once only when none of its windows exists; a partially restored app is never launched again.
 - Verify one-shot session restoration reports missing windows and does not block login indefinitely.
-- Live KDE Wayland validation is still required for real browser session restore, PWA launch behavior, and window geometry matching.
+- Live KDE Wayland validation is still required for real browser session restore, PWA launch behavior, Super-key/virtual-desktop interaction, and window geometry matching.

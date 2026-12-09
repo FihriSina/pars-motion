@@ -116,6 +116,7 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertEqual(result["window_count"], 5)
         self.assertEqual(len(result["duplicate_window_groups"]), 1)
         self.assertEqual([w["instance_index"] for w in result["windows"] if w["app"] == "app.zen_browser.zen"], [0, 1])
+        self.assertEqual([w["class_instance_index"] for w in result["windows"] if w["class"] == "app.zen_browser.zen"], [0, 1])
         self.assertEqual(self.manager.status()["window_count"], 5)
 
     def test_save_does_not_create_per_app_remember_rules(self):
@@ -327,6 +328,7 @@ class WindowLayoutTests(unittest.TestCase):
         saved, groups, skipped = WindowLayoutManager._normalise_captured_windows(windows)
         self.assertEqual(len(saved), 2)
         self.assertEqual([item["instance_index"] for item in saved], [0, 1])
+        self.assertEqual([item["class_instance_index"] for item in saved], [0, 1])
         self.assertEqual(groups, [["app.zen_browser.zen", "zen", "", "2"]])
         self.assertEqual(skipped, [])
 
@@ -345,21 +347,57 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertTrue(state["snapshot"]["launch_missing_apps"])
         self.assertTrue(self.manager.status()["launch_missing_apps"])
 
-    def test_launch_missing_apps_uses_generic_desktop_ids_and_fills_missing_window_count(self):
+    def test_launch_missing_apps_starts_multiwindow_application_once(self):
         first = dict(self.manager.fixture["windows"][0])
         first["desktopFile"] = "app.zen_browser.zen"
         second = dict(first, title="Second Zen window", x=835)
         snapshot = {"windows": [first, second]}
-        current_one = [dict(first)]
         current_two = [dict(first), dict(second)]
-        self.manager._probe_current_windows = Mock(side_effect=[[], current_one, current_two])
+        self.manager._probe_current_windows = Mock(side_effect=[[], current_two])
         with patch("pars_motion.window_layout.shutil.which", return_value="/usr/bin/gtk-launch"):
             with patch("pars_motion.window_layout.subprocess.Popen") as popen:
                 result = self.manager._launch_missing_applications(snapshot)
-        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(popen.call_count, 1)
         self.assertEqual(popen.call_args_list[0].args[0], ["/usr/bin/gtk-launch", "app.zen_browser.zen"])
-        self.assertEqual(len(result["launched"]), 2)
+        self.assertEqual(len(result["launched"]), 1)
+        self.assertEqual(result["launched"][0]["windows_seen"], 2)
+        self.assertEqual(result["partial"], [])
         self.assertEqual(result["unavailable"], [])
+
+    def test_launch_missing_apps_does_not_relaunch_app_when_one_window_is_present(self):
+        first = dict(self.manager.fixture["windows"][0])
+        first["desktopFile"] = "app.zen_browser.zen"
+        second = dict(first, title="Second Zen window", x=835)
+        snapshot = {"windows": [first, second]}
+        self.manager._probe_current_windows = Mock(return_value=[dict(first)])
+        with patch("pars_motion.window_layout.shutil.which", return_value="/usr/bin/gtk-launch"):
+            with patch("pars_motion.window_layout.subprocess.Popen") as popen:
+                result = self.manager._launch_missing_applications(snapshot)
+        popen.assert_not_called()
+        self.assertEqual(len(result["already_present"]), 1)
+        self.assertEqual(result["partial"][0]["windows_seen"], 1)
+        self.assertEqual(result["partial"][0]["windows_expected"], 2)
+
+    def test_window_identity_fallback_accepts_missing_desktop_id_but_rejects_conflict(self):
+        target = {"app": "app.zen_browser.zen", "desktopFile": "app.zen_browser.zen",
+                  "class": "zen", "resourceName": "zen", "role": ""}
+        missing_id = {"app": "zen", "desktopFile": "", "class": "zen", "resourceName": "zen", "role": ""}
+        other_app = {"app": "brave-whatsapp", "desktopFile": "brave-whatsapp",
+                     "class": "zen", "resourceName": "zen", "role": ""}
+        self.assertTrue(self.manager._window_identity_matches(target, missing_id))
+        self.assertFalse(self.manager._window_identity_matches(target, other_app))
+
+    def test_apply_script_uses_global_pairing_and_instance_order_before_geometry(self):
+        script = WindowLayoutManager._apply_script({"windows": [{
+            "app": "app.zen_browser.zen", "class": "zen", "role": "", "title": "First",
+            "x": 0, "y": 0, "width": 800, "height": 600, "instance_index": 0,
+            "class_instance_index": 0,
+        }]}, "test-token")
+        self.assertIn("pairs.sort(function(a, b)", script)
+        self.assertIn("score += Math.max(0, 50000 - ordinalDelta * 10000)", script)
+        self.assertIn("score += Math.max(0, 1000 -", script)
+        self.assertIn("class_instance_index", script)
+        self.assertIn('strategy:pair.titleExact ? "title"', script)
 
     def test_desktop_entry_fallback_expands_field_codes_without_a_shell(self):
         applications = self.home / ".local/share/applications"
@@ -427,10 +465,10 @@ class WindowLayoutTests(unittest.TestCase):
     def test_apply_script_uses_plain_geometry_object_not_qt_rect(self):
         script = self.manager._apply_script(self.manager.fixture, "token")
         self.assertIn("workspace.stackingOrder", script)
-        self.assertIn("candidateTitle === targetTitle", script)
+        self.assertIn("targetTitle === candidateTitle", script)
         self.assertIn("candidate.groupIndex", script)
         self.assertIn("found.desktops = [matchedDesktop]", script)
-        self.assertIn("found.frameGeometry = {x:t.x,y:t.y,width:t.width,height:t.height}", script)
+        self.assertIn("found.frameGeometry = {x:target.x,y:target.y,width:target.width,height:target.height}", script)
         self.assertNotIn("Qt.rect", script)
         self.assertIn("workspace.sendClientToScreen", script)
 

@@ -301,15 +301,22 @@ print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:worksp
     @staticmethod
     def _apply_script(snapshot: dict, token: str) -> str:
         payload = json.dumps(snapshot.get("windows", []), ensure_ascii=False, separators=(",", ":"))
-        return f'''var token = {json.dumps(token)};
-var targets = {payload};
+        return r'''var token = __TOKEN__;
+var targets = __PAYLOAD__;
 var wins = workspace.stackingOrder;
-var used = [];
+var candidates = [];
+var appGroupIndexes = {};
+var classGroupIndexes = {};
+var pairs = [];
+var usedTargets = [];
+var usedCandidates = [];
 var applied = [];
 var missing = [];
-var candidates = [];
-var groupIndexes = {{}};
-for (var j = 0; j < wins.length; j++) {{
+var matched = [];
+function normTitle(value) {
+    return String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+for (var j = 0; j < wins.length; j++) {
     var w = wins[j];
     if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
     if (w.skipTaskbar || w.skipPager || w.skipSwitcher) continue;
@@ -317,71 +324,105 @@ for (var j = 0; j < wins.length; j++) {{
     var cls = String(w.resourceClass || "");
     var resourceName = String(w.resourceName || "");
     var app = desktopFile || cls || resourceName;
-    if (!app || !cls) continue;
+    if (!app || !cls || !w.wantsInput) continue;
     var role = String(w.windowRole || "");
     var groupKey = app + "|" + cls + "|" + role;
-    var groupIndex = groupIndexes[groupKey] || 0;
-    groupIndexes[groupKey] = groupIndex + 1;
-    candidates.push({{window:w,index:j,app:app,desktopFile:desktopFile,cls:cls,role:role,resourceName:resourceName,
-                     title:String(w.caption || ""),groupIndex:groupIndex}});
-}}
-for (var i = 0; i < targets.length; i++) {{
+    var classGroupKey = cls + "|" + role;
+    var groupIndex = appGroupIndexes[groupKey] || 0;
+    var classGroupIndex = classGroupIndexes[classGroupKey] || 0;
+    appGroupIndexes[groupKey] = groupIndex + 1;
+    classGroupIndexes[classGroupKey] = classGroupIndex + 1;
+    candidates.push({window:w,index:j,app:app,desktopFile:desktopFile,cls:cls,role:role,
+                     resourceName:resourceName,title:String(w.caption || ""),
+                     groupIndex:groupIndex,classGroupIndex:classGroupIndex});
+}
+// Assign all compatible pairs globally. Exact titles and desktop identities win;
+// saved instance order outranks temporary geometry so one window cannot take another's slot.
+for (var i = 0; i < targets.length; i++) {
     var t = targets[i];
-    var best = null;
-    var bestScore = -1e12;
-    for (var c = 0; c < candidates.length; c++) {{
+    var targetDesktop = String(t.desktopFile || t.desktop_file || "");
+    var targetResource = String(t.resourceName || "");
+    var targetTitle = normTitle(t.title);
+    for (var c = 0; c < candidates.length; c++) {
         var candidate = candidates[c];
-        if (used.indexOf(candidate.index) >= 0) continue;
-        if (candidate.app !== t.app || candidate.cls !== t.class) continue;
+        if (candidate.cls !== String(t.class || "")) continue;
         if (candidate.role !== String(t.role || "")) continue;
-        var score = 0;
-        var targetTitle = String(t.title || "").toLowerCase().replace(/\\s+/g, " ").trim();
-        var candidateTitle = String(candidate.title || "").toLowerCase().replace(/\\s+/g, " ").trim();
-        if (targetTitle && candidateTitle === targetTitle) score += 100000;
-        if (t.resourceName && candidate.resourceName === t.resourceName) score += 1500;
-        if (t.desktopFile && candidate.desktopFile === t.desktopFile) score += 500;
-        var ordinalDelta = Math.abs(candidate.groupIndex - Number(t.instance_index || 0));
-        score += Math.max(0, 200 - ordinalDelta * 40);
+        if (targetDesktop && candidate.desktopFile && targetDesktop !== candidate.desktopFile) continue;
+        if (targetResource && candidate.resourceName && targetResource !== candidate.resourceName &&
+            !(targetDesktop && candidate.desktopFile && targetDesktop === candidate.desktopFile)) continue;
+        var candidateTitle = normTitle(candidate.title);
+        var titleExact = !!targetTitle && targetTitle === candidateTitle;
+        var desktopExact = !!targetDesktop && targetDesktop === candidate.desktopFile;
+        var resourceExact = !!targetResource && targetResource === candidate.resourceName;
+        var appExact = candidate.app === String(t.app || "");
+        var targetOrdinal = (typeof t.class_instance_index === "number") ?
+                           t.class_instance_index : Number(t.instance_index || 0);
+        var candidateOrdinal = appExact ? candidate.groupIndex : candidate.classGroupIndex;
+        var ordinalDelta = Math.abs(candidateOrdinal - targetOrdinal);
         var g = candidate.window.frameGeometry;
         var geometryDelta = Math.abs(Number(g.x) - Number(t.x)) + Math.abs(Number(g.y) - Number(t.y)) +
                             Math.abs(Number(g.width) - Number(t.width)) + Math.abs(Number(g.height) - Number(t.height));
-        score += Math.max(0, 500 - Math.min(500, geometryDelta / 4));
-        if (score > bestScore) {{ bestScore = score; best = candidate; }}
-    }}
-    var found = best ? best.window : null;
-    if (!found) {{ missing.push(t.app + (t.title ? ": " + t.title : "")); continue; }}
-    used.push(best.index);
-    try {{
-        if (t.desktopId) {{
+        var score = 0;
+        if (titleExact) score += 100000000;
+        if (desktopExact) score += 1000000;
+        if (resourceExact) score += 100000;
+        if (appExact) score += 10000;
+        score += Math.max(0, 50000 - ordinalDelta * 10000);
+        score += Math.max(0, 1000 - Math.min(1000, geometryDelta / 10));
+        pairs.push({targetIndex:i,candidateIndex:c,score:score,titleExact:titleExact,
+                    desktopExact:desktopExact,resourceExact:resourceExact,appExact:appExact});
+    }
+}
+pairs.sort(function(a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.targetIndex !== b.targetIndex) return a.targetIndex - b.targetIndex;
+    return a.candidateIndex - b.candidateIndex;
+});
+for (var p = 0; p < pairs.length; p++) {
+    var pair = pairs[p];
+    if (usedTargets.indexOf(pair.targetIndex) >= 0 || usedCandidates.indexOf(pair.candidateIndex) >= 0) continue;
+    usedTargets.push(pair.targetIndex);
+    usedCandidates.push(pair.candidateIndex);
+    var target = targets[pair.targetIndex];
+    var found = candidates[pair.candidateIndex].window;
+    try {
+        if (target.desktopId) {
             var matchedDesktop = null;
-            for (var d = 0; d < workspace.desktops.length; d++) {{
-                if (String(workspace.desktops[d].id || "") === t.desktopId) {{ matchedDesktop = workspace.desktops[d]; break; }}
-            }}
+            for (var d = 0; d < workspace.desktops.length; d++) {
+                if (String(workspace.desktops[d].id || "") === target.desktopId) { matchedDesktop = workspace.desktops[d]; break; }
+            }
             if (matchedDesktop) found.desktops = [matchedDesktop];
-            else if (t.desktop > 0 && workspace.desktops.length >= t.desktop) found.desktops = [workspace.desktops[t.desktop - 1]];
-        }} else if (t.desktop > 0 && workspace.desktops.length >= t.desktop) {{
-            found.desktops = [workspace.desktops[t.desktop - 1]];
-        }}
-        if (t.output) {{
+            else if (target.desktop > 0 && workspace.desktops.length >= target.desktop) found.desktops = [workspace.desktops[target.desktop - 1]];
+        } else if (target.desktop > 0 && workspace.desktops.length >= target.desktop) {
+            found.desktops = [workspace.desktops[target.desktop - 1]];
+        }
+        if (target.output) {
             var outputFound = false;
-            for (var s = 0; s < workspace.screens.length; s++) {{
-                if (String(workspace.screens[s].name) === t.output) {{
+            for (var s = 0; s < workspace.screens.length; s++) {
+                if (String(workspace.screens[s].name) === target.output) {
                     workspace.sendClientToScreen(found, workspace.screens[s]); outputFound = true; break;
-                }}
-            }}
-            if (!outputFound && t.outputIndex >= 0 && t.outputIndex < workspace.screens.length)
-                workspace.sendClientToScreen(found, workspace.screens[t.outputIndex]);
-        }}
-        // KWin 6 scripting accepts a plain rectangle-like JavaScript object.
-        found.frameGeometry = {{x:t.x,y:t.y,width:t.width,height:t.height}};
-        if (t.fullScreen) found.fullScreen = true;
+                }
+            }
+            if (!outputFound && target.outputIndex >= 0 && target.outputIndex < workspace.screens.length)
+                workspace.sendClientToScreen(found, workspace.screens[target.outputIndex]);
+        }
+        found.frameGeometry = {x:target.x,y:target.y,width:target.width,height:target.height};
+        if (target.fullScreen) found.fullScreen = true;
         else if (found.fullScreen) found.fullScreen = false;
-        found.minimized = !!t.minimized;
-        applied.push(t.app);
-    }} catch (e) {{ missing.push(t.app + ": " + String(e)); }}
-}}
-print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:applied,missing:missing}}));
-'''
+        found.minimized = !!target.minimized;
+        applied.push(target.app);
+        matched.push({app:target.app,target_title:String(target.title || ""),window_title:String(found.caption || ""),
+                      strategy:pair.titleExact ? "title" : (pair.desktopExact ? "desktop-entry" :
+                      (pair.resourceExact ? "resource-name" : "instance-order"))});
+    } catch (e) {
+        missing.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
+    }
+}
+for (var m = 0; m < targets.length; m++) {
+    if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
+}
+print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
+'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload)
 
     def _run_kwin_script(self, source: str, marker: str, timeout: int = 20) -> str:
         qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
@@ -453,8 +494,10 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         skipped: list[list[str]] = []
         seen: set[tuple[str, str, str]] = set()
         ordinals: dict[tuple[str, str, str], int] = {}
+        class_ordinals: dict[tuple[str, str], int] = {}
         for item in valid:
             key = (item["app"], item["class"], str(item.get("role", "")))
+            class_key = (item["class"], str(item.get("role", "")))
             if counts[key] > 1 and not include_duplicate_windows:
                 if key in seen:
                     if list(key) not in skipped:
@@ -463,6 +506,8 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
                 seen.add(key)
             item["instance_index"] = ordinals.get(key, 0)
             ordinals[key] = item["instance_index"] + 1
+            item["class_instance_index"] = class_ordinals.get(class_key, 0)
+            class_ordinals[class_key] = item["class_instance_index"] + 1
             result.append(item)
         return result, duplicate_groups, skipped
 
@@ -512,8 +557,26 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
 
     @staticmethod
     def _window_group_key(window: dict) -> tuple[str, str, str]:
-        return (str(window.get("app", "")), str(window.get("class", "")),
-                str(window.get("role", "")))
+        desktop_file = str(window.get("desktopFile") or window.get("desktop_file") or "")
+        app = desktop_file or str(window.get("app", "")) or str(window.get("resourceName", ""))
+        return (app, str(window.get("class", "")), str(window.get("role", "")))
+
+    @staticmethod
+    def _window_identity_matches(target: dict, candidate: dict) -> bool:
+        """Compare KWin identities while tolerating a missing desktop-file ID."""
+        if str(target.get("class", "")) != str(candidate.get("class", "")):
+            return False
+        if str(target.get("role", "")) != str(candidate.get("role", "")):
+            return False
+        target_desktop = str(target.get("desktopFile") or target.get("desktop_file") or "")
+        candidate_desktop = str(candidate.get("desktopFile") or candidate.get("desktop_file") or "")
+        if target_desktop and candidate_desktop and target_desktop != candidate_desktop:
+            return False
+        target_resource = str(target.get("resourceName", ""))
+        candidate_resource = str(candidate.get("resourceName", ""))
+        if target_resource and candidate_resource and target_resource != candidate_resource:
+            return False
+        return True
 
     def _desktop_entry_command(self, desktop_id: str) -> tuple[list[str], str | None]:
         """Resolve a desktop-file ID to an argv list without invoking a shell."""
@@ -539,7 +602,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             raise WindowLayoutError("The desktop entry has no [Desktop Entry] section.")
         section = parser["Desktop Entry"]
         if section.get("Type", "Application") != "Application" or section.getboolean("Hidden", fallback=False):
-            raise WindowLayoutError("The saved desktop entry is not a launchable application.")
+            raise WindowLayoutError("The desktop entry is not a launchable application.")
         if section.getboolean("Terminal", fallback=False):
             raise WindowLayoutError("Terminal-only applications are not auto-launched by window restoration.")
         try_exec = section.get("TryExec", "").strip()
@@ -569,7 +632,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             if token:
                 argv.append(token)
         if not argv:
-            raise WindowLayoutError("The desktop entry's Exec command is empty after field-code expansion.")
+            raise WindowLayoutError("The desktop Exec command is empty after field-code expansion.")
         executable = argv[0]
         if not (Path(executable).is_absolute() and Path(executable).exists()) and not shutil.which(executable):
             raise WindowLayoutError("The desktop entry's executable is unavailable.")
@@ -579,52 +642,45 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         return argv, working_directory
 
     def _launch_missing_applications(self, snapshot: dict) -> dict:
-        """Launch missing saved applications through their desktop-entry IDs.
-
-        This is deliberately desktop-entry based and application-agnostic. The
-        application remains responsible for restoring its own documents, tabs,
-        and internal session. Pars Motion only waits for KWin windows to appear
-        and then restores their geometry.
-        """
+        """Launch each wholly absent app once; never spawn duplicate app windows."""
         targets = snapshot.get("windows", [])
-        target_counts: dict[tuple[str, str, str], int] = {}
-        launch_ids: dict[tuple[str, str, str], str] = {}
+        target_groups: dict[tuple[str, str, str], list[dict]] = {}
         for window in targets:
-            key = self._window_group_key(window)
-            target_counts[key] = target_counts.get(key, 0) + 1
-            if "desktopFile" in window or "desktop_file" in window:
-                desktop_id = str(window.get("desktopFile") or window.get("desktop_file") or "")
-            else:
-                # Backward compatibility: pre-0.1.148 snapshots stored the
-                # desktop-file ID directly in the `app` identity field.
-                desktop_id = str(window.get("app") or "")
-            if desktop_id and key not in launch_ids:
-                launch_ids[key] = desktop_id
+            target_groups.setdefault(self._window_group_key(window), []).append(window)
 
         try:
             current_raw = self._probe_current_windows()
         except WindowLayoutError as error:
-            return {"launched": [], "unavailable": [], "probe_error": str(error)}
+            return {"launched": [], "already_present": [], "partial": [],
+                    "unavailable": [], "probe_error": str(error)}
         current, _, _ = self._normalise_captured_windows(current_raw, include_duplicate_windows=True)
-        current_counts: dict[tuple[str, str, str], int] = {}
-        for window in current:
-            key = self._window_group_key(window)
-            current_counts[key] = current_counts.get(key, 0) + 1
 
         launcher = shutil.which("gtk-launch")
         launcher_kind = "gtk-launch" if launcher else "desktop-exec"
-
         launched: list[dict] = []
+        already_present: list[dict] = []
+        partial: list[dict] = []
         unavailable: list[dict] = []
         launch_deadline = time.monotonic() + 30.0
-        for key, target_count in target_counts.items():
+
+        for key, group in target_groups.items():
             if time.monotonic() >= launch_deadline:
                 unavailable.append({"app": key[0], "reason": "The shared application-launch time budget was reached."})
                 continue
-            current_count = current_counts.get(key, 0)
-            if current_count >= target_count:
+            matching = [candidate for candidate in current
+                        if any(self._window_identity_matches(target, candidate) for target in group)]
+            if matching:
+                record = {"app": key[0], "windows_seen": len(matching), "windows_expected": len(group)}
+                already_present.append(record)
+                if len(matching) < len(group):
+                    partial.append({**record,
+                                    "reason": "At least one window is already open; Pars Motion will not launch the same app again. The app's own session restore must reopen its remaining windows."})
                 continue
-            desktop_id = launch_ids.get(key, "")
+
+            if "desktopFile" in group[0] or "desktop_file" in group[0]:
+                desktop_id = str(group[0].get("desktopFile") or group[0].get("desktop_file") or "")
+            else:
+                desktop_id = str(group[0].get("app") or "")
             if not desktop_id or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:\.desktop)?", desktop_id):
                 unavailable.append({"app": key[0], "reason": "No safe desktop-entry ID was reported by KWin."})
                 continue
@@ -637,39 +693,44 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             except WindowLayoutError as error:
                 unavailable.append({"app": key[0], "reason": str(error)})
                 continue
-            attempts = target_count - current_count
-            for _ in range(attempts):
-                if current_count >= target_count:
-                    break
-                before = current_count
-                try:
-                    subprocess.Popen(command, cwd=working_directory, stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     start_new_session=True, close_fds=True)
-                except OSError as error:
-                    unavailable.append({"app": key[0], "reason": f"Could not launch desktop entry: {error}"})
-                    break
 
-                deadline = min(time.monotonic() + 8.0, launch_deadline)
-                while time.monotonic() < deadline:
-                    time.sleep(0.5)
-                    try:
-                        refreshed_raw = self._probe_current_windows()
-                        refreshed, _, _ = self._normalise_captured_windows(
-                            refreshed_raw, include_duplicate_windows=True
-                        )
-                    except WindowLayoutError:
-                        continue
-                    current_count = sum(1 for item in refreshed if self._window_group_key(item) == key)
-                    if current_count > before:
-                        launched.append({"app": key[0], "desktop_id": desktop_id,
-                                         "windows_seen": current_count - before})
-                        break
-                if current_count <= before:
-                    unavailable.append({"app": key[0],
-                                         "reason": "The desktop launcher did not produce a new KWin window; the app may require its own session-restore setting."})
+            try:
+                subprocess.Popen(command, cwd=working_directory, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True, close_fds=True)
+            except OSError as error:
+                unavailable.append({"app": key[0], "reason": f"Could not launch desktop entry: {error}"})
+                continue
+
+            deadline = min(time.monotonic() + 8.0, launch_deadline)
+            refreshed = current
+            while time.monotonic() < deadline:
+                time.sleep(0.5)
+                try:
+                    refreshed_raw = self._probe_current_windows()
+                    refreshed, _, _ = self._normalise_captured_windows(
+                        refreshed_raw, include_duplicate_windows=True
+                    )
+                except WindowLayoutError:
+                    continue
+                matching = [candidate for candidate in refreshed
+                            if any(self._window_identity_matches(target, candidate) for target in group)]
+                if matching:
                     break
-        return {"launched": launched, "unavailable": unavailable}
+            current = refreshed
+            if not matching:
+                unavailable.append({"app": key[0],
+                                    "reason": "The desktop launcher did not produce a KWin window; the app may require its own session-restore setting."})
+                continue
+            record = {"app": key[0], "desktop_id": desktop_id, "windows_seen": len(matching),
+                      "windows_expected": len(group)}
+            launched.append(record)
+            if len(matching) < len(group):
+                partial.append({**record,
+                                "reason": "The app was launched once. Its own session restore must reopen any additional saved windows."})
+
+        return {"launched": launched, "already_present": already_present,
+                "partial": partial, "unavailable": unavailable}
 
     def _read_autostart(self) -> bytes | None:
         _check_path(self.autostart_file)

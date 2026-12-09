@@ -1,3 +1,11 @@
+# Pencere yerleşimi — güvenli çoklu pencere geri yükleme (0.1.149)
+
+Session mode now matches restored windows one-to-one. Exact window titles and desktop-entry identities are preferred; saved instance order is stronger than temporary startup geometry. A single restored browser window is no longer moved into another saved window's slot.
+
+- Multiple windows from the same app remain separate. Distinct PWA desktop entries remain separate from their parent browser.
+- If the optional missing-app launch is enabled, Pars Motion starts an app only when KDE restored none of its windows, and starts it once. It never launches a second copy just because one of several windows is missing. The app itself must restore its additional windows, tabs and documents.
+- No KWin keyboard shortcuts, Super-key bindings, virtual desktop definitions, GRUB, Plymouth, initramfs or browser profile settings are changed.
+
 # Pencere yerleşimi — tüm uygulamalarda çoklu pencere geri yükleme (0.1.148)
 
 Oturum modu, KWin üzerinden tarayıcılar, ayrılmış sekmeler, yüklenmiş web uygulamaları/PWA'lar ve diğer normal KDE uygulamalarının pencerelerini uygulamadan bağımsız biçimde kaydeder. Öncelikle masaüstü dosyası kimliği, yoksa pencere sınıfı/kaynak adı kullanılır. Aynı uygulamanın birden fazla penceresi ayrı ayrı saklanır.
