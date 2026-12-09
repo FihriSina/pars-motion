@@ -1,3 +1,11 @@
+# Pars Motion 0.1.147 — Çoklu tarayıcı penceresi geri yükleme
+
+- Aynı uygulama sınıfına sahip birden fazla pencere artık oturum modunda ayrı ayrı kaydedilir. Ayrılmış tarayıcı sekmeleri, pencere başlığı, resourceName ve örnek sırasıyla eşleştirilir.
+- Oturum modu açıklamaları, kapatılan pencerelerin Pars Motion tarafından başlatılmadığını ve sonradan elle açılan pencerelerin eski konuma taşınmadığını açıkça belirtir.
+- "Aynı uygulamanın ayrı pencerelerini kaydet" seçeneği eklendi; varsayılan olarak açıktır.
+- Kalıcı KWin kuralları, aynı uygulamanın birden fazla penceresini güvenle ayıramadığı için çoklu pencere gruplarında engellenir; tarayıcılar için oturum modu önerilir.
+- Tarayıcı sekme içeriklerinin ve URL'lerinin tarayıcının kendi oturum geri yükleme ayarıyla yönetildiği açıklığa kavuşturuldu.
+
 # Pars Motion 0.1.146 — isolated Plymouth helper import fix
 
 - Fixes the privileged Plymouth helper when it runs `boot_splash.py` directly under Python isolated mode (`-I`). The helper now resolves the installed package root and imports the shared artwork frame count with a valid package context.

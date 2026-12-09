@@ -302,17 +302,46 @@ var wins = workspace.stackingOrder;
 var used = [];
 var applied = [];
 var missing = [];
+var candidates = [];
+var groupIndexes = {{}};
+for (var j = 0; j < wins.length; j++) {{
+    var w = wins[j];
+    if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
+    if (w.skipTaskbar || w.skipPager || w.skipSwitcher || w.onAllDesktops || w.fullScreen || w.minimized) continue;
+    var app = String(w.desktopFileName || "");
+    var cls = String(w.resourceClass || "");
+    if (!app || !cls) continue;
+    var role = String(w.windowRole || "");
+    var resourceName = String(w.resourceName || "");
+    var groupKey = app + "|" + cls + "|" + role;
+    var groupIndex = groupIndexes[groupKey] || 0;
+    groupIndexes[groupKey] = groupIndex + 1;
+    candidates.push({{window:w,index:j,app:app,cls:cls,role:role,resourceName:resourceName,
+                     title:String(w.caption || ""),groupIndex:groupIndex}});
+}}
 for (var i = 0; i < targets.length; i++) {{
     var t = targets[i];
-    var found = null;
-    for (var j = 0; j < wins.length; j++) {{
-        var w = wins[j];
-        if (!w || w.deleted || used.indexOf(j) >= 0 || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
-        if (String(w.desktopFileName || "") !== t.app || String(w.resourceClass || "") !== t.class) continue;
-        if (t.role && String(w.windowRole || "") !== t.role) continue;
-        found = w; used.push(j); break;
+    var best = null;
+    var bestScore = -1e12;
+    for (var c = 0; c < candidates.length; c++) {{
+        var candidate = candidates[c];
+        if (used.indexOf(candidate.index) >= 0) continue;
+        if (candidate.app !== t.app || candidate.cls !== t.class) continue;
+        if (candidate.role !== String(t.role || "")) continue;
+        var score = 0;
+        if (t.title && candidate.title === t.title) score += 100000;
+        if (t.resourceName && candidate.resourceName === t.resourceName) score += 1000;
+        var ordinalDelta = Math.abs(candidate.groupIndex - Number(t.instance_index || 0));
+        score += Math.max(0, 200 - ordinalDelta * 40);
+        var g = candidate.window.frameGeometry;
+        var geometryDelta = Math.abs(Number(g.x) - Number(t.x)) + Math.abs(Number(g.y) - Number(t.y)) +
+                            Math.abs(Number(g.width) - Number(t.width)) + Math.abs(Number(g.height) - Number(t.height));
+        score += Math.max(0, 500 - Math.min(500, geometryDelta / 4));
+        if (score > bestScore) {{ bestScore = score; best = candidate; }}
     }}
-    if (!found) {{ missing.push(t.app); continue; }}
+    var found = best ? best.window : null;
+    if (!found) {{ missing.push(t.app + (t.title ? ": " + t.title : "")); continue; }}
+    used.push(best.index);
     try {{
         if (t.desktopId) {{
             var matchedDesktop = null;
@@ -382,7 +411,50 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
                 except WindowLayoutError:
                     pass
 
-    def capture(self) -> dict:
+    @staticmethod
+    def _normalise_captured_windows(windows: list[dict], include_duplicate_windows: bool = True) -> tuple[list[dict], list[list[str]], list[list[str]]]:
+        """Validate captured windows and assign stable per-app instance ordinals.
+
+        Multiple top-level windows from one browser share the same WM_CLASS.
+        They must remain separate in session mode; title, resource name and the
+        ordinal are used later to match each restored window to its snapshot.
+        """
+        valid: list[dict] = []
+        for item in windows:
+            if not isinstance(item, dict):
+                continue
+            if not all(isinstance(item.get(key), str) and item.get(key) for key in ("app", "class")):
+                continue
+            if any(not isinstance(item.get(key), int) for key in ("x", "y", "width", "height", "desktop")):
+                continue
+            if item["width"] < 120 or item["height"] < 100 or item["desktop"] < 1:
+                continue
+            valid.append(dict(item))
+
+        counts: dict[tuple[str, str, str], int] = {}
+        for item in valid:
+            key = (item["app"], item["class"], str(item.get("role", "")))
+            counts[key] = counts.get(key, 0) + 1
+        duplicate_groups = [list(key) + [str(count)] for key, count in counts.items() if count > 1]
+
+        result: list[dict] = []
+        skipped: list[list[str]] = []
+        seen: set[tuple[str, str, str]] = set()
+        ordinals: dict[tuple[str, str, str], int] = {}
+        for item in valid:
+            key = (item["app"], item["class"], str(item.get("role", "")))
+            if counts[key] > 1 and not include_duplicate_windows:
+                if key in seen:
+                    if list(key) not in skipped:
+                        skipped.append(list(key))
+                    continue
+                seen.add(key)
+            item["instance_index"] = ordinals.get(key, 0)
+            ordinals[key] = item["instance_index"] + 1
+            result.append(item)
+        return result, duplicate_groups, skipped
+
+    def capture(self, include_duplicate_windows: bool = True) -> dict:
         token = uuid.uuid4().hex
         marker = "PARS_WINDOW_LAYOUT:" + token + ":"
         payload = self._run_kwin_script(self._probe_script(token), marker)
@@ -395,32 +467,20 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         windows = decoded["windows"]
         desktop_count = int(decoded.get("desktopCount", 0) or 0)
         screens = decoded.get("screens", []) if isinstance(decoded.get("screens", []), list) else []
-        counts: dict[tuple[str, str], int] = {}
-        for item in windows:
-            key = (str(item.get("class", "")), str(item.get("role", "")))
-            counts[key] = counts.get(key, 0) + 1
-        duplicates = [key for key, count in counts.items() if count > 1]
-        unique = []
-        for item in windows:
-            key = (str(item.get("class", "")), str(item.get("role", "")))
-            if key in duplicates:
-                continue
-            if not all(isinstance(item.get(key), str) and item.get(key) for key in ("app", "class")):
-                continue
-            if any(not isinstance(item.get(key), int) for key in ("x", "y", "width", "height", "desktop")):
-                continue
-            if item["width"] < 120 or item["height"] < 100 or item["desktop"] < 1:
-                continue
-            unique.append(item)
-        if not unique:
-            raise WindowLayoutError("No unique, normal application windows were found to save.")
+        normalised, duplicate_groups, skipped_duplicates = self._normalise_captured_windows(
+            windows, include_duplicate_windows=include_duplicate_windows
+        )
+        if not normalised:
+            raise WindowLayoutError("No eligible normal application windows were found to save.")
         return {
             "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "session_type": os.environ.get("XDG_SESSION_TYPE", ""),
-            "desktop_count": desktop_count or max(int(w["desktop"]) for w in unique),
+            "desktop_count": desktop_count or max(int(w["desktop"]) for w in normalised),
             "screens": screens,
-            "windows": unique,
-            "skipped_duplicate_classes": [list(item) for item in duplicates],
+            "windows": normalised,
+            "duplicate_window_groups": duplicate_groups,
+            "skipped_duplicate_classes": skipped_duplicates,
+            "include_duplicate_windows": bool(include_duplicate_windows),
             "excluded_apps": sorted(EXCLUDED_APPS),
         }
 
@@ -504,7 +564,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         else:
             _atomic_write(path, data, mode)
 
-    def save(self, mode: str = "session") -> dict:
+    def save(self, mode: str = "session", include_duplicate_windows: bool = True) -> dict:
         """Save either a one-shot session layout or persistent per-app Remember rules.
 
         Session mode is the default: restore once after KDE reopens the previous
@@ -513,7 +573,12 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
         """
         if mode not in ("session", "rules"):
             raise WindowLayoutError("Unknown window-layout mode. Choose 'session' or 'rules'.")
-        snapshot = self.capture()
+        snapshot = self.capture(include_duplicate_windows=include_duplicate_windows)
+        if mode == "rules" and snapshot.get("duplicate_window_groups") and include_duplicate_windows:
+            raise WindowLayoutError(
+                "Persistent KWin rules cannot safely distinguish multiple windows of the same application. "
+                "Use session mode for separate browser windows, or disable duplicate-window capture."
+            )
         return self._save_session(snapshot) if mode == "session" else self._save_rules(snapshot)
 
     def _save_session(self, snapshot: dict) -> dict:
@@ -561,7 +626,8 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             raise
         return {
             "saved": True, "mode": "session", "window_count": len(snapshot["windows"]),
-            "windows": snapshot["windows"], "skipped_duplicate_classes": snapshot["skipped_duplicate_classes"],
+            "windows": snapshot["windows"], "duplicate_window_groups": snapshot.get("duplicate_window_groups", []),
+            "skipped_duplicate_classes": snapshot["skipped_duplicate_classes"],
             "excluded_apps": snapshot["excluded_apps"], "automatic_restore": str(self.autostart_file),
             "restore_phase": 2, "persistent_kwin_rules": False,
             "legacy_rules_removed": bool(rules_changed), "external_kwin_edits_preserved": external_edits,
@@ -622,7 +688,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             raise
         return {
             "saved": True, "mode": "rules", "window_count": len(snapshot["windows"]),
-            "windows": snapshot["windows"], "rules": rule_ids,
+            "windows": snapshot["windows"], "duplicate_window_groups": snapshot.get("duplicate_window_groups", []), "rules": rule_ids,
             "persistent_kwin_rules": True, "external_kwin_edits_preserved": external_edits,
             "note": "Matching applications use these Remember rules whenever a matching window is created. No session autostart is installed.",
         }
@@ -712,6 +778,7 @@ print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({{applied:appli
             "captured_at": state["snapshot"].get("captured_at"),
             "window_count": len(state["snapshot"].get("windows", [])),
             "windows": state["snapshot"].get("windows", []),
+            "duplicate_window_groups": state["snapshot"].get("duplicate_window_groups", []),
             "available_modes": ["session", "rules"], "default_mode": "session",
         }
         if mode == "rules":

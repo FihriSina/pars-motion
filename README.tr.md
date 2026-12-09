@@ -28,15 +28,18 @@
 
 Kurulu paketten rapor almak için açık çalışmalarınızı kaydedin; panel QML kaynağı güncellendikten sonra `bash /usr/share/doc/pars-motion/docs/diagnose-panel.sh` komutunu çalıştırın. Rapor dosyası ana dizine kaydedilir; dosyayı inceleyip paylaşabilirsiniz.
 
-# Pencere Yerleşimi — oturum bazlı geri yükleme (0.1.115)
+# Pencere Yerleşimi — çoklu pencere ve oturum geri yükleme (0.1.147)
 
-Pars Motion pencere yerleşimi kaydı, uygulama açılışlarında çalışan kalıcı KWin kuralları oluşturmaz. Kaydedilen düzen, KDE önceki oturumdaki uygulamaları yeniden açtıktan sonra KDE başlangıç aşaması 2'de yalnızca bir kez uygulanır. Böylece Dolphin daha sonra elle açıldığında kayıtlı eski konumuna zorlanmaz.
+Oturum modu, kaydedilen normal pencerelerin konumunu KDE önceki oturumu geri yükledikten sonra yalnızca bir kez uygular. Aynı tarayıcıdan ayrılmış sekmeler ayrı üst düzey pencereler olarak kaydedilir; pencere başlığı, uygulama kimliği ve örnek sırası kullanılarak birbirleriyle eşleştirilir. Böylece aynı sınıfa sahip iki veya daha fazla tarayıcı penceresi birbirinin konumuna karıştırılmaz.
 
-- Kaydet: açık normal pencerelerin uygulama kimliği, boyutu, konumu, monitörü ve sanal masaüstünü kaydeder; KDE oturum geri yüklemesinden sonra tek seferlik otomatik düzeltmeyi etkinleştirir.
+- **Oturum modu:** Yalnızca KDE veya uygulamanın sonraki oturum açılışında geri açtığı pencerelerin konumu düzeltilir. Pars Motion kapatılmış pencereleri başlatmaz; oturum açıldıktan sonra elle açılan yeni pencerelere eski konum uygulanmaz.
+- **Aynı uygulamanın ayrı pencerelerini kaydet:** Varsayılan olarak açık. Aynı tarayıcının ayrılmış sekmelerini ayrı pencereler olarak kaydeder. İstenirse bu seçenek kapatılabilir.
+- **Uygulama bazlı kalıcı kurallar:** Eşleşen her yeni pencereye kayıtlı konumu uygular. Pencereyi kapatmak bu kuralı silmez; bir tarayıcının birden fazla penceresini ayrı ayrı yönetmek için uygun değildir.
+- Tarayıcı sekmelerinin URL ve içerik geri yüklemesi tarayıcının kendi "önceki oturumu aç" ayarıyla yapılır. Pars Motion yalnızca pencere konumu, boyutu, ekranı ve sanal masaüstünü yönetir.
 - Şimdi uygula: yalnızca o anda açık eşleşen pencerelere bir kez uygular.
-- Otomatik geri yüklemeyi kapat: başlangıç girdisini ve kayıtlı düzeni kaldırır.
+- Otomatik geri yüklemeyi kapat: Pars Motion başlangıç girdisini ve kayıtlı düzeni kaldırır.
 - Flameshot, Spectacle ve benzeri ekran yakalama araçları yerleşime dahil edilmez.
-- v0.1.114 sürümünün Remember kuralları sonraki kaydetme sırasında kaldırılır. Kullanıcıya ait diğer KWin kuralları korunur.
+- Kullanıcıya ait diğer KWin kuralları korunur.
 
 # Pars Motion 0.1.113 — KDE kilit ekranı duvar kâğıdının otomatik eşitlenmesi
 

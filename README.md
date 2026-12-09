@@ -12,15 +12,17 @@
 - Adds an explicit, rollback-backed quiet-status helper for the exact previously adopted Plymouth drop-in. It verifies the GRUB diff, preserves the selected theme and Turkish locale, updates the adopted rollback checksum, and never edits initramfs or reboots.
 - Does not change the selected Plymouth mascot, initramfs, boot timeout, SDDM, panel effects or GPU configuration during app upgrade. The user explicitly applies the V10 GRUB theme and quiet-status helper.
 
-# Window layout — session-scoped restoration (0.1.115)
+# Window layout — multi-window session restoration (0.1.147)
 
-Saving a Pars Motion window layout does not create persistent per-application KWin rules. The snapshot is applied once in KDE autostart phase 2, after KSMServer has restored the previous session. Manually launching Dolphin or another app later will not reposition it.
+Session mode restores the positions of normal windows once, after KDE has reopened the previous session. Separate windows from the same browser are now captured independently and matched using the window title, application identity, resource name and per-application instance order. Two detached browser tabs no longer collapse into one saved window.
 
-- Save: capture normal application windows, geometry, monitor and virtual desktop; enable one-shot restoration after KDE session restore.
+- **Session mode:** restores only windows KDE or the application reopens at the next login. Pars Motion does not launch closed windows; windows opened manually later keep their normal placement.
+- **Save separate windows from the same app:** enabled by default. Detached browser tabs are saved as distinct top-level windows. This option can be disabled.
+- **Persistent application rules:** applies a saved position to every matching future window until disabled. Closing a window does not remove its app rule; this mode is not recommended for multiple detached windows from one browser.
+- Browser tab contents and URLs are restored by the browser's own previous-session setting. Pars Motion manages window geometry, output and virtual desktop, not tab contents.
 - Apply now: apply the snapshot once to matching windows currently open.
 - Disable automatic restore: remove the autostart entry and saved layout.
-- Flameshot, Spectacle and similar screen-capture utilities are excluded.
-- On the next save, v0.1.114 Remember rules are migrated away; unrelated KWin rules are preserved.
+- Flameshot, Spectacle and similar screen-capture utilities are excluded; unrelated KWin rules are preserved.
 
 # Pars Motion 0.1.114 — Wayland window layout
 

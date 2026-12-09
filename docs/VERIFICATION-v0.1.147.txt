@@ -1,0 +1,20 @@
+Pars Motion 0.1.147 verification record
+
+Scope: KDE Wayland window-layout multi-instance capture and restore matching.
+
+Passed:
+- Python bytecode compilation: pars_motion/window_layout.py, gui.py, __main__.py, i18n.py.
+- 28/28 tests in tests.test_window_layout.
+- 43/43 combined tests in tests.test_window_layout and tests.test_ui_model.
+- CLI parser exposes --skip-duplicate-windows.
+
+Not claimed:
+- The full 698-test suite did not complete within the available execution window.
+- Live KWin/Plasma integration and an actual browser session restore were not run in this build environment.
+- Browser tab contents and URLs remain controlled by the browser's own session-restore setting.
+
+Behavior:
+- Session mode records separate top-level windows sharing the same app/class/role.
+- Restore matching prefers exact window title, then resourceName, current geometry and per-group instance order; each live window can be matched only once.
+- The multi-window option is enabled by default in session mode.
+- Persistent KWin rules are intentionally not used to distinguish multiple same-app browser windows.

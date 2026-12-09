@@ -1,2 +1,2 @@
 """Pars Motion: a conservative, version-gated Plasma animation manager."""
-__version__ = "0.1.146"
+__version__ = "0.1.147"

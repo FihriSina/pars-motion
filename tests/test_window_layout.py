@@ -39,8 +39,16 @@ class FakeManager(WindowLayoutManager):
         }
         self.applied_result = {"applied": [w["app"] for w in self.fixture["windows"]], "missing": []}
 
-    def capture(self):
-        return self.fixture
+    def capture(self, include_duplicate_windows=True):
+        windows, duplicate_groups, skipped = self._normalise_captured_windows(
+            self.fixture["windows"], include_duplicate_windows=include_duplicate_windows
+        )
+        result = dict(self.fixture)
+        result["windows"] = windows
+        result["duplicate_window_groups"] = duplicate_groups
+        result["skipped_duplicate_classes"] = skipped
+        result["include_duplicate_windows"] = include_duplicate_windows
+        return result
 
     def _apply_once(self, snapshot):
         return self.applied_result
@@ -94,6 +102,20 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertEqual(state["schema"], 3)
         self.assertEqual(state["mode"], "session")
         self.assertEqual(state["restore_mode"], "once-after-ksmserver-session-restore")
+
+
+    def test_session_save_records_multiple_browser_windows_separately(self):
+        self.manager.fixture["windows"].append({
+            "app": "app.zen_browser.zen", "class": "app.zen_browser.zen", "resourceName": "zen",
+            "role": "", "title": "Second browser window", "x": 835, "y": 0,
+            "width": 835, "height": 470, "desktop": 1,
+            "desktopId": "desktop-one", "output": "eDP-1", "outputIndex": 0,
+        })
+        result = self._save()
+        self.assertEqual(result["window_count"], 5)
+        self.assertEqual(len(result["duplicate_window_groups"]), 1)
+        self.assertEqual([w["instance_index"] for w in result["windows"] if w["app"] == "app.zen_browser.zen"], [0, 1])
+        self.assertEqual(self.manager.status()["window_count"], 5)
 
     def test_save_does_not_create_per_app_remember_rules(self):
         self._save()
@@ -281,6 +303,46 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertIn("[external-rule]", text)
         self.assertNotIn(RULE_PREFIX, text)
 
+
+    def test_capture_keeps_separate_windows_from_same_browser(self):
+        windows = [
+            {"app": "app.zen_browser.zen", "class": "zen", "resourceName": "zen", "role": "",
+             "title": "First tab", "x": 0, "y": 0, "width": 800, "height": 700, "desktop": 1},
+            {"app": "app.zen_browser.zen", "class": "zen", "resourceName": "zen", "role": "",
+             "title": "Second tab", "x": 800, "y": 0, "width": 800, "height": 700, "desktop": 1},
+        ]
+        saved, groups, skipped = WindowLayoutManager._normalise_captured_windows(windows)
+        self.assertEqual(len(saved), 2)
+        self.assertEqual([item["instance_index"] for item in saved], [0, 1])
+        self.assertEqual(groups, [["app.zen_browser.zen", "zen", "", "2"]])
+        self.assertEqual(skipped, [])
+
+    def test_duplicate_browser_windows_can_be_excluded_by_option(self):
+        windows = [
+            {"app": "app.zen_browser.zen", "class": "zen", "resourceName": "zen", "role": "",
+             "title": "First tab", "x": 0, "y": 0, "width": 800, "height": 700, "desktop": 1},
+            {"app": "app.zen_browser.zen", "class": "zen", "resourceName": "zen", "role": "",
+             "title": "Second tab", "x": 800, "y": 0, "width": 800, "height": 700, "desktop": 1},
+            {"app": "org.kde.konsole", "class": "konsole", "resourceName": "konsole", "role": "",
+             "title": "Terminal", "x": 0, "y": 700, "width": 800, "height": 300, "desktop": 1},
+        ]
+        saved, groups, skipped = WindowLayoutManager._normalise_captured_windows(
+            windows, include_duplicate_windows=False
+        )
+        self.assertEqual([item["app"] for item in saved], ["app.zen_browser.zen", "org.kde.konsole"])
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(skipped, [["app.zen_browser.zen", "zen", ""]])
+
+    def test_persistent_rules_refuse_ambiguous_duplicate_windows(self):
+        self.manager.fixture["windows"].append({
+            "app": "app.zen_browser.zen", "class": "app.zen_browser.zen", "resourceName": "zen",
+            "role": "", "title": "Second browser window", "x": 500, "y": 0,
+            "width": 800, "height": 700, "desktop": 1,
+            "desktopId": "desktop-one", "output": "eDP-1", "outputIndex": 0,
+        })
+        with self.assertRaisesRegex(WindowLayoutError, "cannot safely distinguish"):
+            self.manager.save(mode="rules", include_duplicate_windows=True)
+
     def test_probe_excludes_capture_tools_and_non_normal_windows(self):
         script = self.manager._probe_script("token")
         self.assertIn('"flameshot"', script)
@@ -288,10 +350,13 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertIn("w.specialWindow", script)
         self.assertIn("w.transient", script)
         self.assertIn("w.skipTaskbar", script)
+        self.assertIn("resourceName", script)
 
     def test_apply_script_uses_plain_geometry_object_not_qt_rect(self):
         script = self.manager._apply_script(self.manager.fixture, "token")
         self.assertIn("workspace.stackingOrder", script)
+        self.assertIn("candidate.title === t.title", script)
+        self.assertIn("candidate.groupIndex", script)
         self.assertIn("found.desktops = [matchedDesktop]", script)
         self.assertIn("found.frameGeometry = {x:t.x,y:t.y,width:t.width,height:t.height}", script)
         self.assertNotIn("Qt.rect", script)

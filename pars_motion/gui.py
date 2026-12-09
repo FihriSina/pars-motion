@@ -559,8 +559,15 @@ class Window(QMainWindow):
         self.windowLayoutModeGroup.addButton(self.windowLayoutSessionMode)
         self.windowLayoutModeGroup.addButton(self.windowLayoutRulesMode)
         self.windowLayoutSessionMode.setChecked(True)
+        self.windowLayoutSessionMode.toggled.connect(self.window_layout_mode_changed)
+        self.windowLayoutRulesMode.toggled.connect(self.window_layout_mode_changed)
         body.addWidget(self.windowLayoutSessionMode)
         body.addWidget(self.label(self.t('window_layout_mode_session_note'),small=True))
+        self.windowLayoutMultiWindow=QCheckBox(self.t('window_layout_multi_window'))
+        self.windowLayoutMultiWindow.setChecked(True)
+        self.windowLayoutMultiWindow.setToolTip(self.t('window_layout_multi_window_note'))
+        body.addWidget(self.windowLayoutMultiWindow)
+        body.addWidget(self.label(self.t('window_layout_multi_window_note'),small=True))
         body.addWidget(self.windowLayoutRulesMode)
         body.addWidget(self.label(self.t('window_layout_mode_rules_note'),small=True))
         actions=QGridLayout();actions.setHorizontalSpacing(8);actions.setVerticalSpacing(8)
@@ -582,6 +589,10 @@ class Window(QMainWindow):
         layout.addStretch(1)
         self.window_layout_last_status={}
         self.refresh_window_layout_status()
+
+    def window_layout_mode_changed(self,*_):
+        if hasattr(self,'windowLayoutMultiWindow'):
+            self.windowLayoutMultiWindow.setEnabled(self.windowLayoutSessionMode.isChecked() and self.process is None)
 
     def refresh_window_layout_status(self):
         try:
@@ -606,13 +617,18 @@ class Window(QMainWindow):
             self.windowLayoutRestoreButton.setEnabled(not busy and managed)
             self.windowLayoutStatusButton.setEnabled(not busy)
             self.windowLayoutSaveButton.setEnabled(not busy)
+            self.window_layout_mode_changed()
 
     def window_layout_save(self):
         if self.process is not None:return
         mode='rules' if self.windowLayoutRulesMode.isChecked() else 'session'
         key='window_layout_save_rules_confirm' if mode=='rules' else 'window_layout_save_confirm'
         if self.ask(self.t('window_layout_title'),self.t(key)):
-            self.launch(['window-layout','save','--mode',mode,'--yes'])
+            args=['window-layout','save','--mode',mode]
+            include_duplicates=(mode=='session' and self.windowLayoutMultiWindow.isChecked())
+            if not include_duplicates:args.append('--skip-duplicate-windows')
+            args.append('--yes')
+            self.launch(args)
 
     def window_layout_apply(self):
         if self.process is not None:return
@@ -1393,7 +1409,7 @@ class Window(QMainWindow):
         return ui_model.draft_state(self.info,self.selected(),self.paletteBox.currentData(),self.google.isChecked(),pin=self.pin.isChecked(),arrange=self.arrangeTray.isChecked(),migrate=self.migrate.isChecked(),gear_style=self.gearBox.currentData(),wave_style=self.waveStyleBox.currentData(),launcher_style=self.launcherStyleBox.currentData(),control_style=self.controlStyleBox.currentData(),terminal_style=self.terminalStyleBox.currentData())
 
     def capture_draft(self):
-        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData(),'window_layout_mode':'rules' if self.windowLayoutRulesMode.isChecked() else 'session'}
+        return {'selected':self.selected(),'palette':self.paletteBox.currentData(),'gear_style':self.gearBox.currentData(),'wave_style':self.waveStyleBox.currentData(),'launcher_style':self.launcherStyleBox.currentData(),'control_style':self.controlStyleBox.currentData(),'terminal_style':self.terminalStyleBox.currentData(),'google':self.google.isChecked(),'pin':self.pin.isChecked(),'arrange':self.arrangeTray.isChecked(),'migrate':self.migrate.isChecked(),'tab':self.tabs.currentIndex(),'search':self.searchBox.text(),'category':self.sectionBox.currentData(),'theme':{k:c.currentData() for k,c in self.themeCombos.items()},'accent':self.accentBox.currentData(),'sounds':self.soundPage.snapshot(),'colors':self.colorPage.snapshot(),'sddm':self.sddmPage.snapshot(),'wallpapers':self.wallpaperPage.snapshot(),'grub':self.grub_selection(),'grub_preview_mode':self.grubModeBox.currentData(),'glass_profile':self.controlGlassProfileBox.currentData(),'window_layout_mode':'rules' if self.windowLayoutRulesMode.isChecked() else 'session','window_layout_multi_window':self.windowLayoutMultiWindow.isChecked()}
 
     def load_draft(self,draft):
         self._refreshing=True
@@ -1419,6 +1435,8 @@ class Window(QMainWindow):
         layout_mode=draft.get('window_layout_mode','session')
         self.windowLayoutRulesMode.setChecked(layout_mode=='rules')
         self.windowLayoutSessionMode.setChecked(layout_mode!='rules')
+        self.windowLayoutMultiWindow.setChecked(draft.get('window_layout_multi_window',True))
+        self.window_layout_mode_changed()
         self._refreshing=False; self.gear_changed(); self.launcher_changed(); self.control_changed(); self.terminal_changed(); self.palette_changed(); self.update_controls()
 
     def change_language(self,*_):
@@ -1441,6 +1459,7 @@ class Window(QMainWindow):
         self.grubApplyButton.setVisible(grub_page)
         if layout_page:
             self.windowLayoutSaveButton.setEnabled(not busy)
+            self.window_layout_mode_changed()
             self.windowLayoutSessionMode.setEnabled(not busy)
             self.windowLayoutRulesMode.setEnabled(not busy)
             self.windowLayoutApplyButton.setEnabled(not busy and bool(self.window_layout_last_status.get('managed')))
