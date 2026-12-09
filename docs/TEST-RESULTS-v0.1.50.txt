@@ -1472,6 +1472,6 @@ CMake Error at CMakeLists.txt:10 (find_package):
 -- Configuring incomplete, errors occurred!
 
 === PyQt6 package attempt ===
-WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+WARNING: The directory '/home/tester/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
 ERROR: Could not find a version that satisfies the requirement PyQt6 (from versions: none)
 ERROR: No matching distribution found for PyQt6

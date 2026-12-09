@@ -142,6 +142,11 @@ class ThemeDiscoveryTests(unittest.TestCase):
         for size in (16,22,24,32,48,64,128,256):
             self.assertTrue((root/f'assets/icons/pars-motion-{size}.png').is_file())
 
+    def test_system_desktop_entry_uses_absolute_launcher(self):
+        desktop = (Path(__file__).parents[1]/'assets/pars-motion.desktop').read_text()
+        self.assertIn('Exec=/usr/bin/pars-motion gui\n', desktop)
+        self.assertNotIn('Exec=pars-motion gui\n', desktop)
+
     def test_theme_manager_has_no_privileged_commands(self):
         source = (Path(__file__).parents[1]/'pars_motion/theme_manager.py').read_text()
         self.assertNotIn('[\"sudo\"', source)

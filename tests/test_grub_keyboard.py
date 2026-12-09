@@ -11,7 +11,7 @@ class GrubKeyboardTests(unittest.TestCase):
     def test_kde_first_layout_and_matching_variant_win(self):
         with TemporaryDirectory() as temp:
             root = Path(temp) / "root"
-            home = Path(temp) / "home" / "sina"
+            home = Path(temp) / "home" / "test-user"
             (home / ".config").mkdir(parents=True)
             (home / ".config" / "kxkbrc").write_text(
                 "[Layout]\nUse=true\nModel=pc105\nLayoutList=tr,us\nVariantList=f,\n",
@@ -25,7 +25,7 @@ class GrubKeyboardTests(unittest.TestCase):
     def test_system_keyboard_is_used_when_kde_layout_is_disabled(self):
         with TemporaryDirectory() as temp:
             root = Path(temp) / "root"
-            home = Path(temp) / "home" / "sina"
+            home = Path(temp) / "home" / "test-user"
             (home / ".config").mkdir(parents=True)
             (home / ".config" / "kxkbrc").write_text(
                 "[Layout]\nUse=false\nLayoutList=us,tr\n", encoding="utf-8"

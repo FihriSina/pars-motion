@@ -1,3 +1,9 @@
+# Pars Motion 0.1.144 — system-wide launcher consistency
+
+- The packaged desktop entry now invokes `/usr/bin/pars-motion gui` by absolute path. All accounts launching from the shared application menu therefore use the root-owned system package even if a per-user `~/.local/bin/pars-motion` shadows the shell PATH.
+- Keeps the per-user launcher and per-user settings intact; terminal PATH resolution remains user-controlled.
+- Adds a regression test for the absolute system launcher. No GRUB, Plymouth, initramfs, EFI, or active boot configuration is changed by this application/package update.
+
 # Pars Motion 0.1.143 - safe Plymouth progress range
 
 - Generated Pars Progress themes now set `ShowAnimationPercent=1.0` for the `two-step` module. With `UseEndAnimation=false`, this avoids the plugin's default 0.9 scaling from sending a progress value above 1.0 into a 61-frame animation for normal systemd progress values in the 0-1 range.

@@ -1,0 +1,25 @@
+Pars Motion 0.1.144 verification record
+
+Implemented:
+- The shared desktop entry executes /usr/bin/pars-motion gui using an absolute path.
+- This prevents per-user ~/.local/bin/pars-motion PATH entries from shadowing the system package when launching from the application menu.
+- Per-user launchers, preferences, and data are retained.
+- No GRUB, Plymouth, initramfs, EFI, or active boot configuration is modified by the package update.
+
+Targeted automated verification:
+- tests/test_themes.py: 14/14 passed, including the absolute system launcher regression.
+- tests/test_boot_progress.py: 44/44 passed.
+- tests/test_boot_splash.py: 25/25 passed.
+- Python compileall and build-deb.sh shell syntax checks passed.
+
+Package verification:
+- Debian package built successfully as pars-motion_0.1.144_all.deb.
+- Package metadata reports package pars-motion, version 0.1.144, architecture all.
+- Extracted package desktop entry verified: Exec=/usr/bin/pars-motion gui.
+- A SHA-256 sidecar is supplied with the built package.
+
+Environment limitations:
+- Full verification could not start because PyQt6 is unavailable in the build container's /usr/bin/python3 environment.
+- Core-only verification discovered 631 tests but exceeded the 300-second execution limit in the boot-artwork test group; it is not counted as a completed suite.
+- Live Plasma integration is not tested in this build container.
+- The package maintainer field remains a placeholder and must be replaced before public distribution.
