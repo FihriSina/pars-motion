@@ -4,7 +4,7 @@ This is not a live compositor test. Node is optional for Python-only installs.
 import shutil
 import subprocess
 import unittest
-from pars_motion.window_layout import WindowLayoutManager
+from pars_motion.window_layout import WindowLayoutManager, LATE_WINDOW_BUDGET_MS
 
 HARNESS = r'''
 const assert = require('node:assert/strict');
@@ -16,7 +16,7 @@ function print(s){messages.push(JSON.parse(s.split(':test:')[1]));}
 let clock=0;Date.now=()=>clock;
 function sig(){let fns=[];return {connect(f){fns.push(f)},disconnect(f){fns=fns.filter(x=>x!==f)},emit(...a){for(const f of [...fns])f(...a)}}}
 const workspace={stackingOrder:[],desktops,screens:[screen],windowAdded:sig(),windowRemoved:sig(),sendClientToScreen(w,o){w.output=o;}};
-function windowFor(id,cls,title){return {normalWindow:true,wantsInput:true,desktopFileName:id,resourceClass:cls,caption:title,output:screen,desktops:[desktops[0]],frameGeometry:{x:400,y:200,width:720,height:600},captionChanged:sig(),desktopFileNameChanged:sig(),windowClassChanged:sig(),interactiveMoveResizeStarted:sig(),desktopsChanged:sig()};}
+function windowFor(id,cls,title){return {normalWindow:true,wantsInput:true,desktopFileName:id,resourceClass:cls,caption:title,output:screen,desktops:[desktops[0]],frameGeometry:{x:400,y:200,width:720,height:600},captionChanged:sig(),desktopFileNameChanged:sig(),windowClassChanged:sig(),interactiveMoveResizeStarted:sig(),desktopsChanged:sig(),readyForPaintingChanged:sig(),windowShown:sig(),skipTaskbarChanged:sig(),windowRoleChanged:sig()};}
 function add(w){workspace.stackingOrder.push(w);workspace.windowAdded.emit(w);}
 '''
 
@@ -72,7 +72,7 @@ class GeneratedLayoutTests(unittest.TestCase):
             "late.interactiveMoveResizeStarted.emit();late.frameGeometry.x=123;late.caption='Second';late.captionChanged.emit();assert.equal(late.frameGeometry.x,123);assert.equal(late.desktops[0].id,'one');")
 
     def test_after_deadline_new_windows_untouched(self):
-        self.run_js([target('editor','Editor',2,0)], "", "clock=8001;let late=windowFor('editor','editor','Editor');add(late);assert.equal(late.frameGeometry.x,400);assert.equal(messages.length,1);")
+        self.run_js([target('editor','Editor',2,0)], "", f"clock={LATE_WINDOW_BUDGET_MS + 1};let late=windowFor('editor','editor','Editor');add(late);assert.equal(late.frameGeometry.x,400);assert.equal(messages.length,1);")
 
     def test_manual_apply_never_observes_future_windows(self):
         self.run_js([target('editor','Editor',2,0)], "", "let late=windowFor('editor','editor','Editor');add(late);assert.equal(late.frameGeometry.x,400);assert.equal(messages.length,1);", _login_restore=False)
@@ -92,3 +92,23 @@ class GeneratedLayoutTests(unittest.TestCase):
             "let editor=windowFor('editor','editor','Editor');workspace.stackingOrder=[editor];",
             "assert.equal(editor.frameGeometry.x,960);assert.equal(editor.desktops[0].id,'two');assert.equal(messages[0].missing.length,0);",
             screens=[dict(name='eDP-1',x=0,y=0,width=1670,height=940)])
+
+    def test_zen_window_after_old_budget_and_title_later(self):
+        self.run_js([target('browser','First',1,0),target('browser','Second',2,960,1)],
+            "let first=windowFor('browser','browser','First');workspace.stackingOrder=[first];",
+            "clock=11000;let second=windowFor('browser','browser','Loading');add(second);assert.equal(second.frameGeometry.x,400);clock=18000;second.caption='Second';second.captionChanged.emit();assert.equal(second.frameGeometry.x,960);assert.equal(second.desktops[0].id,'two');assert.equal(messages.at(-1).missing.length,0);assert.equal(messages.at(-1).observed_windows[1].first_seen_ms,11000);")
+
+    def test_late_ready_window_and_pending_diagnostics(self):
+        self.run_js([target('browser','First',1,0),target('browser','Second',2,960,1)],
+            "", "clock=12000;let late=windowFor('browser','browser','Second');late.wantsInput=false;add(late);assert.equal(late.frameGeometry.x,400);assert.equal(messages.at(-1).observed_windows[0].eligible,false);clock=15000;late.wantsInput=true;late.readyForPaintingChanged.emit();assert.equal(late.frameGeometry.x,960);assert.equal(late.desktops[0].id,'two');assert.equal(messages.at(-1).observed_windows[0].retired_reason,'placed');")
+
+    def test_skip_taskbar_window_becomes_eligible(self):
+        self.run_js([target('browser','First',1,0)], "", "let late=windowFor('browser','browser','First');late.skipTaskbar=true;add(late);assert.equal(late.frameGeometry.x,400);late.skipTaskbar=false;late.skipTaskbarChanged.emit();assert.equal(late.frameGeometry.x,0);")
+
+    def test_desktop_change_of_pending_window_preserved(self):
+        self.run_js([target('browser','First',1,0),target('browser','Second',2,960,1)],
+            "let late=windowFor('browser','browser','Loading');workspace.stackingOrder=[late];",
+            "clock=11000;late.desktops=[desktops[2]];late.desktopsChanged.emit();late.caption='Second';late.captionChanged.emit();assert.equal(late.desktops[0].id,'three');assert.equal(late.frameGeometry.x,400);assert.equal(messages.at(-1).observed_windows[0].retired_reason,'external-desktop-change');")
+
+    def test_unrelated_windows_not_in_diagnostics(self):
+        self.run_js([target('browser','First',1,0)], "let other=windowFor('other','other','Private');workspace.stackingOrder=[other];", "assert.equal(messages[0].observed_windows.length,0);")

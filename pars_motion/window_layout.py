@@ -28,7 +28,7 @@ SCHEMA = 3
 SESSION_SCHEMA = 2
 LEGACY_SCHEMA = 1
 RULE_REMEMBER = 4
-LATE_WINDOW_BUDGET_MS = 8000  # Passive login-only window announcements; no KWin polling timer.
+LATE_WINDOW_BUDGET_MS = 30000  # Passive login-only window announcements; no KWin polling timer.
 RESTORE_STRATEGY = "window-events-once-per-window"
 RULE_PREFIX = "Pars Motion Window Layout: "
 EXCLUDED_APPS = {
@@ -312,20 +312,57 @@ var savedScreens = __SCREENS__;
 var usedTargets = [];
 var retired = [];
 var observing = __OBSERVE__;
-var deadline = Date.now() + __BUDGET__;
+var started = Date.now();
+var deadline = started + __BUDGET__;
 var running = false;
 var subscriptions = [];
 var watched = [];
 var applied = [];
 var matched = [];
 var errors = [];
+var observedKeys = [];
+var observedWindows = [];
 function windowKey(w) {
     // Keep the live QObject reference as fallback on versions without internalId.
     var id = String(w.internalId || "");
     return /^[{]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[}]?$/i.test(id) ? id : w;
 }
 function retiredWindow(w) { return retired.indexOf(windowKey(w)) >= 0; }
-function retire(w) { if (!retiredWindow(w)) retired.push(windowKey(w)); }
+function relevant(w) {
+    var cls=String(w.resourceClass || ""), entry=String(w.desktopFileName || "");
+    for (var n=0;n<targets.length;n++) {
+        var t=targets[n], de=String(t.desktopFile || t.desktop_file || "");
+        if ((cls && cls===String(t.class || "")) || (entry && entry===de)) return true;
+    }
+    return false;
+}
+function observe(w, event) {
+    // Keep only bounded, local diagnostics for saved application identities.
+    if (!w || w.deleted || !relevant(w)) return;
+    var key=windowKey(w), i=observedKeys.indexOf(key);
+    if (i<0) {
+        if (observedKeys.length>=64) return;
+        i=observedKeys.length; observedKeys.push(key);
+        observedWindows.push({first_seen_ms:Date.now()-started});
+    }
+    var row=observedWindows[i];
+    row.last_seen_ms=Date.now()-started;
+    if (event!=="scan" || !row.last_event) row.last_event=event;
+    row.desktop_file=String(w.desktopFileName || "");
+    row.resource_class=String(w.resourceClass || "");
+    row.title=String(w.caption || "");
+    row.role=String(w.windowRole || "");
+    row.eligible=!!(w.normalWindow && !w.specialWindow && !w.transient && !w.modal &&
+        !w.skipTaskbar && !w.skipPager && !w.skipSwitcher && w.wantsInput &&
+        String(w.resourceClass || ""));
+    row.interactive=!!(w.move || w.resize);
+    row.retired=retiredWindow(w);
+}
+function retire(w, reason) {
+    if (!retiredWindow(w)) retired.push(windowKey(w));
+    var i=observedKeys.indexOf(windowKey(w));
+    if (i>=0) { observedWindows[i].retired=true; observedWindows[i].retired_reason=reason || "placed"; }
+}
 function place(announced) {
 var wins = [];
 for (var wi=0;wi<workspace.stackingOrder.length;wi++) wins.push(workspace.stackingOrder[wi]);
@@ -349,6 +386,7 @@ function normTitle(value) {
 }
 for (var j = 0; j < wins.length; j++) {
     var w = wins[j];
+    observe(w, "scan");
     if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) continue;
     if (w.skipTaskbar || w.skipPager || w.skipSwitcher) continue;
     var desktopFile = String(w.desktopFileName || "");
@@ -514,7 +552,7 @@ function report() {
     for (var m = 0; m < targets.length; m++) {
         if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
     }
-    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
+    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched,observed_windows:observedWindows}));
 }
 function subscribe(signal, callback) {
     try {
@@ -539,42 +577,53 @@ function permitted() {
     }
     return true;
 }
-function onChange(w) {
-    if (!permitted() || running || retiredWindow(w)) return;
-    // Ignore unrelated identity events. A not-yet-identified window can be
-    // reconsidered when its class or desktop entry becomes available.
-    var cls=String(w.resourceClass || ""), entry=String(w.desktopFileName || "");
-    var possible=false;
-    for (var n=0;n<targets.length;n++) {
-        if (usedTargets.indexOf(n)>=0) continue;
-        var t=targets[n], de=String(t.desktopFile || t.desktop_file || "");
-        if ((cls && cls===String(t.class || "")) || (entry && entry===de)) {possible=true;break;}
-    }
-    if (!possible) return;
-    // Only identity/addition events initiate placement, never geometry or timer ticks.
+function onChange(w, event) {
+    if (!permitted() || running || retiredWindow(w) || !w || w.deleted) return;
+    // A window may become eligible after it is announced, or its real title may arrive later.
+    if (!relevant(w)) return;
+    observe(w, event || "identity");
     running=true;
     try { place(w); report(); } finally { running=false; }
     if (usedTargets.length >= targets.length) stopObserving();
 }
 function watch(w) {
-    if (!w || w.deleted || !w.normalWindow || w.specialWindow || w.transient || w.modal) return;
+    if (!w || w.deleted || !w.normalWindow || w.specialWindow) return;
     var key=windowKey(w);
     if (watched.indexOf(key)>=0 || retiredWindow(w)) return;
     watched.push(key);
-    // A user-started move or desktop reassignment wins over a pending restore.
-    subscribe(w.interactiveMoveResizeStarted,function(){retire(w);});
-    subscribe(w.desktopsChanged,function(){if(!running) retire(w);});
-    subscribe(w.captionChanged,function(){onChange(w);});
-    subscribe(w.desktopFileNameChanged,function(){onChange(w);});
-    subscribe(w.windowClassChanged,function(){onChange(w);});
+    observe(w, "announced");
+    // A user-started move or any external desktop reassignment wins over a pending restore.
+    subscribe(w.interactiveMoveResizeStarted,function(){
+        if (!permitted() || running || retiredWindow(w)) return;
+        observe(w,"interactive-move"); retire(w,"interactive-move"); if (relevant(w)) report();
+    });
+    subscribe(w.desktopsChanged,function(){
+        if (!permitted() || running || retiredWindow(w)) return;
+        observe(w,"desktop-change"); retire(w,"external-desktop-change"); if (relevant(w)) report();
+    });
+    subscribe(w.captionChanged,function(){onChange(w,"caption");});
+    subscribe(w.desktopFileNameChanged,function(){onChange(w,"desktop-entry");});
+    subscribe(w.windowClassChanged,function(){onChange(w,"class");});
+    subscribe(w.windowRoleChanged,function(){onChange(w,"role");});
+    subscribe(w.readyForPaintingChanged,function(){onChange(w,"ready");});
+    subscribe(w.windowShown,function(){onChange(w,"shown");});
+    subscribe(w.skipTaskbarChanged,function(){onChange(w,"taskbar");});
+    subscribe(w.skipPagerChanged,function(){onChange(w,"pager");});
+    subscribe(w.skipSwitcherChanged,function(){onChange(w,"switcher");});
+    subscribe(w.transientChanged,function(){onChange(w,"transient");});
+    subscribe(w.modalChanged,function(){onChange(w,"modal");});
 }
 if (observing) {
     for (var z=0;z<workspace.stackingOrder.length;z++) watch(workspace.stackingOrder[z]);
     if (!subscribe(workspace.windowAdded,function(w){
         if (!permitted()) return;
-        watch(w); onChange(w);
+        watch(w); onChange(w,"added");
     })) stopObserving();
-    if (observing) subscribe(workspace.windowRemoved,function(w){if(w) retire(w);});
+    if (observing) subscribe(workspace.windowRemoved,function(w){
+        if (w && permitted() && !retiredWindow(w)) {
+            observe(w,"removed"); retire(w,"removed"); if (relevant(w)) report();
+        }
+    });
 }
 running=true;
 try { place(); report(); } finally { running=false; }
@@ -626,7 +675,7 @@ if (observing && usedTargets.length >= targets.length) stopObserving();
                     time.sleep(0.15)
                 try:
                     result = self.runner([journalctl, "--user", "-b", "--no-pager", "-o", "cat",
-                                          "--since", "1 minute ago", "--grep", re.escape(marker)], timeout=timeout)
+                                          "--since", "2 minutes ago", "--grep", re.escape(marker)], timeout=timeout)
                 except WindowLayoutError as error:
                     if str(error).startswith(journalctl + " exited 1:"):
                         continue

@@ -1,0 +1,8 @@
+Pars Motion 0.1.161 verification
+Original ZIP vs original DEB: all 2317 pars_motion/ and tests/ files match byte for byte.
+Targeted tests/test_window_layout.py and tests/test_window_layout_js.py: 61 passed.
+Node window doubles: delayed title after 8s, readiness event, skip-taskbar eligibility,
+manual movement/desktop change protection, diagnostic scope, deadline, duplicate window matching.
+Full suite unavailable: PyQt6 is not installed; non-GUI suite attempt exceeded execution limit.
+Live Plasma 6.3.6 / Wayland / Zen Flatpak session restoration has not been tested.
+No browser window creation, browser data modifications, or change to saved session ownership.
