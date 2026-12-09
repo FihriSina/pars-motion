@@ -1,6 +1,6 @@
 #!/bin/sh
-# Safe user-level upgrade from Pars Motion 0.1.141 to 0.1.142.
-# Fixes read-only quiet-display status when grub.cfg and the rollback journal are root-only.
+# Safe user-level upgrade from Pars Motion 0.1.142 to 0.1.143.
+# Adds the verified full-range Plymouth progress setting to newly staged themes.
 set -eu
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -11,10 +11,10 @@ fi
 EXPECTED_SHA="__ZIP_SHA256__"
 ZIP=${1:-}
 if [ -z "$ZIP" ]; then
-    ZIP=$(find "$HOME" -maxdepth 4 -type f -name 'pars-motion-0.1.142.zip' -print -quit 2>/dev/null || true)
+    ZIP=$(find "$HOME" -maxdepth 4 -type f -name 'pars-motion-0.1.143.zip' -print -quit 2>/dev/null || true)
 fi
 if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
-    echo "Could not find pars-motion-0.1.142.zip under your home directory." >&2
+    echo "Could not find pars-motion-0.1.143.zip under your home directory." >&2
     echo "Place the ZIP in Downloads/Indirilenler or pass its full path as the first argument." >&2
     exit 1
 fi
@@ -30,7 +30,7 @@ fi
 DATA_HOME=${XDG_DATA_HOME:-"$HOME/.local/share"}
 BIN="$HOME/.local/bin/pars-motion"
 APP="$DATA_HOME/pars-motion/app"
-APP_BACKUP="$DATA_HOME/pars-motion/app.before-0.1.142"
+APP_BACKUP="$DATA_HOME/pars-motion/app.before-0.1.143"
 DESKTOP="$DATA_HOME/applications/pars-motion.desktop"
 
 if [ ! -x "$BIN" ]; then
@@ -53,8 +53,8 @@ if [ -e "$APP_BACKUP" ]; then
 fi
 
 CURRENT=$("$BIN" --version)
-if [ "$CURRENT" != "0.1.141" ]; then
-    echo "Expected user-level Pars Motion 0.1.141, found $CURRENT. No changes made." >&2
+if [ "$CURRENT" != "0.1.142" ]; then
+    echo "Expected user-level Pars Motion 0.1.142, found $CURRENT. No changes made." >&2
     exit 1
 fi
 
@@ -66,8 +66,8 @@ unzip -tq "$ZIP" >/dev/null
 unzip -q "$ZIP" -d "$TMP"
 SRC="$TMP/pars-motion"
 if [ ! -f "$SRC/install.sh" ] \
-    || ! grep -q '^version = "0.1.142"$' "$SRC/pyproject.toml" \
-    || ! grep -q '__version__ = "0.1.142"' "$SRC/pars_motion/__init__.py" \
+    || ! grep -q '^version = "0.1.143"$' "$SRC/pyproject.toml" \
+    || ! grep -q '__version__ = "0.1.143"' "$SRC/pars_motion/__init__.py" \
     || ! grep -q '"planet-golden-orange"' "$SRC/pars_motion/boot_artwork.py" \
     || ! grep -q "'planet-golden-orange':'splash_mascot_planet_golden_orange'" "$SRC/pars_motion/gui.py" \
     || ! grep -q 'drop_preexisting_sha' "$SRC/pars_motion/boot_splash.py" \
@@ -93,8 +93,14 @@ if [ ! -f "$SRC/install.sh" ] \
     || ! grep -q 'test_display_status_does_not_read_root_only_grub_config' "$SRC/tests/test_boot_progress.py" \
     || ! grep -q 'The exact root-owned, world-readable drop-in is the persisted source' "$SRC/pars_motion/boot_splash.py" \
     || ! grep -q 'test_display_status_still_rejects_unknown_public_dropin' "$SRC/tests/test_boot_progress.py" \
-    || ! grep -q 'Privileged apply/restore operations continue to verify the private transaction journal' "$SRC/CHANGELOG.md"; then
-    echo "Archive contents do not identify the expected Pars Motion 0.1.142 build. No changes made." >&2
+    || ! grep -q 'Privileged apply/restore operations continue to verify the private transaction journal' "$SRC/CHANGELOG.md" \
+    || ! grep -q "'ShowAnimationPercent':'1.0'" "$SRC/pars_motion/boot_splash.py" \
+    || ! grep -q 'PROGRESS_THEME_DESCRIPTOR_REVISION' "$SRC/pars_motion/boot_splash.py" \
+    || ! grep -q 'test_generated_progress_animation_uses_full_progress_range' "$SRC/tests/test_boot_progress.py" \
+    || ! grep -q 'test_descriptor_revision_stages_new_immutable_theme_directory' "$SRC/tests/test_boot_progress.py" \
+    || ! grep -q 'Pars Motion 0.1.143 - safe Plymouth progress range' "$SRC/CHANGELOG.md" \
+    || ! grep -q '__version__ = "0.1.143"' "$SRC/pars_motion/__init__.py"; then
+    echo "Archive contents do not identify the expected Pars Motion 0.1.143 build. No changes made." >&2
     exit 1
 fi
 
@@ -157,17 +163,17 @@ for key in ('splash_display_title', 'splash_display_intro', 'splash_display_quie
 PY
 
 STAMP=$(date +%Y%m%d-%H%M%S)
-cp -a "$BIN" "$BIN.before-v0.1.142-$STAMP"
+cp -a "$BIN" "$BIN.before-v0.1.143-$STAMP"
 if [ -f "$DESKTOP" ]; then
-    cp -a "$DESKTOP" "$DESKTOP.before-v0.1.142-$STAMP"
+    cp -a "$DESKTOP" "$DESKTOP.before-v0.1.143-$STAMP"
 fi
 
-echo "Source ZIP, SHA256, 20-mascot catalog, GRUB contrast and root-only quiet-display status handling verified: Pars Motion 0.1.142"
+echo "Source ZIP, SHA256, 20-mascot catalog, GRUB contrast, quiet-display status handling and Plymouth progress-range fix verified: Pars Motion 0.1.143"
 echo "Current user launcher: $CURRENT"
 echo "Scope: user app bundle and boot mascot catalog only. No Plymouth theme, initramfs, GRUB, SDDM, panel QML or native effect is changed by this app upgrade."
-echo "Launcher backup: $BIN.before-v0.1.142-$STAMP"
+echo "Launcher backup: $BIN.before-v0.1.143-$STAMP"
 if [ -f "$DESKTOP" ]; then
-    echo "Desktop-entry backup: $DESKTOP.before-v0.1.142-$STAMP"
+    echo "Desktop-entry backup: $DESKTOP.before-v0.1.143-$STAMP"
 fi
 echo
 echo "The full target verification and Qt/QML preflight run before the app is replaced."
@@ -180,7 +186,7 @@ bash ./verify.sh --panel-qml
 bash ./install.sh
 
 INSTALLED=$("$BIN" --version)
-if [ "$INSTALLED" != "0.1.142" ]; then
+if [ "$INSTALLED" != "0.1.143" ]; then
     echo "Unexpected user launcher version after upgrade: $INSTALLED" >&2
     echo "Do not continue; keep the backups and send this output." >&2
     exit 1
@@ -207,6 +213,6 @@ echo "System DEB remains: $(dpkg-query -W -f='${Version}' pars-motion 2>/dev/nul
 echo "Previous app backup: $APP_BACKUP"
 echo "User settings and the existing wallpaper library were not intentionally changed."
 echo
-echo "NEXT: Open Pars Motion > Açılış menüsü (GRUB) > Açılış animasyonu > Ekran mesajları. The read-only status control now reads only the exact public managed drop-in; it no longer opens root-only grub.cfg or the private journal. Apply the quiet display option only if it is not already enabled. No boot settings are changed by this app upgrade."
-echo "The current GRUB theme and Plymouth mascot remain unchanged during this app upgrade."
+echo "NEXT: Open Pars Motion > Açılış menüsü (GRUB) > Açılış animasyonu. The app upgrade does not change active boot files. To apply the Plymouth progress-range fix to an existing managed theme, explicitly click Seçili simgeyi güncelle. This stages a new immutable theme and uses the existing verified initramfs backup/rollback transaction; no automatic reboot occurs."
+echo "The current GRUB theme and selected mascot remain unchanged during this app upgrade. The selected mascot is retained when the user explicitly updates it."
 echo "The app upgrade itself does not change GRUB, Plymouth, initramfs, the active theme, the selected boot mascot or the current console visibility setting. The quiet mode is changed only by the explicit in-app action."

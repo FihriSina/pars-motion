@@ -1,3 +1,11 @@
+# Pars Motion 0.1.143 - safe Plymouth progress range
+
+- Generated Pars Progress themes now set `ShowAnimationPercent=1.0` for the `two-step` module. With `UseEndAnimation=false`, this avoids the plugin's default 0.9 scaling from sending a progress value above 1.0 into a 61-frame animation for normal systemd progress values in the 0-1 range.
+- Adds a descriptor revision to the content-addressed theme directory name. Existing immutable themes are left untouched; applying the selected mascot stages a new theme directory and rebuilds the verified initramfs through the existing backup/rollback transaction.
+- Preserves the native `two-step` module, 61 progress frames, boot/shutdown/reboot animation choices, password dialogs, update progress bars, GRUB theme, EFI files and user preferences.
+- App upgrade alone does not change active boot configuration. Users explicitly apply **Seçili simgeyi güncelle** to migrate an existing managed Pars Progress theme; the existing transaction backup and restore path remains authoritative.
+- Adds regression tests for the 1.0 progress range and immutable-theme migration. No Plymouth, initramfs, GRUB or EFI files are modified by the application upgrade itself.
+
 # Pars Motion 0.1.142 — root-only GRUB status-read fix
 
 - Fixes the remaining unprivileged boot-display status error: the desktop UI no longer opens `/boot/grub/grub.cfg` (mode 0600) or the private Plymouth rollback journal. It derives the saved quiet/normal mode only from the exact recognized root-owned, readable Pars Motion drop-in.

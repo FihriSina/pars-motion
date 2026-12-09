@@ -431,6 +431,8 @@ DROP_BYTES=_drop_bytes(PROGRESS_ARGS)
 # to users for manual repair. Adopt only these byte-for-byte known variants.
 KNOWN_DROP_BYTES=tuple(_drop_bytes(args) for args in KNOWN_PROGRESS_ARG_SETS)+tuple(_drop_bytes(args,comment=False) for args in KNOWN_PROGRESS_ARG_SETS)
 PROGRESS_ASSETS=Path(__file__).resolve().parent/'boot_progress_assets'
+# Bump when generated Plymouth descriptor behavior changes; theme folders are immutable.
+PROGRESS_THEME_DESCRIPTOR_REVISION=b'pars-progress-descriptor-v2-show-animation-percent-1.0'
 
 
 def progress_payload(artwork_dir=None):
@@ -473,7 +475,7 @@ def progress_descriptor(spinner,theme_path=PROGRESS_THEME):
     general=p['two-step'];general.update({'ImageDir':'/'+theme_path,'HorizontalAlignment':'.5','VerticalAlignment':'.5',
         'BackgroundStartColor':'0x000000','BackgroundEndColor':'0x000000','Transition':'none','TransitionDuration':'0.0',
         'ProgressBarForegroundColor':'0xffffff','ProgressBarBackgroundColor':'0x303030','MessageBelowAnimation':'false',
-        'DialogClearsFirmwareBackground':'true','ProgressFunction':'linear'})
+        'DialogClearsFirmwareBackground':'true','ProgressFunction':'linear','ShowAnimationPercent':'1.0'})
     for mode in ('boot-up','shutdown','reboot'):
         p[mode].update({'UseAnimation':'true','UseProgressBar':'false','UseEndAnimation':'false',
             'UseFirmwareBackground':'false','SuppressMessages':'true','ProgressBarShowPercentComplete':'false'})
@@ -485,7 +487,7 @@ def progress_descriptor(spinner,theme_path=PROGRESS_THEME):
 def progress_theme_name(artwork_dir=None):
     source=Path(artwork_dir) if artwork_dir is not None else PROGRESS_ASSETS
     safe(source,'dir');manifest=source/'manifest.json';safe(manifest)
-    digest=hashlib.sha256(manifest.read_bytes()).hexdigest()[:12]
+    digest=hashlib.sha256(manifest.read_bytes()+b'\0'+PROGRESS_THEME_DESCRIPTOR_REVISION).hexdigest()[:12]
     return 'pars-progress-'+digest
 
 

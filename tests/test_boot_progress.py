@@ -133,6 +133,27 @@ class ProgressTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'symbolic link'):
                 b.progress_payload(link)
 
+    def test_generated_progress_animation_uses_full_progress_range(self):
+        desc,assets=b.stage_progress(self.root,self.desc,self.assets)
+        p=b.parser_conf(desc.read_bytes())
+        self.assertEqual(p['two-step']['ShowAnimationPercent'],'1.0')
+        for mode in ('boot-up','shutdown','reboot'):
+            self.assertEqual(p[mode]['UseAnimation'],'true')
+            self.assertEqual(p[mode]['UseEndAnimation'],'false')
+
+    def test_descriptor_revision_stages_new_immutable_theme_directory(self):
+        old_digest=hashlib.sha256((b.PROGRESS_ASSETS/'manifest.json').read_bytes()).hexdigest()[:12]
+        old_theme=self.root/(b.PROGRESS_THEME+'-'+old_digest)
+        old_theme.mkdir(parents=True)
+        marker=old_theme/'legacy-theme-marker'
+        marker.write_bytes(b'preserve previous immutable theme')
+        desc,assets=b.stage_progress(self.root,self.desc,self.assets)
+        self.assertNotEqual(desc.parent,old_theme)
+        self.assertTrue(marker.is_file())
+        self.assertEqual(marker.read_bytes(),b'preserve previous immutable theme')
+        p=b.parser_conf(desc.read_bytes())
+        self.assertEqual(p['two-step']['ShowAnimationPercent'],'1.0')
+
     def test_native_dialog_and_update_modes_preserved(self):
         desc,assets=b.stage_progress(self.root,self.desc,self.assets);p=b.parser_conf(desc.read_bytes());self.assertEqual(p['Plymouth Theme']['ModuleName'],'two-step');self.assertEqual(p['boot-up']['UseAnimation'],'true');self.assertEqual(p['boot-up']['UseEndAnimation'],'false');self.assertEqual(p['boot-up']['UseProgressBar'],'false');self.assertEqual(p['boot-up']['SuppressMessages'],'true');self.assertEqual(p['two-step']['MessageBelowAnimation'],'false');self.assertEqual(p['updates']['Title'],'Updating');self.assertEqual(p['updates']['UseProgressBar'],'true');self.assertEqual(p['two-step']['Font'],'Sans 12');self.assertTrue((desc.parent/'lock.png').is_file());self.assertFalse(list(desc.parent.glob('throbber*')));self.assertFalse((desc.parent/'watermark.png').exists());self.assertTrue((self.root/b.THEME/'watermark.png').exists());self.assertEqual(len(assets),65)
     def test_config_and_grub_change_only_requested_settings(self):

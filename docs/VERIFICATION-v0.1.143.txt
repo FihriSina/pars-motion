@@ -1,0 +1,19 @@
+Pars Motion 0.1.143 verification record
+
+Implemented:
+- Generated Pars Progress themes set ShowAnimationPercent=1.0 in the shared two-step configuration.
+- The setting is inherited by boot-up, shutdown and reboot animation modes while UseEndAnimation remains false.
+- The immutable theme-directory identity now includes a descriptor revision. Existing theme directories are preserved; the updated descriptor is staged in a new content-addressed directory.
+- The native two-step module, 61 animation frames, password dialog assets, update progress bars, GRUB theme and existing rollback transaction are retained.
+- App upgrade alone does not modify active Plymouth configuration, initramfs, GRUB or EFI. Existing users explicitly use Seçili simgeyi güncelle to stage the revised theme through the existing verified transaction.
+
+Targeted automated verification:
+- tests/test_boot_progress.py: 44 tests passed, including the new full-progress-range and immutable-theme-migration regressions.
+- tests/test_boot_splash.py: 25 tests passed.
+- Python compileall passed for pars_motion and tests.
+- Shell syntax checks passed for install.sh, build-deb.sh and the safe-upgrade script.
+- The separate test_boot_artwork.py run was attempted but exceeded the 300-second execution limit before completion; it is not counted as passed.
+
+Limitations:
+- The full application test suite and real target Qt/QML preflight were not run in this source-build environment.
+- No live Plymouth, initramfs, GRUB, EFI, systemd or desktop configuration was changed while building this release.
