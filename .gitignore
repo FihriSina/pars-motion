@@ -9,3 +9,7 @@ dist/
 *.zip
 *.tar.gz
 *.log
+# Required bundled sound archives
+!/pars_motion/sound_packs/ds-harmony2-2.0.5.tar.gz
+!/pars_motion/sound_packs/freedawn-white-1.25.tar.gz
+!/pars_motion/sound_packs/modern-minimal-ui-sounds-v1.2.zip
