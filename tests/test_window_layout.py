@@ -177,9 +177,56 @@ class WindowLayoutTests(unittest.TestCase):
         self.assertTrue(result["restored"])
         self.assertTrue(result["partial"])
         self.assertEqual(result["attempts"], 1)
+        self.assertEqual(result["late_window_budget_ms"], 0)
+        self.assertEqual(result["restore_strategy"], "single-pass-no-retry")
         self.assertEqual(apply.call_count, 1)
         self.assertTrue(apply.call_args.args[0]["_login_restore"])
         self.assertTrue((runtime / "pars-motion-window-layout-restored").exists())
+
+    def test_generated_script_has_no_automatic_timer(self):
+        source = self.manager._apply_script({**self.manager.fixture, "_login_restore": True}, "token")
+        self.assertNotIn("QTimer", source)
+        self.assertNotIn("timeout.connect", source)
+        self.assertNotIn("windowAdded.connect", source)
+        self.assertEqual(source.count("place();"), 1)
+
+    def test_kwin_script_unloads_before_reading_journal(self):
+        marker = "PARS_WINDOW_LAYOUT_APPLY:token:"
+        calls = []
+        def runner(command, timeout=20):
+            calls.append(command)
+            if "org.kde.kwin.Scripting.loadScript" in command:
+                value = "42"
+            elif command[0] == "/usr/bin/journalctl":
+                value = marker + '{"applied":[],"missing":[]}'
+            else:
+                value = "true"
+            return subprocess.CompletedProcess(command, 0, value, "")
+        self.manager.runner = runner
+        with patch.dict(os.environ, {"XDG_SESSION_TYPE": "wayland"}),              patch("pars_motion.window_layout.os.geteuid", return_value=1000),              patch("pars_motion.window_layout.shutil.which", side_effect=lambda name: "/usr/bin/" + name):
+            result = self.manager._run_kwin_script("print('test')", marker)
+        self.assertEqual(json.loads(result), {"applied": [], "missing": []})
+        self.assertEqual(len(calls), 4)
+        self.assertIn("org.kde.kwin.Script.run", calls[1])
+        self.assertIn("org.kde.kwin.Scripting.unloadScript", calls[2])
+        self.assertEqual(calls[3][0], "/usr/bin/journalctl")
+        self.assertIn("--grep", calls[3])
+
+    def test_missing_journal_marker_does_not_restart_script(self):
+        marker = "PARS_WINDOW_LAYOUT_APPLY:token:"
+        calls = []
+        def runner(command, timeout=20):
+            calls.append(command)
+            if command[0] == "/usr/bin/journalctl":
+                raise WindowLayoutError("/usr/bin/journalctl exited 1: no matches")
+            return subprocess.CompletedProcess(command, 0, "42", "")
+        self.manager.runner = runner
+        with patch.dict(os.environ, {"XDG_SESSION_TYPE": "wayland"}),              patch("pars_motion.window_layout.os.geteuid", return_value=1000),              patch("pars_motion.window_layout.shutil.which", side_effect=lambda name: "/usr/bin/" + name),              patch("pars_motion.window_layout.time.sleep") as sleep:
+            with self.assertRaisesRegex(WindowLayoutError, "not retried"):
+                self.manager._run_kwin_script("print('test')", marker)
+        self.assertEqual(len(calls), 5)
+        self.assertIn("org.kde.kwin.Scripting.unloadScript", calls[2])
+        sleep.assert_called_once_with(0.15)
 
     def test_restore_session_empty_result_is_still_claimed_once(self):
         self._save()

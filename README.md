@@ -1,3 +1,7 @@
+# 0.1.159 - one-pass login placement
+
+Session mode now runs a single synchronous placement pass at KDE phase 2, with no catch-up timer, no second automatic attempt and no application launching. Already correct desktop/output assignments are not rewritten. Temporary KWin scripts are unloaded immediately after evaluation; at most one short journal delivery retry follows. Late windows can be placed explicitly with `pars-motion window-layout apply --yes`. Existing layouts and the Reveal implementation are unchanged. Zen and other applications remain responsible for restoring their own windows and content. Live KDE validation is required.
+
 # 0.1.158 - consolidated update
 
 The working 0.1.157 implementation is carried forward unchanged. Floating borderless windows retain their content geometry; eligible snapped, maximized or corner-contact windows reclaim the hidden titlebar area. The existing Aurorae SVG theme and controls are retained. Updating the package alone does not rebuild or replace an active verified Reveal overlay, change saved window layouts, or modify graphics and boot settings. No reapply or session restart is needed solely for this update. The optional Reveal backend remains experimental; see `docs/TITLEBAR.md`.

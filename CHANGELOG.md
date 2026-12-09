@@ -1,3 +1,9 @@
+# Pars Motion 0.1.159 - one-pass login placement
+
+- Removes the 3.5-second automatic catch-up timer after a user reported that disabling the layout autostart eliminated a startup movement delay. This is a targeted mitigation, not a verified root-cause fix.
+- One placement pass only; no automatic application launch or retries. Do not rewrite correct virtual desktop or output assignments. Preserve exact identity matching and skip interactive windows. Unload the temporary synchronous KWin script before reading its result from the journal.
+- Late windows remain untouched unless the user explicitly applies the saved layout. Existing snapshots, autostart entry format, Reveal, effects, GPU and boot configuration are unchanged. Live KDE validation remains required.
+
 # Pars Motion 0.1.158 - verified-behavior consolidation
 
 - Packages the 0.1.157 implementation without changing the Reveal animation, geometry bridge, effect code, or session restoration behavior. Version and release documentation only.

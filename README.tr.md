@@ -1,3 +1,7 @@
+# 0.1.159 - tek geçişli oturum yerleşimi
+
+Oturum modu KDE açılışında yalnızca bir kez yerleştirir; ek zamanlayıcı, yeniden deneme ve uygulama başlatma yoktur. Zaten doğru masaüstü/ekran atamaları tekrar yazılmaz. KWin betiği işi biter bitmez kaldırılır. Geç açılan pencereler gerekirse `pars-motion window-layout apply --yes` ile elle yerleştirilebilir. Kayıtlı yerleşim ve Pars Reveal korunur. Uygulamalar kendi oturum içeriklerini geri yükler. Canlı KDE testi gereklidir.
+
 # 0.1.158 - toplu güncelleme
 
 0.1.157 sürümünde çalışan Pars Reveal uygulaması davranış değişikliği olmadan korunmuştur. Serbest kenarlıksız pencerelerde içerik sabit kalır; uygun döşenmiş, büyütülmüş veya ekran köşesine oturan pencereler başlığın boşalttığı alanı kullanır. Orijinal Aurorae teması ve düğmeleri korunur. Paket güncellemesi mevcut doğrulanmış uyarlamayı yeniden derlemez veya değiştirmez; pencere kayıtlarına, grafik ve açılış ayarlarına dokunmaz. Yalnızca bu güncelleme için ayarları tekrar uygulamak veya oturumu kapatmak gerekmez. Pars Reveal deneysel bir özelliktir; ayrıntılar `docs/TITLEBAR.md` dosyasındadır.

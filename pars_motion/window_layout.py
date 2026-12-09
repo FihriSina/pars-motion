@@ -27,7 +27,7 @@ SCHEMA = 3
 SESSION_SCHEMA = 2
 LEGACY_SCHEMA = 1
 RULE_REMEMBER = 4
-LATE_WINDOW_BUDGET_MS = 3500
+LATE_WINDOW_BUDGET_MS = 0  # No automatic late-window catch-up.
 RULE_PREFIX = "Pars Motion Window Layout: "
 EXCLUDED_APPS = {
     "flameshot", "org.kde.spectacle", "spectacle", "ksnip",
@@ -304,29 +304,13 @@ print("PARS_WINDOW_LAYOUT:" + token + ":" + JSON.stringify({{desktopCount:worksp
     def _apply_script(snapshot: dict, token: str) -> str:
         payload = json.dumps(snapshot.get("windows", []), ensure_ascii=False, separators=(",", ":"))
         screens = json.dumps(snapshot.get("screens", []), ensure_ascii=False, separators=(",", ":"))
-        late_ms = LATE_WINDOW_BUDGET_MS if snapshot.get("_login_restore") else 0
         return r'''var token = __TOKEN__;
 var targets = __PAYLOAD__;
 var savedScreens = __SCREENS__;
-var lateMs = __LATE_MS__;
-var handledWindows = [];
 var usedTargets = [];
 var applied = [];
 var matched = [];
 var errors = [];
-var initial = true;
-var deferredWindows = [];
-function windowKey(w) {
-    var id = String(w.internalId || "");
-    return /^[{]?[0-9a-fA-F-]{36}[}]?$/.test(id) ? id : w;
-}
-function geometryKey(w) {
-    var g = w.frameGeometry;
-    var ds = w.desktops || [], ids = [];
-    for (var d = 0; d < ds.length; d++) ids.push(String(ds[d].id || ""));
-    return [g.x,g.y,g.width,g.height,String(w.output ? w.output.name : ""),ids.join(",")].join("|");
-}
-function identityKey(c) { return [c.desktopFile,c.cls,c.role,c.resourceName,c.title].join("|"); }
 function place() {
 var wins = workspace.stackingOrder;
 var candidates = [];
@@ -334,6 +318,14 @@ var appGroupIndexes = {};
 var classGroupIndexes = {};
 var pairs = [];
 var usedCandidates = [];
+var targetGroupCounts = Object.create(null);
+function targetGroup(t) {
+    return JSON.stringify([String(t.class || ""),String(t.role || ""),String(t.desktopFile || t.desktop_file || t.app || "")]);
+}
+for (var ti = 0; ti < targets.length; ti++) {
+    var tg = targetGroup(targets[ti]);
+    targetGroupCounts[tg] = (targetGroupCounts[tg] || 0) + 1;
+}
 function normTitle(value) {
     // Notification counts change without changing the identity of a window.
     return String(value || "").toLowerCase().replace(/^\s*\(\d+\+?\)\s*/, "").replace(/\s+/g, " ").trim();
@@ -368,13 +360,7 @@ for (var i = 0; i < targets.length; i++) {
     var targetTitle = normTitle(t.title);
     for (var c = 0; c < candidates.length; c++) {
         var candidate = candidates[c];
-        var key = windowKey(candidate.window);
-        if (handledWindows.indexOf(key) >= 0) continue;
-        var deferred = deferredWindows.filter(function(item) { return item.key === key; })[0];
-        if (candidate.window.move || candidate.window.resize || (deferred && deferred.geometry !== geometryKey(candidate.window))) {
-            handledWindows.push(key); continue;
-        }
-        if (deferred && deferred.identity === identityKey(candidate)) continue;
+        if (candidate.window.move || candidate.window.resize) continue;
         // A verified exact desktop-entry ID may survive a resource-class change,
         // particularly for installed web apps. Never confuse distinct desktop IDs.
         var exactEntry = !!targetDesktop && targetDesktop === candidate.desktopFile;
@@ -396,17 +382,9 @@ for (var i = 0; i < targets.length; i++) {
         var geometryDelta = Math.abs(Number(g.x) - Number(t.x)) + Math.abs(Number(g.y) - Number(t.y)) +
                             Math.abs(Number(g.width) - Number(t.width)) + Math.abs(Number(g.height) - Number(t.height));
         // A lone window of a multi-window app must not steal a different title's slot.
-        var sameGroupTargets = targets.filter(function(other) {
-            return String(other.class || "") === String(t.class || "") &&
-                   String(other.role || "") === String(t.role || "") &&
-                   String(other.desktopFile || other.desktop_file || other.app || "") ===
-                   String(t.desktopFile || t.desktop_file || t.app || "");
-        });
-        var sameGroupCandidates = candidates.filter(function(other) {
-            return other.cls === candidate.cls && other.role === candidate.role && other.app === candidate.app;
-        });
-        if (!titleExact && sameGroupTargets.length > 1 &&
-            (!initial || sameGroupCandidates.length < sameGroupTargets.length)) continue;
+        var sameGroupTargetCount = targetGroupCounts[targetGroup(t)] || 0;
+        var sameGroupCandidateCount = appGroupIndexes[candidate.app + "|" + candidate.cls + "|" + candidate.role] || 0;
+        if (!titleExact && sameGroupTargetCount > 1 && sameGroupCandidateCount < sameGroupTargetCount) continue;
         var score = 0;
         if (titleExact) score += 100000000;
         if (desktopExact) score += 1000000;
@@ -431,7 +409,10 @@ for (var p = 0; p < pairs.length; p++) {
     var target = targets[pair.targetIndex];
     var found = candidates[pair.candidateIndex].window;
     try {
-        handledWindows.push(windowKey(found));
+        if (found.deleted || found.move || found.resize) {
+            errors.push(target.app + ": interactive or closed window left untouched");
+            continue;
+        }
         var desiredDesktop = null;
         for (var d = 0; d < workspace.desktops.length; d++) {
             if (target.desktopId && String(workspace.desktops[d].id || "") === target.desktopId) {
@@ -442,7 +423,7 @@ for (var p = 0; p < pairs.length; p++) {
             desiredDesktop = workspace.desktops[target.desktop - 1];
         if (target.onAllDesktops) {
             if (!found.onAllDesktops) found.desktops = [];
-        } else if (desiredDesktop && (!found.desktops || found.desktops.length !== 1 || found.desktops[0] !== desiredDesktop)) {
+        } else if (desiredDesktop && (!found.desktops || found.desktops.length !== 1 || String(found.desktops[0].id || "") !== String(desiredDesktop.id || ""))) {
             found.desktops = [desiredDesktop];
         }
         var output = null;
@@ -452,7 +433,7 @@ for (var p = 0; p < pairs.length; p++) {
         if (!output && target.outputIndex >= 0 && target.outputIndex < workspace.screens.length)
             output = workspace.screens[target.outputIndex];
         if (!output) output = found.output || workspace.screens[0];
-        if (output && found.output !== output) workspace.sendClientToScreen(found, output);
+        if (output && (!found.output || String(found.output.name) !== String(output.name))) workspace.sendClientToScreen(found, output);
         // Map saved logical coordinates to the current output. Fractional scaling changes the logical screen size.
         var rect = {x:target.x,y:target.y,width:target.width,height:target.height};
         if (output) {
@@ -496,45 +477,15 @@ for (var p = 0; p < pairs.length; p++) {
         errors.push(target.app + (target.title ? ": " + target.title : "") + ": " + String(e));
     }
 }
-// A placed window is never moved twice. An unmatched window is eligible again
-// only when its reported identity changes AND its geometry/desktop is untouched.
-// That permits an application still loading its real title or desktop ID to match.
-for (var k = 0; k < candidates.length; k++) {
-    var c = candidates[k]; var key = windowKey(c.window);
-    if (handledWindows.indexOf(key) >= 0) continue;
-    var old = deferredWindows.filter(function(item) { return item.key === key; })[0];
-    if (old) old.identity = identityKey(c);
-    else deferredWindows.push({key:key,geometry:geometryKey(c.window),identity:identityKey(c)});
-}
-initial = false;
-}
-var timer = null;
-var endAt = Date.now() + lateMs;
-var finished = false;
-function finish() {
-    if (finished) return;
-    finished = true;
-    if (timer) timer.stop();
-    var missing = errors.slice();
-    for (var m = 0; m < targets.length; m++) {
-        if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
-    }
-    print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
+// End of the only placement pass. No signals, timers, or enforcement remain.
 }
 place();
-if (usedTargets.length >= targets.length || !lateMs || typeof QTimer === "undefined") finish();
-else {
-    // A bounded catch-up for newly mapped or newly identified untouched windows. No position enforcement.
-    timer = new QTimer();
-    timer.interval = 100;
-    timer.timeout.connect(function() {
-        if (Date.now() >= endAt) { finish(); return; }
-        place();
-        if (usedTargets.length >= targets.length) finish();
-    });
-    timer.start();
+var missing = errors.slice();
+for (var m = 0; m < targets.length; m++) {
+    if (usedTargets.indexOf(m) < 0) missing.push(targets[m].app + (targets[m].title ? ": " + targets[m].title : ""));
 }
-'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens).replace("__LATE_MS__", str(late_ms))
+print("PARS_WINDOW_LAYOUT_APPLY:" + token + ":" + JSON.stringify({applied:applied,missing:missing,matched:matched}));
+'''.replace("__TOKEN__", json.dumps(token)).replace("__PAYLOAD__", payload).replace("__SCREENS__", screens)
 
     def _run_kwin_script(self, source: str, marker: str, timeout: int = 20) -> str:
         qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
@@ -560,21 +511,33 @@ else {
             object_path = "/Scripting/Script" + match.group(1)
             try:
                 self.runner([qdbus, "org.kde.KWin", object_path, "org.kde.kwin.Script.run"], timeout=timeout)
-                deadline = time.monotonic() + 5.0
-                while time.monotonic() < deadline:
-                    result = self.runner([journalctl, "--user", "-b", "--no-pager", "-o", "cat", "--since", "1 minute ago"], timeout=timeout)
-                    output = result.stdout or ""
-                    found = [line.split(marker, 1)[1].strip() for line in output.splitlines() if marker in line]
-                    if found:
-                        return found[-1]
-                    time.sleep(0.2)
-                raise WindowLayoutError("KWin script ran but returned no result. Check the KWin journal for script errors.")
             finally:
+                # In KWin 6.3.6 Script.run replies after initial JS evaluation.
+                # All our temporary scripts are synchronous; unload immediately.
+                # Journal delivery can lag independently of the compositor.
                 try:
                     self.runner([qdbus, "org.kde.KWin", "/Scripting",
                                  "org.kde.kwin.Scripting.unloadScript", script_name], timeout=timeout)
                 except WindowLayoutError:
+                    # All scripts are one-shot, so cleanup failure cannot trigger re-placement.
                     pass
+            # Read only this invocation's marker, not the entire recent journal.
+            # At most one short log-delivery retry, after the script was unloaded.
+            for attempt in range(2):
+                if attempt:
+                    time.sleep(0.15)
+                try:
+                    result = self.runner([journalctl, "--user", "-b", "--no-pager", "-o", "cat",
+                                          "--since", "1 minute ago", "--grep", re.escape(marker)], timeout=timeout)
+                except WindowLayoutError as error:
+                    if str(error).startswith(journalctl + " exited 1:"):
+                        continue
+                    raise
+                output = result.stdout or ""
+                found = [line.split(marker, 1)[1].strip() for line in output.splitlines() if marker in line]
+                if found:
+                    return found[-1]
+            raise WindowLayoutError("KWin script finished but returned no result. It was not retried; check the KWin journal for script errors.")
 
     @staticmethod
     def _normalise_captured_windows(windows: list[dict], include_duplicate_windows: bool = True) -> tuple[list[dict], list[list[str]], list[list[str]]]:
@@ -1115,6 +1078,7 @@ else {
             result = self._apply_once({**state["snapshot"], "_login_restore": True})
             return {"restored": bool(result["applied"]), "partial": bool(result["missing"]),
                     "once_per_login": True, "attempts": 1, "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
+                    "restore_strategy": "single-pass-no-retry",
                     "application_launch": {"launched": [], "unavailable": [], "managed_by": "KDE"}, **result}
         finally:
             os.close(fd)
@@ -1154,6 +1118,7 @@ else {
                         and hashlib.sha256(autostart_data).hexdigest() == expected)
         return {**common, "persistent_kwin_rules": False,
                 "automatic_restore_enabled": autostart_ok, "restore_phase": 2,
+                "restore_strategy": "single-pass-no-retry", "late_window_budget_ms": LATE_WINDOW_BUDGET_MS,
                 "unexpected_legacy_rules": legacy_rules,
                 "autostart_file": str(self.autostart_file)}
 
